@@ -5,14 +5,13 @@
 - 模型：`deepseek-v4-flash`（通过本机 Peri provider 配置，secret 不进入仓库）
 - 结果：2 个 `peri-swarm` 副本 + nginx + PostgreSQL + Rivet 全部健康；真实模型通过 MCP 建卡/改卡；`verify-focus-live` 20 项通过。
 
-## 0. 2026-11-30 上游架构/部署更新
+## 0. 2026-11-30 上游架构/部署更新与取舍
 
-1. 完整 Compose 现在包含：`postgres`、`rivet-engine`、`rivet-init`、`openobserve` + `openobserve-init`、2 个 `peri-swarm`、独立单副本 `peri-sandbox`、`nginx`。新增 `PERI_SANDBOX_TOKEN`、OpenObserve root/ingest/dashboard 账号与 `OPENOBSERVE_INGEST_AUTH` 等必填变量。
-2. `peri-sandbox` 是独立有状态执行服务（Bun + SRT/bwrap），只走 Compose 内网 `8081`，由 `environment.type=openai_hosted` 的会话使用；`environment.type=none` 仍直接使用网关宿主工作区。
-3. 新部署 `deploy/peri-swarm-mini`：一个网关容器内嵌 PostgreSQL 17 + Rivet，另加一个沙箱容器，单副本、无 nginx，适合本机/开发；hosted 会话同样需要沙箱。
-4. 新增 TUI 管理面板与 OpenObserve 可观测性（#623）；官方 `agents/environments` create/retrieve/list 已实现（#629、#631）。
-5. 本项目的秘书只通过 WeBots MCP 工具工作，使用 `environment.type=none`，不依赖沙箱执行；沙箱/OpenObserve 是可选能力。本轮把 `peri-swarm` 网关换到最新 GHCR 镜像，未启动沙箱与 OpenObserve。
-6. 最新 GHCR `ghcr.io/konghayao/peri-swarm:main` 仍只有 `linux/amd64`；`peri-sandbox` 未发布 GHCR 镜像，需要时从 `deploy/images/Dockerfile` 的 `peri-sandbox` target 本地构建。完整 Compose 的 `peri-swarm` 2 副本 + nginx + PG + Rivet 已用新镜像重建并健康。
+1. 上游完整 Compose 新增 OpenObserve 与独立 `peri-sandbox`；另有 `peri-swarm-mini`（单网关 + 沙箱）和官方 `agents/environments` API。
+2. **本项目明确不启用 OpenObserve 与 peri-sandbox**。秘书只通过 WeBots MCP 工具工作，设计指定 `environment.type=none`；不需要 hosted 沙箱执行，也不需要遥测栈。
+3. 本机使用 `deploy/docker-compose.focus.yml`（上游 `b2dcabfa` 的四服务拓扑：postgres、rivet-engine、rivet-init、2 个 peri-swarm、nginx）+ `docker-compose.focus.local.yml`（amd64 镜像与 `host.docker.internal`）。这两个文件是本地部署文件，不提交 Peri 仓库。
+4. 最新 GHCR `ghcr.io/konghayao/peri-swarm:main`（digest `sha256:52c0423a…`）已重命名为 `peri-swarm:local`；2 副本 + nginx + PG + Rivet 健康，live 20 项复跑通过。
+5. `peri-swarm-mini`、OpenObserve、peri-sandbox 仅作为上游能力记录，不在本部署内；沙箱镜像也不是本项目的构建产物。
 
 ## 1. 镜像与平台
 
@@ -88,7 +87,7 @@ PERI_SWARM_API_KEY="$(grep '^PERI_SWARM_API_KEY=' deploy/.env | cut -d= -f2-)" \
 
 ## 7. 本地运行状态
 
-- `peri-swarm` 网关已换到最新镜像（当前 digest `sha256:52c0423a…`，2 副本 + nginx + 旧 PG/Rivet 卷），healthz 正常。
-- 最新 Compose 的 `peri-sandbox` 与 OpenObserve 未启动；本项目 type=none 不需要。需要 hosted 环境或可观测性时再 `docker compose up -d`（沙箱需本地构建，较慢）。
+- `peri-swarm` 网关使用最新镜像（digest `sha256:52c0423a…`），2 副本 + nginx + PG + Rivet 健康；无 OpenObserve、无 peri-sandbox、无 sandbox 卷。
+- 启动/停止使用 `docker-compose.focus.yml` + `docker-compose.focus.local.yml`；不要用上游完整 Compose（会要求新的 sandbox/OpenObserve 变量）。
 - `deploy/.env`、`deploy/config/peri-swarm/settings.json`、`deploy/docker-compose.local.yml` 是本地文件，未提交。
 - WeBots 临时联调实例已停止；Live 脚本自行启动/清理临时实例。

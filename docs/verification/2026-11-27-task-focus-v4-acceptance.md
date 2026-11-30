@@ -65,7 +65,7 @@
 | `bun scripts/verify-pwa-recovery.ts` / `verify-pwa-update.ts` | 通过 |
 | `git diff --check` | 无输出 |
 
-真实 Swarm 部署：2026-11-30 复查上游 `origin/main` 已新增 `peri-sandbox`、OpenObserve 与 `peri-swarm-mini`；本项目使用 `environment.type=none`，网关换到最新 GHCR 镜像（2 副本、nginx、PostgreSQL、Rivet）后 live 20 项复跑通过。模型 `deepseek-v4-flash`；首轮真实运行曾把私有群进展拆成新卡，强化秘书指令后第二轮合回原卡。`verify-focus-live` 需要 `PERI_SWARM_API_KEY`，不进入默认 CI。
+真实 Swarm 部署：2026-11-30 复查上游 `origin/main` 的 sandbox/OpenObserve/mini 能力；本项目明确不启用 OpenObserve 与 peri-sandbox，使用 `environment.type=none` 与 gateway-only Compose（2 副本、nginx、PostgreSQL、Rivet），网关换最新 GHCR 镜像后 live 20 项复跑通过。模型 `deepseek-v4-flash`；首轮真实运行曾把私有群进展拆成新卡，强化秘书指令后第二轮合回原卡。`verify-focus-live` 需要 `PERI_SWARM_API_KEY`，不进入默认 CI。
 
 补充：`lenso-alerts` / `lenso-overlays` 的 6 个既有失败在基线 `3227fb9` 同样复现（基线 7 个，含已删除的 TaskTrace 用例）；失败签名与本次改动无关，未纳入本 PR 修复。
 
