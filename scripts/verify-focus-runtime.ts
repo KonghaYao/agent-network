@@ -614,7 +614,7 @@ async function run(): Promise<void> {
   const h2DeliveryCandidate = candidateByKey(H2, `delivery:${deliveryId}`);
   const h2Create = await focusCommit(d1, {
     attempt_ref: h2Attempt,
-    decision_id: 'dec_rt_h2_create',
+    decision_id: 'dec_rt_h1_create',
     complete: false,
     decisions: [
       {
@@ -638,6 +638,7 @@ async function run(): Promise<void> {
     'SELECT lease_until AS lease FROM focus_jobs WHERE job_id = ?',
     h2JobRow.job_id,
   ).lease ?? 0) > Date.now(), true);
+  checkEqual('跨 owner 同 decision_id 独立处理', h2Create.items.length, 2);
   checkEqual('一次提交可新建多张卡', h2Create.items.length, 2);
   const h2KeptItemId = h2Create.items[1]?.item_id as string;
   await expectCode(
@@ -661,7 +662,7 @@ async function run(): Promise<void> {
     '同 decision_id 异参数返回 IDEMPOTENCY_CONFLICT',
     focusCommit(d1, {
       attempt_ref: h2Attempt,
-      decision_id: 'dec_rt_h2_create',
+      decision_id: 'dec_rt_h1_create',
       complete: false,
       decisions: [
         {

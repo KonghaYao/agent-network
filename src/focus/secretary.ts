@@ -578,20 +578,25 @@ export async function focusCommit(
   db: D1Database,
   input: FocusCommitInput,
 ): Promise<FocusCommitReceipt> {
-  // attempt_ref 不参与业务哈希：新尝试重放同一个决定应返回同一回执。
+  // decision_id 只在所属作业内幂等：operations 键带 job_id，避免两个 owner
+  // 复用同一 decision_id 时串回执或互相触发 IDEMPOTENCY_CONFLICT。
+  // attempt_ref 不参与业务哈希，新尝试重放同一个决定仍返回同一回执。
+  const jobRef = await db
+    .prepare('SELECT job_id, owner_actor_id FROM focus_jobs WHERE attempt_ref = ?')
+    .bind(input.attempt_ref)
+    .first<{ job_id: string; owner_actor_id: string }>();
+  if (!jobRef) throw new BusinessError('STALE_ATTEMPT', '作业尝试已失效');
+  const requestId = `focus_commit:${jobRef.job_id}:${input.decision_id}`;
   const payloadHash = await sha256Hex(
     stableStringify({
+      job_id: jobRef.job_id,
+      owner_actor_id: jobRef.owner_actor_id,
       decision_id: input.decision_id,
       complete: input.complete,
       decisions: input.decisions,
     }),
   );
-  const replay = await resolveReplay(
-    db,
-    FOCUS_SERVICE_ACTOR_ID,
-    input.decision_id,
-    payloadHash,
-  );
+  const replay = await resolveReplay(db, FOCUS_SERVICE_ACTOR_ID, requestId, payloadHash);
   if (replay.found) return replay.result as FocusCommitReceipt;
 
   const { job } = await requireJobContext(db, input.attempt_ref, { renewLease: true });
@@ -978,11 +983,11 @@ export async function focusCommit(
 
   return (await runIdempotent(db, {
     actorId: FOCUS_SERVICE_ACTOR_ID,
-    requestId: input.decision_id,
+    requestId,
     payloadHash,
     result: receipt,
     build: (resultJson) => [
-      operationsStatement(db, FOCUS_SERVICE_ACTOR_ID, input.decision_id, payloadHash, resultJson, at),
+      operationsStatement(db, FOCUS_SERVICE_ACTOR_ID, requestId, payloadHash, resultJson, at),
       ...statements,
     ],
   })) as FocusCommitReceipt;
