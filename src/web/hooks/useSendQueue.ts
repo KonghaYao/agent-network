@@ -45,7 +45,7 @@ function rememberCommitted(
 
 interface SendInput {
   body: string;
-  /** 输入框里的纯文本（不含自动追加的正文/附件链接）；仅用于撤回后重新编辑。 */
+  /** 输入框里的正文（可含 `/f/` 链接，但不含自动追加的附件 URL）；仅用于撤回后重新编辑。 */
   draftBody: string;
   invoke: string[];
   mentions: string[];
@@ -173,7 +173,7 @@ export function useSendQueue({ actorId, token, roomId, onCommitted }: UseSendQue
         return;
       }
       const result = reconcileOutboxStatuses(itemsRef.current, pending, response.found);
-      // 响应丢失后确认已提交的消息也可能马上被撤回；正文只在纯文本时留存。
+      // 响应丢失后确认已提交的消息也可能马上被撤回；正文与其中的 `/f/` 链接一并留存。
       for (const intent of pending) {
         const status = response.found.get(intent.client_message_id);
         if (!status || status.room_id !== intent.room_id) continue;

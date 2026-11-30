@@ -470,7 +470,8 @@ export function ChatPage({ roomId }: ChatPageProps) {
       }
       const outcome = await queue.send({
         body: plan.body,
-        // 撤回后重新编辑只恢复输入框里的纯文本；附件与自动追加的目标不进入缓存。
+        // 撤回后重新编辑只恢复输入框正文：正文里的 `/f/` 链接会保留，
+        // 本机上传的附件 URL 不进入缓存，恢复时也不重建附件 chip。
         draftBody: input.urls.length > 0 ? '' : input.text.trim(),
         invoke: plan.invoke,
         mentions: plan.mentions,

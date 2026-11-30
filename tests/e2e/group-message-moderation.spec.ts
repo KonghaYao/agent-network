@@ -1103,6 +1103,32 @@ test.describe.serial('群主消息管理前端', () => {
     }
   });
 
+  test('含文件链接的正文撤回后也能重新编辑并保留链接', async ({ browser }) => {
+    const room = await createModerationRoom(base);
+    const fileId = `f_${crypto.randomUUID().replaceAll('-', '').slice(0, 22)}`;
+    const body = `文件链接待撤回 /f/${fileId}`;
+    // 直接经 API 发送：本机没有发送成功时的副本，撤回时必须读取服务端正文，
+    // 覆盖“含 /f/ 链接的正文允许进入撤回副本”的路径。
+    const messageId = await sendMessage(base, room.tokenMember, room.roomId, body);
+    const { page, close } = await openRoom(browser, base, room.tokenMember, room.roomId);
+    try {
+      await recallOwnMessage(page, messageId);
+      const reedit = page.locator(`[data-reedit-message-id="${messageId}"]`);
+      await expect(reedit).toBeVisible();
+      await expect(reedit).toHaveText('重新编辑');
+      await expect.poll(() => recalledDraftIds(page, room.actorMember)).toContain(messageId);
+
+      await reedit.click();
+      await expect(page.locator('#body')).toHaveValue(body);
+      await expect(page.locator('#body')).toBeFocused();
+      // 只回填正文，链接原样保留；附件 chip 不会重建，也不会自动发送。
+      await expect(page.locator('#messages')).not.toContainText(body);
+      await expect(reedit).toHaveCount(0);
+    } finally {
+      await close();
+    }
+  });
+
   test('输入框非空时重新编辑先确认，取消不改输入', async ({ browser }) => {
     const room = await createModerationRoom(base);
     const { page, close } = await openRoom(browser, base, room.tokenMember, room.roomId);
