@@ -34,7 +34,8 @@ export interface MessageRecallResult { message_id: string; recalled: true }
  * - group owner：`manage_messages` 能力，不限时间、可撤回当前历史边界内任意
  *   成员（human/agent）任意类型的消息；同批取消该消息 pending/claimed 投递。
  * - 非 owner human：只撤回自己的消息，保留两分钟窗口、`send_message` 能力与
- *   “不能包含投递”的既有规则；admin 不继承 owner 的任意撤回。
+ *   “不能包含进行中投递”的既有规则；completed/failed/cancelled 终态投递不阻止。
+ *   admin 不继承 owner 的任意撤回。
  *
  * 软撤回只清空 `body`/`body_bytes` 并写 tombstone，不改变 sender、时间线与
  * 引用；已置顶消息在同一事务内取消置顶。撤回事件保留原 sender_id，
@@ -78,11 +79,14 @@ export async function messageRecall(
       throw new BusinessError('CONFLICT', '消息已超过撤回时间');
     }
     const delivery = await db
-      .prepare('SELECT 1 AS yes FROM deliveries WHERE message_id = ? LIMIT 1')
+      .prepare(
+        `SELECT 1 AS yes FROM deliveries
+          WHERE message_id = ? AND state IN ('pending', 'claimed') LIMIT 1`,
+      )
       .bind(message.message_id)
       .first();
     if (delivery) {
-      throw new BusinessError('CONFLICT', '包含执行投递的消息不能撤回；请单独取消投递');
+      throw new BusinessError('CONFLICT', '包含进行中的执行投递，无法撤回；请先取消投递');
     }
   }
 
@@ -141,7 +145,11 @@ export async function messageRecall(
                          (m.body = '' AND m.preview = '${TOMBSTONE}')
                          OR (
                            m.body <> '' AND m.created_at >= ?
-                           AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.message_id = m.message_id)
+                           AND NOT EXISTS (
+                             SELECT 1 FROM deliveries d
+                              WHERE d.message_id = m.message_id
+                                AND d.state IN ('pending', 'claimed')
+                           )
                          )
                        )
                    )`,

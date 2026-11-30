@@ -538,6 +538,32 @@ test.describe.serial('群主消息管理前端', () => {
     }
   });
 
+  test('群聊里自己的消息上方显示自己的名字', async ({ browser }) => {
+    const room = await createModerationRoom(base);
+    const ownerMessage = await sendMessage(base, room.tokenOwner, room.roomId, 'owner 名字展示');
+    const memberMessage = await sendMessage(
+      base,
+      room.tokenMember,
+      room.roomId,
+      'member 名字展示',
+    );
+    const { page, close } = await openRoom(browser, base, room.tokenOwner, room.roomId);
+    try {
+      const ownerNode = await revealMessage(page, ownerMessage);
+      const ownSender = ownerNode.locator('.msg-sender');
+      await expect(ownSender).toBeVisible();
+      await expect(ownSender).toContainText('群管 owner');
+
+      const memberNode = await revealMessage(page, memberMessage);
+      const memberSender = memberNode.locator('.msg-sender');
+      await expect(memberSender).toBeVisible();
+      await expect(memberSender).toContainText('群管 member');
+      await expect(memberSender).not.toContainText('群管 owner');
+    } finally {
+      await close();
+    }
+  });
+
   test('admin 与 member 不出现他人消息的撤回/置顶', async ({ browser }) => {
     const room = await createModerationRoom(base);
     const ownerMessage = await sendMessage(base, room.tokenOwner, room.roomId, 'owner 的公共消息');
@@ -1012,6 +1038,32 @@ test.describe.serial('群主消息管理前端', () => {
     } finally {
       await member.close();
       await owner.close();
+    }
+  });
+
+  test('含文件链接的正文撤回后也能重新编辑并保留链接', async ({ browser }) => {
+    const room = await createModerationRoom(base);
+    const fileId = `f_${crypto.randomUUID().replaceAll('-', '').slice(0, 22)}`;
+    const body = `文件链接待撤回 /f/${fileId}`;
+    // 直接经 API 发送：本机没有发送成功时的副本，撤回时必须读取服务端正文，
+    // 覆盖“含 /f/ 链接的正文允许进入撤回副本”的路径。
+    const messageId = await sendMessage(base, room.tokenMember, room.roomId, body);
+    const { page, close } = await openRoom(browser, base, room.tokenMember, room.roomId);
+    try {
+      await recallOwnMessage(page, messageId);
+      const reedit = page.locator(`[data-reedit-message-id="${messageId}"]`);
+      await expect(reedit).toBeVisible();
+      await expect(reedit).toHaveText('重新编辑');
+      await expect.poll(() => recalledDraftIds(page, room.actorMember)).toContain(messageId);
+
+      await reedit.click();
+      await expect(page.locator('#body')).toHaveValue(body);
+      await expect(page.locator('#body')).toBeFocused();
+      // 只回填正文，链接原样保留；附件 chip 不会重建，也不会自动发送。
+      await expect(page.locator('#messages')).not.toContainText(body);
+      await expect(reedit).toHaveCount(0);
+    } finally {
+      await close();
     }
   });
 

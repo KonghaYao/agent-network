@@ -532,6 +532,7 @@ export const APP_STYLE = `
     padding-right: var(--bubble-tail-width); margin-right: calc(-1 * var(--bubble-tail-width)); }
   .msg-sender { max-width: 100%; margin: 0 0 4px 2px; font-size: 11px; color: var(--wx-muted);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .msg.mine .msg-sender { align-self: flex-end; margin: 0 2px 4px 0; text-align: right; }
   .bubble { position: relative; max-width: 100%; padding: 8px 12px; border: 0; border-radius: var(--app-shape-control);
     background: var(--wx-bubble); color: var(--wx-text); font-size: 15px; line-height: 22px;
     white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }

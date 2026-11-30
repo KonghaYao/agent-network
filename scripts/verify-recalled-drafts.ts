@@ -2,7 +2,8 @@
  * 撤回后重新编辑的本地原文缓存单测。
  *
  * 纯内存 Storage，不启动浏览器；覆盖有界淘汰、actor 隔离、空正文、
- * 恢复后移除与身份清理（含退出登录时普通草稿按 actor 精确清理）。真实 sessionStorage 与发送/撤回链路由
+ * 含 `/f/` 链接的正文、恢复后移除与身份清理（含退出登录时普通草稿按 actor 精确清理）。
+ * 真实 sessionStorage 与发送/撤回链路由
  * `tests/e2e/group-message-moderation.spec.ts` 驱动。
  *
  * 运行：`bun scripts/verify-recalled-drafts.ts`
@@ -11,6 +12,7 @@ import {
   RECALLED_DRAFT_BODY_MAX_BYTES,
   RECALLED_DRAFT_MAX_ITEMS,
   RECALLED_DRAFT_TOTAL_MAX_BYTES,
+  cacheableRecalledDraftBody,
   clearRecalledDrafts,
   forgetRecalledDraft,
   listRecalledDrafts,
@@ -59,6 +61,7 @@ function fresh(): MemoryStorage {
   rememberRecalledDraft('alice', 'm_space', '   \n\t ', { storage });
   checkEqual('空正文与纯空白不入缓存', listRecalledDrafts('alice', storage).length, 0);
   checkEqual('空正文读取为 null', readRecalledDraft('alice', 'm_empty', storage), null);
+  checkEqual('纯空白正文仍不可缓存', cacheableRecalledDraftBody('   \n\t '), null);
 }
 {
   const storage = fresh();
@@ -76,6 +79,37 @@ function fresh(): MemoryStorage {
   rememberRecalledDraft('alice', 'm_cn_over', '中'.repeat(6000), { storage });
   check('多字节正文按字节上限判断', readRecalledDraft('alice', 'm_cn_ok', storage) !== null);
   checkEqual('多字节超限正文不缓存', readRecalledDraft('alice', 'm_cn_over', storage), null);
+}
+
+// ---- 正文中的文件链接：可缓存，恢复时不重建附件 chip ----
+{
+  const storage = fresh();
+  const fileId = 'f_0123456789abcdefghijkl';
+  const relative = `看这个 /f/${fileId}`;
+  const absolute = `看这个 https://chat.example.test/f/${fileId}`;
+  checkEqual('含相对 /f/ 链接的正文可缓存', cacheableRecalledDraftBody(relative), relative);
+  checkEqual('含绝对同源 /f/ 链接的正文可缓存', cacheableRecalledDraftBody(absolute), absolute);
+
+  rememberRecalledDraft('alice', 'm_link', relative, { storage });
+  rememberRecalledDraft('alice', 'm_link_abs', absolute, { storage });
+  checkEqual('含相对链接的正文可读取', readRecalledDraft('alice', 'm_link', storage), relative);
+  checkEqual('含绝对链接的正文可读取', readRecalledDraft('alice', 'm_link_abs', storage), absolute);
+
+  rememberRecalledDraft('bob', 'm_link', `bob /f/${fileId}`, { storage });
+  checkEqual('含链接正文仍按 actor 隔离', readRecalledDraft('alice', 'm_link', storage), relative);
+  checkEqual(
+    '其他 actor 读取自己的链接正文',
+    readRecalledDraft('bob', 'm_link', storage),
+    `bob /f/${fileId}`,
+  );
+}
+{
+  const storage = fresh();
+  const fileId = 'f_0123456789abcdefghijkl';
+  const over = `/f/${fileId}\n${'x'.repeat(RECALLED_DRAFT_BODY_MAX_BYTES)}`;
+  checkEqual('含链接正文仍受 16KB 上限', cacheableRecalledDraftBody(over), null);
+  rememberRecalledDraft('alice', 'm_link_over', over, { storage });
+  checkEqual('含链接的超限正文不入缓存', readRecalledDraft('alice', 'm_link_over', storage), null);
 }
 
 // ---- 条数上限：丢最旧 ----

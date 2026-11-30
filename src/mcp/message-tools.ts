@@ -120,7 +120,7 @@ export function registerMessageTools(
   register(
     server,
     'network_message_recall',
-    '撤回消息。群主可撤回当前历史边界内任意成员（human/agent、文字/图片/文件）的消息，不受两分钟限制；同一事务取消该消息 pending/claimed 的 Agent 投递，completed/failed/cancelled 保持原状态，文件本身不删除、可见性与 TTL 不变。取消投递不终止已经发生的外部执行，旧 claim 的后续上报会失效。普通 human 仍只能撤回自己两分钟内、且不包含任何投递的消息；admin 不继承群主权限，普通 Agent 不能自撤回。已置顶消息会同时取消置顶。重复调用安全幂等。',
+    '撤回消息。群主可撤回当前历史边界内任意成员（human/agent、文字/图片/文件）的消息，不受两分钟限制；同一事务取消该消息 pending/claimed 的 Agent 投递，completed/failed/cancelled 保持原状态，文件本身不删除、可见性与 TTL 不变。取消投递不终止已经发生的外部执行，旧 claim 的后续上报会失效。普通 human 仍只能撤回自己两分钟内、且不包含 pending/claimed 进行中投递的消息；completed/failed/cancelled 终态投递不阻止撤回。admin 不继承群主权限，普通 Agent 不能自撤回。已置顶消息会同时取消置顶。重复调用安全幂等。',
     messageRecallSchema,
     z.object({ message_id: z.string(), recalled: z.literal(true) }),
     async (input) => {

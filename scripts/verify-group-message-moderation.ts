@@ -65,6 +65,9 @@ sqlite.exec(`
     ('msg_work', 'room', 'member', 'c_work', 4, 'do work', 7, 'do work', ${NOW}),
     ('msg_file', 'room', 'member', 'c_file', 5, 'file body', 9, '[文件] report.pdf', ${NOW}),
     ('msg_direct', 'direct', 'owner', 'c_direct', 6, 'dm', 2, 'dm', ${NOW}),
+    ('msg_done_only', 'room', 'member', 'c_done_only', 7, 'done only', 9, 'done only', ${NOW}),
+    ('msg_failed_only', 'room', 'member', 'c_failed_only', 8, 'failed only', 11, 'failed only', ${NOW}),
+    ('msg_cancelled_only', 'room', 'member', 'c_cancelled_only', 9, 'cancelled only', 14, 'cancelled only', ${NOW}),
     ('msg_pin1', 'room', 'member', 'c_pin1', 10, 'pin one', 7, 'pin one', ${NOW}),
     ('msg_pin2', 'room', 'member', 'c_pin2', 11, 'pin two', 7, 'pin two', ${NOW}),
     ('msg_pin3', 'room', 'member', 'c_pin3', 12, 'pin three', 9, 'pin three', ${NOW}),
@@ -77,7 +80,10 @@ sqlite.exec(`
     ('dlv_claimed', 'agent_claimed', 'msg_work', 'room', 'claimed', 1, 'claim_1', 4, ${NOW}, ${NOW}),
     ('dlv_done', 'agent_done', 'msg_work', 'room', 'completed', 1, 'claim_0', 4, ${NOW}, ${NOW}),
     ('dlv_failed', 'agent_failed', 'msg_work', 'room', 'failed', 1, NULL, 4, ${NOW}, ${NOW}),
-    ('dlv_cancelled', 'agent_cancelled', 'msg_work', 'room', 'cancelled', 1, NULL, 4, ${NOW}, ${NOW});
+    ('dlv_cancelled', 'agent_cancelled', 'msg_work', 'room', 'cancelled', 1, NULL, 4, ${NOW}, ${NOW}),
+    ('dlv_done_only', 'agent_done', 'msg_done_only', 'room', 'completed', 1, 'claim_done', 7, ${NOW}, ${NOW}),
+    ('dlv_failed_only', 'agent_failed', 'msg_failed_only', 'room', 'failed', 1, NULL, 8, ${NOW}, ${NOW}),
+    ('dlv_cancelled_only', 'agent_cancelled', 'msg_cancelled_only', 'room', 'cancelled', 1, NULL, 9, ${NOW}, ${NOW});
 
   UPDATE actors SET pending_count = 1 WHERE actor_id = 'agent_pending';
 
@@ -188,6 +194,41 @@ checkJson(
   ),
   { sender_id: 'member', recalled_by: 'member' },
 );
+
+// ---- 普通成员撤回仅含终态投递的消息（终态不阻止） ----
+const terminalDeliveries = [
+  { messageId: 'msg_done_only', deliveryId: 'dlv_done_only', state: 'completed', requestId: 'r_done_only' },
+  { messageId: 'msg_failed_only', deliveryId: 'dlv_failed_only', state: 'failed', requestId: 'r_failed_only' },
+  { messageId: 'msg_cancelled_only', deliveryId: 'dlv_cancelled_only', state: 'cancelled', requestId: 'r_cancelled_only' },
+] as const;
+for (const item of terminalDeliveries) {
+  await expect(`member 撤回仅含 ${item.state} 投递的消息`, () =>
+    messageRecall(db, member, { request_id: item.requestId, message_id: item.messageId }),
+  );
+  checkJson(
+    `${item.state} 投递不阻止撤回并写墓碑`,
+    row<{ body: string; body_bytes: number; preview: string }>(
+      'SELECT body, body_bytes, preview FROM messages WHERE message_id = ?',
+      item.messageId,
+    ),
+    { body: '', body_bytes: 0, preview: '此消息已撤回' },
+  );
+  checkEqual(
+    `${item.state} 投递保持终态`,
+    row<{ state: string }>('SELECT state FROM deliveries WHERE delivery_id = ?', item.deliveryId)?.state,
+    item.state,
+  );
+  checkEqual(
+    `${item.state} 撤回写 operations`,
+    count('SELECT COUNT(*) AS n FROM operations WHERE request_id = ?', item.requestId),
+    1,
+  );
+  checkEqual(
+    `${item.state} 撤回不产生取消事件`,
+    count("SELECT COUNT(*) AS n FROM events WHERE event_type = 'delivery_cancelled' AND ref_id = ?", item.deliveryId),
+    0,
+  );
+}
 
 // ---- owner 撤回旧消息（不限时、他人） ----
 const oldHash = await sha256Hex('old text');
@@ -304,7 +345,8 @@ await expect('owner 撤回含投递消息', () =>
 checkJson(
   'pending/claimed 转 cancelled，终态保留',
   rows<{ delivery_id: string; state: string; error: string | null; attempt: number; claim_id: string | null }>(
-    'SELECT delivery_id, state, error, attempt, claim_id FROM deliveries ORDER BY delivery_id',
+    'SELECT delivery_id, state, error, attempt, claim_id FROM deliveries WHERE message_id = ? ORDER BY delivery_id',
+    'msg_work',
   ),
   [
     { delivery_id: 'dlv_cancelled', state: 'cancelled', error: null, attempt: 1, claim_id: null },
