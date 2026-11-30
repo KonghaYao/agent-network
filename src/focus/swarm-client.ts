@@ -42,7 +42,8 @@ function classifySwarmError(error: unknown): FocusSwarmError {
   if (status === 401 || status === 403) {
     return new FocusSwarmError('focus_swarm_unauthorized');
   }
-  if (status === 408 || status === 429) {
+  if (status === 408 || status === 409 || status === 429) {
+    // 409 是 Swarm 对同一会话并发更新/租约冲突的响应，属于可重试的暂时拒绝。
     return new FocusSwarmError('focus_swarm_unavailable');
   }
   if (typeof status === 'number' && status >= 500) {

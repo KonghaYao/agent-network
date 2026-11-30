@@ -246,8 +246,8 @@ async function run(): Promise<void> {
       'focus_swarm_unauthorized',
     );
     fake.behavior.createStatus = 400;
-    await expectCategory(
-      '4xx 归类 focus_swarm_rejected',
+    const rejected = await expectCategory(
+      '400 归类 focus_swarm_rejected',
       client.ensureSession({
         sessionId: null,
         rootSessionId: null,
@@ -255,7 +255,21 @@ async function run(): Promise<void> {
       }),
       'focus_swarm_rejected',
     );
+    checkEqual('400 不可重试', rejected.retryable, false);
     fake.behavior.createStatus = null;
+
+    fake.behavior.updateStatus = 409;
+    const conflict = await expectCategory(
+      'update 409 归类 focus_swarm_unavailable',
+      client.ensureSession({
+        sessionId: handle.sessionId,
+        rootSessionId: handle.rootSessionId,
+        provisioningKey: PROVISIONING_KEY,
+      }),
+      'focus_swarm_unavailable',
+    );
+    checkEqual('409 可重试', conflict.retryable, true);
+    fake.behavior.updateStatus = null;
   } finally {
     await fake.close();
   }

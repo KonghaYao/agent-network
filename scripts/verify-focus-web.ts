@@ -379,6 +379,48 @@ async function openEntryBoard(page: Page): Promise<void> {
   await page.locator('#focus-board').waitFor({ state: 'visible' });
 }
 
+interface EntryRowLayout {
+  sameRow: boolean;
+  entryRightOfName: boolean;
+  sameLine: boolean;
+  rowScrollWidth: number;
+  rowClientWidth: number;
+  entryRight: number;
+  rowRight: number;
+}
+
+/** 入口必须嵌在账号名称行内、位于名称右侧，且不把名称行撑出横向溢出。 */
+async function entryRowLayout(page: Page): Promise<EntryRowLayout | null> {
+  return page.evaluate(() => {
+    const entry = document.getElementById('focus-entry');
+    const name = document.getElementById('account-name');
+    const row = entry?.closest('.account-name-row');
+    if (!entry || !name || !(row instanceof HTMLElement)) return null;
+    const entryBox = entry.getBoundingClientRect();
+    const nameBox = name.getBoundingClientRect();
+    const rowBox = row.getBoundingClientRect();
+    const insideRow = (box: DOMRect): boolean =>
+      box.top >= rowBox.top - 0.5 && box.bottom <= rowBox.bottom + 0.5;
+    return {
+      sameRow: row === name.closest('.account-name-row'),
+      entryRightOfName: entryBox.left >= nameBox.right - 0.5,
+      sameLine: insideRow(entryBox) && insideRow(nameBox),
+      rowScrollWidth: row.scrollWidth,
+      rowClientWidth: row.clientWidth,
+      entryRight: entryBox.right,
+      rowRight: rowBox.right,
+    };
+  });
+}
+
+async function entryIsHitTarget(page: Page): Promise<boolean> {
+  return page.locator('#focus-entry').evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const target = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return target === node || node.contains(target);
+  });
+}
+
 async function closeBoardWithEscape(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(120);
@@ -479,7 +521,24 @@ async function main() {
     await page.goto(`${server.base}/`);
     await page.locator('#focus-entry').waitFor({ state: 'visible' });
     check('入口：未进入聊天也可开启/打开我的看板', (await page.locator('#focus-entry').innerText()).includes('我的看板'));
+    check(
+      '入口：可见且可点击',
+      (await page.locator('#focus-entry').isVisible()) && (await page.locator('#focus-entry').isEnabled()),
+    );
     checkEqual('入口：needs_me 计数徽标', (await page.locator('.focus-entry-count').innerText()).trim(), '3');
+    const entryLayout = await entryRowLayout(page);
+    check('入口：与账号名同处名称行', Boolean(entryLayout?.sameRow), entryLayout);
+    check('入口：位于账号名右侧', Boolean(entryLayout?.entryRightOfName), entryLayout);
+    check('入口：与账号名同一行', Boolean(entryLayout?.sameLine), entryLayout);
+    check(
+      '入口：名称行无横向溢出',
+      Boolean(
+        entryLayout &&
+          entryLayout.rowScrollWidth <= entryLayout.rowClientWidth + 1 &&
+          entryLayout.entryRight <= entryLayout.rowRight + 0.5,
+      ),
+      entryLayout,
+    );
     await openEntryBoard(page);
     check('浮窗：标题', (await page.locator('#focus-board-title').innerText()).includes('我的看板'));
     check(
@@ -718,6 +777,121 @@ async function main() {
     await page.locator('#focus-board').waitFor({ state: 'detached' });
     checkEqual('原地收起浮窗草稿仍在', await page.locator('#body').inputValue(), '草稿留在原地');
     await desktop.close();
+
+    // ---------- 布局：窄侧栏与手机首页中入口保持在名称行 ----------
+    const narrow = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      colorScheme: 'dark',
+    });
+    await narrow.addInitScript({ content: initScript(tokenA) });
+    await narrow.addInitScript({
+      content:
+        "try { localStorage.setItem('agent-network-ui-v1', JSON.stringify({ state: { homeLayout: null, sidebarWidth: 280 }, version: 1 })); } catch (error) {}",
+    });
+    const narrowPage = await narrow.newPage();
+    await narrowPage.goto(`${server.base}/`);
+    await narrowPage.locator('#focus-entry').waitFor({ state: 'visible' });
+    const narrowWidth = await narrowPage
+      .locator('#sidebar')
+      .evaluate((node) => node.getBoundingClientRect().width);
+    check('窄侧栏：宽度为 280', narrowWidth >= 279 && narrowWidth <= 281, narrowWidth);
+    const narrowLayout = await entryRowLayout(narrowPage);
+    check(
+      '窄侧栏：入口仍在名称行右侧',
+      Boolean(
+        narrowLayout?.sameRow &&
+          narrowLayout.sameLine &&
+          narrowLayout.entryRightOfName,
+      ),
+      narrowLayout,
+    );
+    check(
+      '窄侧栏：入口不换行到独立一行',
+      Boolean(
+        narrowLayout &&
+          narrowLayout.rowScrollWidth <= narrowLayout.rowClientWidth + 1 &&
+          narrowLayout.entryRight <= narrowLayout.rowRight + 0.5,
+      ),
+      narrowLayout,
+    );
+    check('窄侧栏：入口未被遮挡', await entryIsHitTarget(narrowPage));
+    const darkColors = await narrowPage.locator('#focus-entry').evaluate((node) => ({
+      color: getComputedStyle(node).color,
+      sidebarBackground: getComputedStyle(node.closest('.sidebar') ?? document.body).backgroundColor,
+    }));
+    check(
+      '窄侧栏暗色：入口文字可见',
+      darkColors.color !== darkColors.sidebarBackground && darkColors.color !== 'rgba(0, 0, 0, 0)',
+      darkColors,
+    );
+    const longNameLayout = await narrowPage.evaluate(() => {
+      const name = document.getElementById('account-name');
+      const entry = document.getElementById('focus-entry');
+      const row = name?.closest('.account-name-row');
+      if (!name || !entry || !(row instanceof HTMLElement)) return null;
+      name.textContent = '这是一个很长的账号名称用于验证省略号';
+      const nameStyle = getComputedStyle(name);
+      const nameBox = name.getBoundingClientRect();
+      const entryBox = entry.getBoundingClientRect();
+      const rowBox = row.getBoundingClientRect();
+      return {
+        ellipsis:
+          nameStyle.textOverflow === 'ellipsis' &&
+          nameStyle.whiteSpace === 'nowrap' &&
+          name.scrollWidth > name.clientWidth,
+        entryRight: entryBox.left >= nameBox.right - 0.5,
+        sameLine: entryBox.top >= rowBox.top - 0.5 && entryBox.bottom <= rowBox.bottom + 0.5,
+        noOverflow: row.scrollWidth <= row.clientWidth + 1 && entryBox.right <= rowBox.right + 0.5,
+      };
+    });
+    check(
+      '窄侧栏：长名称省略且入口仍在行内',
+      Boolean(
+        longNameLayout?.ellipsis &&
+          longNameLayout.entryRight &&
+          longNameLayout.sameLine &&
+          longNameLayout.noOverflow,
+      ),
+      longNameLayout,
+    );
+    await narrow.close();
+
+    const mobileHome = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    await mobileHome.addInitScript({ content: initScript(tokenA) });
+    const mobileHomePage = await mobileHome.newPage();
+    await mobileHomePage.goto(`${server.base}/`);
+    await mobileHomePage.locator('#focus-entry').waitFor({ state: 'visible' });
+    const mobileLayout = await entryRowLayout(mobileHomePage);
+    check(
+      '手机首页：入口仍在名称行右侧',
+      Boolean(
+        mobileLayout?.sameRow &&
+          mobileLayout.sameLine &&
+          mobileLayout.entryRightOfName,
+      ),
+      mobileLayout,
+    );
+    check(
+      '手机首页：入口不换行到独立一行',
+      Boolean(
+        mobileLayout &&
+          mobileLayout.rowScrollWidth <= mobileLayout.rowClientWidth + 1 &&
+          mobileLayout.entryRight <= mobileLayout.rowRight + 0.5,
+      ),
+      mobileLayout,
+    );
+    check('手机首页：入口未被遮挡', await entryIsHitTarget(mobileHomePage));
+    const mobileEntryBox = await mobileHomePage.locator('#focus-entry').boundingBox();
+    check(
+      '手机首页：入口保留 44px 触控高度',
+      Boolean(mobileEntryBox && mobileEntryBox.height >= 44),
+      mobileEntryBox,
+    );
+    await mobileHome.close();
 
     // ---------- 错误重试：列表请求失败 → 一行错误 → 重试恢复 ----------
     const failContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });

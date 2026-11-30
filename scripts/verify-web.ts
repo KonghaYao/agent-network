@@ -5133,7 +5133,7 @@ async function main(): Promise<void> {
       checkEqual('账号名称字号保持 13px', accountLayout?.nameFontSize, '13px');
       checkEqual('账号操作文字字号保持 12px', accountLayout?.actionFontSize, '12px');
       checkEqual('账号操作行间距保持 2px 6px', accountLayout?.actionGap, '2px 6px');
-      checkEqual('账号区高度保持紧凑 58px', accountLayout?.account?.height, 58);
+      checkEqual('账号区高度保持紧凑 70px（看板入口在名称行内）', accountLayout?.account?.height, 70);
       checkEqual('账号操作行高度保持 32px', accountLayout?.actions?.height, 32);
       checkEqual(
         '改名铅笔使用 Lenso 次级文字色',

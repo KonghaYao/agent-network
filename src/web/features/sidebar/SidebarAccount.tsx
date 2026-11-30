@@ -7,6 +7,7 @@ import { useWebSession } from '../../hooks/useWebSession';
 import type { WebIdentity } from '../../lib/identity';
 import { openInstallGuide } from '../../pwa/install-guide-store';
 import { ActorAvatar } from '../avatar/ActorAvatar';
+import { FocusEntry } from '../focus/FocusEntry';
 import { AgentAvatarMenu } from '../memory/AgentAvatarMenu';
 import { ArchiveAgentsDialog } from '../overlays/ArchiveAgentsDialog';
 import { AvatarEditDialog } from '../overlays/AvatarEditDialog';
@@ -202,6 +203,7 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
                 <AvatarEditIcon />
               </Tooltip>
             ) : null}
+            <FocusEntry me={me} />
           </div>
           {!me && session.status === 'pairing-required' ? (
             <div className="account-actions account-guest-actions">

@@ -21,12 +21,14 @@ export interface FakeSwarmOptions {
   /** `null` 表示未配置；数字表示 retrieve/create 直接返回该状态码。 */
   retrieveStatus?: number | null;
   createStatus?: number | null;
+  updateStatus?: number | null;
   submitStatus?: number | null;
 }
 
 export interface FakeSwarmBehavior {
   retrieveStatus: number | null;
   createStatus: number | null;
+  updateStatus: number | null;
   submitStatus: number | null;
   /** retrieve 返回的根 ID；null 表示沿用首次创建的根。 */
   rootOverride: string | null;
@@ -69,6 +71,7 @@ export function startFocusFakeSwarm(options: FakeSwarmOptions = {}): FakeSwarm {
   const behavior: FakeSwarmBehavior = {
     retrieveStatus: options.retrieveStatus ?? null,
     createStatus: options.createStatus ?? null,
+    updateStatus: options.updateStatus ?? null,
     submitStatus: options.submitStatus ?? null,
     rootOverride: null,
     errorBody: 'upstream-secret-text',
@@ -135,6 +138,9 @@ export function startFocusFakeSwarm(options: FakeSwarmOptions = {}): FakeSwarm {
       const session = sessions.get(sessionId);
 
       if (rest === '' && request.method === 'POST') {
+        if (behavior.updateStatus !== null) {
+          return json({ error: { message: behavior.errorBody } }, behavior.updateStatus);
+        }
         if (!session) return json({ error: { message: behavior.errorBody } }, 404);
         return json({
           id: session.id,

@@ -16,11 +16,18 @@ export const FOCUS_STYLE = `
     --focus-tracking: #93a8dc;
   }
 
-  /* 侧栏入口：沿用账号文字入口的高度与换行，不新增说明段落。 */
-  .focus-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 0 4px 2px; }
-  .focus-entry-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px;
-    padding: 0 2px; border: 0; background: none; color: var(--wx-link); font: inherit;
-    font-size: 12px; font-weight: 600; cursor: pointer; }
+  /* 侧栏入口：嵌在账号名称行右侧，与姓名和图标按钮共用一行，不单独占行。 */
+  .focus-entry { display: inline-flex; align-items: center; flex: 0 0 auto;
+    margin-left: auto; padding: 0; }
+  .focus-entry-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px;
+    box-sizing: border-box; padding: 2px 4px; border: 0; border-radius: 4px; background: none;
+    color: var(--wx-link); font: inherit; font-size: 12px; font-weight: 600;
+    white-space: nowrap; cursor: pointer; }
+  /* 侧栏原生 button 的通用规则用 !important 固定 36px 高与 0 12px 内边距；
+     名称行入口必须按 #account 提高特异性，才能压回紧凑高度。 */
+  #account .account-name-row .focus-entry-link { box-sizing: border-box;
+    height: 32px !important; min-height: 32px !important; padding: 2px 4px !important;
+    border-radius: 4px; }
   .focus-entry-link svg { width: 14px; height: 14px; fill: none; stroke: currentColor;
     stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   .focus-entry-link:hover { text-decoration: underline; }
@@ -32,7 +39,8 @@ export const FOCUS_STYLE = `
     color: var(--focus-needs); font-size: 10px; font-weight: 700; line-height: 1.4;
     text-align: center; font-variant-numeric: tabular-nums; }
   @media (pointer: coarse) {
-    .focus-entry-link { min-height: 44px; }
+    #account .account-name-row .focus-entry-link { height: 44px !important;
+      min-height: 44px !important; }
   }
 
   /* 浮窗：覆盖聊天但保留轮廓；桌面居中，移动端近全屏留边距。 */
