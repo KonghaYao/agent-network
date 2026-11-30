@@ -2,7 +2,7 @@
 
 - 日期：2026-11-27
 - 分支：`feat/webots-v4-task-focus`
-- 基线：WeBots `1b8ccc65`；Peri-Swarm 锁版 `b2dcabfa`；官方 SDK `openai@7.60.0`
+- 基线：计划开工 WeBots `1b8ccc65`；PR 已合并 `main@f7390b1`，验收在合并后 PR head 执行。Peri-Swarm 联调锁版 `14c2382e0`（当前上游 main 已前进，未追新）；官方 SDK `openai@7.60.0`
 - 范围：本地实现与本地/离线验收。已连接本地真实 Peri-Swarm（单副本）与真实模型跑通 live；未做 WeBots 生产部署。
 - 总体结论：个人看板、秘书运行时、Watch、四个秘书工具、Web 浮窗与旧 Task 退役的代码已完成；**已启动本地 Peri-Swarm（单副本 + nginx + PG + Rivet）并用真实模型跑通两用户建卡、私有群隔离、私聊改期、归档与重启**。生产规模与日 100 万仍未验收；同根撤权为产品接受的范围外风险。
 
@@ -22,7 +22,7 @@
 | P0-1 | 代表性备份升级、空库启动、迁移中断重试、干净快照恢复、旧 Task 零残留、普通 IM 对照 | `q01-upgrade-check` 81 项：0053 后无 task 列/索引/guard/旧表，普通消息/引用链/delivery/未读保留；`verify-drizzle-schema` 397 项；`verify-focus-backup` 11 项：VACUUM 备份/恢复与旧 Task 零列。生产卷快照仍需部署方执行 | 本地通过（生产快照外部阻塞） |
 | P0-2 | 两位用户同群、仅林舟开启、周敏独立开启；各自秘书/看板；开启前零作业 | `verify-focus-live`：真实 Swarm + 真实模型两位用户各得独立秘书/卡；`verify-focus-e2e` 覆盖 HTTP 链路 | 本地通过（真实模型） |
 | P0-3 | 逐条回放第 1 节；同账号同卡；两人同刻不同列；周敏不泄露验收群/32/32 | `verify-focus-live`：同一委托两卡不同列；私有验收群进展更新林舟原卡；周敏搜索 32/32 为 0、无该来源 | 本地通过（真实模型，第二次运行已合回原卡） |
-| P0-4 | 林舟归档后迟到回执、同包补发、旧作业重试、同线程独立复盘 | `verify-focus-live`：归档后补发同包，归档卡版本与列不变；`verify-focus-e2e`/runtime 覆盖归档屏障与重放 | 本地通过（真实模型 + 假 Swarm） |
+| P0-4 | 林舟归档后迟到回执、同包补发、旧作业重试、同线程独立复盘 | `verify-focus-live`：归档后补发同包，归档卡版本与列不变；`verify-focus-e2e`/runtime 覆盖归档屏障与重放；`decision_id` 已按 `job_id` 作用域，跨 owner 同 ID 独立处理 | 本地通过（真实模型 + 假 Swarm） |
 | P0-5 | 两个工作 Agent 各自领取/报告；同名人员/项目；撤回/退群/收紧边界后读卡 | `verify-focus-live-two-agents`：两个同名 Agent、不同 actor、两条 delivery 分别领取/完成；卡片证据保留两位发送者，流水分别记 recipient；runtime/web 覆盖 restricted 遮蔽 | 本地通过（同名 Agent/项目；撤回退群为代码覆盖） |
 | P0-6 | 未发言开启、静默领取、只回「收到」、无 @ 改期、重放 | `verify-focus-live-delivery`：Agent 静默 claim → 卡出现；complete + 无 @ 结果消息 → 原卡进入需要我、来源增加；领取流水 recipient/claimed_by/attempt 正确；runtime 覆盖重放与多条领取 | 本地通过（单 Agent 真实链路） |
 | P0-7 | 关页面、双端并发启停、迟到/乱序、模型故障、重启、普通 Agent 不在场 | E2E 停服重启后同一秘书/卡保留；运行时覆盖暂停/重开/代次拒绝/租约；真实模型故障与双端并发未跑 | 本地部分 |
@@ -41,8 +41,8 @@
 | `bun run typecheck` | 通过 |
 | `bun run build:web` | 通过 |
 | `bun scripts/verify-focus.ts` | `Task Focus 后端核心通过：137 项检查` |
-| `bun scripts/verify-focus-runtime.ts` | `Focus 运行时验收通过：141 项检查` |
-| `bun scripts/verify-focus-swarm.ts` | `Swarm 客户端验收通过：51 项检查` |
+| `bun scripts/verify-focus-runtime.ts` | `Focus 运行时验收通过：142 项检查`（含跨 owner 同 decision_id 独立处理） |
+| `bun scripts/verify-focus-swarm.ts` | `Swarm 客户端验收通过：55 项检查`（含恢复会话刷新与 token 轮换 headers） |
 | `bun scripts/verify-focus-web.ts` | `59 项检查通过` |
 | `bun scripts/verify-focus-e2e.ts` | 22 项 HTTP 端到端检查通过（假 Swarm；两 owner、归档、重启） |
 | `PERI_SWARM_API_KEY=... bun scripts/verify-focus-live.ts` | 20 项真实 Swarm/真实模型检查通过（两用户、私有群、私聊、归档、重启） |

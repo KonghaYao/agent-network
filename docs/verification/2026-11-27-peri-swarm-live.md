@@ -1,6 +1,6 @@
 # Peri-Swarm 本地联调记录（2026-11-27）
 
-- Peri 基线：开工 `b2dcabfa`；2026-11-30 复查上游 `origin/main` 已更新到 `14c2382e0`，新增沙箱/OpenObserve/mini 部署，本机网关已换到最新 GHCR 镜像并复跑 live 验收
+- Peri 基线：开工 `b2dcabfa`；2026-11-30 复查上游 `origin/main` 已更新到 `14c2382e0`（当前上游已继续前进到后续提交，本部署锁 14c，不追新），新增沙箱/OpenObserve/mini 部署，本机网关已换到最新 GHCR 镜像并复跑 live 验收
 - WeBots 分支：`feat/webots-v4-task-focus`
 - 模型：`deepseek-v4-flash`（通过本机 Peri provider 配置，secret 不进入仓库）
 - 结果：1 个 `peri-swarm` 副本 + 1 个 nginx + 1 个 PostgreSQL + 1 个 Rivet 全部健康；真实模型通过 MCP 建卡/改卡；`verify-focus-live` 20 项通过。

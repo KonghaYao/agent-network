@@ -9,6 +9,7 @@
 1. **同根撤权后的模型输入过滤不在本期范围。** 产品原话：`同根撤销的问题，不需要管，swarm 都是追加状态的`。
 2. Swarm 会话是追加状态；私群撤回/失去权限后，旧内容仍可能留在模型会话、恢复或压缩输入中。WeBots 仍会遮蔽证据、卡面、搜索与通知，但不声称模型历史已剔除。
 3. 该风险由用户明确接受，不再作为发布阻断；PR 与验收记录保留说明，避免后续误判为已实现过滤。本决定不是模型输入过滤的技术实现，也不改变 WeBots 证据遮蔽。
+4. **语义泄漏边界**：模型生成的卡片标题/摘要不做来源回溯过滤。撤权后模型若把旧内容写进由另一条可读证据支撑的新卡，WeBots 无法识别；产品接受该风险。
 
 ## 2. 本期部署
 
@@ -26,7 +27,7 @@
 1. 生产 DB/卷快照 + 在副本上执行 `bun scripts/verify-focus-backup.ts`（本地 11 项已通过）；记录 RPO/RTO。
 2. TLS 终止、域名、`PUBLIC_ORIGIN` 与 `WEBOTS_FOCUS_MCP_URL` 对 Swarm 容器可达；MCP 回调只走受信网络。
 3. 最小告警：WeBots/Swarm `/health`、进程重启、`focus_jobs` 失败/积压、outbox 滞后、HTTP 5xx；日志轮转。未启用 OpenObserve，不依赖遥测栈。
-4. 单副本接受停机；amd64 镜像在 arm64 主机模拟，确认 CPU/内存余量。
+4. 单副本接受停机；镜像按 digest 固定（当前 `ghcr.io/konghayao/peri-swarm@sha256:52c0423a…`），amd64 镜像在 arm64 主机模拟时确认 CPU/内存余量。
 5. 轮换 `WEBOTS_FOCUS_SERVICE_TOKEN` 后，`ensureSession` 会调用 `sessions.update` 刷新既有会话；无需重建会话。
 
 ## 5. 仍不阻断但需上线后观察
