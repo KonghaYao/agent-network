@@ -21,7 +21,7 @@
   docker pull --platform linux/amd64 ghcr.io/konghayao/peri-swarm:main
   docker tag ghcr.io/konghayao/peri-swarm:main peri-swarm:local
   ```
-- `deploy/docker-compose.local.yml`（本地、不提交）为 `peri-swarm` 指定 `platform: linux/amd64`，并加 `host.docker.internal:host-gateway`，让容器回调宿主机 WeBots。
+- `deploy/docker-compose.focus.local.yml`（本地、不提交）为 `peri-swarm` 指定 `platform: linux/amd64`，并加 `host.docker.internal:host-gateway`，让容器回调宿主机 WeBots。
 
 ## 2. Secrets（只写本地，不提交）
 
@@ -33,10 +33,10 @@
 
 ```bash
 cd deploy
-docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --no-build
-docker compose -f docker-compose.yml -f docker-compose.local.yml ps
+docker compose -f docker-compose.focus.yml -f docker-compose.focus.local.yml up -d --no-build
+docker compose -f docker-compose.focus.yml -f docker-compose.focus.local.yml ps
 curl -fsS http://127.0.0.1:8080/healthz
-docker compose -f docker-compose.yml -f docker-compose.local.yml exec --index=1 peri-swarm \
+docker compose -f docker-compose.focus.yml -f docker-compose.focus.local.yml exec --index=1 peri-swarm \
   sh -c 'curl -fsS -H "Authorization: Bearer $PERI_SWARM_RIVET_TOKEN" \
   "http://rivet-engine:6420/pools/peri-swarm/nodes?namespace=default"'
 ```
@@ -89,5 +89,9 @@ PERI_SWARM_API_KEY="$(grep '^PERI_SWARM_API_KEY=' deploy/.env | cut -d= -f2-)" \
 
 - `peri-swarm` 网关使用最新镜像（digest `sha256:52c0423a…`），2 副本 + nginx + PG + Rivet 健康；无 OpenObserve、无 peri-sandbox、无 sandbox 卷。
 - 启动/停止使用 `docker-compose.focus.yml` + `docker-compose.focus.local.yml`；不要用上游完整 Compose（会要求新的 sandbox/OpenObserve 变量）。
-- `deploy/.env`、`deploy/config/peri-swarm/settings.json`、`deploy/docker-compose.local.yml` 是本地文件，未提交。
+  ```bash
+  cd deploy
+  docker compose -f docker-compose.focus.yml -f docker-compose.focus.local.yml down
+  ```
+- `deploy/.env`、`deploy/config/peri-swarm/settings.json`、`deploy/docker-compose.focus.yml`、`deploy/docker-compose.focus.local.yml` 是本地文件，未提交。
 - WeBots 临时联调实例已停止；Live 脚本自行启动/清理临时实例。
