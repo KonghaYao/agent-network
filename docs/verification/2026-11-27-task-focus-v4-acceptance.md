@@ -3,7 +3,7 @@
 - 日期：2026-11-27
 - 分支：`feat/webots-v4-task-focus`
 - 基线：WeBots `1b8ccc65`；Peri-Swarm 锁版 `b2dcabfa`；官方 SDK `openai@7.60.0`
-- 范围：本地实现与本地/离线验收。**未部署、未连接真实 Peri-Swarm、未使用真实模型。**
+- 范围：本地实现与本地/离线验收。已连接本地真实 Peri-Swarm（单副本）与真实模型跑通 live；未做 WeBots 生产部署。
 - 总体结论：个人看板、秘书运行时、Watch、四个秘书工具、Web 浮窗与旧 Task 退役的代码已完成；**已启动本地 Peri-Swarm（单副本 + nginx + PG + Rivet）并用真实模型跑通两用户建卡、私有群隔离、私聊改期、归档与重启**。生产规模与日 100 万仍未验收；同根撤权为产品接受的范围外风险。
 
 ## 1. 证据等级
@@ -19,7 +19,7 @@
 
 | # | 计划验收项 | 证据 | 状态 |
 | --- | --- | --- | --- |
-| P0-1 | 代表性备份升级、空库启动、迁移中断重试、干净快照恢复、旧 Task 零残留、普通 IM 对照 | `q01-upgrade-check` 81 项：0053 后无 task 列/索引/guard/旧表，普通消息/引用链/delivery/未读保留；`verify-drizzle-schema` 397 项；空库与升级库索引一致。受管备份/生产快照不可得 | 本地通过（受管副本外部阻塞） |
+| P0-1 | 代表性备份升级、空库启动、迁移中断重试、干净快照恢复、旧 Task 零残留、普通 IM 对照 | `q01-upgrade-check` 81 项：0053 后无 task 列/索引/guard/旧表，普通消息/引用链/delivery/未读保留；`verify-drizzle-schema` 397 项；`verify-focus-backup` 11 项：VACUUM 备份/恢复与旧 Task 零列。生产卷快照仍需部署方执行 | 本地通过（生产快照外部阻塞） |
 | P0-2 | 两位用户同群、仅林舟开启、周敏独立开启；各自秘书/看板；开启前零作业 | `verify-focus-live`：真实 Swarm + 真实模型两位用户各得独立秘书/卡；`verify-focus-e2e` 覆盖 HTTP 链路 | 本地通过（真实模型） |
 | P0-3 | 逐条回放第 1 节；同账号同卡；两人同刻不同列；周敏不泄露验收群/32/32 | `verify-focus-live`：同一委托两卡不同列；私有验收群进展更新林舟原卡；周敏搜索 32/32 为 0、无该来源 | 本地通过（真实模型，第二次运行已合回原卡） |
 | P0-4 | 林舟归档后迟到回执、同包补发、旧作业重试、同线程独立复盘 | `verify-focus-live`：归档后补发同包，归档卡版本与列不变；`verify-focus-e2e`/runtime 覆盖归档屏障与重放 | 本地通过（真实模型 + 假 Swarm） |
@@ -31,7 +31,7 @@
 | P0-10 | 10 万标注事件：新增 10 卡、更新 5 卡、归档复活 0；同一根会话 | `verify-focus-load`：25 轮 Watch 扫描、100,000 候选、2,000 个作业；新增 10、5 张现有卡更新、归档复活 0、无遗留 assigned；确定性秘书不含真实模型 | 本地通过（业务负载；真实模型成本未测） |
 | P0-11 | 带草稿开窗原地收起；跨会话跳到未加载原消息；返回看板 | `verify-focus-web` 59 项：草稿保留、跨房原消息高亮、返回恢复 tab/列/选中/搜索词/滚动断点 | 本地通过 |
 | P1-1 | 桌面/手机走查：浮窗、快捷键、中文输入、三列、归档、重开、320px | `verify-focus-web` 覆盖 1440×900、390×844、⌘K、IME、归档、重开；来源会话筛选未实现 | 本地部分 |
-| P1-2 | 60 组标注事件评测真实模型；100 用户/10 群/10 msg/s | 未连接真实模型 | 外部阻塞 |
+| P1-2 | 60 组标注事件评测真实模型；100 用户/10 群/10 msg/s | 真实模型链路已通；60 组评测与 100 用户/10 msg/s 未跑 | 外部阻塞 |
 | P1-3 | 千群、日 100 万、10 分钟 10 万突发；P95/积压/token | 未在规模环境执行 | 外部阻塞 |
 
 ## 3. 本地验证命令与结果
@@ -48,11 +48,12 @@
 | `PERI_SWARM_API_KEY=... bun scripts/verify-focus-live.ts` | 20 项真实 Swarm/真实模型检查通过（两用户、私有群、私聊、归档、重启） |
 | `PERI_SWARM_API_KEY=... bun scripts/verify-focus-live-delivery.ts` | 12 项真实交付领取/完成/原卡更新检查通过 |
 | `bun scripts/verify-focus-load.ts` | 8 项检查通过：10 万事件、2,000 作业、10 新卡/5 更新/0 复活 |
+| `bun scripts/verify-focus-backup.ts` | 11 项检查通过：`VACUUM INTO` 备份、integrity_check、Focus 表/迁移记录/旧 Task 列与恢复副本 |
 | `PERI_SWARM_API_KEY=... bun scripts/verify-focus-live-two-agents.ts` | 10 项同名双 Agent 交付检查通过 |
 | `bun scripts/verify-drizzle-schema.ts` | `schema parity checks passed: 397`（49 个迁移） |
 | `bun scripts/verify-mcp-parity.ts` | `MCP parity passed`，Human/Agent 142 工具；服务身份 4 工具 |
 | `bun scripts/q01-upgrade-check.ts` | `Q01 升级检查通过: 81 项`（含 0053 零残留） |
-| `bun scripts/verify-protocol.ts` | `协议验收通过: 1101 项`（需本地实例，`PUBLIC_ORIGIN` 显式设置） |
+| `bun scripts/verify-protocol.ts` | `协议验收通过: 1101 项`（Drive 关闭；Drive 开启时 1115 项；需本地实例与显式 `PUBLIC_ORIGIN`） |
 | `bun scripts/q01-doc-check.ts` | `Q01 文档/工具一致性检查通过: 48 项` |
 | `bun scripts/verify-web.ts` | `浏览器验收通过 266 项` |
 | Playwright `search-ui` / `chat` / `entries` | 17 / 17 / 12 通过 |

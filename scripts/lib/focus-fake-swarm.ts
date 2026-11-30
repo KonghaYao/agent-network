@@ -134,6 +134,16 @@ export function startFocusFakeSwarm(options: FakeSwarmOptions = {}): FakeSwarm {
       const rest = sessionMatch[2] ?? '';
       const session = sessions.get(sessionId);
 
+      if (rest === '' && request.method === 'POST') {
+        if (!session) return json({ error: { message: behavior.errorBody } }, 404);
+        return json({
+          id: session.id,
+          object: 'agent.session',
+          status: 'idle',
+          rootSessionId: behavior.rootOverride ?? session.rootSessionId,
+        });
+      }
+
       if (rest === '' && request.method === 'GET') {
         if (behavior.retrieveStatus !== null) {
           return json({ error: { message: behavior.errorBody } }, behavior.retrieveStatus);

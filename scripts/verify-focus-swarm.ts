@@ -107,6 +107,39 @@ async function run(): Promise<void> {
     checkEqual('已存 ID 走 retrieve', resumed.sessionId, handle.sessionId);
     const retrieve = lastRequest(fake, `/agents/sessions/${handle.sessionId}`, 'GET');
     check('记录了 retrieve', retrieve !== undefined);
+    const refresh = lastRequest(fake, `/agents/sessions/${handle.sessionId}`, 'POST');
+    check('恢复时刷新会话工具', refresh !== undefined);
+    const refreshTools = (
+      (refresh?.body as { agent?: { tools?: Array<{ allowed_tools?: string[] }> } } | undefined)?.agent
+        ?.tools
+    );
+    check('刷新仍声明四项秘书工具', refreshTools?.[0]?.allowed_tools?.length === 4);
+    checkEqual(
+      '刷新使用当前服务 token',
+      (
+        refresh?.body as {
+          agent?: { tools?: Array<{ transport?: { headers?: Record<string, string> } }> };
+        }
+      )?.agent?.tools?.[0]?.transport?.headers?.Authorization,
+      `Bearer ${SERVICE_TOKEN}`,
+    );
+
+    const rotated = createFocusSwarmClient({ ...config, serviceToken: 'svc-token-rotated-2c7d' });
+    await rotated.ensureSession({
+      sessionId: handle.sessionId,
+      rootSessionId: handle.rootSessionId,
+      provisioningKey: PROVISIONING_KEY,
+    });
+    const rotatedRefresh = lastRequest(fake, `/agents/sessions/${handle.sessionId}`, 'POST');
+    checkEqual(
+      'token 轮换后刷新使用新 token',
+      (
+        rotatedRefresh?.body as {
+          agent?: { tools?: Array<{ transport?: { headers?: Record<string, string> } }> };
+        }
+      )?.agent?.tools?.[0]?.transport?.headers?.Authorization,
+      'Bearer svc-token-rotated-2c7d',
+    );
 
     fake.behavior.rootOverride = 'root_other';
     await expectCategory(

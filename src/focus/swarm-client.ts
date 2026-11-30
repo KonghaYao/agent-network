@@ -212,7 +212,15 @@ export function createFocusSwarmClient(config: FocusRuntimeConfig): FocusSwarmCl
           const record = readRecord(current);
           const sessionId = optionalString(record?.id);
           if (!sessionId) throw new FocusSwarmError('focus_session_missing');
-          return parseHandle(current, binding.rootSessionId);
+          const handle = parseHandle(current, binding.rootSessionId);
+          // 已存会话也要刷新 MCP 声明：服务 token 轮换或工具面调整后，
+          // Swarm 会话仍保留旧 headers；不更新会让所有秘书回调 401。
+          await client.beta.agents.sessions.update(handle.sessionId, {
+            agent: {
+              tools: [mcpTool],
+            },
+          });
+          return handle;
         }
         const created = await client.beta.agents.sessions.create(
           {
