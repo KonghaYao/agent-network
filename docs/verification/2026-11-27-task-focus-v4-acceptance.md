@@ -4,7 +4,7 @@
 - 分支：`feat/webots-v4-task-focus`
 - 基线：WeBots `1b8ccc65`；Peri-Swarm 锁版 `b2dcabfa`；官方 SDK `openai@7.60.0`
 - 范围：本地实现与本地/离线验收。**未部署、未连接真实 Peri-Swarm、未使用真实模型。**
-- 总体结论：个人看板、秘书运行时、Watch、四个秘书工具、Web 浮窗与旧 Task 退役的代码已完成；**已启动本地 Peri-Swarm（2 副本 + nginx + PG + Rivet）并用真实模型跑通两用户建卡、私有群隔离、私聊改期、归档与重启**。生产规模、同根撤权与日 100 万仍未验收。
+- 总体结论：个人看板、秘书运行时、Watch、四个秘书工具、Web 浮窗与旧 Task 退役的代码已完成；**已启动本地 Peri-Swarm（单副本 + nginx + PG + Rivet）并用真实模型跑通两用户建卡、私有群隔离、私聊改期、归档与重启**。生产规模与日 100 万仍未验收；同根撤权为产品接受的范围外风险。
 
 ## 1. 证据等级
 
@@ -26,8 +26,8 @@
 | P0-5 | 两个工作 Agent 各自领取/报告；同名人员/项目；撤回/退群/收紧边界后读卡 | `verify-focus-live-two-agents`：两个同名 Agent、不同 actor、两条 delivery 分别领取/完成；卡片证据保留两位发送者，流水分别记 recipient；runtime/web 覆盖 restricted 遮蔽 | 本地通过（同名 Agent/项目；撤回退群为代码覆盖） |
 | P0-6 | 未发言开启、静默领取、只回「收到」、无 @ 改期、重放 | `verify-focus-live-delivery`：Agent 静默 claim → 卡出现；complete + 无 @ 结果消息 → 原卡进入需要我、来源增加；领取流水 recipient/claimed_by/attempt 正确；runtime 覆盖重放与多条领取 | 本地通过（单 Agent 真实链路） |
 | P0-7 | 关页面、双端并发启停、迟到/乱序、模型故障、重启、普通 Agent 不在场 | E2E 停服重启后同一秘书/卡保留；运行时覆盖暂停/重开/代次拒绝/租约；真实模型故障与双端并发未跑 | 本地部分 |
-| P0-8 | 独立 Swarm 上同一 SDK 客户端运行秘书与普通群交付角色；双副本回调 | 本地 docker compose 启动 2 副本 + nginx + PG + Rivet；服务身份 `tools/list` 仅 4 个 Focus 工具；真实模型通过 MCP 建卡/改卡；未跑普通群交付测试角色 | 本地部分通过 |
-| P0-9 | 4.5 真实链路；断线恢复同一根；串用作业引用；撤权后模型实际输入 | 真实链路已通；Peri `b2dcabfa` 的 peri-swarm 未提供按来源撤回模型历史的公开 API，无法检查下一轮/恢复/压缩后的实际输入；WeBots 侧证据遮蔽已覆盖 | **上游阻塞（不能签收）** |
+| P0-8 | 独立 Swarm 上同一 SDK 客户端运行秘书与普通群交付角色 | 本地 docker compose 启动单副本 + nginx + PG + Rivet；服务身份 `tools/list` 仅 4 个 Focus 工具；真实模型通过 MCP 建卡/改卡；未跑普通群交付测试角色 | 本地部分通过（单副本，不声称 HA） |
+| P0-9 | 4.5 真实链路；断线恢复同一根；串用作业引用；撤权后模型实际输入 | 真实链路已通；产品决定（2026-11-30）同根撤权不在本期范围：Swarm 会话为追加状态，旧内容可能仍留在模型会话/恢复/压缩输入；WeBots 侧证据遮蔽仍生效 | **范围外（产品接受风险，不阻断）** |
 | P0-10 | 10 万标注事件：新增 10 卡、更新 5 卡、归档复活 0；同一根会话 | `verify-focus-load`：25 轮 Watch 扫描、100,000 候选、2,000 个作业；新增 10、5 张现有卡更新、归档复活 0、无遗留 assigned；确定性秘书不含真实模型 | 本地通过（业务负载；真实模型成本未测） |
 | P0-11 | 带草稿开窗原地收起；跨会话跳到未加载原消息；返回看板 | `verify-focus-web` 59 项：草稿保留、跨房原消息高亮、返回恢复 tab/列/选中/搜索词/滚动断点 | 本地通过 |
 | P1-1 | 桌面/手机走查：浮窗、快捷键、中文输入、三列、归档、重开、320px | `verify-focus-web` 覆盖 1440×900、390×844、⌘K、IME、归档、重开；来源会话筛选未实现 | 本地部分 |
@@ -65,13 +65,13 @@
 | `bun scripts/verify-pwa-recovery.ts` / `verify-pwa-update.ts` | 通过 |
 | `git diff --check` | 无输出 |
 
-真实 Swarm 部署：2026-11-30 复查上游 `origin/main` 的 sandbox/OpenObserve/mini 能力；本项目明确不启用 OpenObserve 与 peri-sandbox，使用 `environment.type=none` 与 gateway-only Compose（2 副本、nginx、PostgreSQL、Rivet），网关换最新 GHCR 镜像后 live 20 项复跑通过。模型 `deepseek-v4-flash`；首轮真实运行曾把私有群进展拆成新卡，强化秘书指令后第二轮合回原卡。`verify-focus-live` 需要 `PERI_SWARM_API_KEY`，不进入默认 CI。
+真实 Swarm 部署：2026-11-30 复查上游 `origin/main` 的 sandbox/OpenObserve/mini 能力；本项目明确不启用 OpenObserve 与 peri-sandbox，使用 `environment.type=none` 与 gateway-only Compose（单副本、nginx、PostgreSQL、Rivet），网关换最新 GHCR 镜像后 live 20 项复跑通过。模型 `deepseek-v4-flash`；首轮真实运行曾把私有群进展拆成新卡，强化秘书指令后第二轮合回原卡。`verify-focus-live` 需要 `PERI_SWARM_API_KEY`，不进入默认 CI。
 
 补充：`lenso-alerts` / `lenso-overlays` 的 6 个既有失败在基线 `3227fb9` 同样复现（基线 7 个，含已删除的 TaskTrace 用例）；失败签名与本次改动无关，未纳入本 PR 修复。
 
 ## 4. 未覆盖 / 残留风险
 
-1. **同根撤权后的模型输入过滤未实现**：Peri `b2dcabfa` 的 peri-swarm 没有按来源撤回模型历史的公开 API；WeBots 只能遮蔽证据与卡面，无法证明下一轮/恢复/压缩后的模型输入已剔除。此项为上游阻塞，发布不能签收。
+1. **同根撤权后的模型输入过滤不在本期范围**：产品决定（2026-11-30）接受该风险。Swarm 会话为追加状态，旧内容可能仍留在模型会话/恢复/压缩输入；WeBots 侧证据遮蔽仍生效，但不应声称模型历史已剔除。该风险不阻断本期发布。
 2. **P1 未实现**：
    - 暂停期间对已跟踪未归档卡的进展核对；
    - 首次开启按 C→H 最近 7 天回看（当前从开启水位之后接续）；
