@@ -1,6 +1,6 @@
 # Task Focus 数据模型（v4.0 实施契约）
 
-状态：待用户批准。范围对应 `2026-11-27-task-focus-v4.md` 第 3–5 节；只描述 WeBots 自有 SQLite，不涉及 Peri-Swarm 的 PostgreSQL 状态。
+状态：已批准（2026-11-27），与 `0052`/`0053` 实现一致。范围对应 `2026-11-27-task-focus-v4.md` 第 3–5 节；只描述 WeBots 自有 SQLite，不涉及 Peri-Swarm 的 PostgreSQL 状态。
 
 ## 1. 原则
 
@@ -16,9 +16,9 @@
 | --- | --- | --- |
 | `focus_bindings` | `owner_actor_id` PK、`secretary_actor_id` UNIQUE、`provisioning_key` UNIQUE、`session_id` UNIQUE、`root_session_id`、`status`、`generation`、`event_from_seq`、`enabled_at`、`paused_at` | 每位 Human 一名秘书、一个固定 Swarm 会话。`provisioning_key` 供 `sessions.create` 幂等；`generation` 在暂停/重开时递增，旧作业写入被拒；`event_from_seq` 是首开/重开水位。 |
 | `focus_items` | `item_id` PK、`owner_actor_id`、`secretary_actor_id`、`title`、`column_key`、`next_step`、`waiting_on`、`due_at`/`due_text`、`summary`、`version`、`archived_at`/`archived_by`、`updated_at` | 三列 `needs_me` / `tracking` / `done`；归档是独立维度，不删列值。版本递增用于并发冲突与跨作业去重。 |
-| `focus_evidence` | `evidence_id` PK、`item_id`、`owner_actor_id`、`source_kind`、`room_id`、`message_id`、`delivery_id`、`source_revision`、`purpose`、`occurred_at` | 每条证据绑定 owner 与用途；`(item_id, source, purpose)` 唯一，重放收敛到同一行。不存正文与私群标题。 |
-| `focus_revisions` | `revision_id` PK、`item_id`、`version`、`decision_id` UNIQUE、`changes_json`、`reason`、`evidence_json` | 每次实质变更一行；`decision_id` 业务幂等；较旧报告不能覆盖新事实。 |
-| `focus_jobs` | `job_id` PK、`owner_actor_id`、`secretary_actor_id`、`attempt_ref` UNIQUE、`submission_key` UNIQUE、`status`、`generation`、`event_from_seq`/`event_to_seq`、`turn_id`/`input_id`、`lease_until`、`last_error` | 每人同时至多一个活跃作业（部分唯一索引）；`attempt_ref` 绑定本次授权；`event_from_seq`/`to` 是本次输入覆盖的事件区间。 |
+| `focus_evidence` | `evidence_id` PK、`item_id`、`owner_actor_id`、`source_kind`、`source_key`、`room_id`、`message_id`、`delivery_id`、`source_revision`、`purpose`、`occurred_at` | 每条证据绑定 owner 与用途；`(item_id, source_key, purpose)` 唯一，重放收敛到同一行；`source_key` 显式区分 `message:`/`delivery:` 定位。不存正文与私群标题。 |
+| `focus_revisions` | `revision_id` PK、`item_id`、`version`、`decision_id`、`changes_json`、`reason`、`evidence_json` | 每次实质变更一行；`UNIQUE(item_id, version)`；`decision_id` 建索引但不再全局唯一，允许一次 commit 改多张卡；`decision_id` 的业务幂等由 `operations` 保证。 |
+| `focus_jobs` | `job_id` PK、`owner_actor_id`、`secretary_actor_id`、`attempt_ref` UNIQUE、`submission_key` UNIQUE、`status`、`generation`、`event_from_seq`/`event_to_seq`、`turn_id`/`input_id`、`attempt_count`、`lease_until`、`last_error` | 每人同时至多一个活跃作业（部分唯一索引）；`attempt_ref` 绑定本次授权；`event_from_seq`/`to` 是本次输入覆盖的事件区间。 |
 | `focus_candidates` | `candidate_id` PK、`owner_actor_id`、`job_id`、`source_kind`、`event_seq`、`room_id`、`message_id`、`delivery_id`、`reason`、`state`、`decision` | Watch 的持久候选索引；`(owner, event_seq, source)` 唯一。作业只读取分配给自己的候选，秘书不能借引用读范围外证据。 |
 | `focus_scan_state` | 单行 `id=1`、`event_seq`、`last_scan_at` | 逻辑 Watch 中心共用一份已提交事件读取进度；服务重启与补扫从这里继续。 |
 | `focus_delivery_claims` | `delivery_id` PK、`room_id`、`message_id`、`recipient_actor_id`、`claimed_by`、`attempt`、`event_seq`、`claimed_at` | 在既有 `deliveryClaim()` 同一批次追加；无论是否开启秘书都留流水，事件回收后仍可核对「谁在何时领了」。 |
@@ -47,6 +47,6 @@
 - 清理 `operations` 中旧 Task 写结果、`events`/`outbox` 中 `message_task_*`、`task.updated`，以及 `task_offer` 派生记录。混合载荷只移除任务字段。
 - 保留：消息、`reply_to`、普通线程 `root_id`、附件、人员身份、房间权限、delivery、未读与历史边界。
 
-## 5. 待批准
+## 5. 批准记录
 
-本文件列出的 8 张新表、2 个 guard 与 `messages` 五列删除，需在实施前由用户明确批准。批准后 0052/0053 迁移按此实施，不再增加过渡表、双写或兼容入口。
+2026-11-27 用户批准 8 张新表、2 个 guard 与 `messages` 五列删除。`0052`/`0053` 已按此实施；实施中修正了 `focus_revisions.decision_id` 的全局唯一约束（改为索引 + `UNIQUE(item_id, version)`），并加入 `attempt_count`/`source_key`，以便一次 commit 改多张卡与显式区分证据定位。不再增加过渡表、双写或兼容入口。
