@@ -552,6 +552,32 @@ test.describe.serial('群主消息管理前端', () => {
     }
   });
 
+  test('群聊里自己的消息上方显示自己的名字', async ({ browser }) => {
+    const room = await createModerationRoom(base);
+    const ownerMessage = await sendMessage(base, room.tokenOwner, room.roomId, 'owner 名字展示');
+    const memberMessage = await sendMessage(
+      base,
+      room.tokenMember,
+      room.roomId,
+      'member 名字展示',
+    );
+    const { page, close } = await openRoom(browser, base, room.tokenOwner, room.roomId);
+    try {
+      const ownerNode = await revealMessage(page, ownerMessage);
+      const ownSender = ownerNode.locator('.msg-sender');
+      await expect(ownSender).toBeVisible();
+      await expect(ownSender).toContainText('群管 owner');
+
+      const memberNode = await revealMessage(page, memberMessage);
+      const memberSender = memberNode.locator('.msg-sender');
+      await expect(memberSender).toBeVisible();
+      await expect(memberSender).toContainText('群管 member');
+      await expect(memberSender).not.toContainText('群管 owner');
+    } finally {
+      await close();
+    }
+  });
+
   test('admin 与 member 不出现他人消息的撤回/置顶', async ({ browser }) => {
     const room = await createModerationRoom(base);
     const ownerMessage = await sendMessage(base, room.tokenOwner, room.roomId, 'owner 的公共消息');
