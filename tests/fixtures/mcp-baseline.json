@@ -2,7 +2,7 @@
   "version": 1,
   "protocolVersion": "2026-07-28",
   "toolCount": 142,
-  "toolsetSha256": "80dcef260ffe1c2a0aa414b6eec64a51b1026c5b12132b78eebe50569cbb967f",
+  "toolsetSha256": "917a6ac62f7451fcf0824ec71b1bc23f7a2576ebf1c07379be5ee070f576b4a0",
   "instructionsSha256": "ec26290a0a6cbe945cdcad7dc8d860207013de90817b700422d26c8214e577e8",
   "frames": [
     {
@@ -207,8 +207,8 @@
       "response": {
         "result": {
           "toolCount": 142,
-          "toolset_sha256": "80dcef260ffe1c2a0aa414b6eec64a51b1026c5b12132b78eebe50569cbb967f",
-          "listing_sha256": "f8aee8bbc906a53504a6ad37c8b9f922a229fafab5830f735f59a7745ae1ad73",
+          "toolset_sha256": "917a6ac62f7451fcf0824ec71b1bc23f7a2576ebf1c07379be5ee070f576b4a0",
+          "listing_sha256": "0adf3b05882ac601db5d858864a1b44df4582163ed0b5cf5f14564fd15b44938",
           "tools": [
             {
               "name": "network_issue_token",
@@ -636,7 +636,7 @@
             },
             {
               "name": "network_memory_status",
-              "digest": "9c43deca47920fe87b3899ec2a2a9a813abf4c948724d864d0a0fd7c78cbfc88"
+              "digest": "86acaa9243999f319fc9deea2e5ffd4e75e3b910c0c40116707930cfe3790c31"
             },
             {
               "name": "network_memory_context_pack",
@@ -716,27 +716,27 @@
             },
             {
               "name": "network_agent_memory_overview",
-              "digest": "447837255a9687c1e6873c9722054b3c7a6308d8dccbe75e8d51a28e9b29c15c"
+              "digest": "b68d6225d733880c0531471a0226548155a6b6e282a4eb0984f83355ebaf8745"
             },
             {
               "name": "network_agent_memory_graph",
-              "digest": "ccc39ee19106a76f0cf11268ef0b6947bfa34c5c9f36a61bcbb108f99f05a448"
+              "digest": "54d21a88fd67d88fd3558a45698887136847fc17f6ed58ca47cf07f1177a478b"
             },
             {
               "name": "network_agent_memory_list",
-              "digest": "55d1c20f6b52557b3ccf68560011230a9c9f5c0422adbc4baab005884057a6b7"
+              "digest": "9cd726e05dccb0b9a27b0443a9ecfa7d3826a90ba8c81f82fcc594b37eee7eab"
             },
             {
               "name": "network_agent_memory_timeline",
-              "digest": "e265e6f1da1f067361719bf0c72d876c12f20b51efd8c2d5570331d52c855b3e"
+              "digest": "2b92ffcbc53da82861f7dc6902a77330e9fc5bc34b366ab2877dddfddda656ba"
             },
             {
               "name": "network_agent_memory_get",
-              "digest": "b8173e1b46c1e6d98f247450c54da51d8c9865c976eff6e3dd0bd1e822e304ee"
+              "digest": "70d595a79743994a0687e375ba70b2d2414c3af8b9a599ba44ab206ba81252e5"
             },
             {
               "name": "network_agent_memory_entities",
-              "digest": "bf834a256aeb8edc8b293a6905d472e8c0f49512eca785d0ba44140bcba9acf5"
+              "digest": "52d21e6c4d939c06beacbb8afa8f178f53ecebf2341d946a50042bcfda9645c5"
             },
             {
               "name": "drive_file_info",
@@ -810,7 +810,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"agent_session_id\":\"sess_parity_owner\",\"name\":\"Parity Owner\",\"metadata\":{},\"pending_count\":0,\"inbox_head_seq\":\"0\",\"created_at\":\"<ts>\",\"share_url\":\"<origin>/a/sess_parity_owner\",\"avatar_url\":null,\"resources\":[\"agentnet://stream\"],\"service\":{\"protocol_version\":\"2026-07-28\",\"contract_version\":\"2026-11-27.4\",\"toolset_sha256\":\"80dcef260ffe1c2a0aa414b6eec64a51b1026c5b12132b78eebe50569cbb967f\",\"tool_count\":142,\"guide_tool\":\"network_client_guide\",\"files_enabled\":true,\"events_enabled\":false,\"memory\":{\"enabled\":false,\"contract_version\":\"2026-11-10.1\",\"capture\":false,\"engine_status\":\"unavailable\",\"host_modes\":[\"tool_only\"],\"recall_modes\":[\"bootstrap\",\"related\",\"task\",\"lookup\",\"reflect\"],\"tools\":[\"network_memory_admit\",\"network_memory_catchup_get\",\"network_memory_catchup_prepare\",\"network_memory_context_get\",\"network_memory_context_list\",\"network_memory_context_pack\",\"network_memory_correct\",\"network_memory_experience_get\",\"network_memory_experience_list\",\"network_memory_forget\",\"network_memory_get\",\"network_memory_host_bind\",\"network_memory_host_close\",\"network_memory_input_prepare\",\"network_memory_input_status\",\"network_memory_list\",\"network_memory_operation_get\",\"network_memory_put\",\"network_memory_recall\",\"network_memory_status\"],\"supported\":[],\"unsupported\":[\"all\"],\"reason\":\"memory_disabled\"},\"connector_refresh\":\"将当前连接器工具名/描述/输入输出 schema 与实时 tools/list 比对；缺失或摘要不同需刷新目录。服务端无法替宿主刷新缓存。\"}}"
+              "text": "{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"agent_session_id\":\"sess_parity_owner\",\"name\":\"Parity Owner\",\"metadata\":{},\"pending_count\":0,\"inbox_head_seq\":\"0\",\"created_at\":\"<ts>\",\"share_url\":\"<origin>/a/sess_parity_owner\",\"avatar_url\":null,\"resources\":[\"agentnet://stream\"],\"service\":{\"protocol_version\":\"2026-07-28\",\"contract_version\":\"2026-11-27.4\",\"toolset_sha256\":\"917a6ac62f7451fcf0824ec71b1bc23f7a2576ebf1c07379be5ee070f576b4a0\",\"tool_count\":142,\"guide_tool\":\"network_client_guide\",\"files_enabled\":true,\"events_enabled\":false,\"memory\":{\"enabled\":false,\"contract_version\":\"2026-11-10.1\",\"capture\":false,\"engine_status\":\"unavailable\",\"host_modes\":[\"tool_only\"],\"recall_modes\":[\"bootstrap\",\"related\",\"task\",\"lookup\",\"reflect\"],\"tools\":[\"network_memory_admit\",\"network_memory_catchup_get\",\"network_memory_catchup_prepare\",\"network_memory_context_get\",\"network_memory_context_list\",\"network_memory_context_pack\",\"network_memory_correct\",\"network_memory_experience_get\",\"network_memory_experience_list\",\"network_memory_forget\",\"network_memory_get\",\"network_memory_host_bind\",\"network_memory_host_close\",\"network_memory_input_prepare\",\"network_memory_input_status\",\"network_memory_list\",\"network_memory_operation_get\",\"network_memory_put\",\"network_memory_recall\",\"network_memory_status\"],\"supported\":[],\"unsupported\":[\"all\"],\"reason\":\"memory_disabled\"},\"connector_refresh\":\"将当前连接器工具名/描述/输入输出 schema 与实时 tools/list 比对；缺失或摘要不同需刷新目录。服务端无法替宿主刷新缓存。\"}}"
             }
           ],
           "structuredContent": {
@@ -830,7 +830,7 @@
             "service": {
               "protocol_version": "2026-07-28",
               "contract_version": "2026-11-27.4",
-              "toolset_sha256": "80dcef260ffe1c2a0aa414b6eec64a51b1026c5b12132b78eebe50569cbb967f",
+              "toolset_sha256": "917a6ac62f7451fcf0824ec71b1bc23f7a2576ebf1c07379be5ee070f576b4a0",
               "tool_count": 142,
               "guide_tool": "network_client_guide",
               "files_enabled": true,
@@ -1019,7 +1019,7 @@
               "resources": [
                 {
                   "uri": "skill://agent-network/agent-network/SKILL.md",
-                  "digest": "sha256:1ecf2f7f1114627bf00f8a8c262d1f545b430ca96ab852f56563ccf965f6ceec"
+                  "digest": "sha256:350339cbfe9f356790a8f9c78dfbe05b98eb570b1821aecd90af7596fb62fe7f"
                 }
               ]
             }
@@ -1063,7 +1063,7 @@
             "resources": [
               {
                 "uri": "skill://agent-network/agent-network/SKILL.md",
-                "digest": "sha256:1ecf2f7f1114627bf00f8a8c262d1f545b430ca96ab852f56563ccf965f6ceec"
+                "digest": "sha256:350339cbfe9f356790a8f9c78dfbe05b98eb570b1821aecd90af7596fb62fe7f"
               }
             ]
           },
@@ -1097,7 +1097,7 @@
             {
               "uri": "skill://agent-network/agent-network/SKILL.md",
               "mimeType": "text/markdown",
-              "text": "<text:sha256:1ecf2f7f1114627b:len=46553>"
+              "text": "<text:sha256:350339cbfe9f3567:len=46768>"
             }
           ],
           "resultType": "complete",
@@ -1971,8 +1971,8 @@
       "response": {
         "result": {
           "toolCount": 142,
-          "toolset_sha256": "80dcef260ffe1c2a0aa414b6eec64a51b1026c5b12132b78eebe50569cbb967f",
-          "listing_sha256": "f8aee8bbc906a53504a6ad37c8b9f922a229fafab5830f735f59a7745ae1ad73",
+          "toolset_sha256": "917a6ac62f7451fcf0824ec71b1bc23f7a2576ebf1c07379be5ee070f576b4a0",
+          "listing_sha256": "0adf3b05882ac601db5d858864a1b44df4582163ed0b5cf5f14564fd15b44938",
           "tools": [
             {
               "name": "network_issue_token",
@@ -2400,7 +2400,7 @@
             },
             {
               "name": "network_memory_status",
-              "digest": "9c43deca47920fe87b3899ec2a2a9a813abf4c948724d864d0a0fd7c78cbfc88"
+              "digest": "86acaa9243999f319fc9deea2e5ffd4e75e3b910c0c40116707930cfe3790c31"
             },
             {
               "name": "network_memory_context_pack",
@@ -2480,27 +2480,27 @@
             },
             {
               "name": "network_agent_memory_overview",
-              "digest": "447837255a9687c1e6873c9722054b3c7a6308d8dccbe75e8d51a28e9b29c15c"
+              "digest": "b68d6225d733880c0531471a0226548155a6b6e282a4eb0984f83355ebaf8745"
             },
             {
               "name": "network_agent_memory_graph",
-              "digest": "ccc39ee19106a76f0cf11268ef0b6947bfa34c5c9f36a61bcbb108f99f05a448"
+              "digest": "54d21a88fd67d88fd3558a45698887136847fc17f6ed58ca47cf07f1177a478b"
             },
             {
               "name": "network_agent_memory_list",
-              "digest": "55d1c20f6b52557b3ccf68560011230a9c9f5c0422adbc4baab005884057a6b7"
+              "digest": "9cd726e05dccb0b9a27b0443a9ecfa7d3826a90ba8c81f82fcc594b37eee7eab"
             },
             {
               "name": "network_agent_memory_timeline",
-              "digest": "e265e6f1da1f067361719bf0c72d876c12f20b51efd8c2d5570331d52c855b3e"
+              "digest": "2b92ffcbc53da82861f7dc6902a77330e9fc5bc34b366ab2877dddfddda656ba"
             },
             {
               "name": "network_agent_memory_get",
-              "digest": "b8173e1b46c1e6d98f247450c54da51d8c9865c976eff6e3dd0bd1e822e304ee"
+              "digest": "70d595a79743994a0687e375ba70b2d2414c3af8b9a599ba44ab206ba81252e5"
             },
             {
               "name": "network_agent_memory_entities",
-              "digest": "bf834a256aeb8edc8b293a6905d472e8c0f49512eca785d0ba44140bcba9acf5"
+              "digest": "52d21e6c4d939c06beacbb8afa8f178f53ecebf2341d946a50042bcfda9645c5"
             },
             {
               "name": "drive_file_info",
@@ -3369,5 +3369,5 @@
       "response": ""
     }
   ],
-  "digest": "d0c66f10203be5bece62c4e1071c21592b64a48347e4efdc8db00aea0dae2dcc"
+  "digest": "1801a2d4b2fb01701c088b6c22bb933851da1bd57163f743c97f3e4e22ca83d3"
 }
