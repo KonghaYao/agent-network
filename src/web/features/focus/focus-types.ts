@@ -47,6 +47,8 @@ export interface FocusEvidence {
   readable: boolean;
   occurred_at: string;
   room_id?: string;
+  /** 服务端按读取者授权返回；不可读证据不提供。 */
+  room_name?: string;
   message_id?: string;
   delivery_id?: string;
   excerpt?: string;

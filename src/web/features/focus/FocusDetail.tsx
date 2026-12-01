@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { callTool } from '../../lib/mcp-client';
 import type { FocusDetailData, FocusEvidence, FocusItem } from './focus-types';
 import { FOCUS_COLUMN_LABELS, focusTimeLabel } from './focus-types';
+import { FocusQuickAsk } from './FocusQuickAsk';
 
 interface ContextView {
   items: { message_id: string; sender_name: string }[];
@@ -152,6 +153,15 @@ export function FocusDetail({
               </div>
             </dl>
             {item.summary ? <p className="focus-detail-summary">{item.summary}</p> : null}
+
+            {detail ? (
+              <FocusQuickAsk
+                key={detail.item.item_id}
+                token={token}
+                evidence={detail.evidence}
+                roomName={roomName}
+              />
+            ) : null}
 
             <section className="focus-evidence" aria-label="来源证据">
               <h4>来源</h4>

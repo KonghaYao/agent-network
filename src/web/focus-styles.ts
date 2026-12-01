@@ -210,6 +210,41 @@ export const FOCUS_STYLE = `
   .focus-detail-summary { margin: 0 0 14px; padding: 10px 11px; border-radius: 8px;
     background: var(--wx-hover); color: var(--wx-text); font-size: 12px; line-height: 1.7;
     overflow-wrap: anywhere; }
+  /* 快速询问：来源、输入与发送状态收在一张轻卡片里，窄屏不横向溢出。 */
+  .focus-quick-ask { min-width: 0; margin: 0 0 14px; padding: 10px 11px;
+    border: 1px solid var(--wx-line); border-radius: 8px; background: var(--wx-panel); }
+  .focus-quick-ask h4 { margin: 0 0 7px; font-size: 12px; font-weight: 650; color: var(--wx-muted); }
+  .focus-quick-ask-picker { display: flex; align-items: center; gap: 6px; margin: 0 0 7px;
+    min-width: 0; color: var(--wx-muted); font-size: 10px; }
+  .focus-quick-ask-picker select { flex: 1 1 auto; min-width: 0; max-width: 100%; height: 30px;
+    box-sizing: border-box; padding: 0 6px; border: 1px solid var(--wx-line); border-radius: 6px;
+    background: var(--wx-bg); color: var(--wx-text); font: inherit; font-size: 11px; }
+  .focus-quick-ask-picker select:focus-visible { outline: 2px solid var(--wx-green); outline-offset: 1px; }
+  .focus-quick-ask-source { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+    min-width: 0; margin: 0 0 8px; color: var(--wx-muted); font-size: 10px; line-height: 1.5; }
+  .focus-quick-ask-room { color: var(--wx-text); font-weight: 650; overflow-wrap: anywhere; }
+  .focus-quick-ask-sender { color: var(--wx-link); font-weight: 600; overflow-wrap: anywhere; }
+  .focus-quick-ask-excerpt { flex: 1 1 100%; min-width: 0; display: -webkit-box;
+    -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    color: var(--wx-muted); overflow-wrap: anywhere; }
+  .focus-quick-ask-input { display: block; width: 100%; min-height: 54px; max-height: 140px;
+    box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--wx-line); border-radius: 7px;
+    background: var(--wx-bg); color: var(--wx-text); font: inherit; font-size: 12px;
+    line-height: 1.55; resize: vertical; }
+  .focus-quick-ask-input:focus { outline: 2px solid var(--wx-green); outline-offset: 1px; }
+  .focus-quick-ask-input::placeholder { color: var(--wx-muted); }
+  .focus-quick-ask-input:disabled { opacity: 0.65; }
+  .focus-quick-ask-actions { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+  .focus-quick-ask-status { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--wx-muted);
+    font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+  .focus-quick-ask-status.is-error { color: var(--wx-danger-text); }
+  .focus-quick-ask-submit { flex: none; min-height: 32px; padding: 0 14px; border: 0;
+    border-radius: 7px; background: var(--wx-green); color: var(--lenso-label-on-tint);
+    font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .focus-quick-ask-submit:hover { filter: brightness(0.96); }
+  .focus-quick-ask-submit:focus-visible { outline: 2px solid var(--wx-green); outline-offset: 2px; }
+  .focus-quick-ask-submit:disabled { opacity: 0.55; cursor: default; }
+  .focus-quick-ask-empty { margin: 0; color: var(--wx-muted); font-size: 11px; }
   .focus-evidence h4 { margin: 0 0 7px; font-size: 12px; font-weight: 650; color: var(--wx-muted); }
   .focus-evidence-list { list-style: none; margin: 0; padding: 0; display: flex;
     flex-direction: column; gap: 7px; }
@@ -323,6 +358,8 @@ export const FOCUS_STYLE = `
     .focus-detail-close { width: 44px; }
     .focus-card-foot .focus-card-action { min-height: 44px; }
     .focus-archive-button, .focus-retry, .focus-enable-button { min-height: 44px; }
+    .focus-quick-ask-submit { min-height: 44px; }
+    .focus-quick-ask-input { font-size: 16px; }
     .focus-quick { top: 0; left: 0; right: 0; width: 100%; max-height: 100%;
       border-radius: 12px; }
     .focus-quick-inputbar input { height: 44px; font-size: 16px; }
