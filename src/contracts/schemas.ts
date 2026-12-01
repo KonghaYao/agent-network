@@ -59,8 +59,8 @@ export const meRenameSchema = z.object({
 /**
  * 读取 actor 的自我介绍；省略 `actor_id` 表示自己。
  *
- * 可见范围由领域层判定：本人、双向好友、同一 active 房间成员、自己
- * active 管理/受托管理的 Agent。不做全局目录。
+ * 读权限由领域层判定：任何已注册 principal 都能读取任意存在 actor 的
+ * 自我介绍；不做全局目录，未知 actor 返回 NOT_FOUND。
  */
 export const introGetSchema = z.object({
   actor_id: id().optional(),

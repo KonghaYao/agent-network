@@ -16,9 +16,11 @@ export interface IntroToolDeps {
 /**
  * 自我介绍工具切片。
  *
- * 读取范围：本人、双向好友、同一 active 未解散群聊成员、自己 active 管理/受托管理
- * 的 Agent；不做全局目录。direct 房间不再作为资料授权。写入仅限本人或目标 Agent
- * 的 active manager；delegate 只读。纯展示字段不写 events/outbox，也不改变投递或未读。
+ * intro 是 registered-only 的公开说明：任何已注册 actor 都能读取任意存在
+ * actor 的全部字段（姓名、部门/功能、所属人、human 名下的全部 Agent 名称），
+ * 不做全局目录但知道 actor_id 即可读。写入仅限本人或目标 Agent 的 active
+ * manager；delegate、好友、同群成员只读。
+ * 纯展示字段不写 events/outbox，也不改变投递或未读。
  */
 export function registerIntroTools(
   server: RegistrationServer,
@@ -31,7 +33,7 @@ export function registerIntroTools(
   register(
     server,
     'network_intro_get',
-    '读取 actor 的自我介绍（姓名、部门/Agent 功能、所属人、human 拥有的 Agent）。省略 actor_id 读自己；可见范围为本人、双向好友、同一 active 未解散群聊成员，以及自己 active 管理或受托管理的 Agent；direct 房间成员身份本身不授予资料读取。已归档 Agent 可读，未认领 Agent 的 owner 为 null。不做全局目录；知道 actor_id 不等于可见，未知 actor 返回 NOT_FOUND，无关系返回 PERMISSION_DENIED。owned_agent_count 是未归档 Agent 总数，owned_agents 只列出查看者本来可见的名称，隐藏项只计数。纯展示，不返回 metadata、凭据、房间或消息。',
+    '读取 actor 的自我介绍（姓名、部门/Agent 功能、所属人、human 拥有的 Agent）。省略 actor_id 读自己；任何已注册 actor 都能读取任意存在 actor 的全部字段，没有好友、群聊、管理或房间门槛。已归档 Agent 可读，未认领 Agent 的 owner 为 null。不做全局目录：没有列表接口，但知道 actor_id 即可读；未知 actor 返回 NOT_FOUND。owned_agent_count 与 owned_agents 返回目标 human 全部 active 管理且未归档的 Agent 名称，超出 payload 上限才截断。纯展示且只读，不返回 metadata、凭据、房间或消息；写入仍只限本人或目标 Agent 的 active manager。',
     introGetSchema,
     introProfileSchema,
     async (input) => {

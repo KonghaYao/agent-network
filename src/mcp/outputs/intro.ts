@@ -6,7 +6,7 @@ export const introOwnerSchema = z.object({
   name: z.string(),
 });
 
-/** human 拥有的可见 Agent 摘要；不返回管理版本、凭据或 metadata。 */
+/** human 拥有的 Agent 摘要；不返回管理版本、凭据或 metadata。 */
 export const introOwnedAgentSchema = z.object({
   actor_id: z.string(),
   name: z.string(),
@@ -16,8 +16,9 @@ export const introOwnedAgentSchema = z.object({
 /**
  * `network_intro_get` / `network_intro_update` 的统一返回视图。
  *
- * `owned_agent_count` 是未归档 Agent 总数；`owned_agents` 只包含查看者本来
- * 可见的名称，因此列表可能短于总数。纯展示字段，不改变任何授权或投递语义。
+ * `owned_agent_count` 是未归档 Agent 总数；能读取该 human 自我介绍的查看者
+ * 会拿到其全部 active 管理 Agent 名称，`owned_agents_truncated` 只表示超过
+ * payload 上限的截断。纯展示字段，不改变任何授权或投递语义。
  */
 export const introProfileSchema = z.object({
   actor_id: z.string(),

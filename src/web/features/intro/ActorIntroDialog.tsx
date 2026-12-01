@@ -307,7 +307,7 @@ export function ActorIntroDialog({
                 )}
                 {profile.owned_agents_truncated ? (
                   <p className="actor-intro-empty">
-                    仅展示你可查看的部分，共 {profile.owned_agent_count} 个未归档 Agent。
+                    仅展示前 {profile.owned_agents.length} 个，共 {profile.owned_agent_count} 个未归档 Agent。
                   </p>
                 ) : null}
               </section>

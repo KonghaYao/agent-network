@@ -497,8 +497,8 @@ bun run typecheck:tsc       # 对照/回退：官方 tsc --noEmit
 bun run test:protocol       # 默认 http://127.0.0.1:8792；当前 1119 项、144 个工具
 bun run test:acceptance     # 当前 2064 项（短 presence 窗口；EVENTS_ACCEPTANCE=1 另跑 events）
 bun run test:web            # Playwright 全量浏览器验收；当前 266 项
-bun run test:intro          # 自我介绍读/写权限矩阵、字段校验与幂等；当前 141 项
-bun run test:intro-web      # 自我介绍侧栏/direct/群成员网页验收（含 build:web）；当前 28 项
+bun run test:intro          # 自我介绍读取公开性/写权限矩阵、字段校验与幂等；当前 168 项
+bun run test:intro-web      # 自我介绍侧栏/direct/群成员网页验收（含 build:web）；当前 50 项
 bun run test:architecture   # 好友过期读取、入群审批竞态、实时通知失败重试专项
 bun run test:drive          # MCPP Files 上传、公开下载与 drive_file_info；当前 55 项
 bun scripts/verify-ts-monitor.ts       # TS 监听：claude/peri/dsh/other

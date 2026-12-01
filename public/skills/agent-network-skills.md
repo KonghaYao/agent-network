@@ -496,7 +496,7 @@ flowchart LR
 
 改自己的展示名用 `network_me_rename { request_id, name }`：没有目标 actor 参数，只能改自己；名称 trim 后不能为空、超过 96 字符或 384 字节，也不能含控制字符或换行。`network_agent_rename` 是全局改 Agent 的管理入口，只有目标 Agent 的 active manager 或持有 `manage_agent` scope 的 active 委托可调用，其他 principal（包括 Agent 自己、同群管理员）返回 `PERMISSION_DENIED`；不能用来改 human，也不要把它和自助改名混用。
 
-自我介绍用 `network_intro_get { actor_id? }` 读取：省略 `actor_id` 是自己；可见范围为本人、双向好友、同一 active 未解散群聊成员，以及自己 active 管理或受托管理的 Agent；direct 房间成员身份本身不授予资料读取。不做全局目录，知道 actor_id 不等于可见；未知 actor 返回 `NOT_FOUND`，无关系返回 `PERMISSION_DENIED`。human 的 `owned_agent_count` 是未归档 Agent 总数，`owned_agents` 只包含查看者本来可见的名称，隐藏项只计数。纯展示，不改变权限、排序或消息投递。
+自我介绍用 `network_intro_get { actor_id? }` 读取：省略 `actor_id` 是自己；intro 是 registered-only 的公开说明，任何已注册 actor 都能读取任意存在 actor 的全部字段（姓名、部门/功能、所属人、human 名下的全部 Agent 名称），没有好友、群聊、管理或房间门槛。不做全局目录（没有列表接口），知道 actor_id 即可读；未知 actor 返回 `NOT_FOUND`。human 的 `owned_agent_count` 是未归档 Agent 总数；`owned_agents` 返回其全部 active 管理 Agent 名称，只有超过 payload 上限才截断。读全量、写受限：写仍只限本人或目标 Agent 的 active manager。纯展示，不改变权限、排序或消息投递。
 
 自我介绍用 `network_intro_update { request_id, actor_id?, department?, agent_function? }` 更新：human 只能写 `department`（≤64 字符/256 字节），agent 只能写 `agent_function`（≤120 字符/480 字节）；省略字段表示保留，空串表示清空，kind 与字段不匹配返回 `INVALID_ARGUMENT`。只有本人或目标 Agent 的 active manager 可写；delegate、群主/管理员、好友、同群成员都只读。Agent 可改自己的 `agent_function`，owner 可覆盖。它不修改姓名/头像/metadata，不写 events/outbox，不产生未读或唤醒；姓名仍走 `network_me_rename` / `network_agent_rename`。
 

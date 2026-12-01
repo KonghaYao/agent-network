@@ -11,12 +11,15 @@ import {
 } from '../storage/queries';
 import type { ActorRow } from '../storage/rows';
 import { operationsStatement, resolveReplay, runIdempotent } from '../storage/transactions/runner';
-import { managementAccess } from './agent-access';
 import { avatarUrl } from './avatar';
 import { actorId, type Principal } from './principal';
 
 /**
  * 自我介绍（纯展示资料）。
+ *
+ * intro 是 registered-only 的公开说明：任何已注册 actor 都能读取全部字段
+ * （department/function/所属人/名下 Agent 名称），写入只允许本人或目标
+ * Agent 的 active manager。
  *
  * 数据库只有 `actor_profiles` 一行：human 的 `department`、agent 的
  * `agent_function` 与 `updated_at`。姓名继续来自 `actors.name`，所属关系
@@ -58,62 +61,6 @@ interface IntroValues {
   updatedAt: number | null;
 }
 
-function sortedPairKey(left: string, right: string): string {
-  return left < right ? `${left}|${right}` : `${right}|${left}`;
-}
-
-/**
- * 读权限：本人、双向 active 好友、同一 active 未解散群聊的成员，或调用者
- * active 管理/受托管理的 Agent。知道 actor_id、单侧收藏、pending 申请都不
- * 构成可见性。
- *
- * 同房只认 `rooms.kind = 'group'`：direct 房间在好友关系结束后不会解散，
- * 拉黑/删除好友/管理权交接后仍可能保留双方 active 成员；若把 direct 也
- * 当作同房授权，这些已经结束的关系会继续泄漏资料。direct 房间本身的读取
- * 仍按既有房间成员语义，只是不再作为自我介绍授权。
- */
-async function canReadIntro(
-  db: D1Database,
-  callerActorId: string,
-  callerKind: 'human' | 'agent',
-  target: ActorRow,
-): Promise<boolean> {
-  if (callerActorId === target.actor_id) return true;
-
-  const access = await db
-    .prepare(
-      `SELECT
-         EXISTS (
-           SELECT 1 FROM contact_relations
-            WHERE pair_key = ? AND status = 'active'
-         ) AS friend,
-         EXISTS (
-           SELECT 1
-             FROM room_members me
-             JOIN room_members other
-               ON other.room_id = me.room_id
-              AND other.actor_id = ?
-              AND other.status = 'active'
-             JOIN rooms r
-               ON r.room_id = me.room_id
-              AND r.kind = 'group'
-              AND r.dissolved_at IS NULL
-            WHERE me.actor_id = ? AND me.status = 'active'
-         ) AS same_room`,
-    )
-    .bind(sortedPairKey(callerActorId, target.actor_id), target.actor_id, callerActorId)
-    .first<{ friend: number; same_room: number }>();
-
-  if (access?.friend === 1 || access?.same_room === 1) return true;
-
-  if (target.kind === 'agent' && callerKind === 'human') {
-    const managed = await managementAccess(db, callerActorId, target.actor_id, nowMs());
-    // manager/delegate 可读；Agent 本人已在入口返回 true。
-    if (managed && managed.role !== 'agent') return true;
-  }
-  return false;
-}
-
 /** 编辑权限：本人；或 human 调用者是目标 Agent 的 active manager。delegate 只读。 */
 async function canEditIntro(
   db: D1Database,
@@ -145,16 +92,16 @@ async function introOwner(
 /**
  * human 的 owned_agents 读取。
  *
- * `owned_agent_count` 是未归档 Agent 总数；`owned_agents` 只返回查看者本来
- * 可见的名称（好友 / 同活跃群聊 / 自己管理或受托管理），隐藏项只计数。
- * stale direct 房间不提供名称可见性，理由与 `canReadIntro` 相同。
- * 已归档 Agent 不进入列表，owner 仍可通过工具按 actor_id 编辑。
+ * 任何已注册 principal 读取该 human 的自我介绍时，都返回其全部 active 管理
+ * 且未归档的 Agent 名称，不按查看者与 Agent 的好友/群聊/管理关系二次过滤。
+ * 读取没有关系门槛（read 全量）；写权限仍限定本人或目标 Agent 的 active
+ * manager。`owned_agents_truncated` 只表示超过 `LIMITS.introOwnedAgentsMax`
+ * 的 payload 截断，不代表名称隐藏。已归档 Agent 不进入列表，owner 仍可通过
+ * 工具按 actor_id 编辑。
  */
 async function ownedAgents(
   db: D1Database,
-  viewerActorId: string,
   ownerActorId: string,
-  at: number,
 ): Promise<{
   count: number;
   items: IntroOwnedAgentView[];
@@ -179,58 +126,10 @@ async function ownedAgents(
          JOIN actors a ON a.actor_id = m.agent_id
         WHERE m.manager_id = ? AND m.status = 'active'
           AND a.kind = 'agent' AND a.archived_at IS NULL
-          AND (
-            EXISTS (
-              SELECT 1 FROM contact_relations cr
-               WHERE cr.status = 'active'
-                 AND ((cr.actor_a = ? AND cr.actor_b = a.actor_id)
-                   OR (cr.actor_b = ? AND cr.actor_a = a.actor_id))
-            )
-            OR EXISTS (
-              SELECT 1
-                FROM room_members viewer
-                JOIN room_members member
-                  ON member.room_id = viewer.room_id
-                 AND member.actor_id = a.actor_id
-                 AND member.status = 'active'
-                JOIN rooms r
-                  ON r.room_id = viewer.room_id
-                 AND r.kind = 'group'
-                 AND r.dissolved_at IS NULL
-               WHERE viewer.actor_id = ? AND viewer.status = 'active'
-            )
-            OR EXISTS (
-              SELECT 1 FROM agent_managements m2
-               WHERE m2.agent_id = a.actor_id AND m2.status = 'active'
-                 AND (
-                   m2.manager_id = ?
-                   OR EXISTS (
-                     SELECT 1 FROM agent_delegations d
-                      WHERE d.agent_id = a.actor_id
-                        AND d.delegate_actor_id = ?
-                        AND d.status = 'active'
-                        AND (d.expires_at IS NULL OR d.expires_at > ?)
-                        AND EXISTS (
-                          SELECT 1 FROM json_each(d.scopes_json)
-                           WHERE json_each.value = 'manage_agent'
-                        )
-                   )
-                 )
-            )
-          )
         ORDER BY a.name COLLATE NOCASE ASC, a.actor_id ASC
         LIMIT ?`,
     )
-    .bind(
-      ownerActorId,
-      viewerActorId,
-      viewerActorId,
-      viewerActorId,
-      viewerActorId,
-      viewerActorId,
-      at,
-      LIMITS.introOwnedAgentsMax + 1,
-    )
+    .bind(ownerActorId, LIMITS.introOwnedAgentsMax + 1)
     .all<{ actor_id: string; name: string; avatar_file_id: string | null }>();
 
   const items = rows.results.slice(0, LIMITS.introOwnedAgentsMax).map((row) => ({
@@ -251,7 +150,7 @@ async function introView(
   const owner = target.kind === 'agent' ? await introOwner(db, target.actor_id) : null;
   const owned =
     target.kind === 'human'
-      ? await ownedAgents(db, callerActorId, target.actor_id, nowMs())
+      ? await ownedAgents(db, target.actor_id)
       : { count: 0, items: [], truncated: false };
   return {
     actor_id: target.actor_id,
@@ -269,7 +168,12 @@ async function introView(
   };
 }
 
-/** 读取自我介绍；省略 actor_id 时读取自己。 */
+/**
+ * 读取自我介绍；省略 actor_id 时读取自己。
+ *
+ * 读权限只要求调用方已注册、目标 actor 存在：intro 是 registered-only 的
+ * 公开说明，好友、群聊、管理、direct 房间、拉黑与删除好友都不参与判定。
+ */
 export async function introGet(
   db: D1Database,
   principal: Principal,
@@ -280,11 +184,6 @@ export async function introGet(
   const targetId = input.actor_id ?? caller;
   const target = await getActor(db, targetId);
   if (!target) throw new BusinessError('NOT_FOUND', '目标 actor 不存在');
-  if (!(await canReadIntro(db, caller, callerKind, target))) {
-    throw new BusinessError('PERMISSION_DENIED', '当前身份不能读取该 actor 的自我介绍', {
-      actor_id: targetId,
-    });
-  }
   const profile = await getActorProfile(db, targetId);
   return introView(db, caller, callerKind, target, {
     department: target.kind === 'human' ? profile?.department ?? '' : '',

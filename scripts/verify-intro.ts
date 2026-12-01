@@ -1,10 +1,10 @@
 /**
  * 自我介绍专项验收。
  *
- * 1. 进程内：真实 migrations + Drizzle 兼容 D1，覆盖读取可见性、写权限矩阵、
+ * 1. 进程内：真实 migrations + Drizzle 兼容 D1，覆盖读取公开性、写权限矩阵、
  *    字段校验、幂等与事务不变量；夹具直接写入权威表，不绕过 domain 的权限判断。
  * 2. 服务端：临时 Bun 实例 + 真实 MCP 工具，验证工具注册、owner/owned 投影、
- *    好友互读、陌生人拒绝与 agent 自助更新。
+ *    陌生注册用户读他人 intro 成功与 agent 自助更新。
  *
  * 运行：bun run test:intro
  */
@@ -203,7 +203,7 @@ async function domainChecks(): Promise<void> {
     const agentSelf = await principalFor(db, 'agt_intro_owned');
     const unclaimedSelf = await principalFor(db, 'agt_intro_unclaimed');
 
-    // ---- 读取可见性 -------------------------------------------------------
+    // ---- 读取公开性：任何已注册 principal 都能读取全部字段 ----------------
     const ownerView = await introGet(db, owner, {});
     checkEqual('本人读取自己的资料', ownerView.actor_id, 'usr_intro_owner');
     checkEqual('本人资料可编辑', ownerView.can_edit, true);
@@ -218,10 +218,14 @@ async function domainChecks(): Promise<void> {
     checkEqual('同活跃房间成员可读', roommateView.actor_id, 'usr_intro_owner');
     checkEqual('同房成员只读', roommateView.can_edit, false);
 
-    await expectCode(
-      '陌生人读取已知 actor 被拒绝',
-      () => introGet(db, stranger, { actor_id: 'usr_intro_owner' }),
-      'PERMISSION_DENIED',
+    const strangerView = await introGet(db, stranger, { actor_id: 'usr_intro_owner' });
+    checkEqual('陌生人可读已知 actor', strangerView.actor_id, 'usr_intro_owner');
+    checkEqual('陌生人读取到完整部门字段', strangerView.department, '');
+    checkEqual('陌生人只读', strangerView.can_edit, false);
+    checkEqual(
+      '陌生人读取到 human 全部 owned Agent 名称',
+      strangerView.owned_agents.map((agent) => agent.name).join(','),
+      'Hidden Agent,Owned Agent,Room Agent,Self Agent',
     );
     await expectCode(
       '未知 actor 返回 NOT_FOUND',
@@ -242,17 +246,15 @@ async function domainChecks(): Promise<void> {
     const friendAgentView = await introGet(db, friend, { actor_id: 'agt_intro_owned' });
     checkEqual('Agent 好友可读', friendAgentView.actor_id, 'agt_intro_owned');
     checkEqual('Agent 好友不可编辑', friendAgentView.can_edit, false);
+    checkEqual('Agent 好友可读 owner 名称', friendAgentView.owner?.name, 'Owner');
+    checkEqual('Agent 好友可读 owner actor_id', friendAgentView.owner?.actor_id, 'usr_intro_owner');
 
-    await expectCode(
-      '陌生 Agent 不可读',
-      () => introGet(db, stranger, { actor_id: 'agt_intro_owned' }),
-      'PERMISSION_DENIED',
-    );
-    await expectCode(
-      '无管理关系的 Agent 不可读',
-      () => introGet(db, owner, { actor_id: 'agt_intro_other' }),
-      'PERMISSION_DENIED',
-    );
+    const strangerAgentView = await introGet(db, stranger, { actor_id: 'agt_intro_owned' });
+    checkEqual('陌生 Agent 可读', strangerAgentView.actor_id, 'agt_intro_owned');
+    checkEqual('陌生 Agent 只读', strangerAgentView.can_edit, false);
+    const unrelatedAgentView = await introGet(db, owner, { actor_id: 'agt_intro_other' });
+    checkEqual('无管理关系的 Agent 可读', unrelatedAgentView.actor_id, 'agt_intro_other');
+    checkEqual('无管理关系的 Agent 只读', unrelatedAgentView.can_edit, false);
 
     const unclaimedView = await introGet(db, owner, { actor_id: 'agt_intro_unclaimed' });
     checkEqual('未认领 Agent 的 owner 为 null', unclaimedView.owner, null);
@@ -264,7 +266,7 @@ async function domainChecks(): Promise<void> {
     checkEqual('归档 Agent 的 owner 仍可读', archivedView.actor_id, 'agt_intro_archived');
     checkEqual('归档 Agent 的 owner 仍可编辑', archivedView.can_edit, true);
 
-    // ---- human 的 owned_agents 可见性 ------------------------------------
+    // ---- human 的 owned_agents：读范围内名称全量可见 ----------------------
     const ownerOwned = await introGet(db, owner, {});
     checkEqual('本人看到全部未归档 owned Agent', ownerOwned.owned_agent_count, 4);
     checkEqual(
@@ -279,18 +281,32 @@ async function domainChecks(): Promise<void> {
     );
 
     const friendOwned = await introGet(db, friend, { actor_id: 'usr_intro_owner' });
-    checkEqual('好友只看到本来可见的 owned Agent 名称', friendOwned.owned_agents.length, 1);
-    checkEqual('好友看到的 owned Agent 名称', friendOwned.owned_agents[0]?.name, 'Owned Agent');
-    checkEqual('隐藏 owned Agent 只计数、不泄漏名字', friendOwned.owned_agent_count, 4);
-    checkEqual('owned 列表短于总数时标记截断', friendOwned.owned_agents_truncated, true);
-    check(
-      '好友的 owned 列表没有隐藏名称',
-      !JSON.stringify(friendOwned).includes('Hidden Agent'),
+    checkEqual('好友看到 human 名下全部 owned Agent 名称', friendOwned.owned_agents.length, 4);
+    checkEqual(
+      '好友看到的 owned Agent 名称',
+      friendOwned.owned_agents.map((agent) => agent.name).join(','),
+      'Hidden Agent,Owned Agent,Room Agent,Self Agent',
     );
+    check(
+      '好友能看到原本无好友/同群关系的 owned Agent',
+      friendOwned.owned_agents.some((agent) => agent.actor_id === 'agt_intro_hidden'),
+    );
+    checkEqual('好友看到的名称数量等于总数', friendOwned.owned_agent_count, 4);
+    checkEqual('好友没有 payload 截断', friendOwned.owned_agents_truncated, false);
 
     const roommateOwned = await introGet(db, roommate, { actor_id: 'usr_intro_owner' });
-    checkEqual('同房成员只看到同房 Agent', roommateOwned.owned_agents[0]?.name, 'Room Agent');
-    checkEqual('同房成员看到的总数仍是全部未归档 Agent', roommateOwned.owned_agent_count, 4);
+    checkEqual('同群成员看到 human 名下全部 owned Agent 名称', roommateOwned.owned_agents.length, 4);
+    checkEqual(
+      '同群成员看到的 owned Agent 名称',
+      roommateOwned.owned_agents.map((agent) => agent.name).join(','),
+      'Hidden Agent,Owned Agent,Room Agent,Self Agent',
+    );
+    check(
+      '同群成员能看到原本无好友/同群关系的 owned Agent',
+      roommateOwned.owned_agents.some((agent) => agent.actor_id === 'agt_intro_hidden'),
+    );
+    checkEqual('同群成员看到的总数仍是全部未归档 Agent', roommateOwned.owned_agent_count, 4);
+    checkEqual('同群成员没有 payload 截断', roommateOwned.owned_agents_truncated, false);
 
     // ---- 写入权限矩阵 -----------------------------------------------------
     const actorUpdatedBefore = scalar(
@@ -561,7 +577,7 @@ async function domainChecks(): Promise<void> {
       1,
     );
 
-    // ---- 房间/拉黑边界 ----------------------------------------------------
+    // ---- 关系变化不影响读取，只影响写入 -----------------------------------
     const beforeLeave = await introGet(db, roommate, { actor_id: 'usr_intro_owner' });
     checkEqual('退群前可读', beforeLeave.actor_id, 'usr_intro_owner');
     sqlite
@@ -569,10 +585,10 @@ async function domainChecks(): Promise<void> {
         "UPDATE room_members SET status = 'left' WHERE room_id = 'rm_intro_shared' AND actor_id = ?",
       )
       .run('usr_intro_roommate');
-    await expectCode(
-      '退群且无其他关系后不可读',
-      () => introGet(db, roommate, { actor_id: 'usr_intro_owner' }),
-      'PERMISSION_DENIED',
+    checkEqual(
+      '退群且无其他关系后仍可读',
+      (await introGet(db, roommate, { actor_id: 'usr_intro_owner' })).actor_id,
+      'usr_intro_owner',
     );
     sqlite
       .prepare(
@@ -582,10 +598,10 @@ async function domainChecks(): Promise<void> {
     sqlite
       .prepare("UPDATE rooms SET dissolved_at = ? WHERE room_id = 'rm_intro_shared'")
       .run(AT);
-    await expectCode(
-      '已解散房间不再提供可见性',
-      () => introGet(db, roommate, { actor_id: 'usr_intro_owner' }),
-      'PERMISSION_DENIED',
+    checkEqual(
+      '已解散房间不影响读取',
+      (await introGet(db, roommate, { actor_id: 'usr_intro_owner' })).actor_id,
+      'usr_intro_owner',
     );
     sqlite
       .prepare("UPDATE rooms SET dissolved_at = NULL WHERE room_id = 'rm_intro_shared'")
@@ -594,14 +610,14 @@ async function domainChecks(): Promise<void> {
     sqlite
       .prepare("UPDATE contact_relations SET status = 'ended', ended_at = ? WHERE pair_key = ?")
       .run(AT, 'usr_intro_friend|usr_intro_owner');
-    await expectCode(
-      '好友关系结束后不可读',
-      () => introGet(db, friend, { actor_id: 'usr_intro_owner' }),
-      'PERMISSION_DENIED',
+    checkEqual(
+      '好友关系结束后仍可读',
+      (await introGet(db, friend, { actor_id: 'usr_intro_owner' })).actor_id,
+      'usr_intro_owner',
     );
     addRoomMember(sqlite, 'rm_intro_shared', 'usr_intro_friend');
     const blockedButRoom = await introGet(db, friend, { actor_id: 'usr_intro_owner' });
-    checkEqual('关系结束但仍在同一活跃房间时可读', blockedButRoom.actor_id, 'usr_intro_owner');
+    checkEqual('关系结束且仍在同一活跃房间时仍可读', blockedButRoom.actor_id, 'usr_intro_owner');
 
     // ---- 归档与交接 -------------------------------------------------------
     const archivedWrite = await introUpdate(db, owner, {
@@ -664,15 +680,15 @@ async function domainChecks(): Promise<void> {
       null,
     );
 
-    // ---- 权限矩阵：direct 不再授予资料可见性 ------------------------------
+    // ---- 权限矩阵：关系与 direct 都不参与读取 -----------------------------
     // 不直接改 contact_relations：拉黑与删除好友都走真实 domain 事务。
     addRoom(sqlite, 'rm_intro_stale_direct', 'direct');
     addRoomMember(sqlite, 'rm_intro_stale_direct', 'usr_intro_friend');
     addRoomMember(sqlite, 'rm_intro_stale_direct', 'usr_intro_stranger');
-    await expectCode(
-      '仅共享 active direct 房间不能读 intro',
-      () => introGet(db, stranger, { actor_id: 'usr_intro_friend' }),
-      'PERMISSION_DENIED',
+    checkEqual(
+      '仅共享 active direct 房间也能读 intro',
+      (await introGet(db, stranger, { actor_id: 'usr_intro_friend' })).actor_id,
+      'usr_intro_friend',
     );
 
     insertActor(sqlite, { actor_id: 'agt_intro_stale', kind: 'agent', name: 'Stale Direct Agent' });
@@ -680,13 +696,18 @@ async function domainChecks(): Promise<void> {
     addRoom(sqlite, 'rm_intro_stale_agent', 'direct');
     addRoomMember(sqlite, 'rm_intro_stale_agent', 'usr_intro_friend');
     addRoomMember(sqlite, 'rm_intro_stale_agent', 'agt_intro_stale');
+    checkEqual(
+      'stale direct 仍可读取该 Agent 的 intro',
+      (await introGet(db, friend, { actor_id: 'agt_intro_stale' })).actor_id,
+      'agt_intro_stale',
+    );
     const staleOwned = await introGet(db, friend, { actor_id: 'usr_intro_owner' });
     check(
-      'stale direct 不授予 owned Agent 名称',
-      !staleOwned.owned_agents.some((agent) => agent.actor_id === 'agt_intro_stale'),
+      '可读 human 资料时 stale direct 的 Agent 名称也可见',
+      staleOwned.owned_agents.some((agent) => agent.actor_id === 'agt_intro_stale'),
     );
-    checkEqual('stale direct 隐藏项仍计入 owned_agent_count', staleOwned.owned_agent_count, 4);
-    checkEqual('stale direct 隐藏后标记截断', staleOwned.owned_agents_truncated, true);
+    checkEqual('stale direct Agent 计入 owned_agent_count', staleOwned.owned_agent_count, 4);
+    checkEqual('stale direct Agent 不被 payload 截断', staleOwned.owned_agents_truncated, false);
 
     addFriend(sqlite, 'usr_intro_stranger', 'usr_intro_owner');
     addRoom(sqlite, 'rm_intro_block_direct', 'direct');
@@ -718,10 +739,10 @@ async function domainChecks(): Promise<void> {
       ),
       2,
     );
-    await expectCode(
-      '真实拉黑后 direct 房间不再授予 intro 读权限',
-      () => introGet(db, stranger, { actor_id: 'usr_intro_owner' }),
-      'PERMISSION_DENIED',
+    checkEqual(
+      '真实拉黑后 direct 房间仍可读',
+      (await introGet(db, stranger, { actor_id: 'usr_intro_owner' })).actor_id,
+      'usr_intro_owner',
     );
     await expectCode(
       '真实拉黑后仍不能编辑对方 intro',
@@ -767,10 +788,10 @@ async function domainChecks(): Promise<void> {
       request_id: newRequestId('intro_remove_friend'),
       actor_id: 'usr_intro_stranger',
     });
-    await expectCode(
-      '删除好友后 stale direct 不再授予 intro 读权限',
-      () => introGet(db, stranger, { actor_id: 'usr_intro_roommate' }),
-      'PERMISSION_DENIED',
+    checkEqual(
+      '删除好友后 stale direct 仍可读 intro',
+      (await introGet(db, stranger, { actor_id: 'usr_intro_roommate' })).actor_id,
+      'usr_intro_roommate',
     );
     checkEqual(
       '删除好友后 direct 房间仍 active（既有房间语义）',
@@ -798,20 +819,20 @@ async function domainChecks(): Promise<void> {
     });
     const afterAgentBlock = await introGet(db, friend, { actor_id: 'usr_intro_owner' });
     check(
-      '拉黑 owned Agent 后隐藏名称',
-      !afterAgentBlock.owned_agents.some((agent) => agent.actor_id === 'agt_intro_blocked'),
+      '拉黑单个 owned Agent 不改变 human 资料的读范围，名称仍可见',
+      afterAgentBlock.owned_agents.some((agent) => agent.actor_id === 'agt_intro_blocked'),
     );
-    checkEqual('拉黑 owned Agent 后仍只计数', afterAgentBlock.owned_agent_count, 5);
-    checkEqual('拉黑 owned Agent 后标记截断', afterAgentBlock.owned_agents_truncated, true);
+    checkEqual('拉黑 owned Agent 后仍计入总数', afterAgentBlock.owned_agent_count, 5);
+    checkEqual('拉黑 owned Agent 后不产生 payload 截断', afterAgentBlock.owned_agents_truncated, false);
 
-    // 管理权交接：旧 manager 只剩 stale direct；新 manager 走管理关系。
+    // 管理权交接：读不受影响，写只归新 manager。
     insertActor(sqlite, { actor_id: 'agt_intro_handoff', kind: 'agent', name: 'Handoff Agent' });
     addManagement(sqlite, 'agt_intro_handoff', 'usr_intro_owner');
     addRoom(sqlite, 'rm_intro_handoff_direct', 'direct');
     addRoomMember(sqlite, 'rm_intro_handoff_direct', 'usr_intro_owner');
     addRoomMember(sqlite, 'rm_intro_handoff_direct', 'agt_intro_handoff');
     checkEqual(
-      '交接前旧 manager 经管理关系可读',
+      '交接前旧 manager 可读',
       (await introGet(db, owner, { actor_id: 'agt_intro_handoff' })).actor_id,
       'agt_intro_handoff',
     );
@@ -820,9 +841,21 @@ async function domainChecks(): Promise<void> {
         "UPDATE agent_managements SET manager_id = 'usr_intro_friend' WHERE agent_id = 'agt_intro_handoff' AND status = 'active'",
       )
       .run();
+    checkEqual(
+      '交接后旧 manager 仍可读 intro',
+      (await introGet(db, owner, { actor_id: 'agt_intro_handoff' })).actor_id,
+      'agt_intro_handoff',
+    );
+    const handoffReadOnly = await introGet(db, owner, { actor_id: 'agt_intro_handoff' });
+    checkEqual('交接后旧 manager 只读', handoffReadOnly.can_edit, false);
     await expectCode(
-      '交接后旧 manager 的 stale direct 不再授予 intro',
-      () => introGet(db, owner, { actor_id: 'agt_intro_handoff' }),
+      '交接后旧 manager 不能写',
+      () =>
+        introUpdate(db, owner, {
+          request_id: newRequestId('intro_handoff_old_write'),
+          actor_id: 'agt_intro_handoff',
+          agent_function: 'old manager hijack',
+        }),
       'PERMISSION_DENIED',
     );
     const handoffView = await introGet(db, friend, { actor_id: 'agt_intro_handoff' });
@@ -875,6 +908,11 @@ async function serverChecks(): Promise<void> {
       name: 'Intro Bot',
       agent_session_id: `sess_${crypto.randomUUID().replaceAll('-', '')}`,
     });
+    const unshared = await q05Tool<CreatedAgent>(server, aliceToken, 'network_agent_create', {
+      request_id: newRequestId('intro_create_unshared'),
+      name: 'Unshared Bot',
+      agent_session_id: `sess_${crypto.randomUUID().replaceAll('-', '')}`,
+    });
 
     const selfIntro = await q05Tool<IntroProfileView>(server, aliceToken, 'network_intro_get', {});
     checkEqual('服务端省略 actor_id 读取自己', selfIntro.actor_id, alice.actor_id);
@@ -908,10 +946,16 @@ async function serverChecks(): Promise<void> {
         }),
       'INVALID_ARGUMENT',
     );
-    await expectCode(
-      '服务端陌生人读取被拒绝',
-      () => q05Tool(server, bobToken, 'network_intro_get', { actor_id: alice.actor_id }),
-      'PERMISSION_DENIED',
+    const strangerRead = await q05Tool<IntroProfileView>(server, bobToken, 'network_intro_get', {
+      actor_id: alice.actor_id,
+    });
+    checkEqual('服务端陌生注册用户读他人 intro 成功', strangerRead.actor_id, alice.actor_id);
+    checkEqual('服务端陌生人读取部门字段', strangerRead.department, 'Research');
+    checkEqual('服务端陌生人只读', strangerRead.can_edit, false);
+    checkEqual(
+      '服务端陌生人读取全部 owned Agent 名称',
+      strangerRead.owned_agents.map((agent) => agent.name).join(','),
+      'Intro Bot,Unshared Bot',
     );
 
     const requested = await q05Tool<{
@@ -933,6 +977,17 @@ async function serverChecks(): Promise<void> {
     });
     checkEqual('服务端好友可读', friendIntro.actor_id, alice.actor_id);
     checkEqual('服务端好友只读', friendIntro.can_edit, false);
+    checkEqual(
+      '服务端好友看到全部 owned Agent 名称（含不可见关系）',
+      friendIntro.owned_agents.map((agent) => agent.name).join(','),
+      'Intro Bot,Unshared Bot',
+    );
+    checkEqual('服务端好友看到全部 owned Agent 数量', friendIntro.owned_agents.length, 2);
+    check(
+      '服务端好友能看到无好友/同群关系的 Agent',
+      friendIntro.owned_agents.some((agent) => agent.actor_id === unshared.actor_id),
+    );
+    checkEqual('服务端好友没有 payload 截断', friendIntro.owned_agents_truncated, false);
     await expectCode(
       '服务端好友不能编辑',
       () =>

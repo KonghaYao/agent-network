@@ -1,9 +1,12 @@
 /**
  * 自我介绍权限矩阵：真实 MCP 工具 + 临时服务的服务端断言。
  *
- * 覆盖好友接受自动建 direct 房间、真实 `network_contact_block`、删除好友、
- * 管理权交接，以及 `network_intro_get` 与 `network_room_get` 的语义差异：
- * direct 房间本身仍按既有成员语义可读，但不再授予资料可见性。
+ * 读公开：任何已注册 principal 都能读取全部字段，好友、群聊、拉黑、删除
+ * 好友、管理权交接与 direct 房间都不参与读取判定。写受限：本人或目标 Agent
+ * 的 active manager 可写，其余身份只读。
+ *
+ * 同时覆盖好友接受自动建 direct 房间与 `network_room_get` 的语义差异：
+ * direct 房间本身仍按既有成员语义可读，与 intro 读取互不影响。
  */
 import type { IntroProfileView } from '../../src/domain/actor-intro';
 import { check, checkEqual } from './harness';
@@ -105,7 +108,24 @@ export async function runServerIntroPermissionChecks(
   const carolToken = carol.token;
   const daveToken = dave.token;
 
-  // ---- 权限矩阵：真实 direct 房间不再作为 intro 授权 ---------------------
+  // ---- 读范围内 owned Agent 名称全量可见 --------------------------------
+  const aliceSelf = await q05Tool<IntroProfileView>(server, aliceToken, 'network_intro_get', {});
+  const bobRead = await q05Tool<IntroProfileView>(server, bobToken, 'network_intro_get', {
+    actor_id: alice.actor_id,
+  });
+  checkEqual(
+    '好友读取全部 owned Agent 名称',
+    bobRead.owned_agents.map((agent) => agent.name).join(','),
+    aliceSelf.owned_agents.map((agent) => agent.name).join(','),
+  );
+  checkEqual('好友读取的 owned 名称数量等于 owner 总数', bobRead.owned_agents.length, aliceSelf.owned_agent_count);
+  check(
+    '好友能看到原本无好友/同群关系的 owned Agent',
+    bobRead.owned_agents.some((agent) => agent.actor_id === created.actor_id),
+  );
+  checkEqual('好友读取 owned 名称不截断', bobRead.owned_agents_truncated, false);
+
+  // ---- 权限矩阵：关系变化只影响写入，不影响读取 -------------------------
   const bobDirect = directRoomId(server, alice.actor_id, bob.actor_id);
   check('好友接受后自动创建 direct 房间', Boolean(bobDirect));
   if (!bobDirect) throw new Error('缺少 Alice/Bob 的 direct 房间');
@@ -118,11 +138,11 @@ export async function runServerIntroPermissionChecks(
     request_id: newRequestId('intro_live_block'),
     actor_id: bob.actor_id,
   });
-  await expectCode(
-    '真实 network_contact_block 后 direct 不再授予 intro 读取',
-    () => q05Tool(server, bobToken, 'network_intro_get', { actor_id: alice.actor_id }),
-    'PERMISSION_DENIED',
-  );
+  const bobBlocked = await q05Tool<IntroProfileView>(server, bobToken, 'network_intro_get', {
+    actor_id: alice.actor_id,
+  });
+  checkEqual('真实 network_contact_block 后仍可读 intro', bobBlocked.actor_id, alice.actor_id);
+  checkEqual('真实 network_contact_block 后只读', bobBlocked.can_edit, false);
   const bobRoomAfter = await q05Tool<RoomGetView>(server, bobToken, 'network_room_get', {
     room_id: bobDirect,
   });
@@ -176,11 +196,11 @@ export async function runServerIntroPermissionChecks(
     request_id: newRequestId('intro_remove_live'),
     actor_id: dave.actor_id,
   });
-  await expectCode(
-    '删除好友后 stale direct 不再授予 intro 读取',
-    () => q05Tool(server, daveToken, 'network_intro_get', { actor_id: alice.actor_id }),
-    'PERMISSION_DENIED',
-  );
+  const daveRemoved = await q05Tool<IntroProfileView>(server, daveToken, 'network_intro_get', {
+    actor_id: alice.actor_id,
+  });
+  checkEqual('删除好友后仍可读 intro', daveRemoved.actor_id, alice.actor_id);
+  checkEqual('删除好友后只读', daveRemoved.can_edit, false);
   const daveRoomAfter = await q05Tool<RoomGetView>(server, daveToken, 'network_room_get', {
     room_id: daveDirect,
   });
@@ -208,7 +228,7 @@ export async function runServerIntroPermissionChecks(
     'network_intro_get',
     { actor_id: created.actor_id },
   );
-  checkEqual('结束好友后旧 manager 仍经管理关系可读', managementIntro.actor_id, created.actor_id);
+  checkEqual('结束好友后旧 manager 仍可读', managementIntro.actor_id, created.actor_id);
   const proposed = await q05Tool<TransferView>(server, aliceToken, 'network_agent_transfer_propose', {
     request_id: newRequestId('intro_transfer'),
     actor_id: created.actor_id,
@@ -219,11 +239,11 @@ export async function runServerIntroPermissionChecks(
     transfer_id: proposed.transfer_id,
     decision: 'accept',
   });
-  await expectCode(
-    '交接后旧 manager 的 stale direct 不再授予 intro',
-    () => q05Tool(server, aliceToken, 'network_intro_get', { actor_id: created.actor_id }),
-    'PERMISSION_DENIED',
-  );
+  const oldManagerIntro = await q05Tool<IntroProfileView>(server, aliceToken, 'network_intro_get', {
+    actor_id: created.actor_id,
+  });
+  checkEqual('交接后旧 manager 仍可读 intro', oldManagerIntro.actor_id, created.actor_id);
+  checkEqual('交接后旧 manager 只读', oldManagerIntro.can_edit, false);
   const newManagerIntro = await q05Tool<IntroProfileView>(
     server,
     daveToken,
