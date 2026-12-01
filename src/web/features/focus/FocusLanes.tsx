@@ -17,7 +17,6 @@ export function FocusLanes({
   archivingId,
   laneRef,
   onOpen,
-  onJump,
   onArchive,
 }: {
   items: FocusItem[];
@@ -27,7 +26,6 @@ export function FocusLanes({
   archivingId: string | null;
   laneRef: (key: FocusColumnKey, node: HTMLDivElement | null) => void;
   onOpen: (item: FocusItem) => void;
-  onJump: (item: FocusItem) => void;
   onArchive: (item: FocusItem) => void;
 }) {
   const grouped: Record<FocusColumnKey, FocusItem[]> = {
@@ -70,7 +68,6 @@ export function FocusLanes({
                     column={entry.key}
                     busy={archivingId === item.item_id}
                     onOpen={() => onOpen(item)}
-                    onJump={() => onJump(item)}
                     onArchive={() => onArchive(item)}
                   />
                 ))

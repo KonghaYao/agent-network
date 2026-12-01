@@ -71,6 +71,48 @@ async function main() {
       '浮窗：副标题显示需要我的数量',
       (await page.locator('.focus-board-sub').innerText()).includes('林舟的任务秘书 · 3 件需要我'),
     );
+    const headerTabs = page.locator('.focus-board-actions .focus-tabs');
+    check('浮窗：桌面范围 tabs 在右上动作区', await headerTabs.isVisible());
+    checkEqual(
+      '浮窗：正文旧位置不再渲染桌面 tabs',
+      await page.locator('.focus-board > .focus-tabs').count(),
+      0,
+    );
+    const headerLayout = await page.evaluate(() => {
+      const tabs = document.querySelector('.focus-board-actions .focus-tabs');
+      const quick = document.getElementById('focus-quick-trigger');
+      const close = document.querySelector('#focus-board .spa-dialog-close');
+      if (
+        !(tabs instanceof HTMLElement) ||
+        !(quick instanceof HTMLElement) ||
+        !(close instanceof HTMLElement)
+      ) {
+        return null;
+      }
+      const tabsBox = tabs.getBoundingClientRect();
+      const quickBox = quick.getBoundingClientRect();
+      const closeBox = close.getBoundingClientRect();
+      const overlapsY = (a: DOMRect, b: DOMRect) => a.top < b.bottom && a.bottom > b.top;
+      return {
+        tabsRight: tabsBox.right,
+        quickLeft: quickBox.left,
+        quickRight: quickBox.right,
+        closeLeft: closeBox.left,
+        tabsQuickSameRow: overlapsY(tabsBox, quickBox),
+        quickCloseSameRow: overlapsY(quickBox, closeBox),
+      };
+    });
+    check(
+      '浮窗：tabs 在快速跳转左侧，与关闭同一行',
+      Boolean(
+        headerLayout &&
+          headerLayout.tabsRight <= headerLayout.quickLeft + 0.5 &&
+          headerLayout.quickRight <= headerLayout.closeLeft + 0.5 &&
+          headerLayout.tabsQuickSameRow &&
+          headerLayout.quickCloseSameRow,
+      ),
+      headerLayout,
+    );
     checkEqual('浮窗：当前 tab 计数', (await page.locator('.focus-tabs button').nth(0).innerText()).replace(/\s+/gu, ' '), '当前事项 13');
     checkEqual('浮窗：已归档 tab 计数', (await page.locator('.focus-tabs button').nth(1).innerText()).replace(/\s+/gu, ' '), '已归档 1');
     for (const lane of ['needs_me', 'tracking', 'done']) {
@@ -95,6 +137,71 @@ async function main() {
       '另一 owner 的事项不出现',
       (await page.locator('#focus-board').getByText('周敏的私事：整理值班表').count()) === 0,
     );
+    checkEqual('卡片：不再渲染「原消息」按钮', await page.locator('.focus-card-source').count(), 0);
+    checkEqual(
+      '卡片：当前事项无底部操作栏',
+      await page.locator('[data-focus-item="fit_gate"] .focus-card-foot').count(),
+      0,
+    );
+    const gateMeta = page.locator('[data-focus-item="fit_gate"] .focus-card-meta');
+    const gateMetaText = (await gateMeta.innerText()).replace(/\s+/gu, ' ');
+    check(
+      '卡片：meta 合并等待、截止、来源与时间',
+      gateMetaText.includes('等 我来决定') &&
+        gateMetaText.includes('今天 16:00') &&
+        gateMetaText.includes('2 条来源'),
+      gateMetaText,
+    );
+    checkEqual('卡片：meta 保留时间', await gateMeta.locator('time').count(), 1);
+    const metaLayout = await gateMeta.evaluate((node) => {
+      const style = getComputedStyle(node);
+      const lineHeight = Number.parseFloat(style.lineHeight);
+      return {
+        height: node.getBoundingClientRect().height,
+        lineHeight,
+        scrollWidth: node.scrollWidth,
+        clientWidth: node.clientWidth,
+      };
+    });
+    check(
+      '卡片：meta 单行且不横向溢出',
+      metaLayout.height <= metaLayout.lineHeight * 1.5 + 1 &&
+        metaLayout.scrollWidth <= metaLayout.clientWidth + 1,
+      metaLayout,
+    );
+    const cardClamp = await page.evaluate(() => {
+      const card = document.querySelector('[data-focus-item="fit_gate"]');
+      if (!(card instanceof HTMLElement)) return null;
+      const measure = (selector: string) => {
+        const node = card.querySelector(selector);
+        if (!(node instanceof HTMLElement)) return null;
+        const style = getComputedStyle(node);
+        const lineHeight = Number.parseFloat(style.lineHeight);
+        const original = node.textContent ?? '';
+        node.textContent = '这是一段很长的内容，用来验证卡片只显示一行并在末尾省略。'.repeat(4);
+        const height = node.getBoundingClientRect().height;
+        const clamp = style.getPropertyValue('-webkit-line-clamp').trim();
+        const overflow = node.scrollHeight > node.clientHeight + 1;
+        node.textContent = original;
+        return { clamp, height, lineHeight, overflow };
+      };
+      return {
+        title: measure('.focus-card-title'),
+        next: measure('.focus-card-next span'),
+        arrow: Boolean(card.querySelector('.focus-card-next svg')),
+      };
+    });
+    check(
+      '卡片：标题与下一步各限一行',
+      Boolean(
+        cardClamp?.title?.clamp === '1' &&
+          cardClamp.title.height <= cardClamp.title.lineHeight * 1.5 + 1 &&
+          cardClamp.next?.clamp === '1' &&
+          cardClamp.next.height <= cardClamp.next.lineHeight * 1.5 + 1,
+      ),
+      cardClamp,
+    );
+    check('卡片：下一步保留箭头', Boolean(cardClamp?.arrow));
     if (process.env.FOCUS_SHOTS === '1') {
       await page.screenshot({ path: '/tmp/focus-desktop.png' });
     }
@@ -207,6 +314,16 @@ async function main() {
     // 已归档只读。
     await page.locator('.focus-tabs button').nth(1).click();
     await page.locator('[data-focus-item="fit_gate"]').waitFor({ state: 'visible' });
+    check(
+      '归档卡：保留归档标记',
+      await page.locator('[data-focus-item="fit_gate"] .focus-card-archived').isVisible(),
+    );
+    check(
+      '归档卡：保留归档样式',
+      await page
+        .locator('[data-focus-item="fit_gate"]')
+        .evaluate((node) => node.classList.contains('focus-card--archived')),
+    );
     await page.locator('[data-focus-item="fit_gate"] .focus-card-body').click();
     await page.locator('.focus-detail').waitFor({ state: 'visible' });
     check('已归档详情只读（无归档按钮）', (await page.locator('.focus-archive-button').count()) === 0);
@@ -528,6 +645,58 @@ async function main() {
     check('手机端菜单第一组入口与计数', (await focusItem.innerText()).includes('2 件需要我'));
     await focusItem.click();
     await mobilePage.locator('#focus-board').waitFor({ state: 'visible' });
+    checkEqual(
+      '手机端：右上动作区不渲染范围 tabs',
+      await mobilePage.locator('.focus-board-actions .focus-tabs').count(),
+      0,
+    );
+    const mobileTabs = mobilePage.locator('.focus-board > .focus-tabs');
+    check('手机端：范围 tabs 在标题下方可见', await mobileTabs.isVisible());
+    const mobileTabsLayout = await mobilePage.evaluate(() => {
+      const sub = document.querySelector('.focus-board-sub');
+      const tabs = document.querySelector('.focus-board > .focus-tabs');
+      if (!(sub instanceof HTMLElement) || !(tabs instanceof HTMLElement)) return null;
+      const subBox = sub.getBoundingClientRect();
+      const tabsBox = tabs.getBoundingClientRect();
+      return {
+        subBottom: subBox.bottom,
+        tabsTop: tabsBox.top,
+        tabsBottom: tabsBox.bottom,
+        tabsWidth: tabsBox.width,
+        boardWidth: document.getElementById('focus-board')?.getBoundingClientRect().width ?? 0,
+        tabCount: tabs.querySelectorAll('[role="tab"]').length,
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      };
+    });
+    check(
+      '手机端：范围 tabs 位于副标题下方且不溢出',
+      Boolean(
+        mobileTabsLayout &&
+          mobileTabsLayout.tabsTop >= mobileTabsLayout.subBottom - 0.5 &&
+          mobileTabsLayout.tabCount === 2 &&
+          mobileTabsLayout.tabsWidth <= mobileTabsLayout.boardWidth + 1 &&
+          mobileTabsLayout.scrollWidth <= mobileTabsLayout.clientWidth + 1,
+      ),
+      mobileTabsLayout,
+    );
+    const mobileCardLayout = await mobilePage
+      .locator('[data-focus-item="fit_retro"]')
+      .evaluate((node) => {
+        const meta = node.querySelector('.focus-card-meta');
+        return {
+          cardScrollWidth: node.scrollWidth,
+          cardClientWidth: node.clientWidth,
+          metaScrollWidth: meta?.scrollWidth ?? 0,
+          metaClientWidth: meta?.clientWidth ?? 0,
+        };
+      });
+    check(
+      '手机端：卡片与 meta 不横向溢出',
+      mobileCardLayout.cardScrollWidth <= mobileCardLayout.cardClientWidth + 1 &&
+        mobileCardLayout.metaScrollWidth <= mobileCardLayout.metaClientWidth + 1,
+      mobileCardLayout,
+    );
     const boardBox = await mobilePage.locator('#focus-board').boundingBox();
     check(
       '手机端近全屏并留边距',

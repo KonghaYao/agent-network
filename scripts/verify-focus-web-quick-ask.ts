@@ -437,6 +437,10 @@ async function checkMobileLayout(
   await focusItem.waitFor({ timeout: 10_000 });
   await focusItem.click();
   await mobilePage.locator('#focus-board').waitFor({ state: 'visible' });
+  check(
+    '手机端：范围 tabs 在标题下方可见',
+    await mobilePage.locator('.focus-board > .focus-tabs').isVisible(),
+  );
   await mobilePage.locator('.focus-mobile-tabs [data-lane="tracking"]').click();
   await mobilePage.locator('[data-focus-item="fit_wait"] .focus-card-body').click();
   await mobilePage.locator('.focus-detail').waitFor({ state: 'visible' });
@@ -494,11 +498,25 @@ async function main() {
     const page = await desktop.newPage();
     await page.goto(`${server.base}/`);
     await openEntryBoard(page);
+    checkEqual('卡片精简：无「原消息」按钮', await page.locator('.focus-card-source').count(), 0);
+    checkEqual(
+      '卡片精简：桌面范围 tabs 不在正文旧位置',
+      await page.locator('.focus-board > .focus-tabs').count(),
+      0,
+    );
     const laneWidthsBefore = await page.locator('.focus-lane').evaluateAll((nodes) =>
       nodes.map((node) => Math.round(node.getBoundingClientRect().width * 10) / 10),
     );
     await page.locator('[data-focus-item="fit_gate"] .focus-card-body').click();
     await page.locator('.focus-detail').waitFor({ state: 'visible' });
+    const detailWidth = await page
+      .locator('.focus-detail')
+      .evaluate((node) => node.getBoundingClientRect().width);
+    check(
+      '详情浮层：列宽保持 320–460',
+      detailWidth >= 320 && detailWidth <= 460,
+      detailWidth,
+    );
     const laneWidthsAfter = await page.locator('.focus-lane').evaluateAll((nodes) =>
       nodes.map((node) => Math.round(node.getBoundingClientRect().width * 10) / 10),
     );

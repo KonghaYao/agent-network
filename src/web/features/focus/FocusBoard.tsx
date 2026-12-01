@@ -11,7 +11,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRooms } from '../../hooks/useRooms';
 import { useWebSession } from '../../hooks/useWebSession';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { callTool } from '../../lib/mcp-client';
 import { queryKeys } from '../../lib/query-keys';
 import { confirmDialog } from '../overlays/confirm';
 import { Modal } from '../overlays/Modal';
@@ -20,6 +19,7 @@ import { FocusCard } from './FocusCard';
 import { FocusDetail } from './FocusDetail';
 import { FocusLanes, FocusSkeleton } from './FocusLanes';
 import { FocusQuickJump } from './FocusQuickJump';
+import { FocusTabs } from './FocusTabs';
 import {
   closeFocusBoard,
   closeFocusItem,
@@ -43,7 +43,6 @@ import {
 import {
   FOCUS_COLUMNS,
   type FocusColumnKey,
-  type FocusDetailData,
   type FocusEvidence,
   type FocusItem,
 } from './focus-types';
@@ -174,24 +173,6 @@ export function FocusBoard() {
     }
   };
 
-  const loadDetailForJump = async (item: FocusItem): Promise<FocusDetailData | null> => {
-    if (!token || !actorId) return null;
-    try {
-      return await queryClient.fetchQuery({
-        queryKey: queryKeys.focusItem(actorId, item.item_id),
-        queryFn: () =>
-          callTool<FocusDetailData>(
-            'network_focus_get',
-            { item_id: item.item_id },
-            { token },
-          ),
-        staleTime: 5_000,
-      });
-    } catch {
-      return null;
-    }
-  };
-
   const jumpToEvidence = (evidence: FocusEvidence, query = '') => {
     if (!evidence.readable || !evidence.room_id || !evidence.message_id) {
       showFocusNotice('这条原消息当前不可见。', true);
@@ -204,25 +185,6 @@ export function FocusBoard() {
       mode: 'exact',
       scope: 'room',
     });
-  };
-
-  const jumpFromCard = async (item: FocusItem) => {
-    setArchivingId(item.item_id);
-    try {
-      const data = await loadDetailForJump(item);
-      const evidence = data
-        ? [...data.evidence].reverse().find(
-            (entry) => entry.readable && entry.room_id && entry.message_id,
-          )
-        : undefined;
-      if (!evidence) {
-        showFocusNotice('这张卡暂时没有可见的原消息。', true);
-        return;
-      }
-      jumpToEvidence(evidence);
-    } finally {
-      setArchivingId(null);
-    }
   };
 
   const askArchive = async (item: FocusItem) => {
@@ -305,7 +267,6 @@ export function FocusBoard() {
         laneRefs.current[key] = node;
       }}
       onOpen={(item) => openFocusItem(item.item_id)}
-      onJump={(item) => void jumpFromCard(item)}
       onArchive={(item) => void askArchive(item)}
     />
   );
@@ -319,7 +280,6 @@ export function FocusBoard() {
           archived
           busy={archivingId === item.item_id}
           onOpen={() => openFocusItem(item.item_id)}
-          onJump={() => void jumpFromCard(item)}
           onArchive={() => void askArchive(item)}
         />
       ))}
@@ -455,6 +415,15 @@ export function FocusBoard() {
       className="focus-board-card"
       headerActions={
         <div className="focus-board-actions">
+          {desktop ? (
+            <FocusTabs
+              variant="header"
+              tab={view.tab}
+              currentCount={currentCount}
+              archivedCount={archivedCount}
+              onChange={setFocusTab}
+            />
+          ) : null}
           <button
             type="button"
             id="focus-quick-trigger"
@@ -477,26 +446,15 @@ export function FocusBoard() {
         <p className="focus-board-sub">
           {me?.name ?? '我'}的任务秘书 · {needsCount} 件需要我
         </p>
-        <div className="focus-tabs" role="tablist" aria-label="看板范围">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view.tab === 'current'}
-            className={view.tab === 'current' ? 'is-active' : undefined}
-            onClick={() => setFocusTab('current')}
-          >
-            当前事项 <b>{currentCount ?? 0}</b>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view.tab === 'archived'}
-            className={view.tab === 'archived' ? 'is-active' : undefined}
-            onClick={() => setFocusTab('archived')}
-          >
-            已归档 <b>{archivedCount ?? 0}</b>
-          </button>
-        </div>
+        {!desktop ? (
+          <FocusTabs
+            variant="body"
+            tab={view.tab}
+            currentCount={currentCount}
+            archivedCount={archivedCount}
+            onChange={setFocusTab}
+          />
+        ) : null}
         {!desktop && view.tab === 'current' && !showDetailPanel ? (
           <div className="focus-mobile-tabs" role="tablist" aria-label="事项栏目">
             {FOCUS_COLUMNS.map((column) => (

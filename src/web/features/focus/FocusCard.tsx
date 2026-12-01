@@ -1,5 +1,5 @@
 /**
- * 看板卡片：卡体打开详情，底部「原消息」独立直达来源。
+ * 看板卡片：卡体打开详情；来源跳转只在详情里提供。
  *
  * 卡面只使用列表契约已有的字段；来源会话名与发送人属于详情证据，避免为
  * 每张卡额外拉取详情。restricted 卡不展示被遮蔽的标题、下一步或摘要。
@@ -14,7 +14,6 @@ export function FocusCard({
   archived,
   busy,
   onOpen,
-  onJump,
   onArchive,
 }: {
   item: FocusItem;
@@ -22,7 +21,6 @@ export function FocusCard({
   archived?: boolean;
   busy?: boolean;
   onOpen: () => void;
-  onJump: () => void;
   onArchive: () => void;
 }) {
   const updated = focusTimeLabel(item.updated_at);
@@ -30,17 +28,20 @@ export function FocusCard({
   const updatedIso =
     Number.isFinite(updatedAt) && updatedAt > 0 ? new Date(updatedAt).toISOString() : undefined;
   const due = item.due_text ?? focusTimeLabel(item.due_at);
-  const jumpable = item.source_count > 0 && !item.restricted;
+  const archivedClass = archived ? ' focus-card--archived' : '';
 
   if (item.restricted) {
     return (
-      <article className="focus-card focus-card--restricted" data-focus-item={item.item_id}>
+      <article
+        className={`focus-card focus-card--restricted${archivedClass}`}
+        data-focus-item={item.item_id}
+      >
         <div className="focus-card-locked" data-column={column}>
           <p className="focus-card-locked-title">来源已失效</p>
           <p className="focus-card-locked-hint">这张卡的内容当前不可见。</p>
         </div>
-        {!archived ? (
-          <footer className="focus-card-foot">
+        <footer className="focus-card-foot">
+          {!archived ? (
             <button
               type="button"
               className="focus-card-action"
@@ -49,19 +50,17 @@ export function FocusCard({
             >
               归档
             </button>
-          </footer>
-        ) : (
-          <footer className="focus-card-foot">
+          ) : (
             <span className="focus-card-archived">已归档</span>
-          </footer>
-        )}
+          )}
+        </footer>
       </article>
     );
   }
 
   return (
     <article
-      className="focus-card"
+      className={`focus-card${archivedClass}`}
       data-focus-item={item.item_id}
       data-column={column ?? item.column_key}
     >
@@ -80,31 +79,20 @@ export function FocusCard({
             <span>{item.next_step}</span>
           </span>
         ) : null}
-        {item.waiting_on || due ? (
-          <span className="focus-chips">
-            {item.waiting_on ? (
-              <span className="focus-chip focus-chip--wait">等 {item.waiting_on}</span>
-            ) : null}
-            {due ? <span className="focus-chip focus-chip--due">{due}</span> : null}
-          </span>
-        ) : null}
         <span className="focus-card-meta">
-          <span>{item.source_count} 条来源</span>
+          {item.waiting_on ? (
+            <span className="focus-card-meta-wait">等 {item.waiting_on}</span>
+          ) : null}
+          {due ? <span className="focus-card-meta-due">{due}</span> : null}
+          <span className="focus-card-meta-sources">{item.source_count} 条来源</span>
           {updated ? <time dateTime={updatedIso}>{updated}</time> : null}
         </span>
       </button>
-      <footer className="focus-card-foot">
-        <button
-          type="button"
-          className="focus-card-action focus-card-source"
-          disabled={!jumpable || busy}
-          title={jumpable ? '打开最近一条来源消息' : '来源当前不可见'}
-          onClick={onJump}
-        >
-          原消息
-        </button>
-        {archived ? <span className="focus-card-archived">已归档</span> : null}
-      </footer>
+      {archived ? (
+        <footer className="focus-card-foot">
+          <span className="focus-card-archived">已归档</span>
+        </footer>
+      ) : null}
     </article>
   );
 }
