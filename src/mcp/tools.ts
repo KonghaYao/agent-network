@@ -134,6 +134,7 @@ import { register } from './tool-registration';
 import { registerContactTools } from './contact-tools';
 import { registerFocusTools } from './focus-tools';
 import { registerFocusSecretaryTools } from './focus-secretary-tools';
+import { registerIntroTools } from './intro-tools';
 import { isFocusServicePrincipal } from '../focus/service';
 import { registerRoomTools } from './room-tools';
 import { registerMessageTools, type ToolHooks } from './message-tools';
@@ -617,6 +618,7 @@ export function registerTools(
   );
 
   registerContactTools(server, db, principal, origin);
+  registerIntroTools(server, { db: env.DB, principal }, register);
   registerRoomTools(server, env, principal);
   registerMessageTools(server, env, principal, memory, hooks);
   registerFocusTools(server, { db: env.DB, principal, env }, register);

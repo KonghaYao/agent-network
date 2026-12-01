@@ -380,6 +380,12 @@ export const APP_STYLE = `
   .title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .title-row h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; }
+  /* direct 会话标题打开资料卡；保留 h2 的字号与省略，不继承工具按钮盒。 */
+  .chat-title-link:not([data-lenso-slot]) { display: block; max-width: 100%; margin: 0; padding: 0 !important;
+    border: 0 !important; background: none !important; color: inherit !important; font: inherit;
+    height: auto !important; min-height: 0 !important; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; text-align: start; cursor: pointer; }
+  .chat-title-link:not([data-lenso-slot]):hover { text-decoration: underline; }
   .chat-id .muted { margin: 1px 0 0; font-size: 11px; color: var(--wx-muted);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chat-id .muted[hidden] { display: none; }

@@ -24,6 +24,7 @@ import { MembersDialog } from '../overlays/MembersDialog';
 import { RenameRoomDialog } from '../overlays/RenameRoomDialog';
 import { ReportDialog } from '../overlays/ReportDialog';
 import { RoomMenuItems, type RoomOverlay } from '../overlays/RoomMenu';
+import { openActorIntro } from '../intro/intro-store';
 import { TransferDialog } from '../overlays/TransferDialog';
 import { openAgentMemory } from '../memory/memory-store';
 
@@ -266,6 +267,15 @@ export function RoomRowMenu({
                         { returnFocus: () => findRowElement(room.room_id) },
                       );
                     }
+                  : null
+              }
+              onViewIntro={
+                peer
+                  ? () =>
+                      openActorIntro(
+                        { actor_id: peer.actor_id, name: peer.name },
+                        { returnFocus: () => findRowElement(room.room_id) },
+                      )
                   : null
               }
               onTogglePreference={actions.onTogglePreference}

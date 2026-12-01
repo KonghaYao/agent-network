@@ -29,6 +29,8 @@ export interface RoomMenuItemsProps {
   agent: RoomAgentMenuState | null;
   onOpen: (overlay: RoomOverlay) => void;
   onViewMemory: (() => void) | null;
+  /** direct 会话的对端资料入口；群聊没有单一对端。 */
+  onViewIntro: (() => void) | null;
   onTogglePreference: (field: keyof RoomPreference) => void;
   onArchive: () => void;
   onCopyPrompt: () => void;
@@ -43,7 +45,7 @@ export interface RoomMenuItemsProps {
 
 /** 头部 Menu 与会话行 ContextMenu 的唯一动作、条件、文案和 ID 映射。 */
 export function buildRoomMenuEntries({
-  room, peerName, peerKind, preference, blocked, agent, onOpen, onViewMemory,
+  room, peerName, peerKind, preference, blocked, agent, onOpen, onViewMemory, onViewIntro,
   onTogglePreference, onArchive, onCopyPrompt, onToggleBlock, onDeleteFriend,
   onToggleAgentDisabled, onReissueToken, onDissolve, membersInMenu = true,
 }: RoomMenuItemsProps, idPrefix = 'room-menu'): MenuEntry[] {
@@ -70,6 +72,7 @@ export function buildRoomMenuEntries({
   if (canCopy) action('copy-prompt', group ? '复制群信息' : '复制 Agent 连接提示词', onCopyPrompt);
   action('pin', preference.pinned ? '取消置顶' : '置顶聊天', () => onTogglePreference('pinned'));
   action('mute', preference.muted ? '恢复消息提醒' : '消息免打扰', () => onTogglePreference('muted'));
+  if (direct && onViewIntro) action('intro', '查看资料', onViewIntro);
   if (direct && peerKind === 'agent' && onViewMemory) action('memory', '查看 Agent 记忆', onViewMemory);
   if (group) {
     separator('group-sep');

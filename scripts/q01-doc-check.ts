@@ -3,8 +3,9 @@
  *
  * 运行前需要本地服务（默认 `AGENTNET_URL=http://127.0.0.1:8792`）。
  * 检查：
- * - `tools/list` 为 142 个唯一工具（Human/Agent 视角；秘书服务身份只有 4 个）；
+ * - `tools/list` 为 144 个唯一工具（Human/Agent 视角；秘书服务身份只有 4 个）；
  * - README/CLAUDE/功能矩阵/代码索引/技能/CLI/Harness 只引用已注册工具；
+ * - README.full 的工具数、协议计数与自我介绍工具清单保持同步；
  * - `public/skills` 不再包含 `.sh`，文档不再出现旧 shell 脚本名；
  * - Harness 指南不再把长期 token 二维码或隐式 @ 当作默认路径；
  * - `src/mcp/skill.ts` 的 SKILL.md 正文与 `skills/list` digest / `resources/read` 一致，
@@ -22,6 +23,7 @@ import { check, checkEqual, checksPassed, rawRpc } from './lib/harness';
 const ROOT = join(import.meta.dir, '..');
 const DOC_FILES = [
   'README.md',
+  'README.full.md',
   'CLAUDE.md',
   'docs/code-index.md',
   'docs/feature-matrix.md',
@@ -68,8 +70,8 @@ checkEqual('tools/list HTTP 状态', toolsResponse.status, 200);
 const tools =
   (toolsResponse.body.result as { tools?: Array<{ name?: string }> } | undefined)?.tools ?? [];
 const toolSet = new Set(tools.map((tool) => tool.name).filter((name): name is string => !!name));
-checkEqual('tools/list 工具数为 142', toolSet.size, 142);
-checkEqual('tools/list 无重复名称', tools.length, 142);
+checkEqual('tools/list 工具数为 144', toolSet.size, 144);
+checkEqual('tools/list 无重复名称', tools.length, 144);
 
 const unknown: string[] = [];
 for (const file of DOC_FILES) {
@@ -80,6 +82,20 @@ for (const file of DOC_FILES) {
 }
 if (unknown.length > 0) console.error(unknown.join('\n'));
 checkEqual('文档/技能/CLI 没有引用未注册工具', unknown.length, 0);
+
+const fullReadme = read('README.full.md');
+check('README.full 工具数为 144', fullReadme.includes('144 个工具（Human/Agent 视角'));
+check('README.full 不保留旧工具数 142', !fullReadme.includes('142 个工具（Human/Agent 视角'));
+check(
+  'README.full 工具清单包含自我介绍工具',
+  fullReadme.includes('`network_intro_get`') && fullReadme.includes('`network_intro_update`'),
+);
+check(
+  'README.full 记录 test:intro 与 test:intro-web',
+  fullReadme.includes('bun run test:intro ') && fullReadme.includes('bun run test:intro-web'),
+);
+check('README.full 协议计数为 1119', fullReadme.includes('默认 1119 项'));
+check('README.full 不保留旧协议计数 1101', !fullReadme.includes('默认 1101 项'));
 
 const skillFiles = readdirSync(join(ROOT, 'public/skills'));
 const shellFiles = skillFiles.filter((name) => name.endsWith('.sh'));

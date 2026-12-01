@@ -5,6 +5,7 @@ import { lazy, Suspense, useRef, useState } from 'react';
 import type { WebIdentity } from '../../lib/identity';
 import { useWebSession } from '../../hooks/useWebSession';
 import { useFocusEntry } from '../focus/FocusEntry';
+import { openActorIntro } from '../intro/intro-store';
 import { openAgentMemory } from '../memory/memory-store';
 import { ArchiveAgentsDialog } from '../overlays/ArchiveAgentsDialog';
 import { AvatarEditDialog } from '../overlays/AvatarEditDialog';
@@ -18,7 +19,7 @@ const MemoryDialog = lazy(() =>
 );
 
 /**
- * 侧栏/聊天头部账号菜单：改名、新建 Agent、记忆与退出。
+ * 侧栏/聊天头部账号菜单：改名、我的介绍、新建 Agent、记忆与退出。
  *
  * 菜单本身不读写服务端；记忆抽屉按需加载，避免把 Memory 工具代码带进
  * 首屏。退出只清本机状态，保留 `#account-name` 与头像的既有 DOM。
@@ -81,6 +82,18 @@ export function AccountMenu({ me }: { me: WebIdentity | null }) {
       label: '修改我的名称',
       disabled: !token,
       onSelect: () => setRenameOpen(true),
+    },
+    {
+      id: 'account-intro',
+      label: '我的介绍',
+      disabled: !token || !me,
+      onSelect: () => {
+        if (!me) return;
+        openActorIntro(
+          { actor_id: me.actor_id, name: me.name },
+          { returnFocus: () => document.getElementById('account-menu-toggle') },
+        );
+      },
     },
     {
       id: 'account-avatar-menu',

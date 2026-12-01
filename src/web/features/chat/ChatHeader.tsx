@@ -5,6 +5,7 @@ import { Button, Toolbar } from '../../app/lenso-controls';
 import { Link } from '../../app/router';
 import { AnnouncementPopover } from '../overlays/AnnouncementPopover';
 import { RoomMenu, type RoomOverlay } from '../overlays/RoomMenu';
+import { useViewIntro } from '../intro/use-view-intro';
 import { AccountMenu } from '../sidebar/AccountMenu';
 import type { RoomMember, RoomView } from '../../lib/chat';
 import type { GroupColor } from '../../lib/group-colors';
@@ -89,6 +90,7 @@ export function ChatHeader({
   onViewMemory,
   onOpenOverlay,
 }: ChatHeaderProps) {
+  const viewIntro = useViewIntro(peer, () => roomMenuToggleRef.current);
   return (
     <header
       ref={headerRef}
@@ -110,7 +112,21 @@ export function ChatHeader({
               aria-hidden="true"
             />
           ) : null}
-          <h2 id="title">{title}</h2>
+          <h2 id="title">
+            {room?.kind === 'direct' && viewIntro ? (
+              <button
+                type="button"
+                className="chat-title-link"
+                aria-label={`查看 ${title} 的资料`}
+                title="查看资料"
+                onClick={viewIntro}
+              >
+                {title}
+              </button>
+            ) : (
+              title
+            )}
+          </h2>
         </div>
         <p className="muted" id="subtitle" hidden={loading || !subtitle}>
           {subtitle}
@@ -230,6 +246,7 @@ export function ChatHeader({
               }
               onOpen={onOpenOverlay}
               onViewMemory={onViewMemory}
+              onViewIntro={viewIntro}
               onTogglePreference={onTogglePreference}
               onArchive={onArchive}
               onCopyPrompt={onCopyPrompt}

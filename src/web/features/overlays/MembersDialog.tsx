@@ -10,6 +10,7 @@ import { queryKeys } from '../../lib/query-keys';
 import { newRequestId } from '../../lib/request-id';
 import { isOfflineAgent } from '../../lib/presence';
 import { ActorAvatar } from '../avatar/ActorAvatar';
+import { openActorIntro } from '../intro/intro-store';
 import { AgentAvatarMenu } from '../memory/AgentAvatarMenu';
 import { confirmDialog } from './confirm';
 import { GroupInvitesPanel } from './GroupInvitesPanel';
@@ -447,49 +448,63 @@ export function MembersDialog({
                       </span>
                       <span className="member-roster-role">{roleText(member)}</span>
                     </span>
-                    {actions &&
-                    (actions.can_set_admin ||
-                      actions.can_revoke_admin ||
-                      actions.can_remove) ? (
-                      <span className="member-roster-actions">
-                        {actions.can_set_admin ? (
-                          <Tooltip as={Button}
-                            className="member-action"
-                            type="button"
-                            hint="设为管理员"
-                            aria-label={`设为管理员 ${member.name}`}
-                            disabled={busy !== null}
-                            onClick={() => void setRole(member, 'admin')}
-                          >
-                            管
-                          </Tooltip>
-                        ) : null}
-                        {actions.can_revoke_admin ? (
-                          <Tooltip as={Button}
-                            className="member-action"
-                            type="button"
-                            hint="撤销管理员"
-                            aria-label={`撤销管理员 ${member.name}`}
-                            disabled={busy !== null}
-                            onClick={() => void setRole(member, 'member')}
-                          >
-                            撤
-                          </Tooltip>
-                        ) : null}
-                        {actions.can_remove ? (
-                          <Tooltip as={Button}
-                            className="member-action danger"
-                            type="button"
-                            hint="移出群聊"
-                            aria-label={`移除 ${member.name}`}
-                            disabled={busy !== null}
-                            onClick={() => void remove(member)}
-                          >
-                            ×
-                          </Tooltip>
-                        ) : null}
-                      </span>
-                    ) : null}
+                    <span className="member-roster-actions">
+                      <Tooltip as={Button}
+                        className="member-action member-intro-action"
+                        type="button"
+                        hint="查看资料"
+                        aria-label={`查看 ${member.name} 的资料`}
+                        disabled={busy !== null}
+                        onClick={() => {
+                          onOpenChange(false);
+                          // 先让成员弹窗完成关闭，再把焦点交给全局资料卡。
+                          requestAnimationFrame(() => {
+                            openActorIntro(
+                              { actor_id: member.actor_id, name: member.name },
+                              { fallbackFocus: memoryFallbackFocus },
+                            );
+                          });
+                        }}
+                      >
+                        资料
+                      </Tooltip>
+                      {actions?.can_set_admin ? (
+                        <Tooltip as={Button}
+                          className="member-action"
+                          type="button"
+                          hint="设为管理员"
+                          aria-label={`设为管理员 ${member.name}`}
+                          disabled={busy !== null}
+                          onClick={() => void setRole(member, 'admin')}
+                        >
+                          管
+                        </Tooltip>
+                      ) : null}
+                      {actions?.can_revoke_admin ? (
+                        <Tooltip as={Button}
+                          className="member-action"
+                          type="button"
+                          hint="撤销管理员"
+                          aria-label={`撤销管理员 ${member.name}`}
+                          disabled={busy !== null}
+                          onClick={() => void setRole(member, 'member')}
+                        >
+                          撤
+                        </Tooltip>
+                      ) : null}
+                      {actions?.can_remove ? (
+                        <Tooltip as={Button}
+                          className="member-action danger"
+                          type="button"
+                          hint="移出群聊"
+                          aria-label={`移除 ${member.name}`}
+                          disabled={busy !== null}
+                          onClick={() => void remove(member)}
+                        >
+                          ×
+                        </Tooltip>
+                      ) : null}
+                    </span>
                   </li>
                 );
               })}

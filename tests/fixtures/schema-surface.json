@@ -49,17 +49,36 @@
     "0050_actor_avatar.sql",
     "0051_group_message_moderation.sql",
     "0052_focus_kanban.sql",
-    "0053_drop_message_tasks.sql"
+    "0053_drop_message_tasks.sql",
+    "0054_actor_profiles.sql"
   ],
-  "migrationsDigest": "4fce2f62be9450edc3dae41ba81c297fc25aff78c031e96a613ad9678cb3839a",
+  "migrationsDigest": "8fab42bc4496ff10e2d9dd40aca4c01927b01d21238413ae38ebe8d59c77eae6",
   "counts": {
-    "tables": 132,
+    "tables": 133,
     "guardTables": 51,
     "messageSearchTables": 5,
-    "indexes": 244,
+    "indexes": 245,
     "triggers": 7
   },
   "tables": {
+    "actor_profiles": {
+      "type": "table",
+      "virtual": false,
+      "columns": [
+        "actor_id|TEXT|nn=0|d=null|pk=1|h=0",
+        "department|TEXT|nn=1|d=''|pk=0|h=0",
+        "agent_function|TEXT|nn=1|d=''|pk=0|h=0",
+        "updated_at|INTEGER|nn=1|d=null|pk=0|h=0"
+      ],
+      "indexes": [
+        "sqlite_autoindex_actor_profiles_1|u=1|o=pk|p=0|cols=actor_id|desc=0"
+      ],
+      "foreignKeys": [
+        "actor_id->actors.actor_id|on_update=no action|on_delete=no action|match=none"
+      ],
+      "checks": [],
+      "sqlDigest": "cd23f90b4fbc28f45904fbdce2c264146e7492719a51fca1585b802835c8db4d"
+    },
     "actor_room_monitors": {
       "type": "table",
       "virtual": false,
@@ -3136,5 +3155,5 @@
     "message_search_fts_ai": "c0d538ed07edf48bcc8dfff50d1adf2158b1ef1c75e528640877b7ac08b0fe71",
     "message_search_fts_au": "af71582b06026e26c1b0acb0e15b6d4e504f8b85450ac9351d70042408abbaf7"
   },
-  "digest": "91e062f86ecc3f639186bba09d23b0261f38a568ae0aed0d15d840207780761a"
+  "digest": "3139099d474837a6357403aada542833ac78d9f74d2c2d841b0b9f7cabb40ddf"
 }

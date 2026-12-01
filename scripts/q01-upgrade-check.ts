@@ -3,7 +3,7 @@
  *
  * 用真实 migrations 构造停在 `0035_task_recovery.sql` 的合成库，写入
  * credentials/devices、无主群与 A06 的关键历史行，再顺序应用
- * `0036`–`0053`。检查重点是“升级不扩大权限”：旧凭据只回填设备行、不新增
+ * `0036`–`0054`。检查重点是“升级不扩大权限”：旧凭据只回填设备行、不新增
  * credentials；无主群不被自动解散或回填 owner；审计表重建保留旧行；
  * 0042 删除旧任务表/列后普通业务行仍可读；0043 只把存量群回填为 full；
  * 0044 只把未删除文件回填为 public；0045/0046 只新增 Memory 表与索引；
@@ -46,6 +46,7 @@ const NEW_MIGRATIONS = [
   '0051_group_message_moderation.sql',
   '0052_focus_kanban.sql',
   '0053_drop_message_tasks.sql',
+  '0054_actor_profiles.sql',
 ];
 const AT = 1_700_000_000_000;
 
@@ -261,7 +262,11 @@ function runTaskDropUpgrade(root: string): void {
     ).run(at);
 
     const applied = migrate(db, SOURCE_MIGRATIONS);
-    checkEqual('停在 0052 的库只应用 0053', applied.join(','), '0053_drop_message_tasks.sql');
+    checkEqual(
+      '停在 0052 的库应用 0053–0054',
+      applied.join(','),
+      '0053_drop_message_tasks.sql,0054_actor_profiles.sql',
+    );
     const columns = (db.prepare('PRAGMA table_info(messages)').all() as Array<{ name: string }>)
       .map((column) => column.name);
     check('0053 定向升级后无 task_* 列', !columns.some((name) => name.startsWith('task_')));
@@ -375,17 +380,17 @@ try {
   checkEqual('升级前没有设备行', before.devices, 0);
 
   const appliedNow = migrate(db, SOURCE_MIGRATIONS);
-  checkEqual('恰好应用 0036–0053', appliedNow.join(','), NEW_MIGRATIONS.join(','));
+  checkEqual('恰好应用 0036–0054', appliedNow.join(','), NEW_MIGRATIONS.join(','));
   const expectedMigrations = [
     ...Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(4, '0')),
-    ...Array.from({ length: 37 }, (_, i) => String(i + 17).padStart(4, '0')),
+    ...Array.from({ length: 38 }, (_, i) => String(i + 17).padStart(4, '0')),
   ];
   const actualMigrations = (
     db.prepare('SELECT name FROM schema_migrations ORDER BY name').all() as Array<{ name: string }>
   ).map((row) => row.name);
-  checkEqual('迁移总数为 49', actualMigrations.length, 49);
+  checkEqual('迁移总数为 50', actualMigrations.length, 50);
   check(
-    '迁移序号为 0001–0012、0017–0053',
+    '迁移序号为 0001–0012、0017–0054',
     actualMigrations.every((name, i) => name.startsWith(`${expectedMigrations[i]}_`)),
     actualMigrations,
   );

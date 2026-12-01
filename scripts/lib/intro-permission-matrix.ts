@@ -1,0 +1,239 @@
+/**
+ * 自我介绍权限矩阵：真实 MCP 工具 + 临时服务的服务端断言。
+ *
+ * 覆盖好友接受自动建 direct 房间、真实 `network_contact_block`、删除好友、
+ * 管理权交接，以及 `network_intro_get` 与 `network_room_get` 的语义差异：
+ * direct 房间本身仍按既有成员语义可读，但不再授予资料可见性。
+ */
+import type { IntroProfileView } from '../../src/domain/actor-intro';
+import { check, checkEqual } from './harness';
+import { newRequestId, q05Tool, type Q05Server } from './q05-harness';
+
+interface RoomGetView {
+  room: { room_id: string; kind: 'direct' | 'group' };
+}
+
+interface TransferView {
+  transfer_id: string;
+  status: 'pending';
+}
+
+interface MatrixActor {
+  actor_id: string;
+  token: string;
+}
+
+export interface IntroPermissionActors {
+  alice: MatrixActor;
+  bob: MatrixActor;
+  carol: MatrixActor;
+  dave: MatrixActor;
+  created: MatrixActor;
+}
+
+async function expectCode(
+  label: string,
+  run: () => Promise<unknown>,
+  code: string,
+): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    const actual =
+      typeof (error as { code?: unknown }).code === 'string'
+        ? (error as { code: string }).code
+        : String(error);
+    checkEqual(label, actual, code);
+    return;
+  }
+  throw new Error(`${label} 未按预期失败`);
+}
+
+/** 真实好友接受/建群会写入房间；只读 SQLite 用于定位房间与 stale 状态。 */
+function directRoomId(server: Q05Server, left: string, right: string): string | null {
+  const db = server.db();
+  try {
+    return (
+      db.row<{ room_id: string }>(
+        `SELECT r.room_id
+           FROM rooms r
+           JOIN room_members a
+             ON a.room_id = r.room_id AND a.actor_id = ? AND a.status = 'active'
+           JOIN room_members b
+             ON b.room_id = r.room_id AND b.actor_id = ? AND b.status = 'active'
+          WHERE r.kind = 'direct' AND r.dissolved_at IS NULL
+          LIMIT 1`,
+        left,
+        right,
+      )?.room_id ?? null
+    );
+  } finally {
+    db.close();
+  }
+}
+
+/** 走真实好友申请/接受，触发自动 direct 房间。 */
+async function befriend(
+  server: Q05Server,
+  requesterToken: string,
+  targetToken: string,
+  targetActorId: string,
+): Promise<void> {
+  const requested = await q05Tool<{
+    status: string;
+    request: { contact_request_id: string } | null;
+  }>(server, requesterToken, 'network_contact_request', {
+    request_id: newRequestId('intro_contact'),
+    actor_id: targetActorId,
+  });
+  if (requested.status === 'accepted') return;
+  if (!requested.request) throw new Error(`好友申请未进入 pending: ${requested.status}`);
+  await q05Tool(server, targetToken, 'network_contact_request_respond', {
+    request_id: newRequestId('intro_accept'),
+    contact_request_id: requested.request.contact_request_id,
+    action: 'accept',
+  });
+}
+
+export async function runServerIntroPermissionChecks(
+  server: Q05Server,
+  actors: IntroPermissionActors,
+): Promise<void> {
+  const { alice, bob, carol, dave, created } = actors;
+  const aliceToken = alice.token;
+  const bobToken = bob.token;
+  const carolToken = carol.token;
+  const daveToken = dave.token;
+
+  // ---- 权限矩阵：真实 direct 房间不再作为 intro 授权 ---------------------
+  const bobDirect = directRoomId(server, alice.actor_id, bob.actor_id);
+  check('好友接受后自动创建 direct 房间', Boolean(bobDirect));
+  if (!bobDirect) throw new Error('缺少 Alice/Bob 的 direct 房间');
+  const bobRoomBefore = await q05Tool<RoomGetView>(server, bobToken, 'network_room_get', {
+    room_id: bobDirect,
+  });
+  checkEqual('拉黑前 direct 房间可读', bobRoomBefore.room.kind, 'direct');
+
+  await q05Tool(server, aliceToken, 'network_contact_block', {
+    request_id: newRequestId('intro_live_block'),
+    actor_id: bob.actor_id,
+  });
+  await expectCode(
+    '真实 network_contact_block 后 direct 不再授予 intro 读取',
+    () => q05Tool(server, bobToken, 'network_intro_get', { actor_id: alice.actor_id }),
+    'PERMISSION_DENIED',
+  );
+  const bobRoomAfter = await q05Tool<RoomGetView>(server, bobToken, 'network_room_get', {
+    room_id: bobDirect,
+  });
+  checkEqual('拉黑后既有 direct 房间本身仍可被成员读取', bobRoomAfter.room.room_id, bobDirect);
+  await expectCode(
+    '拉黑后写仍拒绝',
+    () =>
+      q05Tool(server, bobToken, 'network_intro_update', {
+        request_id: newRequestId('intro_live_block_write'),
+        actor_id: alice.actor_id,
+        department: 'hijack',
+      }),
+    'PERMISSION_DENIED',
+  );
+
+  await befriend(server, aliceToken, carolToken, carol.actor_id);
+  const groupView = await q05Tool<RoomGetView>(server, aliceToken, 'network_room_create', {
+    request_id: newRequestId('intro_group'),
+    kind: 'group',
+    members: [carol.actor_id],
+    title: 'Intro Group',
+  });
+  await q05Tool(server, aliceToken, 'network_contact_block', {
+    request_id: newRequestId('intro_live_block_group'),
+    actor_id: carol.actor_id,
+  });
+  const carolIntro = await q05Tool<IntroProfileView>(server, carolToken, 'network_intro_get', {
+    actor_id: alice.actor_id,
+  });
+  checkEqual('拉黑后同 active group 仍可读', carolIntro.actor_id, alice.actor_id);
+  const carolRoom = await q05Tool<RoomGetView>(server, carolToken, 'network_room_get', {
+    room_id: groupView.room.room_id,
+  });
+  checkEqual('拉黑后同群房间仍可读', carolRoom.room.kind, 'group');
+  await expectCode(
+    '拉黑后同群成员仍不能写',
+    () =>
+      q05Tool(server, carolToken, 'network_intro_update', {
+        request_id: newRequestId('intro_live_group_write'),
+        actor_id: alice.actor_id,
+        department: 'hijack',
+      }),
+    'PERMISSION_DENIED',
+  );
+
+  await befriend(server, aliceToken, daveToken, dave.actor_id);
+  const daveDirect = directRoomId(server, alice.actor_id, dave.actor_id);
+  check('删除好友前存在 direct 房间', Boolean(daveDirect));
+  if (!daveDirect) throw new Error('缺少 Alice/Dave 的 direct 房间');
+  await q05Tool(server, aliceToken, 'network_contact_remove', {
+    request_id: newRequestId('intro_remove_live'),
+    actor_id: dave.actor_id,
+  });
+  await expectCode(
+    '删除好友后 stale direct 不再授予 intro 读取',
+    () => q05Tool(server, daveToken, 'network_intro_get', { actor_id: alice.actor_id }),
+    'PERMISSION_DENIED',
+  );
+  const daveRoomAfter = await q05Tool<RoomGetView>(server, daveToken, 'network_room_get', {
+    room_id: daveDirect,
+  });
+  checkEqual(
+    '删除好友后既有 direct 房间本身仍可被成员读取',
+    daveRoomAfter.room.room_id,
+    daveDirect,
+  );
+
+  // 管理权交接：显式建立 direct 房间后结束旧管理者的好友关系，只留下 stale direct。
+  const agentRoom = await q05Tool<RoomGetView>(server, aliceToken, 'network_room_create', {
+    request_id: newRequestId('intro_agent_direct'),
+    kind: 'direct',
+    members: [created.actor_id],
+  });
+  const agentDirect = agentRoom.room.room_id;
+  checkEqual('管理关系可建立 direct 房间', agentRoom.room.kind, 'direct');
+  await q05Tool(server, aliceToken, 'network_contact_remove', {
+    request_id: newRequestId('intro_remove_agent'),
+    actor_id: created.actor_id,
+  });
+  const managementIntro = await q05Tool<IntroProfileView>(
+    server,
+    aliceToken,
+    'network_intro_get',
+    { actor_id: created.actor_id },
+  );
+  checkEqual('结束好友后旧 manager 仍经管理关系可读', managementIntro.actor_id, created.actor_id);
+  const proposed = await q05Tool<TransferView>(server, aliceToken, 'network_agent_transfer_propose', {
+    request_id: newRequestId('intro_transfer'),
+    actor_id: created.actor_id,
+    to_manager_id: dave.actor_id,
+  });
+  await q05Tool(server, daveToken, 'network_agent_transfer_respond', {
+    request_id: newRequestId('intro_transfer_accept'),
+    transfer_id: proposed.transfer_id,
+    decision: 'accept',
+  });
+  await expectCode(
+    '交接后旧 manager 的 stale direct 不再授予 intro',
+    () => q05Tool(server, aliceToken, 'network_intro_get', { actor_id: created.actor_id }),
+    'PERMISSION_DENIED',
+  );
+  const newManagerIntro = await q05Tool<IntroProfileView>(
+    server,
+    daveToken,
+    'network_intro_get',
+    { actor_id: created.actor_id },
+  );
+  checkEqual('交接后新 manager 仍可读', newManagerIntro.actor_id, created.actor_id);
+  checkEqual('交接后新 manager 可编辑', newManagerIntro.can_edit, true);
+  const staleAgentRoom = await q05Tool<RoomGetView>(server, aliceToken, 'network_room_get', {
+    room_id: agentDirect,
+  });
+  checkEqual('交接后旧 manager 仍可读取既有 direct 房间', staleAgentRoom.room.room_id, agentDirect);
+}

@@ -21,6 +21,8 @@ export const queryKeys = {
     ['contact-requests', actorId ?? 'anonymous', 'badge'] as const,
   archivedAgents: (actorId: string | null, ids: readonly string[]) =>
     ['archived-agents', actorId ?? 'anonymous', ids.join('|')] as const,
+  /** 自我介绍：纯展示资料，没有实时事件，打开时按 actor 重新读取。 */
+  intro: (actorId: string) => ['intro', actorId] as const,
   leavePreview: (roomId: string) => ['room', roomId, 'leave-preview'] as const,
   /** 个人看板：`['focus']` 是 SSE 与写操作的统一失效前缀。 */
   focus: () => ['focus'] as const,

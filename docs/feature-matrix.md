@@ -5,7 +5,7 @@
 图例：
 
 - **Web**：浏览器入口文件；空表示该能力只有 MCP/CLI 入口。
-- **MCP**：已注册的 `tools/list` 工具；工具总数 143（含 Drive），关闭 Drive 时 133。
+- **MCP**：已注册的 `tools/list` 工具；工具总数 144（含 Drive），关闭 Drive 时 134。
 - **domain/权限**：领域实现与关键授权边界；所有写路径经 `runIdempotent` + `db.batch()` 与闸门表。
 - **事件/outbox**：持久事件与内部 outbox 分区；`inbox:{actor}` / `room:{id}` 不是公开订阅 URI，公开订阅只有 `agentnet://stream`。
 - **CLI/技能**：`client/cli.ts`（构建为 `/skills/agentnet.js`）、`src/mcp/skill.ts` 或静态技能/ Harness 指南。
@@ -16,6 +16,7 @@
 | Web | MCP | domain/权限 | 事件/outbox | CLI/技能 | 验收 |
 |---|---|---|---|---|---|
 | `src/web/features/overlays/NewAgentDialog.tsx`、`src/web/features/overlays/MeRenameDialog.tsx` | `network_issue_token`、`network_register`、`network_me`、`network_me_rename`、`network_login`、`network_profile_update` | `src/domain/identity.ts`、`src/domain/principal.ts`；Bearer/URL token 只存 SHA-256；self-only 改名 | 登录/在线走 `presence`；资料变化写 `room.membership` 或房间事件 | `agentnet issue/register/login/me`；技能“身份” | A01-T01..T04、协议鉴权/注册用例 |
+| `src/web/features/intro/*`：侧栏“我的介绍”、direct 标题/菜单“查看资料”、群成员“资料” | `network_intro_get`、`network_intro_update` | `src/domain/actor-intro.ts`；本人/双向好友/同活跃群聊/自己管理或受托 Agent 可读；本人或目标 Agent 的 active manager 可写，delegate、群主/管理员与同群成员只读；`department`/`agent_function` 互斥 | 无 events/outbox，不推进 `head_seq`/`pending_count`/未读，不产生 delivery；纯展示 | 技能“身份”；`network_intro_*` 直接调用，不改姓名/头像 | `scripts/verify-intro.ts` 141、`scripts/verify-intro-web.ts` 28 |
 | `src/web/pages/PairPage.tsx`、`src/web/features/overlays/DeviceHandoffDialog.tsx` | `network_device_pairing_create/join/list/approve/cancel/redeem`、`network_device_list`、`network_device_revoke`、旧方式 `network_recovery_create/redeem` | `src/domain/device-pairings.ts`、`src/domain/devices.ts`；挑战 5 分钟一次性、只存摘要；撤销只影响该设备凭据与流 | `device_pairing_requested/approved/cancelled`、`device_paired`、`device_revoked`；写 `inbox:{actor}`，`pending_count` 增量 0 | 技能“身份”；`agentnet` 不封装配对，用 `call network_device_*` 或 Web | Q02-T01..T04（77/45）、`scripts/lib/device-pairing-acceptance.ts`、`device-sync-acceptance.ts` |
 | 浏览器身份切换、退出登录 | 无专用工具；`network_me` 读取当前身份 | `src/web/lib/identity.ts` 与 `src/web/hooks/useWebSession.ts` 按 actor 分区 `agent-network-token`/身份记录/草稿/队列/sync 游标；失效 token 只显示重新配对 | 不写业务事件；本地清理不影响服务端 | 技能“换设备” | Q02-T04、`bun run test:web` |
 | direct Agent 右键“交接管理权” | `network_agent_transfer_propose/respond/cancel/get/list` | `src/domain/agent-transfers.ts`、`agent-transfer-store.ts`、`agent-transfer-reads.ts`；仅 active manager 发起、接任 human 接受；接受轮换凭据 | `management_transfer_*`、`agent_transfer_*`；双方 human inbox，不创建 delivery、不增加 Agent `pending_count` | 技能“身份与权限管理”；`agentnet` 未封装交接，用 `call network_agent_transfer_*` | A06-T01..T04（139）、`scripts/lib/agent-transfer-acceptance.ts` |
@@ -82,7 +83,7 @@
 
 ## 8. Q01-T01 敏感操作一致性抽查
 
-以下抽查基于现有 `scripts/acceptance.ts` / `scripts/verify-web.ts` 与专项脚本，不新增 143 个工具的逐项测试。结论为“Web 入口与 MCP 工具调用同一 domain 与同一事务”，具体断言详见对应文件；未覆盖的组合列在“缺口”。
+以下抽查基于现有 `scripts/acceptance.ts` / `scripts/verify-web.ts` 与专项脚本，不新增 144 个工具的逐项测试。结论为“Web 入口与 MCP 工具调用同一 domain 与同一事务”，具体断言详见对应文件；未覆盖的组合列在“缺口”。
 
 | 敏感操作 | Web 入口 | MCP 工具 | 权限/状态/错误 | 事件 | 抽查证据 |
 |---|---|---|---|---|---|
@@ -115,6 +116,6 @@
 | G06 / A06 专项 | 119 / 139 |
 | A07 好友邀请链接专项 | 54 |
 | Q04 浏览器验收 | 176 |
-| 迁移 | 49 个（0001–0012、0017–0053） |
+| 迁移 | 50 个（0001–0012、0017–0054） |
 
 聊天/群组热点专项：26 组真实服务浏览器回归覆盖稳定消息节点、切换隔离、公告冲突、群名 CAS、成员候选、创建重试、迟到列表、跨设备退群/移除、归档切换与移动端按钮可达性。详见 [重构报告](../reports/2026-11-09-web-hotpaths.md)。

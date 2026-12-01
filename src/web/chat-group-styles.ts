@@ -68,6 +68,9 @@ export const GROUP_STYLE = `
     background: var(--wx-panel); color: var(--wx-text); font-size: 11px; line-height: 1; }
   .members-card .member-roster-item .member-action:hover:not(:disabled) {
     background: var(--wx-hover); }
+  /* 资料入口是文字按钮；其余角色操作保持 28px 方形。 */
+  .members-card .member-roster-item .member-action.member-intro-action {
+    width: 44px !important; min-width: 44px !important; }
   .members-card .member-roster-item .member-action.danger { color: var(--wx-unread); }
   .members-card .member-roster-item .member-action:disabled { opacity: 0.5; cursor: default; }
   .members-card .contact-list { margin: 0; padding: 4px;

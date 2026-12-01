@@ -13,4 +13,5 @@ export * from './contacts';
 export * from './core';
 export * from './files-events';
 export * from './memory';
+export * from './profiles';
 export * from './rooms';

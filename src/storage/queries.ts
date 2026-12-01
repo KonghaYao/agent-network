@@ -888,6 +888,25 @@ export async function activeRoomCount(db: D1Like, actorId: string): Promise<numb
   return row?.n ?? 0;
 }
 
+export interface ActorProfileRow {
+  actor_id: string;
+  department: string;
+  agent_function: string;
+  updated_at: number;
+}
+
+/** 读取 actor 的纯展示自我介绍；无行表示未填写。 */
+export async function getActorProfile(
+  db: D1Like,
+  actorId: string,
+): Promise<ActorProfileRow | null> {
+  const query = orm(db)
+    .select()
+    .from(schema.actorProfiles)
+    .where(eq(schema.actorProfiles.actor_id, actorId));
+  return toD1(db, query).first<ActorProfileRow>();
+}
+
 export async function getEventsMinSeq(
   db: D1Like,
   scopeKind: 'room' | 'inbox' | 'actor',

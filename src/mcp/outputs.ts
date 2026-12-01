@@ -3,6 +3,7 @@ import { pinnedMessageSchema } from './outputs/room-activity';
 import { historyMessageSchema, messagePreviewSchema } from './outputs/messages';
 
 export * from './outputs/contacts';
+export * from './outputs/intro';
 export * from './outputs/messages';
 export * from './outputs/room-activity';
 export * from './outputs/room-invitations';

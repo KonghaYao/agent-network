@@ -19,6 +19,7 @@ import { useRoute } from './router';
 import { TabUnreadBadge } from './TabUnreadBadge';
 import { ConfirmHost } from '../features/overlays/confirm';
 import { AgentMemoryDialogHost } from '../features/memory/AgentMemoryDialogHost';
+import { ActorIntroDialogHost } from '../features/intro/ActorIntroDialogHost';
 import { ChatRouteFallback } from './ChatRouteFallback';
 import { HomePage } from '../pages/HomePage';
 import { JoinPage } from '../pages/JoinPage';
@@ -184,6 +185,7 @@ function App({ bootstrap }: { bootstrap: SpaBootstrap | null }) {
       ) : null}
       <ConfirmHost />
       <AgentMemoryDialogHost />
+      <ActorIntroDialogHost />
       {appRoute ? <InstallGuideHost appRoute /> : null}
       {appRoute || route.name === 'pair' ? <UpdateNotice /> : null}
     </>

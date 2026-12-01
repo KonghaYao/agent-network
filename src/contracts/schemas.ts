@@ -56,6 +56,29 @@ export const meRenameSchema = z.object({
   name: z.string().trim().max(LIMITS.actorNameMax * 2),
 });
 
+/**
+ * 读取 actor 的自我介绍；省略 `actor_id` 表示自己。
+ *
+ * 可见范围由领域层判定：本人、双向好友、同一 active 房间成员、自己
+ * active 管理/受托管理的 Agent。不做全局目录。
+ */
+export const introGetSchema = z.object({
+  actor_id: id().optional(),
+});
+
+/**
+ * 更新自我介绍；省略 `actor_id` 表示自己。
+ *
+ * `department` 仅 human 可写，`agent_function` 仅 agent 可写；省略表示保留，
+ * 空串表示清空。字符/字节/控制字符校验在领域层完成。
+ */
+export const introUpdateSchema = z.object({
+  request_id: requestId,
+  actor_id: id().optional(),
+  department: z.string().max(LIMITS.introDepartmentMax * 4).optional(),
+  agent_function: z.string().max(LIMITS.introFunctionMax * 4).optional(),
+});
+
 /** 注销目标 Agent 的全部现有凭据并签发新 token；token 只返回一次。 */
 export const agentReissueTokenSchema = z.object({
   request_id: requestId,
@@ -806,6 +829,8 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
 export type AgentRenameInput = z.infer<typeof agentRenameSchema>;
 export type MeRenameInput = z.infer<typeof meRenameSchema>;
+export type IntroGetInput = z.infer<typeof introGetSchema>;
+export type IntroUpdateInput = z.infer<typeof introUpdateSchema>;
 export type AgentReissueTokenInput = z.infer<typeof agentReissueTokenSchema>;
 export type AgentArchiveInput = z.infer<typeof agentArchiveSchema>;
 export type AgentUnarchiveInput = z.infer<typeof agentUnarchiveSchema>;

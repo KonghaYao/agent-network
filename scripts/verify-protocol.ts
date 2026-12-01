@@ -291,6 +291,7 @@ async function main(): Promise<void> {
           description?: string;
           inputSchema?: unknown;
           outputSchema?: unknown;
+          annotations?: { readOnlyHint?: boolean };
         }[];
       }
     | undefined;
@@ -302,6 +303,8 @@ async function main(): Promise<void> {
     'network_me_rename',
     'network_login',
     'network_profile_update',
+    'network_intro_get',
+    'network_intro_update',
     'network_agent_create',
     'network_agent_management_get',
     'network_agents_managed_list',
@@ -706,6 +709,45 @@ async function main(): Promise<void> {
       meRenameTool.description.includes('自己的展示名称') &&
       meRenameTool.description.includes('只能改自己'),
     meRenameTool?.description,
+  );
+
+  const introGetTool = listed?.tools?.find((tool) => tool.name === 'network_intro_get');
+  const introUpdateTool = listed?.tools?.find((tool) => tool.name === 'network_intro_update');
+  const introGetProperties =
+    ((introGetTool?.inputSchema as { properties?: Record<string, unknown> } | undefined)
+      ?.properties) ?? {};
+  const introUpdateProperties =
+    ((introUpdateTool?.inputSchema as { properties?: Record<string, unknown> } | undefined)
+      ?.properties) ?? {};
+  const introOutputProperties =
+    ((introGetTool?.outputSchema as { properties?: Record<string, unknown> } | undefined)
+      ?.properties) ?? {};
+  check(
+    'network_intro_get 只接受可选 actor_id',
+    Object.keys(introGetProperties).sort().join(',') === 'actor_id' &&
+      introGetTool?.annotations?.readOnlyHint === true,
+    introGetProperties,
+  );
+  check(
+    'network_intro_update 接受 request_id/actor_id/department/agent_function',
+    Object.keys(introUpdateProperties).sort().join(',') ===
+      'actor_id,agent_function,department,request_id',
+    introUpdateProperties,
+  );
+  check(
+    'network_intro_* 返回可编辑标记、所属人与 owned Agent 计数',
+    ['can_edit', 'owner', 'owned_agent_count', 'owned_agents', 'department', 'agent_function'].every(
+      (name) => name in introOutputProperties,
+    ),
+    Object.keys(introOutputProperties),
+  );
+  check(
+    'network_intro_update 描述声明 manager-only 与纯展示',
+    typeof introUpdateTool?.description === 'string' &&
+      introUpdateTool.description.includes('active manager') &&
+      introUpdateTool.description.includes('delegate') &&
+      introUpdateTool.description.includes('不写 events/outbox'),
+    introUpdateTool?.description,
   );
 
   const claimTool = listed?.tools?.find((tool) => tool.name === 'network_delivery_claim');

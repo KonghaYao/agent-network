@@ -18,6 +18,16 @@ export const LIMITS = {
   actorNameBytes: 384,
   /** actor metadata 上限。 */
   actorMetadataBytes: 4 * 1024,
+  /** 自我介绍（human 部门）字符数上限；单行、自由文本。 */
+  introDepartmentMax: 64,
+  /** 自我介绍（human 部门）UTF-8 字节上限。 */
+  introDepartmentBytes: 256,
+  /** 自我介绍（Agent 功能）字符数上限；单行。 */
+  introFunctionMax: 120,
+  /** 自我介绍（Agent 功能）UTF-8 字节上限。 */
+  introFunctionBytes: 480,
+  /** 资料卡最多返回的可见 owned Agent 名称数；总数单独返回。 */
+  introOwnedAgentsMax: 100,
   /** 消息预览上限。 */
   previewBytes: 512,
   /** `network_message_read` 首次分块返回的引用预览 UTF-8 上限。 */
