@@ -12,8 +12,20 @@ import type { IntroProfileView } from '../../src/domain/actor-intro';
 import { check, checkEqual } from './harness';
 import { newRequestId, q05Tool, type Q05Server } from './q05-harness';
 
+interface RoomGetMemberView {
+  actor_id: string;
+  kind: 'human' | 'agent';
+  intro: {
+    department: string;
+    agent_function: string;
+    owner: { actor_id: string; name: string } | null;
+    owned_agent_count: number;
+  };
+}
+
 interface RoomGetView {
   room: { room_id: string; kind: 'direct' | 'group' };
+  members: RoomGetMemberView[];
 }
 
 interface TransferView {
@@ -133,6 +145,14 @@ export async function runServerIntroPermissionChecks(
     room_id: bobDirect,
   });
   checkEqual('拉黑前 direct 房间可读', bobRoomBefore.room.kind, 'direct');
+  const bobSeesAlice = bobRoomBefore.members.find((member) => member.actor_id === alice.actor_id);
+  const bobSeesSelf = bobRoomBefore.members.find((member) => member.actor_id === bob.actor_id);
+  checkEqual('direct 成员行带 human 部门摘要', bobSeesAlice?.intro.department, 'Research');
+  checkEqual('direct 成员行 human owner 为 null', bobSeesAlice?.intro.owner, null);
+  checkEqual('direct 成员行 human owned 数', bobSeesAlice?.intro.owned_agent_count, 2);
+  checkEqual('direct 成员行无资料 human 的 department 为空', bobSeesSelf?.intro.department, '');
+  checkEqual('direct 成员行无资料 human 的 agent_function 为空', bobSeesSelf?.intro.agent_function, '');
+  checkEqual('direct 成员行无资料 human 的 owner 为 null', bobSeesSelf?.intro.owner, null);
 
   await q05Tool(server, aliceToken, 'network_contact_block', {
     request_id: newRequestId('intro_live_block'),
@@ -177,6 +197,11 @@ export async function runServerIntroPermissionChecks(
     room_id: groupView.room.room_id,
   });
   checkEqual('拉黑后同群房间仍可读', carolRoom.room.kind, 'group');
+  checkEqual(
+    '非好友同群成员可读 human intro 摘要',
+    carolRoom.members.find((member) => member.actor_id === alice.actor_id)?.intro.department,
+    'Research',
+  );
   await expectCode(
     '拉黑后同群成员仍不能写',
     () =>
@@ -218,6 +243,19 @@ export async function runServerIntroPermissionChecks(
   });
   const agentDirect = agentRoom.room.room_id;
   checkEqual('管理关系可建立 direct 房间', agentRoom.room.kind, 'direct');
+  const agentDirectView = await q05Tool<RoomGetView>(server, aliceToken, 'network_room_get', {
+    room_id: agentDirect,
+  });
+  const createdMember = agentDirectView.members.find(
+    (member) => member.actor_id === created.actor_id,
+  );
+  checkEqual('direct 成员行带 agent 功能摘要', createdMember?.intro.agent_function, 'replay value');
+  checkEqual(
+    'direct 成员行带 agent active owner',
+    createdMember?.intro.owner?.actor_id,
+    alice.actor_id,
+  );
+  checkEqual('direct 成员行 agent owned 数为 0', createdMember?.intro.owned_agent_count, 0);
   await q05Tool(server, aliceToken, 'network_contact_remove', {
     request_id: newRequestId('intro_remove_agent'),
     actor_id: created.actor_id,
@@ -256,4 +294,16 @@ export async function runServerIntroPermissionChecks(
     room_id: agentDirect,
   });
   checkEqual('交接后旧 manager 仍可读取既有 direct 房间', staleAgentRoom.room.room_id, agentDirect);
+  checkEqual(
+    'room_get 交接后 agent owner 为新 manager',
+    staleAgentRoom.members.find((member) => member.actor_id === created.actor_id)?.intro.owner
+      ?.actor_id,
+    dave.actor_id,
+  );
+  checkEqual(
+    'room_get 交接后旧 manager owned 数减少',
+    staleAgentRoom.members.find((member) => member.actor_id === alice.actor_id)?.intro
+      .owned_agent_count,
+    1,
+  );
 }

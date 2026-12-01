@@ -20,6 +20,7 @@ import { introGet, introUpdate, type IntroProfileView } from '../src/domain/acto
 import { contactBlock } from '../src/domain/contact-blocks';
 import { contactRemove } from '../src/domain/contacts';
 import type { Principal } from '../src/domain/principal';
+import { roomGet } from '../src/domain/rooms';
 import { getActor } from '../src/storage/queries';
 import { check, checkEqual, checksPassed, newRequestId, newToken } from './lib/harness';
 import { runServerIntroPermissionChecks } from './lib/intro-permission-matrix';
@@ -307,6 +308,84 @@ async function domainChecks(): Promise<void> {
     );
     checkEqual('同群成员看到的总数仍是全部未归档 Agent', roommateOwned.owned_agent_count, 4);
     checkEqual('同群成员没有 payload 截断', roommateOwned.owned_agents_truncated, false);
+
+    // ---- room_get 成员行 intro 摘要 ---------------------------------------
+    await introUpdate(db, owner, {
+      request_id: newRequestId('intro_room_human'),
+      department: 'Engineering',
+    });
+    await introUpdate(db, owner, {
+      request_id: newRequestId('intro_room_agent'),
+      actor_id: 'agt_intro_room',
+      agent_function: 'Room function',
+    });
+    // 已归档成员与已退群成员不能出现在成员的 intro 面。
+    addRoomMember(sqlite, 'rm_intro_shared', 'agt_intro_archived');
+    addRoomMember(sqlite, 'rm_intro_shared', 'usr_intro_stranger');
+    sqlite
+      .prepare("UPDATE room_members SET status = 'left' WHERE room_id = ? AND actor_id = ?")
+      .run('rm_intro_shared', 'usr_intro_stranger');
+
+    const sideEffectsBefore = {
+      operations: scalar(sqlite, 'SELECT COUNT(*) AS n FROM operations'),
+      events: scalar(sqlite, 'SELECT COUNT(*) AS n FROM events'),
+      outbox: scalar(sqlite, 'SELECT COUNT(*) AS n FROM outbox'),
+      pending: scalar(sqlite, 'SELECT pending_count AS n FROM actors WHERE actor_id = ?', 'usr_intro_owner'),
+      head: scalar(sqlite, 'SELECT head_seq AS n FROM rooms WHERE room_id = ?', 'rm_intro_shared'),
+    };
+    const ownerRoom = await roomGet(db, owner, 'rm_intro_shared');
+    const roomMembers = new Map(ownerRoom.members.map((member) => [member.actor_id, member]));
+    checkEqual('room_get 成员行带 human intro 部门', roomMembers.get('usr_intro_owner')?.intro.department, 'Engineering');
+    checkEqual('room_get human intro 的 agent_function 为空', roomMembers.get('usr_intro_owner')?.intro.agent_function, '');
+    checkEqual('room_get human intro 的 owner 为 null', roomMembers.get('usr_intro_owner')?.intro.owner, null);
+    checkEqual('room_get human intro 统计未归档 Agent', roomMembers.get('usr_intro_owner')?.intro.owned_agent_count, 4);
+    checkEqual(
+      'room_get intro 只含紧凑摘要字段',
+      Object.keys(roomMembers.get('usr_intro_owner')?.intro ?? {}).sort().join(','),
+      'agent_function,department,owned_agent_count,owner',
+    );
+    checkEqual('room_get 成员行带 agent intro 功能', roomMembers.get('agt_intro_room')?.intro.agent_function, 'Room function');
+    checkEqual('room_get agent intro 的 department 为空', roomMembers.get('agt_intro_room')?.intro.department, '');
+    checkEqual('room_get agent intro 返回 active owner', roomMembers.get('agt_intro_room')?.intro.owner?.actor_id, 'usr_intro_owner');
+    checkEqual('room_get agent intro owner 带姓名', roomMembers.get('agt_intro_room')?.intro.owner?.name, 'Owner');
+    checkEqual('room_get agent intro 的 owned 数为 0', roomMembers.get('agt_intro_room')?.intro.owned_agent_count, 0);
+    checkEqual('room_get 无资料成员 department 为空', roomMembers.get('agt_intro_unclaimed')?.intro.department, '');
+    checkEqual('room_get 无资料成员 agent_function 为空', roomMembers.get('agt_intro_unclaimed')?.intro.agent_function, '');
+    checkEqual('room_get 无资料成员 owner 为 null', roomMembers.get('agt_intro_unclaimed')?.intro.owner, null);
+    checkEqual('room_get 无资料成员 owned 数为 0', roomMembers.get('agt_intro_unclaimed')?.intro.owned_agent_count, 0);
+    check('room_get 不列出已归档成员', !roomMembers.has('agt_intro_archived'));
+    check('room_get 不列出已退群成员', !roomMembers.has('usr_intro_stranger'));
+
+    // 非好友、无管理关系的同群成员也能读取成员 intro 摘要。
+    const roommateRoom = await roomGet(db, roommate, 'rm_intro_shared');
+    const roommateMembers = new Map(roommateRoom.members.map((member) => [member.actor_id, member]));
+    checkEqual(
+      '非好友同群成员可读 human intro',
+      roommateMembers.get('usr_intro_owner')?.intro.department,
+      'Engineering',
+    );
+    checkEqual(
+      '非好友同群成员可读 agent owner',
+      roommateMembers.get('agt_intro_room')?.intro.owner?.actor_id,
+      'usr_intro_owner',
+    );
+    checkEqual(
+      'room_get 不写 operations',
+      scalar(sqlite, 'SELECT COUNT(*) AS n FROM operations'),
+      sideEffectsBefore.operations,
+    );
+    checkEqual('room_get 不写 events', scalar(sqlite, 'SELECT COUNT(*) AS n FROM events'), sideEffectsBefore.events);
+    checkEqual('room_get 不写 outbox', scalar(sqlite, 'SELECT COUNT(*) AS n FROM outbox'), sideEffectsBefore.outbox);
+    checkEqual(
+      'room_get 不改变 pending_count',
+      scalar(sqlite, 'SELECT pending_count AS n FROM actors WHERE actor_id = ?', 'usr_intro_owner'),
+      sideEffectsBefore.pending,
+    );
+    checkEqual(
+      'room_get 不推进 rooms.head_seq',
+      scalar(sqlite, 'SELECT head_seq AS n FROM rooms WHERE room_id = ?', 'rm_intro_shared'),
+      sideEffectsBefore.head,
+    );
 
     // ---- 写入权限矩阵 -----------------------------------------------------
     const actorUpdatedBefore = scalar(
@@ -654,6 +733,44 @@ async function domainChecks(): Promise<void> {
     });
     checkEqual('交接后新 manager 可写', newManagerWrite.agent_function, 'new manager');
     checkEqual('交接后 owner 名称同步更新', newManagerWrite.owner?.name, 'Friend');
+
+    const handoffRoom = await roomGet(db, owner, 'rm_intro_shared');
+    const handoffMembers = new Map(handoffRoom.members.map((member) => [member.actor_id, member]));
+    checkEqual(
+      'room_get 交接后 agent owner 随 active management 更新',
+      handoffMembers.get('agt_intro_room')?.intro.owner?.actor_id,
+      'usr_intro_friend',
+    );
+    checkEqual(
+      'room_get 交接后旧 manager owned 数减少',
+      handoffMembers.get('usr_intro_owner')?.intro.owned_agent_count,
+      3,
+    );
+    checkEqual(
+      'room_get 交接后新 manager owned 数增加',
+      handoffMembers.get('usr_intro_friend')?.intro.owned_agent_count,
+      3,
+    );
+
+    sqlite
+      .prepare(
+        `UPDATE agent_managements
+            SET status = 'revoked', revoked_at = ?, updated_at = ?
+          WHERE agent_id = 'agt_intro_room' AND status = 'active'`,
+      )
+      .run(AT, AT);
+    const revokedRoom = await roomGet(db, owner, 'rm_intro_shared');
+    const revokedMembers = new Map(revokedRoom.members.map((member) => [member.actor_id, member]));
+    checkEqual(
+      'room_get 不泄漏 revoked management',
+      revokedMembers.get('agt_intro_room')?.intro.owner,
+      null,
+    );
+    checkEqual(
+      'room_get 撤销后旧 manager owned 数不再包含该 Agent',
+      revokedMembers.get('usr_intro_friend')?.intro.owned_agent_count,
+      2,
+    );
 
     // ---- 事务不变量 -------------------------------------------------------
     checkEqual('自我介绍不写 events', scalar(sqlite, 'SELECT COUNT(*) AS n FROM events'), 0);

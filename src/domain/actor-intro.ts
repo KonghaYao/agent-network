@@ -55,6 +55,110 @@ export interface IntroProfileView {
   updated_at: string | null;
 }
 
+/**
+ * 房间成员行携带的紧凑 intro 摘要。
+ *
+ * 完整 owned Agent 名称仍由 `network_intro_get` 返回；这里只给归属计数，
+ * 避免 room_get 为每个成员展开大列表。语料与 intro_get 一致：任何已注册
+ * 查看者都可读，不按好友/群聊/管理关系过滤；`owner` 只来自 active
+ * `agent_managements`，human 恒为 null，归档 Agent 不计入 owned 数量。
+ */
+export interface IntroSummaryView {
+  department: string;
+  agent_function: string;
+  owner: IntroOwnerView | null;
+  owned_agent_count: number;
+}
+
+function placeholders(count: number): string {
+  return Array.from({ length: count }, () => '?').join(',');
+}
+
+/**
+ * 按房间成员批量读取 intro 摘要。
+ *
+ * 固定三条查询（资料、owner、human 名下计数），不随成员数增长；返回的
+ * Map 为每个传入成员都提供默认摘要，缺失 `actor_profiles` 行等价于未填写。
+ */
+export async function introSummariesForMembers(
+  db: D1Database,
+  members: ReadonlyArray<{ actor_id: string; kind: 'human' | 'agent' }>,
+): Promise<Map<string, IntroSummaryView>> {
+  const summaries = new Map<string, IntroSummaryView>();
+  if (members.length === 0) return summaries;
+
+  for (const member of members) {
+    summaries.set(member.actor_id, {
+      department: '',
+      agent_function: '',
+      owner: null,
+      owned_agent_count: 0,
+    });
+  }
+
+  const memberIds = members.map((member) => member.actor_id);
+  const agentIds = members
+    .filter((member) => member.kind === 'agent')
+    .map((member) => member.actor_id);
+  const humanIds = members
+    .filter((member) => member.kind === 'human')
+    .map((member) => member.actor_id);
+
+  const [profiles, owners, ownedCounts] = await Promise.all([
+    db
+      .prepare(
+        `SELECT actor_id, department, agent_function
+           FROM actor_profiles
+          WHERE actor_id IN (${placeholders(memberIds.length)})`,
+      )
+      .bind(...memberIds)
+      .all<{ actor_id: string; department: string; agent_function: string }>(),
+    agentIds.length === 0
+      ? Promise.resolve({ results: [] as Array<{ actor_id: string; owner_actor_id: string; owner_name: string }> })
+      : db
+          .prepare(
+            `SELECT m.agent_id AS actor_id, m.manager_id AS owner_actor_id, a.name AS owner_name
+               FROM agent_managements m
+               JOIN actors a ON a.actor_id = m.manager_id
+              WHERE m.status = 'active'
+                AND m.agent_id IN (${placeholders(agentIds.length)})`,
+          )
+          .bind(...agentIds)
+          .all<{ actor_id: string; owner_actor_id: string; owner_name: string }>(),
+    humanIds.length === 0
+      ? Promise.resolve({ results: [] as Array<{ actor_id: string; n: number }> })
+      : db
+          .prepare(
+            `SELECT m.manager_id AS actor_id, COUNT(*) AS n
+               FROM agent_managements m
+               JOIN actors a ON a.actor_id = m.agent_id
+              WHERE m.status = 'active' AND a.kind = 'agent' AND a.archived_at IS NULL
+                AND m.manager_id IN (${placeholders(humanIds.length)})
+              GROUP BY m.manager_id`,
+          )
+          .bind(...humanIds)
+          .all<{ actor_id: string; n: number }>(),
+  ]);
+
+  for (const row of profiles.results) {
+    const summary = summaries.get(row.actor_id);
+    if (!summary) continue;
+    summary.department = row.department;
+    summary.agent_function = row.agent_function;
+  }
+  for (const row of owners.results) {
+    const summary = summaries.get(row.actor_id);
+    if (!summary) continue;
+    summary.owner = { actor_id: row.owner_actor_id, name: row.owner_name };
+  }
+  for (const row of ownedCounts.results) {
+    const summary = summaries.get(row.actor_id);
+    if (!summary) continue;
+    summary.owned_agent_count = row.n;
+  }
+  return summaries;
+}
+
 interface IntroValues {
   department: string;
   agentFunction: string;

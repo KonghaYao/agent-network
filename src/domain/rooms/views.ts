@@ -8,6 +8,7 @@ import { nowMs } from '../../storage/db';
 import { countActiveRoomMembers, getMessage, listActiveRoomPeers, visibleActorSql } from '../../storage/queries';
 import { type ActorRow, type MessageRow, type RoomManagementAuditRow, type RoomMemberRow, type RoomRow } from '../../storage/rows';
 import { manageableAgentIds } from '../agent-access';
+import { introSummariesForMembers, type IntroSummaryView } from '../actor-intro';
 import { avatarUrl } from '../avatar';
 import { relationEndedByBlockSql } from '../contact-relations';
 import { type OwnerTransferView } from '../owner-transfers';
@@ -130,6 +131,14 @@ export interface MemberView {
    */
   online: boolean | null;
   actions: MemberActions;
+  /**
+   * 成员自我介绍摘要：human 的 department、agent 的 agent_function、
+   * agent 的 active owner 与 human 名下未归档 Agent 数。
+   *
+   * 完整 owned Agent 名称仍用 `network_intro_get`；这里是 registered-only
+   * 展示信息，不参与权限、排序、投递或未读。
+   */
+  intro: IntroSummaryView;
 }
 
 export interface RoomDetail {
@@ -323,6 +332,7 @@ export async function loadMembers(
     )
     .bind(room.room_id)
     .all<RoomMemberRow & Pick<ActorRow, 'kind' | 'name' | 'agent_session_id' | 'avatar_file_id'>>();
+  const intros = await introSummariesForMembers(db, rows.results);
   return rows.results.map((row) => ({
     actor_id: row.actor_id,
     kind: row.kind,
@@ -337,6 +347,12 @@ export async function loadMembers(
     last_read_seq: String(row.last_read_seq),
     online: null,
     actions: memberActionsFor(room, viewer, row),
+    intro: intros.get(row.actor_id) ?? {
+      department: '',
+      agent_function: '',
+      owner: null,
+      owned_agent_count: 0,
+    },
   }));
 }
 

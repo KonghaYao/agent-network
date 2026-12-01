@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { introSummarySchema } from './outputs/intro';
 import { pinnedMessageSchema } from './outputs/room-activity';
 import { historyMessageSchema, messagePreviewSchema } from './outputs/messages';
 
@@ -54,6 +55,11 @@ export const memberSchema = z.object({
   avatar_url: z.string().nullable(),
   /** 服务端按调用者角色与目标角色计算的成员操作；前端只据此显示入口。 */
   actions: roomMemberActionsSchema,
+  /**
+   * 自我介绍摘要：human 的 department、agent 的 agent_function、agent 的
+   * active owner 与 human 名下未归档 Agent 数。完整名称用 network_intro_get。
+   */
+  intro: introSummarySchema,
 });
 
 const groupPolicySchema = z.enum(['members', 'owner_admin']);

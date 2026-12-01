@@ -14,6 +14,20 @@ export const introOwnedAgentSchema = z.object({
 });
 
 /**
+ * `network_room_get.members[].intro` 的紧凑摘要。
+ *
+ * 只给部门/功能、active owner 与 human 名下未归档 Agent 数；完整 owned
+ * Agent 名称用 `network_intro_get`。任何已注册的房间查看者都可读，纯展示，
+ * 不改变房间权限、排序、投递或未读。
+ */
+export const introSummarySchema = z.object({
+  department: z.string(),
+  agent_function: z.string(),
+  owner: introOwnerSchema.nullable(),
+  owned_agent_count: z.number(),
+});
+
+/**
  * `network_intro_get` / `network_intro_update` 的统一返回视图。
  *
  * `owned_agent_count` 是未归档 Agent 总数；能读取该 human 自我介绍的查看者

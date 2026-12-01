@@ -117,7 +117,7 @@ export function registerRoomTools(
   register(
     server,
     'network_room_get',
-    '读取房间摘要与当前有效成员；Agent 成员的 online 表示可用性（保持 SSE 连接，或最近 60 秒内有 MCP 请求），null 表示未知，人类成员恒为 null。direct 房间的 peer_can_manage 只表示当前调用者能否管理对端 Agent，不暴露 manager_id；群聊不返回该字段。顶层 pinned_messages 是当前查看者按 historyBoundary 可见的置顶消息（预览取当前消息，已撤回消息排除，direct 与无置顶为 []）。遗留无主群（历史数据中 owner_id 为空且未解散）返回 owner_missing=true，不能再邀请或加入成员，但不会自动解散。',
+    '读取房间摘要与当前有效成员；Agent 成员的 online 表示可用性（保持 SSE 连接，或最近 60 秒内有 MCP 请求），null 表示未知，人类成员恒为 null。每个成员行带 intro 摘要：human 的 department、agent 的 agent_function、agent 的 active owner（未认领为 null）与 human 名下未归档 Agent 数；任何已注册的房间查看者都可读，完整 owned Agent 名称仍用 network_intro_get。direct 房间的 peer_can_manage 只表示当前调用者能否管理对端 Agent，不暴露 manager_id；群聊不返回该字段。顶层 pinned_messages 是当前查看者按 historyBoundary 可见的置顶消息（预览取当前消息，已撤回消息排除，direct 与无置顶为 []）。遗留无主群（历史数据中 owner_id 为空且未解散）返回 owner_missing=true，不能再邀请或加入成员，但不会自动解散。',
     roomGetSchema,
     roomDetailSchema,
     async (input) => {
