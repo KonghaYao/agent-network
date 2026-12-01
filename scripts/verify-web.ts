@@ -5118,12 +5118,12 @@ async function main(): Promise<void> {
       checkEqual(
         '账号区操作顺序与 legacy 一致',
         accountLayout?.labels.join('|'),
-        '新建 Agent|配对设备|记忆||',
+        '新建 Agent|配对设备|记忆|我的介绍||',
       );
       checkEqual(
         '账号区操作入口 id',
         accountLayout?.ids.join(','),
-        'new-agent,device-handoff,memory-open,archived-agents,logout',
+        'new-agent,device-handoff,memory-open,account-intro,archived-agents,logout',
       );
       check(
         '账号头像保持 32×32',
@@ -5133,27 +5133,27 @@ async function main(): Promise<void> {
       checkEqual('账号名称字号保持 13px', accountLayout?.nameFontSize, '13px');
       checkEqual('账号操作文字字号保持 12px', accountLayout?.actionFontSize, '12px');
       checkEqual('账号操作行间距保持 2px 6px', accountLayout?.actionGap, '2px 6px');
-      checkEqual('账号区高度保持紧凑 70px（看板入口在名称行内）', accountLayout?.account?.height, 70);
-      checkEqual('账号操作行高度保持 32px', accountLayout?.actions?.height, 32);
+      checkEqual('账号区高度保持紧凑 104px（看板入口在名称行内）', accountLayout?.account?.height, 104);
+      checkEqual('账号操作行两行高度保持 66px', accountLayout?.actions?.height, 66);
       checkEqual(
         '改名铅笔使用 Lenso 次级文字色',
         accountLayout?.pencilColor,
         await lensoSecondaryColor(page),
       );
       checkEqual(
-        '人类身份五项入口全部可用',
+        '人类身份六项入口全部可用',
         accountLayout?.buttonsDisabled.join(','),
-        'false,false,false,false,false',
+        'false,false,false,false,false,false',
       );
       checkEqual(
-        '人类身份五项入口不透明度为 1',
+        '人类身份六项入口不透明度为 1',
         [...new Set(accountLayout?.buttonsOpacity ?? [])].join(','),
         '1',
       );
       check(
-        '账号区含任务秘书入口后仍紧凑（77–120px）',
+        '账号区含任务秘书入口后仍紧凑（77–130px）',
         (accountLayout?.footer?.height ?? 0) >= 77 &&
-          (accountLayout?.footer?.height ?? 0) <= 120,
+          (accountLayout?.footer?.height ?? 0) <= 130,
         accountLayout?.footer,
       );
       checkEqual('侧栏账号区不再使用「···」菜单', accountLayout?.menuToggle, false);
@@ -5381,15 +5381,15 @@ async function main(): Promise<void> {
       checkEqual(
         'Agent 身份入口顺序与 legacy 一致',
         agentState.ids,
-        'new-agent,device-handoff,memory-open,archived-agents,logout',
+        'new-agent,device-handoff,memory-open,account-intro,archived-agents,logout',
       );
       checkEqual(
-        'Agent 身份五项入口全部可用',
+        'Agent 身份六项入口全部可用',
         agentState.disabled.join(','),
-        'false,false,false,false,false',
+        'false,false,false,false,false,false',
       );
       checkEqual(
-        'Agent 身份五项入口不透明度为 1',
+        'Agent 身份六项入口不透明度为 1',
         [...new Set(agentState.opacity)].join(','),
         '1',
       );

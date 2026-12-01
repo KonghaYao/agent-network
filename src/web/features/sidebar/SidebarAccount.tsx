@@ -22,30 +22,6 @@ const MemoryDialog = lazy(() =>
   import('../panels/MemoryDialog').then((module) => ({ default: module.MemoryDialog })),
 );
 
-/** 账号区「我的介绍」：身份卡轮廓，跟随账号图标尺寸与配色。 */
-function IntroIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <circle cx="8.5" cy="10.5" r="2" />
-      <path d="M5.8 16c.6-1.5 1.6-2.2 2.7-2.2s2.1.7 2.7 2.2" />
-      <path d="M14 10h4M14 13h4" />
-    </svg>
-  );
-}
-
 function PencilIcon() {
   return (
     <svg
@@ -144,8 +120,8 @@ function AccountAvatar({ me }: { me: WebIdentity | null }) {
 /**
  * 侧栏左下角账号区（legacy 外观）。
  *
- * 结构固定为「首字头像 + 名称行（改名铅笔、头像、我的介绍）+ 横向操作行」：
- * 新建 Agent、配对设备、记忆三个文字入口，以及已归档与退出两个图标入口。
+ * 结构固定为「首字头像 + 名称行（改名铅笔、头像、聚焦入口）+ 横向操作行」：
+ * 新建 Agent、配对设备、记忆、我的介绍四个文字入口，以及已归档与退出两个图标入口。
  * 登录后才显示名称编辑与操作行；移动端列表页沿用同一套 CSS 自动换行。
  *
  * 移动端聊天头部仍使用 `AccountMenu`；两个入口不会在同一页面出现。
@@ -228,27 +204,6 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
                 <AvatarEditIcon />
               </Tooltip>
             ) : null}
-            {me ? (
-              <Tooltip as={Button}
-                className="account-edit"
-                id="account-intro"
-                type="button"
-                variant="borderless"
-                isIconOnly
-                aria-label="我的介绍"
-                hint="我的介绍"
-                aria-haspopup="dialog"
-                aria-controls="actor-intro-dialog"
-                onClick={() =>
-                  openActorIntro(
-                    { actor_id: me.actor_id, name: me.name },
-                    { returnFocus: () => document.getElementById('account-intro') },
-                  )
-                }
-              >
-                <IntroIcon />
-              </Tooltip>
-            ) : null}
             <FocusEntry me={me} />
           </div>
           {!me && session.status === 'pairing-required' ? (
@@ -304,6 +259,22 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
                 onClick={() => setMemoryOpen(true)}
               >
                 记忆
+              </Button>
+              <Button
+                className="account-scan"
+                id="account-intro"
+                type="button"
+                variant="borderless"
+                aria-haspopup="dialog"
+                aria-controls="actor-intro-dialog"
+                onClick={() =>
+                  openActorIntro(
+                    { actor_id: me.actor_id, name: me.name },
+                    { returnFocus: () => document.getElementById('account-intro') },
+                  )
+                }
+              >
+                我的介绍
               </Button>
               <Tooltip as={Button}
                 className="account-icon"

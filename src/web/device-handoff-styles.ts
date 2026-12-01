@@ -35,7 +35,8 @@ export const DEVICE_HANDOFF_STYLE = `
   /* legacy 基础样式对 button 应用 font: inherit；SPA 壳没有该重置，
      账号文字入口需显式继承，否则浏览器表单控件会回退到 Arial 并改变宽度。 */
   .account-scan { padding: 0; border: 0; background: none; font: inherit;
-    color: var(--lenso-tint-text); font-size: 12px; cursor: pointer; }
+    color: var(--lenso-tint-text); font-size: 12px; cursor: pointer;
+    white-space: nowrap; }
   /* 32px 是桌面端的最小可点击高度；Lenso Button 用 :not(#) 提升特异性输出
      36px min-height，因此这里用 #account 前缀加 important 覆盖。 */
   #account .account-actions .account-scan { height: 32px !important; min-height: 32px !important;

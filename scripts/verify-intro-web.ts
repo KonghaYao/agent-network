@@ -88,6 +88,68 @@ async function openMemberIntro(page: Page, name: string): Promise<void> {
   await page.locator('#actor-intro-dialog').waitFor({ state: 'visible' });
 }
 
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+interface ActionRowLayout {
+  sidebar: Box;
+  account: Box;
+  actions: Box;
+  entry: Box & { text: string };
+  nameRow: Box;
+  buttonCount: number;
+  overlaps: number;
+  documentWidth: number;
+  viewport: number;
+}
+
+/** 读取账号操作行的几何信息：入口文案、是否溢出、按钮是否互相遮挡。 */
+async function measureActionRow(page: Page): Promise<ActionRowLayout | null> {
+  return await page.evaluate(`(() => {
+    const sidebar = document.getElementById('sidebar');
+    const account = document.getElementById('account');
+    const actions = document.querySelector('.account-actions');
+    const entry = document.getElementById('account-intro');
+    const nameRow = document.querySelector('.account-name-row');
+    if (!sidebar || !account || !actions || !entry || !nameRow) return null;
+    const box = (node) => {
+      const rect = node.getBoundingClientRect();
+      return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+        width: rect.width, height: rect.height };
+    };
+    const buttons = Array.from(actions.querySelectorAll('button'))
+      .filter((node) => !node.hidden && box(node).width > 0)
+      .map((node) => ({ id: node.id, ...box(node) }));
+    let overlaps = 0;
+    for (let i = 0; i < buttons.length; i += 1) {
+      for (let j = i + 1; j < buttons.length; j += 1) {
+        const a = buttons[i];
+        const b = buttons[j];
+        const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (width > 0.5 && height > 0.5) overlaps += 1;
+      }
+    }
+    return {
+      sidebar: box(sidebar),
+      account: box(account),
+      actions: box(actions),
+      entry: { ...box(entry), text: (entry.textContent || '').trim() },
+      nameRow: box(nameRow),
+      buttonCount: buttons.length,
+      overlaps,
+      documentWidth: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+    };
+  })()`) as ActionRowLayout | null;
+}
+
 async function desktopFlow(
   browser: Awaited<ReturnType<typeof chromium.launch>>,
   base: string,
@@ -108,8 +170,26 @@ async function desktopFlow(
   );
   try {
     await page.goto(`${base}/`);
-    await page.locator('#account-intro').waitFor({ state: 'visible' });
-    await page.locator('#account-intro').click();
+    const entry = page.locator('#account-intro');
+    await entry.waitFor({ state: 'visible' });
+    checkEqual('侧栏介绍入口显示可见文案', (await entry.textContent() ?? '').trim(), '我的介绍');
+    checkEqual(
+      '侧栏介绍入口可访问名称来自可见文案',
+      await page.locator('.account-actions').getByRole('button', { name: '我的介绍', exact: true }).count(),
+      1,
+    );
+    checkEqual('侧栏介绍入口不依赖 aria-label', await entry.getAttribute('aria-label'), null);
+    checkEqual('侧栏介绍入口声明对话框语义', await entry.getAttribute('aria-haspopup'), 'dialog');
+    checkEqual('侧栏介绍入口关联资料弹窗', await entry.getAttribute('aria-controls'), 'actor-intro-dialog');
+    checkEqual('侧栏介绍入口唯一', await page.locator('#account-intro').count(), 1);
+    check(
+      '侧栏介绍入口位于操作行而非名称行',
+      await page.evaluate(`(() => {
+        const button = document.getElementById('account-intro');
+        return Boolean(button && button.closest('.account-actions') && !button.closest('.account-name-row'));
+      })()`),
+    );
+    await entry.click();
     await page.locator('#actor-intro-dialog').waitFor({ state: 'visible' });
 
     checkEqual('侧栏资料卡显示本人', await introText(page, '#actor-intro-name'), viewer.name);
@@ -139,6 +219,11 @@ async function desktopFlow(
       'Escape 关闭后焦点回到侧栏入口',
       await page.evaluate(`document.activeElement?.id ?? ''`),
       'account-intro',
+    );
+    checkEqual(
+      '关闭后焦点仍在文字入口上',
+      await page.evaluate(`document.activeElement?.textContent?.trim() ?? ''`),
+      '我的介绍',
     );
 
     await page.locator('#account-intro').click();
@@ -244,6 +329,81 @@ async function desktopFlow(
   }
 }
 
+async function narrowFlow(
+  browser: Awaited<ReturnType<typeof chromium.launch>>,
+  base: string,
+  viewerToken: string,
+  errors: string[],
+): Promise<void> {
+  const { context, page } = await makeContext(
+    browser,
+    viewerToken,
+    { width: 1440, height: 900 },
+    errors,
+  );
+  try {
+    // 与侧栏拖拽落盘同一份偏好；280px 是设计基线的最窄桌面宽度。
+    await context.addInitScript({
+      content:
+        "try { localStorage.setItem('agent-network-ui-v1', JSON.stringify({ state: { homeLayout: null, sidebarWidth: 280 }, version: 1 })); } catch (error) {}",
+    });
+    await page.goto(`${base}/`);
+    await page.locator('#account-intro').waitFor({ state: 'visible' });
+    const layout = await measureActionRow(page);
+    check('280px 侧栏读取到账号操作行', layout !== null);
+    if (!layout) return;
+    check(
+      '280px 侧栏宽 280',
+      layout.sidebar.width >= 279 && layout.sidebar.width <= 281,
+      layout.sidebar.width,
+    );
+    checkEqual('280px 侧栏入口显示可见文案', layout.entry.text, '我的介绍');
+    check(
+      '280px 侧栏无横向溢出',
+      layout.documentWidth <= layout.viewport + 1,
+      { documentWidth: layout.documentWidth, viewport: layout.viewport },
+    );
+    check(
+      '280px 动作行完整落在侧栏内',
+      layout.actions.left >= layout.sidebar.left - 0.5 &&
+        layout.actions.right <= layout.sidebar.right + 0.5,
+      { actions: layout.actions, sidebar: layout.sidebar },
+    );
+    check(
+      '280px 介绍入口完整落在侧栏内',
+      layout.entry.left >= layout.sidebar.left - 0.5 &&
+        layout.entry.right <= layout.sidebar.right + 0.5,
+      { entry: layout.entry, sidebar: layout.sidebar },
+    );
+    check(
+      '280px 动作行不遮挡名称行',
+      layout.actions.top >= layout.nameRow.bottom - 0.5,
+      { actionsTop: layout.actions.top, nameRowBottom: layout.nameRow.bottom },
+    );
+    check(
+      '280px 动作行按钮互不重叠',
+      layout.buttonCount >= 6 && layout.overlaps === 0,
+      { buttonCount: layout.buttonCount, overlaps: layout.overlaps },
+    );
+    check(
+      '280px 账号区未被侧栏裁切',
+      layout.account.bottom <= layout.sidebar.bottom + 0.5,
+      { accountBottom: layout.account.bottom, sidebarBottom: layout.sidebar.bottom },
+    );
+
+    await page.locator('#account-intro').click();
+    await page.locator('#actor-intro-dialog').waitFor({ state: 'visible' });
+    await closeIntroWithEscape(page);
+    checkEqual(
+      '280px 关闭后焦点回到文字入口',
+      await page.evaluate(`document.activeElement?.id ?? ''`),
+      'account-intro',
+    );
+  } finally {
+    await context.close();
+  }
+}
+
 async function mobileFlow(
   browser: Awaited<ReturnType<typeof chromium.launch>>,
   base: string,
@@ -262,8 +422,32 @@ async function mobileFlow(
   );
   try {
     await page.goto(`${base}/`);
-    await page.locator('#account-intro').waitFor({ state: 'visible' });
-    await page.locator('#account-intro').click();
+    const entry = page.locator('#account-intro');
+    await entry.waitFor({ state: 'visible' });
+    checkEqual('移动端介绍入口显示可见文案', (await entry.textContent() ?? '').trim(), '我的介绍');
+    const row = await measureActionRow(page);
+    check('移动端读取到账号操作行', row !== null);
+    if (row) {
+      check(
+        '移动端介绍入口完整落在视口内',
+        row.entry.left >= -0.5 && row.entry.right <= row.viewport + 0.5,
+        { entry: row.entry, viewport: row.viewport },
+      );
+      check(
+        '移动端动作行无溢出且不遮挡',
+        row.documentWidth <= row.viewport + 1 &&
+          row.overlaps === 0 &&
+          row.actions.bottom <= row.account.bottom + 0.5,
+        {
+          documentWidth: row.documentWidth,
+          viewport: row.viewport,
+          overlaps: row.overlaps,
+          actionsBottom: row.actions.bottom,
+          accountBottom: row.account.bottom,
+        },
+      );
+    }
+    await entry.click();
     await page.locator('#actor-intro-dialog').waitFor({ state: 'visible' });
     checkEqual('移动端资料卡显示本人', await introText(page, '#actor-intro-name'), viewer.name);
 
@@ -377,6 +561,7 @@ async function main(): Promise<void> {
       group,
       errors,
     );
+    await narrowFlow(browser, server.base, viewerToken, errors);
     await mobileFlow(browser, server.base, viewerToken, viewer, errors);
     checkEqual('浏览器无未预期错误', errors.join('\n'), '');
     console.log(`自我介绍网页验收通过: ${checksPassed()} 项`);
