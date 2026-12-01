@@ -128,6 +128,8 @@ export interface FocusTurnView {
 
 export interface FocusSwarmClient {
   ensureSession(binding: FocusSessionBinding): Promise<FocusSessionHandle>;
+  /** 显式刷新已有会话的 MCP 工具声明与 Authorization；只用于 token 轮换/手动恢复。 */
+  refreshSession(handle: FocusSessionHandle): Promise<void>;
   submitInput(sessionId: string, text: string, key: string): Promise<FocusInputReceipt>;
   observe(sessionId: string, afterSeq?: number): Promise<FocusObservation>;
   cancelActive(sessionId: string, key: string): Promise<FocusInputReceipt>;
@@ -213,15 +215,11 @@ export function createFocusSwarmClient(config: FocusRuntimeConfig): FocusSwarmCl
           const record = readRecord(current);
           const sessionId = optionalString(record?.id);
           if (!sessionId) throw new FocusSwarmError('focus_session_missing');
-          const handle = parseHandle(current, binding.rootSessionId);
-          // 已存会话也要刷新 MCP 声明：服务 token 轮换或工具面调整后，
-          // Swarm 会话仍保留旧 headers；不更新会让所有秘书回调 401。
-          await client.beta.agents.sessions.update(handle.sessionId, {
-            agent: {
-              tools: [mcpTool],
-            },
-          });
-          return handle;
+          // 恢复已有会话只读，不调用 sessions.update：更新会重配 agent 并重启
+          // Swarm host，host 重启后 MCP 工具注册可能丢失（worker 报
+          // network_focus_job_get not found），导致每个作业反复失败。
+          // token 轮换或手动恢复时由 refreshSession 显式刷新。
+          return parseHandle(current, binding.rootSessionId);
         }
         const created = await client.beta.agents.sessions.create(
           {
@@ -244,6 +242,21 @@ export function createFocusSwarmClient(config: FocusRuntimeConfig): FocusSwarmCl
           },
         );
         return parseHandle(created);
+      } catch (error) {
+        throw classifySwarmError(error);
+      }
+    },
+
+    async refreshSession(handle) {
+      try {
+        // 只允许显式调用：token 轮换或手动恢复时同步当前工具声明与 headers。
+        // 不能挂到每作业路径，否则会重启 Swarm host 并丢工具注册。
+        // 后续可在秘书回调 401 时接入自动刷新，但仍需限频。
+        await client.beta.agents.sessions.update(handle.sessionId, {
+          agent: {
+            tools: [mcpTool],
+          },
+        });
       } catch (error) {
         throw classifySwarmError(error);
       }

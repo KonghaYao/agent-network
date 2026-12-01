@@ -107,8 +107,14 @@ async function run(): Promise<void> {
     checkEqual('已存 ID 走 retrieve', resumed.sessionId, handle.sessionId);
     const retrieve = lastRequest(fake, `/agents/sessions/${handle.sessionId}`, 'GET');
     check('记录了 retrieve', retrieve !== undefined);
+    check(
+      'ensureSession 恢复时不更新会话',
+      lastRequest(fake, `/agents/sessions/${handle.sessionId}`, 'POST') === undefined,
+    );
+
+    await client.refreshSession(resumed);
     const refresh = lastRequest(fake, `/agents/sessions/${handle.sessionId}`, 'POST');
-    check('恢复时刷新会话工具', refresh !== undefined);
+    check('显式 refreshSession 刷新会话工具', refresh !== undefined);
     const refreshTools = (
       (refresh?.body as { agent?: { tools?: Array<{ allowed_tools?: string[] }> } } | undefined)?.agent
         ?.tools
@@ -125,11 +131,7 @@ async function run(): Promise<void> {
     );
 
     const rotated = createFocusSwarmClient({ ...config, serviceToken: 'svc-token-rotated-2c7d' });
-    await rotated.ensureSession({
-      sessionId: handle.sessionId,
-      rootSessionId: handle.rootSessionId,
-      provisioningKey: PROVISIONING_KEY,
-    });
+    await rotated.refreshSession(handle);
     const rotatedRefresh = lastRequest(fake, `/agents/sessions/${handle.sessionId}`, 'POST');
     checkEqual(
       'token 轮换后刷新使用新 token',
@@ -260,12 +262,8 @@ async function run(): Promise<void> {
 
     fake.behavior.updateStatus = 409;
     const conflict = await expectCategory(
-      'update 409 归类 focus_swarm_unavailable',
-      client.ensureSession({
-        sessionId: handle.sessionId,
-        rootSessionId: handle.rootSessionId,
-        provisioningKey: PROVISIONING_KEY,
-      }),
+      'refreshSession 409 归类 focus_swarm_unavailable',
+      client.refreshSession(handle),
       'focus_swarm_unavailable',
     );
     checkEqual('409 可重试', conflict.retryable, true);
