@@ -95,9 +95,9 @@ export const FOCUS_STYLE = `
   .focus-mobile-tabs button[data-lane='tracking'].is-active { color: var(--focus-tracking); }
   .focus-mobile-tabs button[data-lane='done'].is-active { color: var(--focus-done); }
 
-  .focus-board-work { flex: 1 1 auto; min-height: 0; display: flex; gap: 16px; margin-top: 12px; }
+  .focus-board-work { position: relative; flex: 1 1 auto; min-height: 0; display: flex; gap: 16px;
+    margin-top: 12px; }
   .focus-board-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-  .focus-board-work.has-detail .focus-board-main { min-width: 320px; }
 
   .focus-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px; min-height: 0; flex: 1 1 auto; }
@@ -176,10 +176,12 @@ export const FOCUS_STYLE = `
     background-size: 200% 100%; animation: focus-shimmer 1.3s ease-in-out infinite; }
   @keyframes focus-shimmer { 0% { background-position: 0 0; } 100% { background-position: -200% 0; } }
 
-  /* 详情：桌面并排，手机替换整块列表。 */
-  .focus-detail { flex: 0 0 min(380px, 30%); min-width: 320px; min-height: 0;
-    display: flex; flex-direction: column; border-left: 1px solid var(--wx-line);
-    padding-left: 16px; }
+  /* 详情：桌面浮在右侧覆盖看板，不占用三列宽度；手机替换整块列表。 */
+  .focus-detail { position: absolute; top: 0; right: 0; bottom: 0;
+    width: min(400px, 38%); min-width: 320px; max-width: 460px; z-index: 6;
+    display: flex; flex-direction: column; background: var(--wx-panel);
+    border: 1px solid var(--wx-line); border-radius: 12px; padding: 10px 14px;
+    box-shadow: -8px 0 24px rgb(0 0 0 / 12%); overflow: hidden; }
   .focus-detail-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 34px; }
   .focus-detail-back, .focus-detail-close { display: inline-flex; align-items: center;
     justify-content: center; gap: 4px; min-height: 32px; border: 0; border-radius: 6px;
@@ -354,7 +356,9 @@ export const FOCUS_STYLE = `
     .focus-tabs button { min-height: 44px; }
     .focus-board-work { margin-top: 8px; }
     .focus-lanes { grid-template-columns: minmax(0, 1fr); }
-    .focus-detail { flex: 1 1 auto; width: 100%; min-width: 0; border-left: 0; padding-left: 0; }
+    .focus-detail { position: static; flex: 1 1 auto; width: 100%; max-width: none;
+      min-width: 0; border: 0; border-radius: 0; padding: 0; box-shadow: none;
+      background: transparent; }
     .focus-detail-back, .focus-detail-close { min-height: 44px; }
     .focus-detail-close { width: 44px; }
     .focus-card-foot .focus-card-action { min-height: 44px; }

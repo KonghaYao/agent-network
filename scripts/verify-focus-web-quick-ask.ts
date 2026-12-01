@@ -494,8 +494,27 @@ async function main() {
     const page = await desktop.newPage();
     await page.goto(`${server.base}/`);
     await openEntryBoard(page);
+    const laneWidthsBefore = await page.locator('.focus-lane').evaluateAll((nodes) =>
+      nodes.map((node) => Math.round(node.getBoundingClientRect().width * 10) / 10),
+    );
     await page.locator('[data-focus-item="fit_gate"] .focus-card-body').click();
     await page.locator('.focus-detail').waitFor({ state: 'visible' });
+    const laneWidthsAfter = await page.locator('.focus-lane').evaluateAll((nodes) =>
+      nodes.map((node) => Math.round(node.getBoundingClientRect().width * 10) / 10),
+    );
+    check(
+      '详情浮层：三列宽度不被挤压',
+      laneWidthsAfter.length === 3 &&
+        laneWidthsAfter.every(
+          (width, index) => Math.abs(width - (laneWidthsBefore[index] ?? 0)) <= 1,
+        ),
+      { before: laneWidthsBefore, after: laneWidthsAfter },
+    );
+    checkEqual(
+      '详情浮层：桌面绝对定位',
+      await page.locator('.focus-detail').evaluate((node) => getComputedStyle(node).position),
+      'absolute',
+    );
     await checkHumanSource(page, otherRoom, humanB.actor_id);
     await checkAgentSource(page, agentRoom, agentE.actor_id);
     await desktop.close();

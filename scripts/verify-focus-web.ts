@@ -104,10 +104,65 @@ async function main() {
     check('点击遮罩收起整窗', (await page.locator('#focus-board').count()) === 0);
     await openEntryBoard(page);
 
-    // 详情：桌面右侧并排。
+    // 详情：桌面右侧浮层，覆盖看板但不挤压三列。
+    const laneWidths = () =>
+      page.locator('.focus-lane').evaluateAll((nodes) =>
+        nodes.map((node) => Math.round(node.getBoundingClientRect().width * 10) / 10),
+      );
+    const laneWidthsBeforeDetail = await laneWidths();
     await page.locator('[data-focus-item="fit_gate"] .focus-card-body').click();
     await page.locator('.focus-detail').waitFor({ state: 'visible' });
-    check('详情：与三列并排', await page.locator('.focus-lane[data-lane="needs_me"]').isVisible());
+    const laneWidthsAfterDetail = await laneWidths();
+    checkEqual('详情：三列数量不变', laneWidthsAfterDetail.length, 3);
+    check(
+      '详情：打开前后三列宽度不变',
+      laneWidthsAfterDetail.every(
+        (width, index) => Math.abs(width - (laneWidthsBeforeDetail[index] ?? 0)) <= 1,
+      ),
+      { before: laneWidthsBeforeDetail, after: laneWidthsAfterDetail },
+    );
+    const detailLayout = await page.evaluate(() => {
+      const detail = document.querySelector('.focus-detail');
+      const main = document.querySelector('.focus-board-main');
+      const work = document.querySelector('.focus-board-work');
+      if (!(detail instanceof HTMLElement) || !(main instanceof HTMLElement) || !(work instanceof HTMLElement)) {
+        return null;
+      }
+      const detailBox = detail.getBoundingClientRect();
+      const mainBox = main.getBoundingClientRect();
+      const workBox = work.getBoundingClientRect();
+      return {
+        position: getComputedStyle(detail).position,
+        detailLeft: detailBox.left,
+        detailRight: detailBox.right,
+        detailTop: detailBox.top,
+        detailBottom: detailBox.bottom,
+        mainLeft: mainBox.left,
+        mainRight: mainBox.right,
+        workTop: workBox.top,
+        workBottom: workBox.bottom,
+        workRight: workBox.right,
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      };
+    });
+    check('详情：桌面为绝对定位浮层', detailLayout?.position === 'absolute', detailLayout);
+    check(
+      '详情：覆盖主区右侧且不挤窄三列',
+      Boolean(
+        detailLayout &&
+          Math.abs(detailLayout.mainRight - detailLayout.workRight) <= 1 &&
+          detailLayout.detailRight <= detailLayout.workRight + 1 &&
+          detailLayout.detailRight >= detailLayout.workRight - 1 &&
+          detailLayout.detailLeft > detailLayout.mainLeft &&
+          detailLayout.detailLeft < detailLayout.mainRight - 1 &&
+          detailLayout.detailTop <= detailLayout.workTop + 1 &&
+          detailLayout.detailBottom >= detailLayout.workBottom - 1 &&
+          detailLayout.scrollWidth <= detailLayout.clientWidth + 1,
+      ),
+      detailLayout,
+    );
+    check('详情：三列仍与浮层同时可见', await page.locator('.focus-lane[data-lane="needs_me"]').isVisible());
     check('详情：标题', (await page.locator('.focus-detail-title').innerText()).includes('确认 RC2 灰度放行'));
     await waitText(page, '.focus-evidence-sender', '周敏');
     check('详情：证据显示发送人', (await page.locator('.focus-evidence-sender').allInnerTexts()).includes('周敏'));
@@ -117,6 +172,20 @@ async function main() {
     if (process.env.FOCUS_SHOTS === '1') {
       await page.screenshot({ path: '/tmp/focus-desktop-detail.png' });
     }
+
+    // 关闭浮层后三列回到原宽度。
+    await page.keyboard.press('Escape');
+    await page.locator('.focus-detail').waitFor({ state: 'detached' });
+    const laneWidthsAfterClose = await laneWidths();
+    check(
+      '详情：关闭后三列宽度不变',
+      laneWidthsAfterClose.every(
+        (width, index) => Math.abs(width - (laneWidthsBeforeDetail[index] ?? 0)) <= 1,
+      ),
+      { before: laneWidthsBeforeDetail, after: laneWidthsAfterClose },
+    );
+    await page.locator('[data-focus-item="fit_gate"] .focus-card-body').click();
+    await page.locator('.focus-detail').waitFor({ state: 'visible' });
 
     // 归档确认：从列移除、计数更新、轻提示。
     await page.locator('.focus-archive-button').click();
@@ -479,6 +548,28 @@ async function main() {
     await mobilePage.locator('[data-focus-item="fit_wait"] .focus-card-body').click();
     await mobilePage.locator('.focus-detail').waitFor({ state: 'visible' });
     check('手机端详情替换列表', (await mobilePage.locator('.focus-lane').count()) === 0);
+    const mobileDetailLayout = await mobilePage.evaluate(() => {
+      const detail = document.querySelector('.focus-detail');
+      const board = document.querySelector('#focus-board');
+      if (!(detail instanceof HTMLElement) || !(board instanceof HTMLElement)) return null;
+      return {
+        position: getComputedStyle(detail).position,
+        detailWidth: detail.getBoundingClientRect().width,
+        boardWidth: board.getBoundingClientRect().width,
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      };
+    });
+    check('手机端详情：不绝对覆盖列表', mobileDetailLayout?.position === 'static', mobileDetailLayout);
+    check(
+      '手机端详情：不横向溢出',
+      Boolean(
+        mobileDetailLayout &&
+          mobileDetailLayout.detailWidth <= mobileDetailLayout.boardWidth + 1 &&
+          mobileDetailLayout.scrollWidth <= mobileDetailLayout.clientWidth + 1,
+      ),
+      mobileDetailLayout,
+    );
     await mobilePage.locator('.focus-detail-back').click();
     await mobilePage.locator('.focus-lane[data-lane="tracking"]').waitFor({ state: 'visible' });
     check('手机端返回栏目', await mobilePage.locator('.focus-lane[data-lane="tracking"]').isVisible());
