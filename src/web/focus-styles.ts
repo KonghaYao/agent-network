@@ -46,9 +46,9 @@ export const FOCUS_STYLE = `
   /* 浮窗：覆盖聊天但保留轮廓；桌面居中，移动端近全屏留边距。 */
   .spa-dialog-content.focus-board-card,
   .spa-dialog-content.focus-board-card[data-lenso-slot='modal-popup'] {
-    width: min(90vw, 1480px);
-    height: min(88dvh, 960px);
-    max-height: min(88dvh, 960px);
+    width: min(96vw, 1720px);
+    height: min(90dvh, 1000px);
+    max-height: min(90dvh, 1000px);
     overflow: hidden;
     padding: 18px 20px 12px;
     display: flex;
@@ -100,7 +100,7 @@ export const FOCUS_STYLE = `
   .focus-board-work.has-detail .focus-board-main { min-width: 320px; }
 
   .focus-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px; min-height: 0; flex: 1 1 auto; }
+    gap: 14px; min-height: 0; flex: 1 1 auto; }
   .focus-lane { --focus-accent: var(--focus-needs);
     border: 1px solid var(--wx-line); border-radius: 12px; background: var(--wx-bg);
     display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -112,7 +112,7 @@ export const FOCUS_STYLE = `
   .focus-lane-count { padding: 1px 6px; border-radius: 6px; background: var(--wx-active);
     color: var(--wx-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
   .focus-lane-cards { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-    display: flex; flex-direction: column; gap: 8px; padding: 0 9px 12px; scrollbar-gutter: stable; }
+    display: flex; flex-direction: column; gap: 10px; padding: 0 9px 12px; scrollbar-gutter: stable; }
   .focus-lane-empty { margin: 0; padding: 22px 8px; border: 1px dashed var(--wx-line);
     border-radius: 9px; color: var(--wx-muted); font-size: 12px; text-align: center; line-height: 1.6; }
 
@@ -121,14 +121,14 @@ export const FOCUS_STYLE = `
     overflow: hidden; flex: none; }
   .focus-card:hover { border-color: color-mix(in srgb, var(--focus-accent, var(--wx-green)) 45%, var(--wx-line)); }
   .focus-card-body { display: flex; flex-direction: column; gap: 7px; width: 100%;
-    padding: 12px 11px 8px; border: 0; border-radius: 0; background: transparent;
+    padding: 14px 13px 10px; border: 0; border-radius: 0; background: transparent;
     color: var(--wx-text); font: inherit; text-align: left; cursor: pointer; }
   .focus-card-body:hover { background: var(--wx-hover); }
   .focus-card-body:focus-visible { outline: 2px solid var(--wx-green); outline-offset: -2px; }
-  .focus-card-title { font-size: 15px; font-weight: 650; line-height: 1.45;
+  .focus-card-title { font-size: 15px; font-weight: 650; line-height: 1.5;
     letter-spacing: -0.2px; overflow-wrap: anywhere; }
   .focus-card-next { display: flex; align-items: flex-start; gap: 4px; color: var(--wx-muted);
-    font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+    font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
   .focus-card-next svg { width: 14px; height: 14px; flex: none; margin-top: 2px; fill: none;
     stroke: var(--focus-accent, var(--wx-green)); stroke-width: 1.8; stroke-linecap: round; }
   .focus-chips { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -137,11 +137,12 @@ export const FOCUS_STYLE = `
   .focus-chip--wait { background: var(--wx-active); color: var(--wx-muted); }
   .focus-chip--due { background: color-mix(in srgb, var(--focus-needs) 12%, var(--wx-panel));
     color: color-mix(in srgb, var(--focus-needs) 82%, var(--wx-text)); }
-  .focus-card-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px;
-    color: var(--wx-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .focus-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px;
+    min-width: 0; margin-top: 2px; color: var(--wx-muted); font-size: 10px;
+    font-variant-numeric: tabular-nums; }
   .focus-card-meta time { margin-left: auto; }
-  .focus-card-foot { display: flex; align-items: center; gap: 8px; padding: 5px 8px 6px;
-    border-top: 1px solid var(--wx-line); }
+  .focus-card-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    padding: 5px 8px 6px; border-top: 1px solid var(--wx-line); }
   .focus-card-action { display: inline-flex; align-items: center; justify-content: center;
     min-height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent;
     color: var(--wx-link); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
@@ -150,7 +151,7 @@ export const FOCUS_STYLE = `
   .focus-card-action:disabled { color: var(--wx-muted); cursor: default; opacity: 0.65; }
   .focus-card-archived { margin-left: auto; color: var(--wx-muted); font-size: 10px; }
   .focus-card--restricted { border-style: dashed; }
-  .focus-card-locked { display: flex; flex-direction: column; gap: 3px; padding: 14px 11px 10px; }
+  .focus-card-locked { display: flex; flex-direction: column; gap: 3px; padding: 14px 13px 10px; }
   .focus-card-locked-title { margin: 0; font-size: 13px; font-weight: 650; color: var(--wx-muted); }
   .focus-card-locked-hint { margin: 0; color: var(--wx-muted); font-size: 11px; }
   .focus-archive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
@@ -176,7 +177,7 @@ export const FOCUS_STYLE = `
   @keyframes focus-shimmer { 0% { background-position: 0 0; } 100% { background-position: -200% 0; } }
 
   /* 详情：桌面并排，手机替换整块列表。 */
-  .focus-detail { flex: 0 0 min(380px, 34%); min-width: 300px; min-height: 0;
+  .focus-detail { flex: 0 0 min(380px, 30%); min-width: 320px; min-height: 0;
     display: flex; flex-direction: column; border-left: 1px solid var(--wx-line);
     padding-left: 16px; }
   .focus-detail-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 34px; }
