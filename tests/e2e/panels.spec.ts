@@ -732,7 +732,7 @@ test.describe('SPA 右栏与剩余入口', () => {
   test('agent identity keeps all sidebar account entries enabled', async ({ page }) => {
     await login(page, base, agentToken);
     await expect(page.locator('#account-name')).toHaveText(agentName);
-    const entries = page.locator('.account-actions button');
+    const entries = page.locator('.account-actions button:visible');
     await expect(entries).toHaveCount(6);
     const states = await entries.evaluateAll((nodes) =>
       nodes.map((node) => ({

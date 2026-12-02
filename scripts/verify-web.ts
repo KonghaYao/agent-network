@@ -5389,11 +5389,17 @@ async function main(): Promise<void> {
           const name = document.getElementById('account-name');
           const actions = document.querySelector('.account-actions');
           const grid = document.querySelector('.account-grid');
+          const profile = document.querySelector('.account-profile-actions');
+          const more = document.getElementById('account-more');
           const buttons = actions
-            ? Array.from(actions.querySelectorAll('button')).filter((node) => !node.hidden)
+            ? Array.from(actions.querySelectorAll('button')).filter(
+                (node) => !node.hidden && node.getClientRects().length > 0
+              )
             : [];
           const gridButtons = grid
-            ? Array.from(grid.querySelectorAll('button')).filter((node) => !node.hidden)
+            ? Array.from(grid.querySelectorAll('button')).filter(
+                (node) => !node.hidden && node.getClientRects().length > 0
+              )
             : [];
           const footerButtons = account
             ? Array.from(account.querySelectorAll('.account-footer > button'))
@@ -5439,7 +5445,13 @@ async function main(): Promise<void> {
             accountRadius: accountStyle ? accountStyle.borderRadius : null,
             accountFits: account ? account.scrollWidth <= account.clientWidth + 1 : false,
             docFits: document.documentElement.scrollWidth <= window.innerWidth + 1,
-            menuToggle: Boolean(document.getElementById('account-menu-toggle'))
+            menuToggle: Boolean(document.getElementById('account-menu-toggle')),
+            moreVisible: Boolean(more && more.getClientRects().length > 0),
+            profileVisible: Boolean(
+              profile &&
+                profile.getClientRects().length > 0 &&
+                getComputedStyle(profile).display !== 'none'
+            )
           };
         })()`,
       )) as {
@@ -5468,6 +5480,8 @@ async function main(): Promise<void> {
         accountFits: boolean;
         docFits: boolean;
         menuToggle: boolean;
+        moreVisible: boolean;
+        profileVisible: boolean;
       } | null;
       check('账号区存在', accountLayout?.hasAccount === true);
       check('账号区直接显示操作入口', accountLayout?.actionsVisible === true);
@@ -5549,6 +5563,8 @@ async function main(): Promise<void> {
         accountLayout?.footer,
       );
       checkEqual('侧栏账号区不再使用「···」菜单', accountLayout?.menuToggle, false);
+      checkEqual('桌面隐藏手机「更多」按钮', accountLayout?.moreVisible, false);
+      checkEqual('桌面不显示移动资料行', accountLayout?.profileVisible, false);
 
       await page.locator('#memory-open').click();
       await page.locator('#memory-drawer').waitFor({ state: 'visible' });
@@ -5755,7 +5771,11 @@ async function main(): Promise<void> {
       const agentState = (await agent.page.evaluate(
         `(() => {
           const actions = document.querySelector('.account-actions');
-          const buttons = actions ? Array.from(actions.querySelectorAll('button')) : [];
+          const buttons = actions
+            ? Array.from(actions.querySelectorAll('button')).filter(
+                (node) => !node.hidden && node.getClientRects().length > 0
+              )
+            : [];
           const pencil = document.getElementById('account-rename');
           return {
             ids: buttons.map((node) => node.id).join(','),

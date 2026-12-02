@@ -130,6 +130,16 @@ function MemoryIcon() {
   );
 }
 
+function MoreIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="5" cy="12" r="1.7" />
+      <circle cx="12" cy="12" r="1.7" />
+      <circle cx="19" cy="12" r="1.7" />
+    </svg>
+  );
+}
+
 function IntroIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -179,6 +189,7 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const closeAndReturnFocus = (
     setter: (open: boolean) => void,
@@ -188,14 +199,21 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
       setter(open);
       if (open) return;
       requestAnimationFrame(() => {
-        document.getElementById(triggerId)?.focus();
+        const trigger = document.getElementById(triggerId);
+        // 移动端桌面编辑按钮被隐藏；弹窗关闭后回到当前可见的「更多」入口。
+        if (trigger && trigger.getClientRects().length > 0) trigger.focus();
+        else document.getElementById('account-more')?.focus();
       });
     };
   };
 
   return (
     <>
-      <div className="account" id="account">
+      <div
+        className="account"
+        id="account"
+        data-account-more={moreOpen ? 'open' : 'closed'}
+      >
         <div className="account-identity">
           {me?.kind === 'agent' ? (
             <AgentAvatarMenu
@@ -248,6 +266,20 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
               >
                 <AvatarEditIcon />
               </Tooltip>
+              <Tooltip as={Button}
+                className="account-more-toggle"
+                id="account-more"
+                type="button"
+                variant="borderless"
+                isIconOnly
+                aria-label="更多账号操作"
+                hint="更多账号操作"
+                aria-expanded={moreOpen}
+                aria-controls="account-more-panel"
+                onClick={() => setMoreOpen((open) => !open)}
+              >
+                <MoreIcon />
+              </Tooltip>
             </div>
           ) : null}
         </div>
@@ -269,7 +301,35 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
           </div>
         ) : null}
         {me ? (
-          <div className="account-actions">
+          <div className="account-actions" id="account-more-panel">
+            <div className="account-profile-actions">
+              <Button
+                className="account-action"
+                id="account-rename-mobile"
+                type="button"
+                variant="borderless"
+                aria-haspopup="dialog"
+                aria-controls="me-rename-dialog"
+                aria-expanded={renameOpen}
+                onClick={() => setRenameOpen(true)}
+              >
+                <PencilIcon />
+                <span>改名称</span>
+              </Button>
+              <Button
+                className="account-action"
+                id="account-avatar-mobile"
+                type="button"
+                variant="borderless"
+                aria-haspopup="dialog"
+                aria-controls="avatar-edit-dialog"
+                aria-expanded={avatarOpen}
+                onClick={() => setAvatarOpen(true)}
+              >
+                <AvatarEditIcon />
+                <span>改头像</span>
+              </Button>
+            </div>
             <div className="account-grid">
               <Button
                 className="account-action"

@@ -24,6 +24,18 @@ export const DEVICE_HANDOFF_STYLE = `
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .account-kind { flex: 0 0 auto; }
   .account-identity-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+  /* 手机端「更多」只在 <=760px 出现；桌面仍直接展示完整卡片。 */
+  #account .account-more-toggle { flex: 0 0 auto; box-sizing: border-box;
+    display: none !important; width: 44px !important; height: 44px !important;
+    min-width: 44px !important; min-height: 44px !important;
+    padding: 0 !important; border: 0; border-radius: 8px; background: none;
+    color: var(--lenso-label-secondary) !important;
+    place-items: center; cursor: pointer; }
+  .account-more-toggle:hover { background: var(--wx-hover); color: var(--wx-text) !important; }
+  .account-more-toggle:active { background: var(--wx-active); }
+  .account-more-toggle svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
+  /* 资料行只在手机展开面板内出现；桌面沿用身份行的改名/头像按钮。 */
+  .account-profile-actions { display: none; }
   /* Lenso Button 自带 36px 高度与内边距，并用提升特异性的原子类输出；
      账号区 ghost 图标按钮按 #account 压回 32px，触控端再放大到 44px。 */
   #account .account-edit { flex: 0 0 auto; box-sizing: border-box;
@@ -99,13 +111,29 @@ export const DEVICE_HANDOFF_STYLE = `
   .account-guest-actions a.account-action { text-decoration: none; }
   .account-guest-actions a.account-action:hover { text-decoration: none; background: var(--wx-hover); }
 
-  .account :is(.account-edit, .account-action, .account-icon):focus-visible {
+  .account :is(.account-edit, .account-more-toggle, .account-action, .account-icon):focus-visible {
     outline: 2px solid var(--wx-green); outline-offset: 2px; }
   /* 触控端保留 44px 命中区；间距沿用 8px，避免误触相邻入口。 */
   @media (pointer: coarse) {
     .account-avatar { width: 44px; height: 44px; font-size: 17px; }
     #account .account-edit { width: 44px !important; height: 44px !important;
       min-width: 44px !important; min-height: 44px !important; }
+    #account .focus-entry-link { min-height: 44px !important; }
+    #account .account-actions .account-action { min-height: 44px !important; }
+    #account .account-actions .account-icon { width: 44px !important; height: 44px !important;
+      min-width: 44px !important; min-height: 44px !important; }
+  }
+  /* 手机端渐进披露：默认只显示身份行与看板行，更多面板按需展开。
+     桌面（>760px）不受 data-account-more 影响，始终显示完整卡片。 */
+  @media (max-width: 760px) {
+    .account { gap: 8px; padding: 10px 12px; }
+    .account-avatar { width: 44px; height: 44px; font-size: 17px; }
+    #account .account-edit { display: none !important; }
+    #account .account-more-toggle { display: grid !important; }
+    .account[data-account-more='closed'] .account-actions:not(.account-guest-actions) {
+      display: none; }
+    .account-profile-actions { display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     #account .focus-entry-link { min-height: 44px !important; }
     #account .account-actions .account-action { min-height: 44px !important; }
     #account .account-actions .account-icon { width: 44px !important; height: 44px !important;

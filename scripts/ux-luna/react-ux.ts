@@ -45,6 +45,13 @@ interface AccountLayout {
   focus: { width: number; height: number } | null;
   footerIds: string;
   menuToggle: boolean;
+  account: { width: number; height: number } | null;
+  panelVisible: boolean;
+  profileVisible: boolean;
+  more: { width: number; height: number } | null;
+  moreVisible: boolean;
+  moreExpanded: string | null;
+  accountMore: string | null;
 }
 
 /** 左下角账号卡片：身份行 / 看板行 / 2×2 入口 / 底部图标。 */
@@ -58,11 +65,17 @@ async function accountLayout(page: Page): Promise<AccountLayout | null> {
       const actions = document.querySelector('.account-actions');
       const grid = document.querySelector('.account-grid');
       const focus = document.getElementById('focus-entry');
+      const more = document.getElementById('account-more');
+      const profile = document.querySelector('.account-profile-actions');
       const buttons = actions
-        ? Array.from(actions.querySelectorAll('button')).filter((node) => !node.hidden)
+        ? Array.from(actions.querySelectorAll('button')).filter(
+            (node) => !node.hidden && node.getClientRects().length > 0
+          )
         : [];
       const gridButtons = grid
-        ? Array.from(grid.querySelectorAll('button')).filter((node) => !node.hidden)
+        ? Array.from(grid.querySelectorAll('button')).filter(
+            (node) => !node.hidden && node.getClientRects().length > 0
+          )
         : [];
       const box = (node) => {
         if (!node) return null;
@@ -100,7 +113,18 @@ async function accountLayout(page: Page): Promise<AccountLayout | null> {
         footerIds: Array.from(account.querySelectorAll('.account-footer > button'))
           .map((node) => node.id)
           .join(','),
-        menuToggle: Boolean(document.getElementById('account-menu-toggle'))
+        menuToggle: Boolean(document.getElementById('account-menu-toggle')),
+        account: box(account),
+        panelVisible: getComputedStyle(actions).display !== 'none',
+        profileVisible: Boolean(
+          profile &&
+            profile.getClientRects().length > 0 &&
+            getComputedStyle(profile).display !== 'none'
+        ),
+        more: box(more),
+        moreVisible: Boolean(more && more.getClientRects().length > 0),
+        moreExpanded: more ? more.getAttribute('aria-expanded') : null,
+        accountMore: account.getAttribute('data-account-more')
       };
     })()`,
   )) as AccountLayout | null;
@@ -139,6 +163,12 @@ try {
     await page.locator('#room-list a').first().waitFor();
     const account = await accountLayout(page);
     check(account?.actionsVisible === true, '桌面账号区显示操作入口', account);
+    check(
+      account?.panelVisible === true && account?.profileVisible === false,
+      '桌面账号面板常显且不出现移动资料行',
+      account,
+    );
+    check(account?.moreVisible === false, '桌面隐藏「更多」按钮', account?.more);
     check(
       account?.labels === '新建 Agent|配对设备|记忆|我的介绍||' &&
         account?.ids ===
@@ -230,7 +260,8 @@ try {
     );
     const entries = (await page.evaluate(
       `(() => {
-        const buttons = Array.from(document.querySelectorAll('.account-actions button'));
+        const buttons = Array.from(document.querySelectorAll('.account-actions button'))
+          .filter((node) => !node.hidden && node.getClientRects().length > 0);
         const pencil = document.getElementById('account-rename');
         return {
           ids: buttons.map((node) => node.id).join(','),
@@ -290,35 +321,108 @@ try {
     check(await page.locator('.sidebar').isVisible(), '390px 首页显示会话列表');
     check(await page.locator('.chat-pane').isHidden(), '390px 首页隐藏聊天区');
     const mobileAccount = await accountLayout(page);
-    check(mobileAccount?.actionsVisible === true, '390px 账号区显示操作入口', mobileAccount);
     check(
-      mobileAccount?.labels === '新建 Agent|配对设备|记忆|我的介绍||',
-      '390px 账号区保留四个文字入口',
+      mobileAccount?.accountMore === 'closed' &&
+        mobileAccount?.panelVisible === false &&
+        (mobileAccount?.account?.height ?? 999) <= 150,
+      '390px 账号卡片默认折叠且高度 ≤150px',
       mobileAccount,
+    );
+    check(
+      mobileAccount?.moreVisible === true &&
+        mobileAccount?.more?.width === 44 &&
+        mobileAccount?.more?.height === 44 &&
+        mobileAccount?.moreExpanded === 'false',
+      '390px「更多」按钮可见、44px 且 aria-expanded=false',
+      mobileAccount?.more,
+    );
+    check(
+      mobileAccount?.labels === '',
+      '390px 折叠时不渲染可见操作入口',
+      mobileAccount?.labels,
     );
     check(
       mobileAccount?.avatar?.width === 44 && mobileAccount?.avatar?.height === 44,
       '390px 账号头像放大到 44×44',
       mobileAccount?.avatar,
     );
+    await page.locator('#account-more').click();
+    await page.locator('#account-more-panel').waitFor({ state: 'visible' });
+    const mobileExpanded = await accountLayout(page);
     check(
-      mobileAccount?.footer?.width === 390 &&
-        (mobileAccount?.footer?.height ?? 0) >= 290 &&
-        (mobileAccount?.footer?.height ?? 0) <= 360,
-      '390px 账号卡片保持单栏且不溢出',
-      mobileAccount?.footer,
+      mobileExpanded?.accountMore === 'open' &&
+        mobileExpanded?.panelVisible === true &&
+        mobileExpanded?.profileVisible === true &&
+        mobileExpanded?.moreExpanded === 'true',
+      '390px 点击「更多」展开面板并同步 aria-expanded',
+      mobileExpanded,
     );
     check(
-      mobileAccount?.gridRows === 2 &&
-        mobileAccount?.gridColumns === 2 &&
-        mobileAccount?.gridButtonSizes.every((item) => item.height >= 44),
+      mobileExpanded?.labels === '改名称|改头像|新建 Agent|配对设备|记忆|我的介绍||' &&
+        mobileExpanded?.ids ===
+          'account-rename-mobile,account-avatar-mobile,new-agent,device-handoff,' +
+            'memory-open,account-intro,archived-agents,logout',
+      '390px 展开面板按资料行、四入口、归档/退出排序',
+      mobileExpanded,
+    );
+    check(
+      mobileExpanded?.gridRows === 2 &&
+        mobileExpanded?.gridColumns === 2 &&
+        mobileExpanded?.gridButtonSizes.every((item) => item.height >= 44),
       '390px 四个入口保持 2×2 与 44px 触控',
-      mobileAccount,
+      mobileExpanded,
     );
     check(
-      (mobileAccount?.focus?.height ?? 0) >= 44,
+      (mobileExpanded?.focus?.height ?? 0) >= 44,
       '390px 看板入口保持 44px 触控',
-      mobileAccount?.focus,
+      mobileExpanded?.focus,
+    );
+    const mobileActionIds = [
+      'account-rename-mobile',
+      'account-avatar-mobile',
+      'new-agent',
+      'device-handoff',
+      'memory-open',
+      'account-intro',
+      'archived-agents',
+      'logout',
+    ];
+    const mobileActionSizes = (await page.evaluate(
+      (ids) =>
+        ids.map((id) => {
+          const node = document.getElementById(id);
+          const rect = node?.getBoundingClientRect();
+          return { id, width: Math.round(rect?.width ?? 0), height: Math.round(rect?.height ?? 0) };
+        }),
+      mobileActionIds,
+    )) as { id: string; width: number; height: number }[];
+    check(
+      mobileActionSizes.every((item) => item.height >= 44),
+      '390px 展开后八个动作均保持 44px 触控高度',
+      mobileActionSizes,
+    );
+    check(
+      (await page.evaluate(() => document.activeElement?.id ?? null)) === 'account-more',
+      '390px 展开后焦点留在「更多」按钮',
+    );
+    const expandedOverflow = (await page.evaluate(
+      `document.documentElement.scrollWidth - window.innerWidth`,
+    )) as number;
+    check(expandedOverflow <= 1, '390px 展开面板无横向溢出', expandedOverflow);
+    await page.locator('#account-more').click();
+    await page.locator('#account-more-panel').waitFor({ state: 'hidden' });
+    const mobileCollapsed = await accountLayout(page);
+    check(
+      mobileCollapsed?.accountMore === 'closed' &&
+        mobileCollapsed?.moreExpanded === 'false' &&
+        mobileCollapsed?.panelVisible === false &&
+        (mobileCollapsed?.account?.height ?? 999) <= 150,
+      '390px 再次点击「更多」收起面板',
+      mobileCollapsed,
+    );
+    check(
+      (await page.evaluate(() => document.activeElement?.id ?? null)) === 'account-more',
+      '390px 收起后焦点仍在「更多」按钮',
     );
     const homeOverflow = (await page.evaluate(
       `document.documentElement.scrollWidth - window.innerWidth`,
