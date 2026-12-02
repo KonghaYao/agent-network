@@ -16,6 +16,7 @@ test-results/
 .claude/skills/*
 !.claude/skills/lenso-ui/
 !.claude/skills/lenso-ui-design/
+!.claude/skills/multitask-worktree/
 .peri/
 __pycache__/
 *.pyc
