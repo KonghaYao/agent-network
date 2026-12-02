@@ -37,6 +37,7 @@ import {
 } from 'streamdown';
 
 import { LIMITS } from '../../contracts/limits';
+import { remarkCjkAutolink } from './cjk-autolink';
 
 export interface MarkdownOptions {
   /** 已知成员名；按最长优先匹配 `@名字`。 */
@@ -417,6 +418,8 @@ const components: Components = {
 
 const remarkPlugins: PluggableList = [
   defaultRemarkPlugins.gfm!,
+  // GFM 只把 ASCII 标点当 URL 终止符；在其后拆掉链接尾部的全角标点。
+  remarkCjkAutolink,
   // 单个换行保留为 <br>；双换行仍是独立段落。根节点保持 white-space: normal，
   // 不改成 pre-wrap，避免段落之间再叠加空行。
   remarkBreaks,

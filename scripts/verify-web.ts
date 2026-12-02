@@ -4846,6 +4846,37 @@ async function main(): Promise<void> {
       check('Agent Markdown 渲染粗体', (await page.locator('#messages .msg-markdown strong').count()) >= 1);
       checkEqual('Markdown 不渲染 img 标签', await page.locator('#messages .msg-markdown img').count(), 0);
 
+      // 全角标点：GFM 只认 ASCII 终止符，CJK 插件把句号留在链接外。
+      await rawTool(data.agentAToken, 'network_message_send', {
+        request_id: requestId('msg'),
+        client_message_id: crypto.randomUUID(),
+        room_id: roomId,
+        body: '全角标点链接验收 https://kb.hpxing.com.cn/。',
+        invoke: [],
+      });
+      await waitForMessageText(page, '全角标点链接验收');
+      const cjkMessage = page
+        .locator('#messages .msg')
+        .filter({ hasText: '全角标点链接验收' })
+        .last();
+      const cjkLink = cjkMessage.locator('.msg-markdown a').first();
+      await cjkLink.waitFor({ timeout: 15_000 });
+      checkEqual(
+        '全角句号不进入链接 href',
+        await cjkLink.getAttribute('href'),
+        'https://kb.hpxing.com.cn/',
+      );
+      checkEqual(
+        '全角句号不进入链接文本',
+        (await cjkLink.innerText()).trim(),
+        'https://kb.hpxing.com.cn/',
+      );
+      checkEqual(
+        '全角句号保留为链接外文本',
+        await cjkLink.evaluate((node) => node.nextSibling?.textContent ?? ''),
+        '。',
+      );
+
       // 更早历史：首屏之后可继续请求。
       const older = page.locator('#messages #older');
       if (await older.count()) {
