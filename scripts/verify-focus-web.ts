@@ -55,18 +55,10 @@ async function main() {
     );
     checkEqual('入口：needs_me 计数徽标', (await page.locator('.focus-entry-count').innerText()).trim(), '3');
     const entryLayout = await entryRowLayout(page);
-    check('入口：与账号名同处名称行', Boolean(entryLayout?.sameRow), entryLayout);
-    check('入口：位于账号名右侧', Boolean(entryLayout?.entryRightOfName), entryLayout);
-    check('入口：与账号名同一行', Boolean(entryLayout?.sameLine), entryLayout);
-    check(
-      '入口：名称行无横向溢出',
-      Boolean(
-        entryLayout &&
-          entryLayout.rowScrollWidth <= entryLayout.rowClientWidth + 1 &&
-          entryLayout.entryRight <= entryLayout.rowRight + 0.5,
-      ),
-      entryLayout,
-    );
+    check('入口：独占账号卡片一行', Boolean(entryLayout?.ownRow), entryLayout);
+    check('入口：在卡片内铺满宽度', Boolean(entryLayout?.fullWidth), entryLayout);
+    check('入口：位于 2×2 入口网格上方', Boolean(entryLayout?.aboveActions), entryLayout);
+    check('入口：账号卡片无横向溢出', Boolean(entryLayout?.noOverflow), entryLayout);
     await openEntryBoard(page);
     await checkFocusDigest(page);
     check('浮窗：标题', (await page.locator('#focus-board-title').innerText()).includes('我的看板'));
@@ -527,21 +519,13 @@ async function main() {
     check('窄侧栏：宽度为 280', narrowWidth >= 279 && narrowWidth <= 281, narrowWidth);
     const narrowLayout = await entryRowLayout(narrowPage);
     check(
-      '窄侧栏：入口仍在名称行右侧',
-      Boolean(
-        narrowLayout?.sameRow &&
-          narrowLayout.sameLine &&
-          narrowLayout.entryRightOfName,
-      ),
+      '窄侧栏：入口仍独占一行并铺满卡片',
+      Boolean(narrowLayout?.ownRow && narrowLayout.fullWidth),
       narrowLayout,
     );
     check(
-      '窄侧栏：入口不换行到独立一行',
-      Boolean(
-        narrowLayout &&
-          narrowLayout.rowScrollWidth <= narrowLayout.rowClientWidth + 1 &&
-          narrowLayout.entryRight <= narrowLayout.rowRight + 0.5,
-      ),
+      '窄侧栏：入口不把卡片撑出横向溢出',
+      Boolean(narrowLayout?.noOverflow),
       narrowLayout,
     );
     check('窄侧栏：入口未被遮挡', await entryIsHitTarget(narrowPage));
@@ -556,30 +540,24 @@ async function main() {
     );
     const longNameLayout = await narrowPage.evaluate(() => {
       const name = document.getElementById('account-name');
-      const entry = document.getElementById('focus-entry');
       const row = name?.closest('.account-name-row');
-      if (!name || !entry || !(row instanceof HTMLElement)) return null;
+      if (!name || !(row instanceof HTMLElement)) return null;
       name.textContent = '这是一个很长的账号名称用于验证省略号';
       const nameStyle = getComputedStyle(name);
-      const nameBox = name.getBoundingClientRect();
-      const entryBox = entry.getBoundingClientRect();
-      const rowBox = row.getBoundingClientRect();
       return {
         ellipsis:
           nameStyle.textOverflow === 'ellipsis' &&
           nameStyle.whiteSpace === 'nowrap' &&
           name.scrollWidth > name.clientWidth,
-        entryRight: entryBox.left >= nameBox.right - 0.5,
-        sameLine: entryBox.top >= rowBox.top - 0.5 && entryBox.bottom <= rowBox.bottom + 0.5,
-        noOverflow: row.scrollWidth <= row.clientWidth + 1 && entryBox.right <= rowBox.right + 0.5,
+        badgeVisible: Boolean(row.querySelector('.actor-kind-badge')),
+        noOverflow: row.scrollWidth <= row.clientWidth + 1,
       };
     });
     check(
-      '窄侧栏：长名称省略且入口仍在行内',
+      '窄侧栏：长名称省略且不撑破身份行',
       Boolean(
         longNameLayout?.ellipsis &&
-          longNameLayout.entryRight &&
-          longNameLayout.sameLine &&
+          longNameLayout.badgeVisible &&
           longNameLayout.noOverflow,
       ),
       longNameLayout,
@@ -597,21 +575,13 @@ async function main() {
     await mobileHomePage.locator('#focus-entry').waitFor({ state: 'visible' });
     const mobileLayout = await entryRowLayout(mobileHomePage);
     check(
-      '手机首页：入口仍在名称行右侧',
-      Boolean(
-        mobileLayout?.sameRow &&
-          mobileLayout.sameLine &&
-          mobileLayout.entryRightOfName,
-      ),
+      '手机首页：入口独占一行并铺满卡片',
+      Boolean(mobileLayout?.ownRow && mobileLayout.fullWidth),
       mobileLayout,
     );
     check(
-      '手机首页：入口不换行到独立一行',
-      Boolean(
-        mobileLayout &&
-          mobileLayout.rowScrollWidth <= mobileLayout.rowClientWidth + 1 &&
-          mobileLayout.entryRight <= mobileLayout.rowRight + 0.5,
-      ),
+      '手机首页：入口无横向溢出',
+      Boolean(mobileLayout?.noOverflow),
       mobileLayout,
     );
     check('手机首页：入口未被遮挡', await entryIsHitTarget(mobileHomePage));

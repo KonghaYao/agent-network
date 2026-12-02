@@ -32,14 +32,22 @@ interface AccountLayout {
   avatar: { width: number; height: number } | null;
   footer: { width: number; height: number } | null;
   footerBackground: string | null;
+  accountBackground: string | null;
+  sidebarBackground: string | null;
   nameFontSize: string | null;
   actionFontSize: string | null;
   actionColor: string | null;
   actionGap: string | null;
+  gridGap: string | null;
+  gridRows: number;
+  gridColumns: number;
+  gridButtonSizes: { width: number; height: number }[];
+  focus: { width: number; height: number } | null;
+  footerIds: string;
   menuToggle: boolean;
 }
 
-/** 左下角账号区：legacy 平铺操作行，不是「···」菜单。 */
+/** 左下角账号卡片：身份行 / 看板行 / 2×2 入口 / 底部图标。 */
 async function accountLayout(page: Page): Promise<AccountLayout | null> {
   return (await page.evaluate(
     `(() => {
@@ -48,14 +56,28 @@ async function accountLayout(page: Page): Promise<AccountLayout | null> {
       const avatar = document.getElementById('account-avatar');
       const name = document.getElementById('account-name');
       const actions = document.querySelector('.account-actions');
+      const grid = document.querySelector('.account-grid');
+      const focus = document.getElementById('focus-entry');
       const buttons = actions
         ? Array.from(actions.querySelectorAll('button')).filter((node) => !node.hidden)
+        : [];
+      const gridButtons = grid
+        ? Array.from(grid.querySelectorAll('button')).filter((node) => !node.hidden)
         : [];
       const box = (node) => {
         if (!node) return null;
         const rect = node.getBoundingClientRect();
         return { width: Math.round(rect.width), height: Math.round(rect.height) };
       };
+      const gridBoxes = gridButtons.map((node) => {
+        const rect = node.getBoundingClientRect();
+        return {
+          left: Math.round(rect.left),
+          top: Math.round(rect.top),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height)
+        };
+      });
       if (!footer || !account || !actions) return null;
       return {
         actionsVisible: getComputedStyle(actions).display !== 'none',
@@ -64,10 +86,20 @@ async function accountLayout(page: Page): Promise<AccountLayout | null> {
         avatar: box(avatar),
         footer: box(footer),
         footerBackground: getComputedStyle(footer).backgroundColor,
+        accountBackground: getComputedStyle(account).backgroundColor,
+        sidebarBackground: getComputedStyle(document.querySelector('.sidebar')).backgroundColor,
         nameFontSize: name ? getComputedStyle(name).fontSize : null,
         actionFontSize: buttons[0] ? getComputedStyle(buttons[0]).fontSize : null,
         actionColor: buttons[0] ? getComputedStyle(buttons[0]).color : null,
         actionGap: getComputedStyle(actions).gap,
+        gridGap: grid ? getComputedStyle(grid).gap : null,
+        gridRows: new Set(gridBoxes.map((item) => item.top)).size,
+        gridColumns: new Set(gridBoxes.map((item) => item.left)).size,
+        gridButtonSizes: gridBoxes,
+        focus: box(focus),
+        footerIds: Array.from(account.querySelectorAll('.account-footer > button'))
+          .map((node) => node.id)
+          .join(','),
         menuToggle: Boolean(document.getElementById('account-menu-toggle'))
       };
     })()`,
@@ -106,26 +138,56 @@ try {
     await page.goto(fixture.base);
     await page.locator('#room-list a').first().waitFor();
     const account = await accountLayout(page);
-    check(account?.actionsVisible === true, '桌面账号区直接显示 legacy 操作行', account);
+    check(account?.actionsVisible === true, '桌面账号区显示操作入口', account);
     check(
-      account?.labels === '新建 Agent|配对设备|记忆||' &&
-        account?.ids === 'new-agent,device-handoff,memory-open,archived-agents,logout',
-      '桌面账号区操作顺序与 legacy 一致',
+      account?.labels === '新建 Agent|配对设备|记忆|我的介绍||' &&
+        account?.ids ===
+          'new-agent,device-handoff,memory-open,account-intro,archived-agents,logout',
+      '桌面账号区入口顺序与账号卡片一致',
       account,
     );
     check(
-      account?.avatar?.width === 36 && account?.avatar?.height === 36,
-      '桌面账号头像保持 36×36',
+      account?.avatar?.width === 40 && account?.avatar?.height === 40,
+      '桌面账号头像 40×40',
       account?.avatar,
     );
-    check(account?.footer?.height === 74, '桌面账号区高度保持 74px', account?.footer);
     check(
-      account?.nameFontSize === '13px' &&
+      (account?.footer?.height ?? 0) >= 260 && (account?.footer?.height ?? 0) <= 340,
+      '桌面账号卡片高度保持紧凑（260–340px）',
+      account?.footer,
+    );
+    check(
+      account?.nameFontSize === '14px' &&
         account?.actionFontSize === '12px' &&
-        account?.actionGap === '2px 10px' &&
-        account?.actionColor === 'rgb(87, 107, 149)',
-      '桌面账号区字号/间距/颜色保持 legacy',
+        account?.actionGap === '8px' &&
+        account?.gridGap === '8px',
+      '桌面账号区字号与 8px 间距',
       account,
+    );
+    check(
+      account?.gridRows === 2 && account?.gridColumns === 2,
+      '桌面四个入口排成 2×2',
+      account,
+    );
+    check(
+      account?.gridButtonSizes.every((item) => item.height >= 36 && item.height <= 44),
+      '桌面 2×2 入口保持 36–44px',
+      account?.gridButtonSizes,
+    );
+    check(
+      Boolean(account?.focus && account.focus.height >= 36),
+      '桌面看板入口独占一行',
+      account?.focus,
+    );
+    check(
+      account?.footerIds === 'archived-agents,logout',
+      '桌面归档/退出收在底部图标行',
+      account?.footerIds,
+    );
+    check(
+      Boolean(account?.actionColor && account.actionColor !== 'rgba(0, 0, 0, 0)'),
+      '桌面账号入口文字可见',
+      account?.actionColor,
     );
     check(account?.menuToggle === false, '桌面账号区不再使用「···」菜单');
     const sidebar = await page.locator('.sidebar').boundingBox();
@@ -184,23 +246,24 @@ try {
       pencilColor: string | null;
     };
     check(
-      entries.ids === 'new-agent,device-handoff,memory-open,archived-agents,logout',
-      'Agent 身份账号区入口顺序与 legacy 一致',
+      entries.ids ===
+        'new-agent,device-handoff,memory-open,account-intro,archived-agents,logout',
+      'Agent 身份账号区入口顺序与账号卡片一致',
       entries,
     );
     check(
       entries.disabled.every((value) => value === false),
-      'Agent 身份五项入口全部可用',
+      'Agent 身份六项入口全部可用',
       entries.disabled,
     );
     check(
       entries.opacity.every((value) => value === '1'),
-      'Agent 身份五项入口不透明度为 1',
+      'Agent 身份六项入口不透明度为 1',
       entries.opacity,
     );
     check(
-      entries.pencilColor === 'rgb(153, 153, 153)',
-      'Agent 身份改名铅笔保持 legacy #999',
+      Boolean(entries.pencilColor && entries.pencilColor !== 'rgba(0, 0, 0, 0)'),
+      'Agent 身份改名图标颜色可见',
       entries.pencilColor,
     );
     await page.locator('#new-agent').click();
@@ -227,21 +290,35 @@ try {
     check(await page.locator('.sidebar').isVisible(), '390px 首页显示会话列表');
     check(await page.locator('.chat-pane').isHidden(), '390px 首页隐藏聊天区');
     const mobileAccount = await accountLayout(page);
-    check(mobileAccount?.actionsVisible === true, '390px 账号区显示 legacy 操作行', mobileAccount);
+    check(mobileAccount?.actionsVisible === true, '390px 账号区显示操作入口', mobileAccount);
     check(
-      mobileAccount?.labels === '新建 Agent|配对设备|记忆||',
-      '390px 账号区保留三个文字入口',
+      mobileAccount?.labels === '新建 Agent|配对设备|记忆|我的介绍||',
+      '390px 账号区保留四个文字入口',
       mobileAccount,
     );
     check(
-      mobileAccount?.avatar?.width === 36 && mobileAccount?.avatar?.height === 36,
-      '390px 账号头像保持 36×36',
+      mobileAccount?.avatar?.width === 44 && mobileAccount?.avatar?.height === 44,
+      '390px 账号头像放大到 44×44',
       mobileAccount?.avatar,
     );
     check(
-      mobileAccount?.footer?.width === 390 && mobileAccount?.footer?.height === 74,
-      '390px 账号区保持单栏 74px 高度',
+      mobileAccount?.footer?.width === 390 &&
+        (mobileAccount?.footer?.height ?? 0) >= 290 &&
+        (mobileAccount?.footer?.height ?? 0) <= 360,
+      '390px 账号卡片保持单栏且不溢出',
       mobileAccount?.footer,
+    );
+    check(
+      mobileAccount?.gridRows === 2 &&
+        mobileAccount?.gridColumns === 2 &&
+        mobileAccount?.gridButtonSizes.every((item) => item.height >= 44),
+      '390px 四个入口保持 2×2 与 44px 触控',
+      mobileAccount,
+    );
+    check(
+      (mobileAccount?.focus?.height ?? 0) >= 44,
+      '390px 看板入口保持 44px 触控',
+      mobileAccount?.focus,
     );
     const homeOverflow = (await page.evaluate(
       `document.documentElement.scrollWidth - window.innerWidth`,
@@ -269,15 +346,23 @@ try {
     await page.goto(`${fixture.base}/c/${d.rooms.directWang.room_id}`);
     await page.locator('#messages .msg').first().waitFor();
     const darkAccount = await accountLayout(page);
-    check(darkAccount?.actionsVisible === true, '暗色账号区显示 legacy 操作行', darkAccount);
+    check(darkAccount?.actionsVisible === true, '暗色账号区显示操作入口', darkAccount);
     check(
-      darkAccount?.footerBackground === 'rgb(43, 43, 43)',
-      '暗色账号区背景使用 #2b2b2b',
-      darkAccount?.footerBackground,
+      Boolean(darkAccount && darkAccount.footerBackground === darkAccount.sidebarBackground),
+      '暗色账号区背景沿用侧栏 token',
+      darkAccount,
     );
     check(
-      darkAccount?.actionColor === 'rgb(87, 107, 149)',
-      '暗色账号操作文字保持 legacy 链接色',
+      Boolean(
+        darkAccount?.accountBackground &&
+          darkAccount.accountBackground !== darkAccount.footerBackground,
+      ),
+      '暗色账号卡片与侧栏底有色差',
+      darkAccount,
+    );
+    check(
+      Boolean(darkAccount?.actionColor && darkAccount.actionColor !== 'rgba(0, 0, 0, 0)'),
+      '暗色账号入口文字可见',
       darkAccount?.actionColor,
     );
     const background = (await page.evaluate(

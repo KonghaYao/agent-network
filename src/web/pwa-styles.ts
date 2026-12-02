@@ -31,11 +31,8 @@ export const PWA_STYLE = `
   .install-guide-inline { width: min(420px, 100%); margin: 0 auto; }
   .install-guide-inline .install-guide-card { width: 100%; box-shadow: none;
     border: 1px solid var(--wx-line, #e5e5e5); }
-  .account-guest-actions { gap: 4px 14px; }
-  .account-guest-actions a.account-scan { display: inline-flex; align-items: center;
-    height: 22px; color: var(--wx-link, #576b95); font-size: 12px;
-    text-decoration: none; }
-  .account-guest-actions a.account-scan:hover { text-decoration: underline; }
+  /* 配对/未登录态与登录后的账号卡片共用 .account-action 外观；
+     这里不再单独收窄 guest 按钮高度，触控尺寸由账号区样式统一放大。 */
 
   /* 更新提示：默认贴顶；聊天页由 ChatPage 量出头部底边写入 --pwa-update-top，
      提示因此落在头部下方，不再拦截「文件」等头部操作。容器不接收指针事件，

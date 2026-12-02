@@ -7,65 +7,110 @@
 
 /** 追加到应用页样式表；二维码保持白底，暗色模式下仍可扫描。 */
 export const DEVICE_HANDOFF_STYLE = `
-  .account { display: flex; align-items: center; gap: 10px; padding: 2px 4px 4px; }
-  .account-avatar { flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%;
+  /* 账号卡片：身份行、看板行、2×2 入口与底部图标分层排列。
+     只消费 --wx-* / Lenso 语义 token，暗色自动跟随。 */
+  .account { display: flex; flex-direction: column; gap: 10px;
+    box-sizing: border-box; padding: 12px;
+    border: 1px solid var(--wx-line); border-radius: 10px;
+    background: color-mix(in srgb, var(--wx-text) 3%, var(--wx-panel)); }
+  .account-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .account-avatar { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%;
     background: var(--lenso-tint); color: var(--lenso-label-on-tint); display: grid; place-items: center;
-    font-size: 15px; font-weight: 500; }
+    font-size: 16px; font-weight: 600; }
   .account-main { flex: 1 1 auto; min-width: 0; }
-  .account-name-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
-  .account-name { display: block; flex: 0 1 auto; min-width: 0; font-size: 13px;
-    font-weight: 500; color: var(--wx-text, #333);
+  .account-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .account-name { display: block; flex: 0 1 auto; min-width: 0; font-size: 14px;
+    font-weight: 600; line-height: 1.35; color: var(--wx-text);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* Lenso Button 自带 34px 高度与内边距，并用提升特异性的原子类输出；
-     账号区保留 legacy 的 20/22px 尺寸，因此这里显式覆盖。min-height 也必须
-     一起压回 20px，否则 Lenso 的 36px 会把名称行撑高，制造行间空白。 */
-  #account .account-name-row .account-edit { flex: 0 0 auto; width: 20px !important;
-    height: 20px !important; min-height: 20px !important; line-height: 20px !important;
-    padding: 0 !important; border: 0; border-radius: 4px; background: none;
+  .account-kind { flex: 0 0 auto; }
+  .account-identity-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+  /* Lenso Button 自带 36px 高度与内边距，并用提升特异性的原子类输出；
+     账号区 ghost 图标按钮按 #account 压回 32px，触控端再放大到 44px。 */
+  #account .account-edit { flex: 0 0 auto; box-sizing: border-box;
+    width: 32px !important; height: 32px !important;
+    min-width: 32px !important; min-height: 32px !important;
+    padding: 0 !important; border: 0; border-radius: 8px; background: none;
     color: var(--lenso-label-secondary) !important;
     display: grid; place-items: center; cursor: pointer; }
-  .account-edit:hover { background: var(--wx-hover, #ececec); color: var(--wx-text, #333); }
+  .account-edit:hover { background: var(--wx-hover); color: var(--wx-text) !important; }
+  .account-edit:active { background: var(--wx-active); }
   .account-edit[hidden] { display: none; }
-  .account-edit svg { width: 14px; height: 14px; fill: none; stroke: currentColor;
+  .account-edit svg { width: 16px; height: 16px; fill: none; stroke: currentColor;
     stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  /* 操作行按内容收窄，不铺满整条侧栏；空间不足时换行，不裁切。 */
-  .account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px;
-    width: fit-content; max-width: 100%; margin-top: 0; }
+  /* 看板独占一行：整行可点，计数徽标贴右，不再与名称争宽度。 */
+  #account .focus-entry { display: flex; width: 100%; margin: 0; padding: 0; }
+  #account .focus-entry-link { box-sizing: border-box; width: 100%;
+    height: auto !important; min-height: 38px !important;
+    justify-content: flex-start; gap: 8px; padding: 0 10px !important;
+    border: 1px solid var(--wx-line); border-radius: 8px;
+    background: var(--wx-panel); color: var(--wx-text);
+    font-size: 12px; font-weight: 600; text-align: left; }
+  #account .focus-entry-link:hover { background: var(--wx-hover); text-decoration: none; }
+  #account .focus-entry-link:active { background: var(--wx-active); }
+  #account .focus-entry-link svg { width: 16px; height: 16px; color: var(--wx-muted); }
+  #account .focus-entry-link[data-enabled='1'] svg { color: var(--wx-green); }
+  #account .focus-entry-count { flex: 0 0 auto; margin-left: auto; min-width: 20px;
+    height: 20px; padding: 0 6px; line-height: 20px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; }
+  /* 四个入口 2×2：图标 + 文字，行高一致；标签最多两行、不裁切。 */
+  .account-actions { display: flex; flex-direction: column; gap: 8px;
+    width: 100%; min-width: 0; margin-top: 0; }
   .account-actions[hidden] { display: none; }
-  /* legacy 基础样式对 button 应用 font: inherit；SPA 壳没有该重置，
-     账号文字入口需显式继承，否则浏览器表单控件会回退到 Arial 并改变宽度。 */
-  .account-scan { padding: 0; border: 0; background: none; font: inherit;
-    color: var(--lenso-tint-text); font-size: 12px; cursor: pointer;
-    white-space: nowrap; }
-  /* 32px 是桌面端的最小可点击高度；Lenso Button 用 :not(#) 提升特异性输出
-     36px min-height，因此这里用 #account 前缀加 important 覆盖。 */
-  #account .account-actions .account-scan { height: 32px !important; min-height: 32px !important;
-    line-height: 32px !important; padding: 0 !important; border: 0; background: none;
-    font: inherit; font-size: 12px !important; color: var(--lenso-tint-text) !important; }
-  .account-scan:hover { text-decoration: underline; }
-  .account-icon { flex: 0 0 auto; width: 24px; height: 32px; min-height: 32px; padding: 0; border: 0;
-    border-radius: 4px; background: none; color: var(--wx-muted, #999);
+  .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px; min-width: 0; }
+  #account .account-actions .account-action {
+    box-sizing: border-box; display: flex; align-items: center; gap: 6px;
+    justify-content: flex-start !important;
+    width: 100% !important; min-width: 0; height: auto !important; min-height: 38px !important;
+    padding: 6px 8px !important; border: 1px solid var(--wx-line);
+    border-radius: 8px; background: var(--wx-panel);
+    color: var(--wx-text) !important; font: inherit; font-size: 12px !important;
+    font-weight: 500; line-height: 1.3; text-align: left; white-space: normal;
+    cursor: pointer; }
+  #account .account-actions .account-action svg { flex: 0 0 auto; width: 16px; height: 16px;
+    fill: none; stroke: var(--wx-muted); stroke-width: 1.7;
+    stroke-linecap: round; stroke-linejoin: round; }
+  #account .account-actions .account-action span { min-width: 0; overflow-wrap: anywhere; }
+  #account .account-actions .account-action:hover { background: var(--wx-hover); }
+  #account .account-actions .account-action:active { background: var(--wx-active); }
+  /* 底部次要操作：分隔线右侧收纳归档与退出。 */
+  .account-footer { display: flex; align-items: center; justify-content: flex-end;
+    gap: 8px; padding-top: 8px; border-top: 1px solid var(--wx-line); }
+  #account .account-actions .account-icon { flex: 0 0 auto; box-sizing: border-box;
+    width: 32px !important; height: 32px !important;
+    min-width: 32px !important; min-height: 32px !important;
+    padding: 0 !important; border: 0; border-radius: 8px; background: none;
     display: grid; place-items: center; cursor: pointer; }
-  #account .account-actions .account-icon { width: 24px !important; height: 32px !important;
-    min-height: 32px !important; padding: 0 !important; color: var(--wx-muted, #999) !important; }
-  .account-actions .account-scan:focus-visible,
-  .account-actions .account-icon:focus-visible {
-    outline: 2px solid var(--lenso-tint-text);
-    outline-offset: 1px;
-  }
-  /* 触控端保留 44px 命中区；宽度也同步放大，避免图标按钮过窄。 */
-  @media (pointer: coarse) {
-    .account-avatar { width: 44px; height: 44px; }
-    .account-actions { gap: 2px 8px; }
-    #account .account-actions .account-scan { height: 44px !important; min-height: 44px !important;
-      line-height: 44px !important; }
-    #account .account-actions .account-icon { width: 44px !important; height: 44px !important;
-      min-height: 44px !important; }
-  }
-  .account-icon:hover { background: var(--wx-hover, #ececec); color: var(--wx-text, #333); }
+  #account .account-actions .account-icon:hover { background: var(--wx-hover); }
+  #account .account-actions .account-icon:active { background: var(--wx-active); }
+  #account .account-actions .account-icon-warning { color: var(--lenso-status-warning-text) !important; }
+  #account .account-actions .account-icon-warning:hover {
+    background: var(--lenso-control-status-warning-soft-fill);
+    color: var(--lenso-status-warning-text) !important; }
+  #account .account-actions .account-icon-danger { color: var(--wx-danger-text) !important; }
+  #account .account-actions .account-icon-danger:hover {
+    background: var(--wx-danger-tint); color: var(--wx-danger-strong) !important; }
   .account-icon[hidden] { display: none; }
   .account-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor;
     stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  /* 配对/未登录态沿用同一套按钮外观，只排两列。 */
+  .account-guest-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #account .account-guest-actions .account-action { justify-content: center !important; }
+  .account-guest-actions a.account-action { text-decoration: none; }
+  .account-guest-actions a.account-action:hover { text-decoration: none; background: var(--wx-hover); }
+
+  .account :is(.account-edit, .account-action, .account-icon):focus-visible {
+    outline: 2px solid var(--wx-green); outline-offset: 2px; }
+  /* 触控端保留 44px 命中区；间距沿用 8px，避免误触相邻入口。 */
+  @media (pointer: coarse) {
+    .account-avatar { width: 44px; height: 44px; font-size: 17px; }
+    #account .account-edit { width: 44px !important; height: 44px !important;
+      min-width: 44px !important; min-height: 44px !important; }
+    #account .focus-entry-link { min-height: 44px !important; }
+    #account .account-actions .account-action { min-height: 44px !important; }
+    #account .account-actions .account-icon { width: 44px !important; height: 44px !important;
+      min-width: 44px !important; min-height: 44px !important; }
+  }
   .logout-card { width: min(400px, 100%); box-sizing: border-box; }
   .me-rename-card { width: min(400px, 100%); box-sizing: border-box; }
   .me-rename-hint { margin: 0 0 12px; font-size: 12px; color: var(--wx-muted, #666);
