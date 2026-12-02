@@ -30,6 +30,7 @@ import {
   fileMetaLoader,
   type FileMetaEntry,
 } from '../../lib/file-meta-cache';
+import { openPdfFileInNewTab } from '../../lib/pdf-open';
 
 interface MessageFileCardProps {
   roomId: string;
@@ -231,11 +232,14 @@ export const MessageFileCard = memo(function MessageFileCard({
   const openPreview = async (): Promise<void> => {
     if (!item) return;
     if (!staleNow()) {
+      if (filePreviewKind(item) === 'pdf' && openPdfFileInNewTab(item)) return;
       onOpenPreview(item);
       return;
     }
     const fresh = await ensureActionItem();
-    if (fresh) onOpenPreview(fresh);
+    if (!fresh) return;
+    if (filePreviewKind(fresh) === 'pdf' && openPdfFileInNewTab(fresh)) return;
+    onOpenPreview(fresh);
   };
 
   const downloadFresh = async (): Promise<void> => {

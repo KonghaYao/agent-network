@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 
 import { Database } from 'bun:sqlite';
+import { strToU8, zipSync } from 'fflate';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
 
 import { extractMessageFileLinks } from '../src/contracts/file-links';
@@ -564,8 +565,7 @@ async function resolveConfirmDialog(page: Page, accept: boolean): Promise<string
   return message;
 }
 
-async function waitForText(page: Page, selector: string, text: string, timeout = 10_000): Promise<void> {
-  if (selector === '#messages') {
+async function waitForText(page: Page, selector: string, text: string, timeout = 10_000): Promise<void> {  if (selector === '#messages') {
     // 本地 outbox 的“发送中”也含正文；只有真实消息行才能证明服务端提交并回读。
     await page.locator('#messages .msg').filter({ hasText: text }).first().waitFor({ state: 'attached', timeout });
     return;
@@ -578,6 +578,23 @@ async function waitForText(page: Page, selector: string, text: string, timeout =
     undefined,
     { timeout },
   );
+}
+
+/**
+ * PDF 新标签的目标地址。
+ *
+ * 默认的 headless shell 没有 Chromium PDF viewer：导航会停在 about:blank，
+ * 但 `pdf-open` 在子文档里留下带真实 `/f/` 地址的导航链接。完整 Chromium
+ * 下直接返回 popup URL；两种环境都能断言目标地址，而不是只看“弹了窗口”。
+ */
+async function pdfPopupTargetUrl(popup: Page): Promise<string> {
+  const started = Date.now();
+  while (Date.now() - started < 3_000) {
+    const url = popup.url();
+    if (url.includes('/f/')) return url;
+    await sleep(50);
+  }
+  return (await popup.locator('a[href]').first().getAttribute('href').catch(() => null)) ?? popup.url();
 }
 
 /** 等待服务端消息气泡（不含本地发送状态行），用于 UI 自发消息的断言。 */
@@ -815,6 +832,28 @@ const PNG_BYTES = Buffer.from(
   'base64',
 );
 const PDF_BYTES = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+const ARCHIVE_TEXT = '压缩包文本内容';
+const ARCHIVE_MARKDOWN = '# 归档 Markdown\n\n压缩包内的 Markdown。';
+const ARCHIVE_HTML = '<script>window.__zipXss = 1</script><h1>归档 HTML</h1>';
+
+function archiveZipFixture(): Uint8Array {
+  return zipSync({
+    '说明.txt': strToU8(ARCHIVE_TEXT),
+    '说明.md': strToU8(ARCHIVE_MARKDOWN),
+    '图片.png': new Uint8Array(PNG_BYTES),
+    '文档.pdf': new Uint8Array(PDF_BYTES),
+    '页面.html': strToU8(ARCHIVE_HTML),
+    '程序.exe': new Uint8Array([0x4d, 0x5a, 0x00, 0x00]),
+  });
+}
+
+function archiveManyEntriesFixture(): Uint8Array {
+  const files: Record<string, Uint8Array> = {};
+  for (let index = 0; index <= LIMITS.fileArchiveEntriesMax; index += 1) {
+    files[`entry-${String(index).padStart(4, '0')}.txt`] = strToU8('x');
+  }
+  return zipSync(files);
+}
 
 async function waitUntil(
   predicate: () => boolean | Promise<boolean>,
@@ -4936,6 +4975,24 @@ async function main(): Promise<void> {
       await page.addInitScript(() => {
         localStorage.setItem('agent-network-files-open', '1');
       });
+      const seededFiles = await seedRoomFiles(data.humanToken, server.base, roomId, [
+        { name: '归档预览.zip', mimeType: 'application/zip', body: archiveZipFixture() },
+        { name: '报告预览.pdf', mimeType: 'application/pdf', body: new Uint8Array(PDF_BYTES) },
+        { name: '千条归档.zip', mimeType: 'application/zip', body: archiveManyEntriesFixture() },
+        { name: '超大归档.zip', mimeType: 'application/zip', body: archiveZipFixture() },
+      ]);
+      const archiveFile = seededFiles[0]!;
+      const pdfFile = seededFiles[1]!;
+      const manyArchiveFile = seededFiles[2]!;
+      const oversizedArchiveFile = seededFiles[3]!;
+      const pdfMarker = `PDF-CARD-${crypto.randomUUID().slice(0, 8)}`;
+      await rawTool(data.humanToken, 'network_message_send', {
+        request_id: requestId('pdf_card'),
+        client_message_id: crypto.randomUUID(),
+        room_id: roomId,
+        body: `${pdfMarker}\n[报告预览.pdf](${pdfFile.publicUrl})`,
+        invoke: [],
+      });
       await page.goto(`${server.base}/c/${roomId}`);
       await waitRoom(page, roomId, data.agentB.name);
       await page.locator('#files-pane').waitFor({ state: 'visible' });
@@ -4953,6 +5010,41 @@ async function main(): Promise<void> {
       check('文件可预览', await page.locator('#file-preview').isVisible());
       await page.locator('#file-preview-close').click();
       checkEqual('关闭预览', await page.locator('#file-preview').isHidden(), true);
+
+      // PDF：消息卡片与文件面板都必须交给浏览器原生阅读器，不在 iframe 中渲染。
+      const pdfMessage = page.locator('#messages .msg').filter({ hasText: pdfMarker });
+      await pdfMessage.scrollIntoViewIfNeeded();
+      await pdfMessage.locator('.msg-file-preview').first().waitFor({ timeout: 15_000 });
+      const cardPopupPromise = page.waitForEvent('popup');
+      await pdfMessage.locator('.msg-file-preview').first().click();
+      const cardPopup = await cardPopupPromise;
+      check('消息卡片 PDF 在新标签打开', (await pdfPopupTargetUrl(cardPopup)).includes('/f/'));
+      checkEqual('PDF 新标签打开不弹预览框', await page.locator('#file-preview').isVisible(), false);
+      await cardPopup.close();
+
+      const pdfItem = page.locator('#files-list .file-item').filter({ hasText: '报告预览.pdf' });
+      await pdfItem.waitFor({ timeout: 15_000 });
+      const panePopupPromise = page.waitForEvent('popup');
+      await pdfItem.getByRole('button', { name: '预览', exact: true }).click();
+      const panePopup = await panePopupPromise;
+      check('文件面板 PDF 在新标签打开', (await pdfPopupTargetUrl(panePopup)).includes('/f/'));
+      await panePopup.close();
+
+      await page.evaluate(() => {
+        (window as unknown as { __pdfOpen: typeof window.open }).__pdfOpen = window.open;
+        window.open = () => null;
+      });
+      await pdfItem.getByRole('button', { name: '预览', exact: true }).click();
+      await page.locator('#file-preview-open-pdf').waitFor({ timeout: 10_000 });
+      check('PDF 弹窗被拦截时显示兜底链接', true);
+      check(
+        'PDF 兜底链接指向同源 /f/',
+        ((await page.locator('#file-preview-open-pdf').getAttribute('href')) ?? '').includes('/f/'),
+      );
+      await page.locator('#file-preview-close').click();
+      await page.evaluate(() => {
+        window.open = (window as unknown as { __pdfOpen: typeof window.open }).__pdfOpen;
+      });
 
       // Markdown 文件：复用 /assets/chat-markdown.js 渲染，保留原文切换与安全清洗。
       const markdownText = [
@@ -5060,6 +5152,170 @@ async function main(): Promise<void> {
           ).includes('# big'),
       );
       await page.locator('#file-preview-close').click();
+
+      // ZIP：列表不解压、选中条目再预览；HTML 只显示原文，不执行脚本。
+      const archiveItem = page.locator('#files-list .file-item').filter({ hasText: '归档预览.zip' });
+      await archiveItem.waitFor({ timeout: 15_000 });
+      await archiveItem.getByRole('button', { name: '预览', exact: true }).click();
+      await page.locator('#archive-entry-list').waitFor({ timeout: 15_000 });
+      checkEqual('压缩包显示全部条目', await page.locator('#archive-entry-list .archive-entry').count(), 6);
+      check(
+        '压缩包条目显示大小',
+        (await page.locator('#archive-entry-list .archive-entry-size').allTextContents())
+          .every((text) => text.trim().length > 0),
+      );
+      checkEqual(
+        '压缩包每条提供下载',
+        await page.locator('#archive-entry-list .archive-entry-download').count(),
+        6,
+      );
+
+      await page
+        .locator('#archive-entry-list .archive-entry')
+        .filter({ hasText: '说明.txt' })
+        .locator('.archive-entry-open')
+        .click();
+      await waitForText(page, '#file-preview-body .archive-entry-text', ARCHIVE_TEXT);
+      checkEqual('压缩包文本条目可下载', await page.locator('#archive-entry-download').count(), 1);
+      await page.locator('#archive-entry-back').click();
+
+      await page
+        .locator('#archive-entry-list .archive-entry')
+        .filter({ hasText: '说明.md' })
+        .locator('.archive-entry-open')
+        .click();
+      await page.locator('#file-preview-body .archive-entry-markdown h1').waitFor({ timeout: 15_000 });
+      checkEqual(
+        '压缩包 Markdown 条目渲染',
+        (await page.locator('#file-preview-body .archive-entry-markdown h1').textContent())?.trim(),
+        '归档 Markdown',
+      );
+      await page.locator('#archive-entry-back').click();
+
+      await page
+        .locator('#archive-entry-list .archive-entry')
+        .filter({ hasText: '文档.pdf' })
+        .locator('.archive-entry-open')
+        .click();
+      await page.locator('#archive-open-pdf').waitFor({ timeout: 10_000 });
+      check(
+        '压缩包 PDF 条目提供新标签打开',
+        ((await page.locator('#archive-open-pdf').getAttribute('href')) ?? '').startsWith('blob:'),
+      );
+      checkEqual(
+        '压缩包 PDF 不在 iframe 内渲染',
+        await page.locator('#file-preview-body iframe').count(),
+        0,
+      );
+      await page.locator('#archive-entry-back').click();
+
+      await page
+        .locator('#archive-entry-list .archive-entry')
+        .filter({ hasText: '页面.html' })
+        .locator('.archive-entry-open')
+        .click();
+      await page.locator('#file-preview-body .archive-entry-text').waitFor({ timeout: 10_000 });
+      check(
+        '压缩包 HTML 只显示原文不执行脚本',
+        ((await page.locator('#file-preview-body .archive-entry-text').textContent()) ?? '')
+          .includes('<script>') &&
+          (await page.evaluate(() => (window as { __zipXss?: number }).__zipXss)) === undefined &&
+          ((await page.locator('#file-preview-body').textContent()) ?? '').includes('不在页面内执行'),
+      );
+      await page.locator('#archive-entry-back').click();
+
+      await page
+        .locator('#archive-entry-list .archive-entry')
+        .filter({ hasText: '程序.exe' })
+        .locator('.archive-entry-open')
+        .click();
+      await waitForText(page, '#file-preview-body', '不支持在线预览');
+      checkEqual(
+        '压缩包二进制条目仍可下载',
+        await page.locator('#archive-entry-download').count(),
+        1,
+      );
+      await page.locator('#file-preview-close').click();
+
+      // 1000 条上限：截断提示与独立滚动。
+      const manyArchiveItem = page
+        .locator('#files-list .file-item')
+        .filter({ hasText: '千条归档.zip' });
+      await manyArchiveItem.waitFor({ timeout: 15_000 });
+      await manyArchiveItem.getByRole('button', { name: '预览', exact: true }).click();
+      await waitForText(
+        page,
+        '#file-preview-body .archive-summary',
+        `仅显示前 ${LIMITS.fileArchiveEntriesMax} 个文件`,
+        20_000,
+      );
+      checkEqual(
+        '压缩包条目上限为 1000',
+        await page.locator('#archive-entry-list .archive-entry').count(),
+        LIMITS.fileArchiveEntriesMax,
+      );
+      const archiveScroll = await page.locator('#archive-entry-list').evaluate((element) => ({
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+        overflowY: getComputedStyle(element).overflowY,
+      }));
+      check(
+        '压缩包列表可独立滚动',
+        archiveScroll.overflowY === 'auto' && archiveScroll.scrollHeight > archiveScroll.clientHeight,
+      );
+      await page.locator('#file-preview-close').click();
+
+      // 50 MB 预检：响应头超限时不读取正文，只提示下载。
+      const oversizedItem = page
+        .locator('#files-list .file-item')
+        .filter({ hasText: '超大归档.zip' });
+      const oversizedId = await oversizedItem.getAttribute('data-file-id');
+      check('超大压缩包文件 id 可读取', Boolean(oversizedId));
+      const oversizedRoute = `**/f/${oversizedId}**`;
+      await page.route(oversizedRoute, (route) => route.fulfill({
+        status: 200,
+        headers: {
+          'content-type': 'application/zip',
+          'content-length': String(LIMITS.fileArchiveMaxBytes + 1),
+        },
+        body: 'PK',
+      }));
+      await oversizedItem.getByRole('button', { name: '预览', exact: true }).click();
+      await waitForText(page, '#file-preview-body', '压缩包过大，请下载后查看');
+      check('超大压缩包只提示下载', true);
+      await page.locator('#file-preview-close').click();
+      await page.unroute(oversizedRoute);
+
+      // 移动端压缩包预览不得横向溢出。
+      const mobile = await makeContext(
+        browser,
+        data.humanToken,
+        { width: 390, height: 844 },
+        allErrors,
+      );
+      const mobilePage = mobile.page;
+      await mobilePage.goto(`${server.base}/c/${roomId}`);
+      await waitRoom(mobilePage, roomId, data.agentB.name);
+      await mobilePage.locator('#files-toggle').click();
+      await mobilePage.locator('#files-pane').waitFor({ state: 'visible' });
+      const mobileArchiveItem = mobilePage
+        .locator('#files-list .file-item')
+        .filter({ hasText: '归档预览.zip' });
+      await mobileArchiveItem.waitFor({ timeout: 15_000 });
+      await mobileArchiveItem.getByRole('button', { name: '预览', exact: true }).click();
+      await mobilePage.locator('#archive-entry-list').waitFor({ timeout: 15_000 });
+      const mobileOverflow = await mobilePage.evaluate(() => {
+        const list = document.querySelector<HTMLElement>('#archive-entry-list');
+        return {
+          page: document.documentElement.scrollWidth - window.innerWidth,
+          list: list ? list.scrollWidth - list.clientWidth : 0,
+        };
+      });
+      check(
+        '移动端压缩包预览不横向溢出',
+        mobileOverflow.page <= 1 && mobileOverflow.list <= 1,
+      );
+      await mobile.context.close();
 
       // 读取失败：只对该文件注入 500，成功路径保持真实响应。
       await page.setInputFiles('#files-input', [

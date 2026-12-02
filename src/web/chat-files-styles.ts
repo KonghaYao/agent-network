@@ -162,6 +162,66 @@ export const FILES_STYLE = `
     padding: 8px 14px; border-top: 1px solid var(--wx-line); }
   .file-preview-foot a { color: var(--wx-link); font-size: 13px; }
   .file-preview-foot a[hidden] { display: none; }
+  .file-preview-pdf { display: flex; flex-direction: column; align-items: center;
+    gap: 12px; padding: 32px 16px; text-align: center; }
+  .file-preview-pdf .file-preview-note { padding: 0; margin: 0; }
+  .file-preview-open-pdf, .archive-entry-open-pdf {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: 0 16px; border: 1px solid var(--wx-green);
+    border-radius: 6px; background: var(--wx-panel); color: var(--wx-link);
+    font-size: 13px; text-decoration: none; }
+  .file-preview-open-pdf:hover, .archive-entry-open-pdf:hover { background: var(--wx-hover); }
+
+  /* 压缩包预览：列表独立滚动，条目名允许任意断行，手机上不横向溢出。 */
+  .archive-preview, .archive-entry-view { display: flex; flex-direction: column;
+    gap: 10px; box-sizing: border-box; width: 100%; min-width: 0; }
+  .archive-summary { margin: 0; padding: 2px 4px; color: var(--wx-muted);
+    font-size: 12px; }
+  .archive-entry-list { box-sizing: border-box; width: 100%; min-width: 0;
+    max-height: min(55dvh, 520px); overflow-y: auto; overscroll-behavior: contain;
+    list-style: none; margin: 0; padding: 0; border: 1px solid var(--wx-line);
+    border-radius: 8px; background: var(--wx-panel); }
+  .archive-entry { display: flex; align-items: stretch; min-width: 0;
+    border-bottom: 1px solid var(--wx-line); }
+  .archive-entry:last-child { border-bottom: 0; }
+  .archive-entry-open { flex: 1 1 auto; min-width: 0; min-height: 44px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border: 0; background: none; color: inherit;
+    font: inherit; text-align: left; cursor: pointer; }
+  .archive-entry-open:hover { background: var(--wx-hover); }
+  .archive-entry-name { min-width: 0; overflow-wrap: anywhere; word-break: break-word;
+    font-size: 13px; line-height: 1.45; }
+  .archive-entry-size { flex: 0 0 auto; color: var(--wx-muted); font-size: 11px;
+    white-space: nowrap; }
+  .archive-entry-download { flex: 0 0 auto; min-width: 52px; min-height: 44px;
+    padding: 0 8px; border: 0; background: none; color: var(--wx-link);
+    font-size: 12px; cursor: pointer; }
+  .archive-entry-download:hover { background: var(--wx-hover); }
+  .archive-note { margin: 0; padding: 2px 4px; color: var(--wx-muted);
+    font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+  .archive-entry-head { display: flex; flex-wrap: wrap; align-items: center;
+    gap: 8px; min-width: 0; }
+  .archive-entry-title { flex: 1 1 160px; min-width: 0; }
+  .archive-entry-title h3 { margin: 0; font-size: 14px; font-weight: 600;
+    overflow-wrap: anywhere; }
+  .archive-entry-meta { margin: 2px 0 0; color: var(--wx-muted); font-size: 11px; }
+  .archive-entry-download-link { flex: 0 0 auto; min-height: 44px;
+    display: inline-flex; align-items: center; color: var(--wx-link);
+    font-size: 13px; text-decoration: none; }
+  .archive-entry-image { display: block; max-width: 100%; max-height: 60dvh;
+    margin: 0 auto; }
+  .archive-entry-view audio, .archive-entry-view video { width: min(100%, 720px);
+    margin: 0 auto; }
+  .archive-entry-pdf { display: flex; flex-direction: column; align-items: center;
+    gap: 12px; padding: 24px 12px; text-align: center; }
+  .archive-entry-pdf .file-preview-note { padding: 0; margin: 0; }
+  .archive-entry-text { box-sizing: border-box; width: 100%; min-width: 0;
+    margin: 0; padding: 10px; border-radius: 6px; background: var(--wx-panel);
+    color: var(--wx-text); font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+  .archive-entry-markdown { box-sizing: border-box; width: 100%; min-width: 0;
+    padding: 2px 4px 10px; overflow-wrap: anywhere; }
+  .archive-entry-markdown pre { max-width: 100%; overflow-x: auto; }
   /* 全屏按钮是页面内覆盖的入口；只在三栏桌面出现。 */
   .file-preview-fullscreen { display: none; }
   body.file-preview-fullscreen-open { overflow: hidden; }
@@ -269,5 +329,10 @@ export const FILES_STYLE = `
     .file-preview-body iframe { height: 76dvh; }
     .file-preview-markdown { max-width: none; border-left: 0; border-right: 0; border-radius: 0; }
     .file-preview-md-viewer { padding: 4px 12px 16px; }
+    .archive-entry-list { max-height: 60dvh; border-radius: 0; }
+    .archive-entry-open { padding: 8px; gap: 6px; }
+    .archive-entry-size { font-size: 10px; }
+    .archive-entry-download { min-width: 44px; padding: 0 4px; }
+    .archive-entry-text { border-radius: 0; }
   }
 `;

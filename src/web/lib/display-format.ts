@@ -278,6 +278,10 @@ export function mimeFriendlyName(value: string | null | undefined): string {
   if (!mime) return '';
   if (mime === 'application/pdf') return 'PDF';
   if (mime === 'text/html') return 'HTML';
+  if (mime === 'application/zip' || mime === 'application/x-zip-compressed' ||
+    mime === 'application/x-tar' || mime === 'application/gzip' || mime === 'application/x-gzip') {
+    return '压缩包';
+  }
   if (mime === 'text/markdown' || mime === 'text/x-markdown') return 'Markdown';
   if (mime === 'image/svg+xml' || mime === 'image/svg') return 'SVG';
   if (mime.startsWith('image/')) return '图片';

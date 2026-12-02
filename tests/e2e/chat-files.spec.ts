@@ -14,6 +14,8 @@ test('HTML preview requires an explicit MIME and preserves other classifications
   expect(filePreviewKind({ file_id: 'md', name: 'note.md', mime_type: 'text/plain' })).toBe('markdown');
   expect(filePreviewKind({ file_id: 'png', name: 'photo.png', mime_type: 'application/octet-stream' })).toBe('image');
   expect(filePreviewKind({ file_id: 'pdf', mime_type: 'application/pdf' })).toBe('pdf');
+  expect(filePreviewKind({ file_id: 'zip', name: 'bundle.zip', mime_type: 'application/zip' })).toBe('archive');
+  expect(filePreviewKind({ file_id: 'tgz', name: 'bundle.tgz', mime_type: 'application/octet-stream' })).toBe('archive');
 });
 
 async function baseUrl(): Promise<string> {

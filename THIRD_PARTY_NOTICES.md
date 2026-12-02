@@ -94,3 +94,9 @@ and `index.ts` (vendor entry).
 | Package | License | Role |
 | --- | --- | --- |
 | `jsqr` | Apache-2.0 | 只在原生 `BarcodeDetector` 不支持 `qr_code` 时按需加载，用于手机配对页的本地二维码解码；不请求外部服务，不进入入口 chunk。许可证全文见 `LICENSES/Apache-2.0.txt`。 |
+
+### 文件预览：压缩包解析
+
+| Package | License | Role |
+| --- | --- | --- |
+| `fflate` | MIT | 浏览器内读取 ZIP 中央目录、列条目并按需解压单条；TAR/TAR.GZ 头解析为本地实现，不引入 tar 库。 |

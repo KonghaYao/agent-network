@@ -193,8 +193,17 @@ interface PreviewGeometry {
   viewportHeight: number;
 }
 
-async function previewGeometry(page: Page): Promise<PreviewGeometry> {
-  return page.evaluate(() => {
+/** headless shell 没有 PDF viewer 时 URL 会停在 about:blank，回退读取子文档里的 /f/ 链接。 */
+async function pdfPopupTargetUrl(popup: Page): Promise<string> {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const url = popup.url();
+    if (url.includes('/f/')) return url;
+    await popup.waitForTimeout(50);
+  }
+  return (await popup.locator('a[href]').first().getAttribute('href').catch(() => null)) ?? popup.url();
+}
+
+async function previewGeometry(page: Page): Promise<PreviewGeometry> {  return page.evaluate(() => {
     const body = document.querySelector<HTMLElement>('#file-preview-body');
     const head = document.querySelector<HTMLElement>('.file-preview-head');
     const foot = document.querySelector<HTMLElement>('.file-preview-foot');
@@ -1155,7 +1164,7 @@ test.describe('file preview scroll', () => {
     await expect(page.locator('#files-list')).toBeVisible();
   });
 
-  test('image and PDF previews keep their fitted layout', async ({ page }) => {
+  test('image preview keeps its fitted layout and PDF opens in a new tab', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await login(page, base, humanToken);
     await page.goto(`${base}/c/${roomId}`);
@@ -1197,17 +1206,26 @@ test.describe('file preview scroll', () => {
     });
     const pdfItem = page.locator('#files-list .file-item').filter({ hasText: pdfName });
     await expect(pdfItem).toBeVisible({ timeout: 15_000 });
+    const popupPromise = page.waitForEvent('popup');
     await pdfItem.getByRole('button', { name: '预览', exact: true }).click();
-    const frame = page.locator('#file-preview-body iframe');
-    await expect(frame).toBeVisible({ timeout: 10_000 });
-    const frameBox = await frame.boundingBox();
-    expect(frameBox?.height ?? 0).toBeGreaterThan(200);
-    const pdfGeometry = await previewGeometry(page);
-    expect(pdfGeometry.scrollHeight).toBeLessThanOrEqual(pdfGeometry.clientHeight + 1);
-    await expect(page.locator('#file-preview-title')).toHaveText(pdfName);
+    const popup = await popupPromise;
+    expect(await pdfPopupTargetUrl(popup)).toContain('/f/');
+    await expect(page.locator('#file-preview')).toHaveCount(0);
+    await popup.close();
+
+    // 模拟弹窗拦截：入口应退回预览弹窗，并保留一个显式的 PDF 链接。
+    await page.evaluate(() => {
+      (window as unknown as { __pdfOpen: typeof window.open }).__pdfOpen = window.open;
+      window.open = () => null;
+    });
+    await pdfItem.getByRole('button', { name: '预览', exact: true }).click();
+    await expect(page.locator('#file-preview-open-pdf')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#file-preview-body iframe')).toHaveCount(0);
     await expect(page.locator('#file-preview-download')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#file-preview')).toHaveCount(0, { timeout: 10_000 });
+    await page.locator('#file-preview-close').click();
+    await page.evaluate(() => {
+      window.open = (window as unknown as { __pdfOpen: typeof window.open }).__pdfOpen;
+    });
   });
 
   test.describe('mobile', () => {

@@ -326,6 +326,16 @@ export const LIMITS = {
   /** 房间文件列表默认 / 最大条数。 */
   roomFilePageDefault: 20,
   roomFilePageMax: 100,
+  /** 网页文本预览与压缩包内文本条目的 UTF-8 字节上限。 */
+  filePreviewTextBytes: 256 * 1024,
+  /** 网页内联压缩包读取上限；超过只允许下载。 */
+  fileArchiveMaxBytes: 50 * 1024 * 1024,
+  /** 压缩包列表最多展示的条目数；超过截断并提示。 */
+  fileArchiveEntriesMax: 1000,
+  /** 压缩包内单个条目允许解压的上限；超过只允许下载整个压缩包。 */
+  fileArchiveEntryMaxBytes: 20 * 1024 * 1024,
+  /** tar.gz 解压后的总输出上限，防止压缩炸弹。 */
+  fileArchiveGunzipMaxBytes: 200 * 1024 * 1024,
   /** 成果列表默认 / 最大条数。 */
   artifactPageDefault: 20,
   artifactPageMax: 100,

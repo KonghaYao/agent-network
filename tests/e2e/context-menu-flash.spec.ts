@@ -52,7 +52,7 @@ const PIXEL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
 );
-/** 最小可被 Chromium 识别为 application/pdf 的文档；预览只用外壳与 iframe。 */
+/** 最小可被 Chromium 识别为 application/pdf 的文档；PDF 入口只验证新标签/回退链接。 */
 const MINIMAL_PDF = Buffer.from(
   `%PDF-1.4
 1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
@@ -774,12 +774,14 @@ test.describe('右键菜单逐帧像素回归', () => {
         target: () => page.locator('#file-preview-pane iframe'),
       },
       {
-        name: 'PDF 预览 iframe',
+        name: 'PDF 回退链接',
         setup: async () => {
+          // 模拟弹窗拦截，让 PDF 入口退回预览弹窗的显式链接。
+          await page.evaluate(() => { window.open = () => null; });
           await openFileCard(page, '闪烁探针.pdf');
-          await expect(page.locator('#file-preview iframe')).toBeVisible();
+          await expect(page.locator('#file-preview-open-pdf')).toBeVisible();
         },
-        target: () => page.locator('#file-preview iframe'),
+        target: () => page.locator('#file-preview-open-pdf'),
       },
       {
         name: '画板 canvas',

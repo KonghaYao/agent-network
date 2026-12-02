@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '../../app/lenso-controls';
 import { filePreviewKind, fileSafeUrl, previewRange, textPreviewLimit, type RoomFileItem } from '../../lib/files-ui';
 import { MarkdownIsland } from '../chat/MarkdownIsland';
+import { ArchivePreview } from './ArchivePreview';
 
 const EMPTY_FILE_PREVIEW = '（空文件）';
 // sandbox 禁用主动能力，CSP 另行阻止 HTML/CSS 的被动网络请求，保留内联样式。
@@ -17,6 +18,7 @@ export function FilePreviewBody({ item }: { item: RoomFileItem }) {
   const [textTruncated, setTextTruncated] = useState(false);
   const kind = filePreviewKind(item);
   const previewUrl = fileSafeUrl(item.preview_url || item.download_url || item.public_url);
+  const textLimitKb = Math.floor(textPreviewLimit() / 1024);
 
   useEffect(() => {
     setText(null);
@@ -57,7 +59,7 @@ export function FilePreviewBody({ item }: { item: RoomFileItem }) {
     return () => controller.abort();
   }, [item, kind, previewUrl]);
 
-  // 超过 256 KB 的 Markdown 沿用纯文本兜底，不交给解析器。
+  // 超过文本预览上限的 Markdown 沿用纯文本兜底，不交给解析器。
   const markdownOversize = kind === 'markdown' &&
     (textTruncated || (text?.length ?? 0) >= textPreviewLimit());
   const markdownToggleVisible = kind === 'markdown' && !markdownOversize &&
@@ -73,11 +75,24 @@ export function FilePreviewBody({ item }: { item: RoomFileItem }) {
         )
       ) : kind === 'pdf' ? (
         previewUrl ? (
-          <iframe sandbox="" referrerPolicy="no-referrer" title={item.name || 'PDF 预览'} src={previewUrl} />
+          <div className="file-preview-pdf">
+            <p className="file-preview-note">PDF 使用浏览器原生阅读器打开。</p>
+            <a
+              id="file-preview-open-pdf"
+              className="file-preview-open-pdf"
+              href={previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              在新标签打开 PDF
+            </a>
+          </div>
         ) : <p className="file-preview-note">预览链接无效，请下载后查看。</p>
+      ) : kind === 'archive' ? (
+        <ArchivePreview item={item} previewUrl={previewUrl} />
       ) : kind === 'html' ? (
         <>
-          {textTruncated ? <p className="file-preview-note">文件较大，预览已截断，仅显示前 256 KB。</p> : null}
+          {textTruncated ? <p className="file-preview-note">文件较大，预览已截断，仅显示前 {textLimitKb} KB。</p> : null}
           {text !== null && !textError ? (
             <>
               <div className="file-preview-md-toolbar">
@@ -95,7 +110,7 @@ export function FilePreviewBody({ item }: { item: RoomFileItem }) {
         </>
       ) : kind === 'markdown' ? (
         <div className="file-preview-markdown">
-          {markdownOversize ? <p className="file-preview-note file-preview-md-note">文件较大，已显示纯文本前 256 KB。</p> : null}
+          {markdownOversize ? <p className="file-preview-note file-preview-md-note">文件较大，已显示纯文本前 {textLimitKb} KB。</p> : null}
           {markdownToggleVisible ? (
             <div className="file-preview-md-toolbar">
               <Button className="file-preview-md-toggle" type="button" aria-pressed={showSource} onClick={() => setShowSource((value) => !value)}>

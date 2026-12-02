@@ -18,7 +18,9 @@ import type { RoomFileItem } from '../../lib/files-ui';
 import {
   fileCopyUrl,
   fileKey,
+  filePreviewKind,
 } from '../../lib/files-ui';
+import { openPdfFileInNewTab } from '../../lib/pdf-open';
 import {
   bindFileToRoom,
   copyText,
@@ -624,6 +626,7 @@ export function FilesPane({ roomId, token, readOnly, open, onClose, preview, onO
                 const key = fileKey(item);
                 const openPreview = () => {
                   setSelectedFileId(item.file_id);
+                  if (filePreviewKind(item) === 'pdf' && openPdfFileInNewTab(item)) return;
                   onOpenPreview(item);
                 };
                 return (

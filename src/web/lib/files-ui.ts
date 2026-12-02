@@ -5,6 +5,7 @@
  * `/f/` 链接、预览类型先归一化 MIME、文件名与正文都走 React 文本节点。
  */
 
+import { LIMITS } from '../../contracts/limits';
 import { formatByteSize, formatDisplayTime, normalizeMimeType } from './display-format';
 
 export interface RoomFileItem {
@@ -29,9 +30,18 @@ export interface RoomFilePage {
   has_more: boolean;
 }
 
-export type PreviewKind = 'image' | 'pdf' | 'html' | 'markdown' | 'text' | 'audio' | 'video' | 'other';
+export type PreviewKind = 'image' | 'pdf' | 'html' | 'markdown' | 'text' | 'audio' | 'video' | 'archive' | 'other';
 
-const PREVIEW_TEXT_BYTES = 262_144;
+/** 网页可解析的压缩包格式；gzip 在 v1 只按 tar.gz 处理。 */
+export type ArchiveFormat = 'zip' | 'tar' | 'tar.gz';
+
+const ARCHIVE_ZIP_MIMES = new Set(['application/zip', 'application/x-zip-compressed']);
+const ARCHIVE_TAR_MIMES = new Set(['application/x-tar']);
+const ARCHIVE_GZIP_MIMES = new Set(['application/gzip', 'application/x-gzip']);
+const ARCHIVE_ZIP_EXTENSION = /\.zip$/iu;
+const ARCHIVE_TAR_GZ_EXTENSION = /\.(?:tar\.gz|tgz)$/iu;
+const ARCHIVE_TAR_EXTENSION = /\.tar$/iu;
+
 const MARKDOWN_MIMES = new Set(['text/markdown', 'text/x-markdown']);
 const MARKDOWN_EXTENSION = /\.(?:md|markdown)$/iu;
 const IMAGE_EXTENSIONS: Readonly<Record<string, string>> = {
@@ -83,6 +93,25 @@ function isSvgMime(mime: string): boolean {
   return mime === 'image/svg' || mime === 'image/svg+xml';
 }
 
+/**
+ * 压缩包识别。
+ *
+ * MIME 是主依据；只有 MIME 为空或 `application/octet-stream` 时才用扩展名
+ * 兜底，避免 `text/plain` 等明确类型被文件名改写。
+ */
+export function archiveFormatFromItem(item: RoomFileItem): ArchiveFormat | null {
+  const mime = normalizeMimeType(item.mime_type);
+  if (ARCHIVE_ZIP_MIMES.has(mime)) return 'zip';
+  if (ARCHIVE_GZIP_MIMES.has(mime)) return 'tar.gz';
+  if (ARCHIVE_TAR_MIMES.has(mime)) return 'tar';
+  if (mime !== '' && mime !== 'application/octet-stream') return null;
+  const name = String(item.name ?? '');
+  if (ARCHIVE_TAR_GZ_EXTENSION.test(name)) return 'tar.gz';
+  if (ARCHIVE_ZIP_EXTENSION.test(name)) return 'zip';
+  if (ARCHIVE_TAR_EXTENSION.test(name)) return 'tar';
+  return null;
+}
+
 export function filePreviewKind(item: RoomFileItem): PreviewKind {
   if (isHtmlPreview(item)) return 'html';
   const kind = String(item.preview_kind ?? '').toLowerCase();
@@ -91,6 +120,7 @@ export function filePreviewKind(item: RoomFileItem): PreviewKind {
   if (isSvgMime(mime)) return 'other';
   if (previewImageMime(item.mime_type, item.name)) return 'image';
   if (kind === 'markdown' || isMarkdownPreview(item)) return 'markdown';
+  if (archiveFormatFromItem(item)) return 'archive';
   if (['image', 'pdf', 'text', 'audio', 'video'].includes(kind)) return kind as PreviewKind;
   if (['other', 'unknown', 'file', 'download'].includes(kind)) return 'other';
   if (mime.startsWith('image/')) return mime.includes('svg') ? 'other' : 'image';
@@ -138,6 +168,7 @@ export function fileIconLabel(kind: PreviewKind): string {
   if (kind === 'text') return 'TXT';
   if (kind === 'audio') return 'AUD';
   if (kind === 'video') return 'VID';
+  if (kind === 'archive') return 'ZIP';
   return 'FILE';
 }
 
@@ -149,6 +180,7 @@ const FILE_TYPE_LABELS: Record<PreviewKind, string> = {
   text: '文本',
   audio: '音频',
   video: '视频',
+  archive: '压缩包',
   other: '文件',
 };
 
@@ -177,9 +209,9 @@ export function fileMetaText(item: RoomFileItem): string {
 }
 
 export function previewRange(): string {
-  return `bytes=0-${PREVIEW_TEXT_BYTES - 1}`;
+  return `bytes=0-${textPreviewLimit() - 1}`;
 }
 
 export function textPreviewLimit(): number {
-  return PREVIEW_TEXT_BYTES;
+  return LIMITS.filePreviewTextBytes;
 }
