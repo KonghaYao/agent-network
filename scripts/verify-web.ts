@@ -3767,9 +3767,10 @@ async function runQuoteReferenceAcceptance(
       const content = node.querySelector('.msg-content');
       const bubble = content ? content.querySelector('.bubble') : null;
       const quote = content ? content.querySelector('.reply-reference') : null;
-      if (!content || !bubble || !quote) return null;
+      const quoteText = quote ? quote.querySelector('.reply-reference-text') : null;
+      if (!content || !bubble || !quote || !quoteText) return null;
       const children = Array.from(content.children);
-      const style = getComputedStyle(quote);
+      const style = getComputedStyle(quoteText);
       return {
         quoteIndex: children.indexOf(quote),
         bubbleIndex: children.indexOf(bubble),
@@ -3777,8 +3778,10 @@ async function runQuoteReferenceAcceptance(
         lineClamp: style.webkitLineClamp,
         overflow: style.overflow,
         textOverflow: style.textOverflow,
-        clientHeight: quote.clientHeight,
-        scrollHeight: quote.scrollHeight,
+        clientHeight: quoteText.clientHeight,
+        scrollHeight: quoteText.scrollHeight,
+        scrollWidth: quoteText.scrollWidth,
+        clientWidth: quoteText.clientWidth,
       };
     })) as {
       quoteIndex: number;
@@ -3789,6 +3792,8 @@ async function runQuoteReferenceAcceptance(
       textOverflow: string;
       clientHeight: number;
       scrollHeight: number;
+      scrollWidth: number;
+      clientWidth: number;
     } | null;
     check(
       '引用节点位于正文之后',
@@ -3805,6 +3810,11 @@ async function runQuoteReferenceAcceptance(
     checkEqual('引用隐藏溢出', layout?.overflow, 'hidden');
     checkEqual('引用使用省略号', layout?.textOverflow, 'ellipsis');
     check('长引用发生截断', Boolean(layout && layout.scrollHeight > layout.clientHeight), layout);
+    check(
+      '长引用无横向溢出',
+      Boolean(layout && layout.scrollWidth <= layout.clientWidth + 1),
+      layout,
+    );
 
     const targetNode = page.locator(
       `#messages .msg[data-message-id="${target.message.message_id}"]`,

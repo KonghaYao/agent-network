@@ -350,6 +350,7 @@ test.describe('SPA Chat', () => {
   let roomId = '';
   let otherRoomId = '';
   let agentRoomId = '';
+  let actorB = '';
 
   test.beforeAll(async () => {
     base = await baseUrl();
@@ -371,6 +372,7 @@ test.describe('SPA Chat', () => {
       name: nameB,
       device_id: `e2e-chat-${suffix}-b`,
     });
+    actorB = b.actor_id;
     const contact = await callTool<ContactRequestResult>(base, tokenA, 'network_contact_request', {
       request_id: requestId('e2e_contact'),
       actor_id: b.actor_id,
@@ -458,6 +460,150 @@ test.describe('SPA Chat', () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       }
     }
+  });
+
+  test('长引用按两行换行且末尾不被横向裁切，点击仍跳转', async ({ page }) => {
+    const room = await callTool<RoomDetail>(base, tokenA, 'network_room_create', {
+      request_id: requestId('long_reply_room'),
+      kind: 'group',
+      title: `长引用验收 ${Date.now()}`,
+      members: [actorB],
+    });
+    const quoteRoomId = room.room.room_id;
+    const targetText = `${'长引用内容'.repeat(18)}@WeBots 维护员`;
+    const target = await callTool<{ message: { message_id: string } }>(
+      base,
+      tokenB,
+      'network_message_send',
+      {
+        request_id: requestId('long_reply_target'),
+        client_message_id: requestId('long_reply_target_cm'),
+        room_id: quoteRoomId,
+        body: targetText,
+        invoke: [],
+      },
+    );
+    for (let index = 0; index < 24; index += 1) {
+      await callTool(base, tokenB, 'network_message_send', {
+        request_id: requestId(`long_reply_filler_${index}`),
+        client_message_id: requestId(`long_reply_filler_cm_${index}`),
+        room_id: quoteRoomId,
+        body: `引用跳转填充 ${index}`,
+        invoke: [],
+      });
+    }
+    const reply = await callTool<{ message: { message_id: string } }>(
+      base,
+      tokenA,
+      'network_message_send',
+      {
+        request_id: requestId('long_reply'),
+        client_message_id: requestId('long_reply_cm'),
+        room_id: quoteRoomId,
+        body: '长引用布局与跳转验收',
+        reply_to: target.message.message_id,
+        invoke: [],
+      },
+    );
+
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${base}/c/${quoteRoomId}`);
+      const quote = page.locator(
+        `#messages .msg[data-message-id="${reply.message.message_id}"] .reply-reference`,
+      );
+      await expect(quote).toBeVisible({ timeout: 15_000 });
+      const layout = (await quote.evaluate((node) => {
+        const text = node.querySelector<HTMLElement>('.reply-reference-text');
+        if (!text || !text.firstChild) return null;
+        const outer = getComputedStyle(node);
+        const inner = getComputedStyle(text);
+        const nodeRect = node.getBoundingClientRect();
+        const innerRect = text.getBoundingClientRect();
+        const range = document.createRange();
+        const textNode = text.firstChild;
+        range.setStart(textNode, Math.max(0, textNode.textContent!.length - 3));
+        range.setEnd(textNode, textNode.textContent!.length);
+        const endRect = range.getBoundingClientRect();
+        return {
+          outerTag: node.tagName,
+          textTag: text.tagName,
+          textClass: text.className,
+          text: text.textContent ?? '',
+          outerDisplay: outer.display,
+          outerScrollWidth: node.scrollWidth,
+          outerClientWidth: node.clientWidth,
+          lineClamp: inner.webkitLineClamp,
+          whiteSpace: inner.whiteSpace,
+          overflow: inner.overflow,
+          textOverflow: inner.textOverflow,
+          lineHeight: parseFloat(inner.lineHeight),
+          innerHeight: innerRect.height,
+          innerScrollWidth: text.scrollWidth,
+          innerClientWidth: text.clientWidth,
+          innerScrollHeight: text.scrollHeight,
+          innerClientHeight: text.clientHeight,
+          endWithinWidth: endRect.right <= nodeRect.right + 1 && endRect.left >= nodeRect.left - 1,
+          endVisible: endRect.bottom <= innerRect.bottom + 1,
+          documentOverflow:
+            document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      })) as {
+        outerTag: string;
+        textTag: string;
+        textClass: string;
+        text: string;
+        outerDisplay: string;
+        outerScrollWidth: number;
+        outerClientWidth: number;
+        lineClamp: string;
+        whiteSpace: string;
+        overflow: string;
+        textOverflow: string;
+        lineHeight: number;
+        innerHeight: number;
+        innerScrollWidth: number;
+        innerClientWidth: number;
+        innerScrollHeight: number;
+        innerClientHeight: number;
+        endWithinWidth: boolean;
+        endVisible: boolean;
+        documentOverflow: number;
+      } | null;
+
+      expect(layout).not.toBeNull();
+      if (!layout) continue;
+      expect(layout.outerTag).toBe('BUTTON');
+      expect(layout.textTag).toBe('SPAN');
+      expect(layout.textClass).toContain('reply-reference-text');
+      expect(layout.text).toContain('@WeBots 维护员');
+      expect(layout.outerDisplay).toBe('block');
+      expect(layout.lineClamp).toBe('2');
+      expect(layout.whiteSpace).toBe('normal');
+      expect(layout.overflow).toBe('hidden');
+      expect(layout.textOverflow).toBe('ellipsis');
+      // 内层恰好两行；超出部分按 line-clamp 省略，不横向溢出。
+      expect(Math.abs(layout.innerHeight / layout.lineHeight - 2)).toBeLessThanOrEqual(0.1);
+      expect(layout.outerScrollWidth).toBeLessThanOrEqual(layout.outerClientWidth + 1);
+      expect(layout.innerScrollWidth).toBeLessThanOrEqual(layout.innerClientWidth + 1);
+      expect(layout.endWithinWidth).toBe(true);
+      // 末尾 E 要么完整落在两行内，要么由两行 clamp 省略。
+      expect(
+        layout.endVisible || layout.innerScrollHeight > layout.innerClientHeight,
+      ).toBe(true);
+      expect(layout.documentOverflow).toBeLessThanOrEqual(0);
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${base}/c/${quoteRoomId}`);
+    const quote = page.locator(
+      `#messages .msg[data-message-id="${reply.message.message_id}"] .reply-reference`,
+    );
+    await expect(quote).toBeVisible({ timeout: 15_000 });
+    await quote.click();
+    await expect(
+      page.locator(`#messages .msg[data-message-id="${target.message.message_id}"]`),
+    ).toBeInViewport({ timeout: 10_000 });
   });
 
   test('first load reserves the chat shell without layout shift', async ({ page }) => {
