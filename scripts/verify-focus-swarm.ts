@@ -6,7 +6,7 @@
  * turn 查询与取消，以及错误分类不泄露 token/正文。不访问真实 Swarm。
  */
 
-import { createFocusSwarmClient, FocusSwarmError } from '../src/focus/swarm-client';
+import { createFocusSwarmClient, FOCUS_SECRETARY_INSTRUCTIONS, FocusSwarmError } from '../src/focus/swarm-client';
 import type { FocusRuntimeConfig } from '../src/env';
 import { check, checkEqual, CheckFailure, checksPassed } from './lib/harness';
 import { lastRequest, startFocusFakeSwarm } from './lib/focus-fake-swarm';
@@ -62,7 +62,13 @@ async function run(): Promise<void> {
     checkEqual('environment.type=none', (body.environment as Record<string, unknown>)?.type, 'none');
     const agent = body.agent as Record<string, unknown>;
     checkEqual('agent.model 来自配置', agent.model, 'webots-focus-model');
-    check('agent.instructions 非空', typeof agent.instructions === 'string' && (agent.instructions as string).length > 0);
+    checkEqual('agent.instructions 使用秘书正文', agent.instructions, FOCUS_SECRETARY_INSTRUCTIONS);
+    const instructions = agent.instructions as string;
+    check('秘书正文含 progress 区间', instructions.includes('progress（0–100 整数）'));
+    check('秘书正文含保守估计', instructions.includes('进行中按证据给保守估计'));
+    check('秘书正文含完成 100', instructions.includes('已完成 100'));
+    check('秘书正文要求能判断阶段就提交', instructions.includes('只要来源能判断所处阶段就提交'));
+    check('秘书正文禁止编造精确数字', instructions.includes('不要编造精确数字'));
     const tools = agent.tools as Array<Record<string, unknown>>;
     checkEqual('只声明一个 MCP 服务', tools.length, 1);
     const tool = tools[0] as Record<string, unknown>;

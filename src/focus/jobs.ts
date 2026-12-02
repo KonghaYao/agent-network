@@ -394,6 +394,7 @@ export async function dispatchFocusJob(
       `候选 ${candidateCount?.n ?? 0} 条，事件区间 ${job.event_from_seq}-${job.event_to_seq}。`,
       '只使用本次 job_get 返回的 candidate_id；旧作业 candidate_id 已失效。',
       '请读取本次候选，核对来源后通过 network_focus_commit 提交个人看板决定。',
+      '每张 create/update 卡根据来源判断 progress（0–100 整数）：未开始 0，进行中按证据给保守估计，已完成 100；只要来源能判断阶段就提交，不要编造精确数字；0 不显示。',
     ].join('\n');
 
     let receipt;
