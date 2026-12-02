@@ -238,7 +238,7 @@ function ReplyReference({
       data-reply-to={item.reply_to ?? undefined}
       onClick={showTarget}
     >
-      {label}
+      <span className="reply-reference-text">{label}</span>
     </Button>
   );
 }

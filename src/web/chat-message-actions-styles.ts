@@ -16,12 +16,17 @@ export const MESSAGE_ACTIONS_STYLE = `
   .message-actions button, .reply-reference { border: 0; background: transparent;
     color: var(--wx-muted); cursor: pointer; font: inherit; font-size: 12px; padding: 5px 8px; }
   .message-actions button:hover, .message-actions button:focus-visible { background: var(--wx-hover); }
-  .reply-reference { box-sizing: border-box; display: -webkit-box; max-width: 100%;
-    margin: 6px 0 0; padding: 4px 8px; text-align: left; overflow: hidden;
-    text-overflow: ellipsis; overflow-wrap: anywhere; -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+  .reply-reference { box-sizing: border-box; display: block !important;
+    min-width: 0; max-width: 100%; margin: 6px 0 0; padding: 4px 8px;
+    text-align: left; overflow: hidden;
     border-left: 2px solid color-mix(in srgb, var(--wx-line) 60%, transparent);
     border-radius: 4px; background: transparent !important; color: var(--wx-muted) !important; }
+  /* Lenso Button 的 StyleX 原子样式以重复 ID 选择器提升特异性，固定了
+     display/nowrap/width。外层用 !important 还原为普通块级按钮，截断与换行放在
+     内层，否则长引用会被压成单行并从右侧裁掉。 */
+  .reply-reference-text { display: -webkit-box; min-width: 0; max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis; white-space: normal;
+    overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .reply-reference:hover, .reply-reference:focus-visible {
     background: var(--wx-hover) !important; color: var(--wx-text) !important; }
   .composer-reply { display: flex; align-items: center; gap: 8px; padding: 6px 12px;
