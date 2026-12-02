@@ -26,12 +26,15 @@ const RETRYABLE_CATEGORIES: ReadonlySet<FocusSwarmErrorCategory> = new Set([
 export class FocusSwarmError extends Error {
   readonly category: FocusSwarmErrorCategory;
   readonly retryable: boolean;
+  /** 上游明确拒绝本次输入（409/429），可安全延后；网络错误不作此保证。 */
+  readonly deferred: boolean;
 
-  constructor(category: FocusSwarmErrorCategory) {
+  constructor(category: FocusSwarmErrorCategory, deferred = false) {
     super(category);
     this.name = 'FocusSwarmError';
     this.category = category;
     this.retryable = RETRYABLE_CATEGORIES.has(category);
+    this.deferred = deferred;
   }
 }
 
@@ -44,7 +47,7 @@ function classifySwarmError(error: unknown): FocusSwarmError {
   }
   if (status === 408 || status === 409 || status === 429) {
     // 409 是 Swarm 对同一会话并发更新/租约冲突的响应，属于可重试的暂时拒绝。
-    return new FocusSwarmError('focus_swarm_unavailable');
+    return new FocusSwarmError('focus_swarm_unavailable', status === 409 || status === 429);
   }
   if (typeof status === 'number' && status >= 500) {
     return new FocusSwarmError('focus_swarm_unavailable');
@@ -160,6 +163,7 @@ export const FOCUS_SECRETARY_INSTRUCTIONS = [
   '新建、更新、忽略或待判断都通过 network_focus_commit 提交；同一 decision_id 重放会返回同一回执。',
   '只有已经完成的判断才把 complete 设为 true；完成前必须覆盖全部候选。',
   '回复保持简短，不转发聊天原文，不输出令牌、隐私群标题或其他用户的私聊内容。',
+  '若当前输入明确为最近关注摘要，则不调用秘书工具、不修改卡片；只按当前输入的 digest_key 输出 JSON 摘要。',
 ].join('\n');
 
 function parseReceipt(payload: unknown): FocusInputReceipt {

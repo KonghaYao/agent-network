@@ -26,6 +26,7 @@ export const queryKeys = {
   leavePreview: (roomId: string) => ['room', roomId, 'leave-preview'] as const,
   /** 个人看板：`['focus']` 是 SSE 与写操作的统一失效前缀。 */
   focus: () => ['focus'] as const,
+  focusDigest: (actorId: string | null) => ['focus', 'digest', actorId ?? 'anonymous'] as const,
   focusStatus: (actorId: string | null) => ['focus', 'status', actorId ?? 'anonymous'] as const,
   focusItems: (actorId: string | null, archived: boolean, query: string) =>
     ['focus', 'items', actorId ?? 'anonymous', archived ? 'archived' : 'current', query] as const,

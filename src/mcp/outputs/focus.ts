@@ -3,6 +3,18 @@
 import { z } from 'zod';
 
 import { FOCUS_BINDING_STATUSES, FOCUS_COLUMNS } from '../../contracts/focus';
+import { LIMITS } from '../../contracts/limits';
+
+export const focusDigestListResultSchema = z.object({
+  items: z.array(z.object({
+    digest_id: z.string(), room_id: z.string(), room_name: z.string(),
+    new_message_count: z.number().int().positive(),
+    progress: z.string().min(1).max(LIMITS.focusDigestProgressChars),
+    created_at: z.string(), slot_at: z.string(), window_start: z.string(), window_end: z.string(),
+    source_from_seq: z.number().int().nonnegative(), source_to_seq: z.number().int().nonnegative(),
+    policy_revision: z.number().int().nonnegative(), member_generation: z.number().int().positive(),
+  })).max(LIMITS.focusDigestRetainMax),
+});
 
 export const focusCountsSchema = z.object({
   needs_me: z.number().int().nonnegative(),

@@ -115,6 +115,7 @@ function isUniqueConflict(error: unknown): boolean {
   return (
     text.includes('UNIQUE constraint failed: focus_jobs.owner_actor_id') ||
     text.includes('idx_focus_jobs_one_active') ||
+    text.includes('focus_digest_session_busy') ||
     text.includes('focus_jobs.attempt_ref') ||
     text.includes('focus_jobs.submission_key')
   );

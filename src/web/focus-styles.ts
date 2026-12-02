@@ -6,6 +6,15 @@
  */
 
 export const FOCUS_STYLE = `
+  /* 最近关注保持纯文本单栏，不引入卡片或独立横向布局。 */
+  .focus-digest { flex: none; min-width: 0; max-height: 180px; overflow: auto; margin-bottom: 10px; }
+  .focus-digest h3 { margin: 0 0 4px; font-size: 13px; }
+  .focus-digest p { margin: 4px 0; font-size: 12px; color: var(--wx-muted); }
+  .focus-digest ul { list-style: none; margin: 0; padding: 0; }
+  .focus-digest li { display: flex; gap: 8px; min-width: 0; line-height: 1.8; font-size: 12px; }
+  .focus-digest-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .focus-digest time { flex: none; color: var(--wx-muted); font-size: 11px; }
+
   :root {
     --focus-needs: #c07a2c;
     --focus-tracking: #52669d;

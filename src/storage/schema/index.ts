@@ -12,6 +12,7 @@
 export * from './contacts';
 export * from './core';
 export * from './files-events';
+export * from './focus-digest';
 export * from './memory';
 export * from './profiles';
 export * from './rooms';

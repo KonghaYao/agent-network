@@ -16,6 +16,7 @@ import { confirmDialog } from '../overlays/confirm';
 import { Modal } from '../overlays/Modal';
 import type { MessageSearchHit } from '../search/message-search-types';
 import { FocusCard } from './FocusCard';
+import { FocusDigest } from './FocusDigest';
 import { FocusDetail } from './FocusDetail';
 import { FocusLanes, FocusSkeleton } from './FocusLanes';
 import { FocusQuickJump } from './FocusQuickJump';
@@ -446,6 +447,7 @@ export function FocusBoard() {
         <p className="focus-board-sub">
           {me?.name ?? '我'}的任务秘书 · {needsCount} 件需要我
         </p>
+        {active ? <FocusDigest actorId={actorId} token={token} enabled={view.open} /> : null}
         {!desktop ? (
           <FocusTabs
             variant="body"

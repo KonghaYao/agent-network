@@ -50,15 +50,16 @@
     "0051_group_message_moderation.sql",
     "0052_focus_kanban.sql",
     "0053_drop_message_tasks.sql",
-    "0054_actor_profiles.sql"
+    "0054_actor_profiles.sql",
+    "0055_focus_digest.sql"
   ],
-  "migrationsDigest": "8fab42bc4496ff10e2d9dd40aca4c01927b01d21238413ae38ebe8d59c77eae6",
+  "migrationsDigest": "d1a9d128fffefb2676d0d0b7b47be412082891edc94fd576e31e36675cfd8726",
   "counts": {
-    "tables": 133,
+    "tables": 135,
     "guardTables": 51,
     "messageSearchTables": 5,
-    "indexes": 245,
-    "triggers": 7
+    "indexes": 249,
+    "triggers": 10
   },
   "tables": {
     "actor_profiles": {
@@ -848,6 +849,65 @@
       ],
       "checks": [],
       "sqlDigest": "0fbd1a02773be34bd9a2a7cbd26b7024c59f44ca1eca72cc87ba663d17312b76"
+    },
+    "focus_digest": {
+      "type": "table",
+      "virtual": false,
+      "columns": [
+        "digest_id|TEXT|nn=0|d=null|pk=1|h=0",
+        "owner_actor_id|TEXT|nn=1|d=null|pk=0|h=0",
+        "slot_at|INTEGER|nn=1|d=null|pk=0|h=0",
+        "created_at|INTEGER|nn=1|d=null|pk=0|h=0",
+        "window_start|INTEGER|nn=1|d=null|pk=0|h=0",
+        "window_end|INTEGER|nn=1|d=null|pk=0|h=0",
+        "room_id|TEXT|nn=1|d=null|pk=0|h=0",
+        "room_name|TEXT|nn=1|d=null|pk=0|h=0",
+        "new_message_count|INTEGER|nn=1|d=null|pk=0|h=0",
+        "progress|TEXT|nn=1|d=null|pk=0|h=0",
+        "source_from_seq|INTEGER|nn=1|d=null|pk=0|h=0",
+        "source_to_seq|INTEGER|nn=1|d=null|pk=0|h=0",
+        "policy_revision|INTEGER|nn=1|d=null|pk=0|h=0",
+        "member_generation|INTEGER|nn=1|d=null|pk=0|h=0"
+      ],
+      "indexes": [
+        "idx_focus_digest_owner|u=0|o=c|p=0|cols=owner_actor_id,created_at|desc=0,1",
+        "sqlite_autoindex_focus_digest_1|u=1|o=pk|p=0|cols=digest_id|desc=0",
+        "sqlite_autoindex_focus_digest_2|u=1|o=u|p=0|cols=owner_actor_id,slot_at,room_id|desc=0,0,0"
+      ],
+      "foreignKeys": [
+        "owner_actor_id->actors.actor_id|on_update=no action|on_delete=no action|match=none",
+        "room_id->rooms.room_id|on_update=no action|on_delete=no action|match=none"
+      ],
+      "checks": [
+        "(new_message_count>0)"
+      ],
+      "sqlDigest": "03ba5ffcb289d2d6f0c80dad539aae566ada1176dc25847654c3e81334d6a5e0"
+    },
+    "focus_digest_runs": {
+      "type": "table",
+      "virtual": false,
+      "columns": [
+        "owner_actor_id|TEXT|nn=0|d=null|pk=1|h=0",
+        "slot_at|INTEGER|nn=1|d=null|pk=0|h=0",
+        "status|TEXT|nn=1|d=null|pk=0|h=0",
+        "generation|INTEGER|nn=1|d=null|pk=0|h=0",
+        "attempt_count|INTEGER|nn=1|d=0|pk=0|h=0",
+        "retry_at|INTEGER|nn=1|d=null|pk=0|h=0",
+        "input_id|TEXT|nn=0|d=null|pk=0|h=0",
+        "sources_json|TEXT|nn=1|d='[]'|pk=0|h=0",
+        "last_error|TEXT|nn=0|d=null|pk=0|h=0",
+        "updated_at|INTEGER|nn=1|d=null|pk=0|h=0"
+      ],
+      "indexes": [
+        "sqlite_autoindex_focus_digest_runs_1|u=1|o=pk|p=0|cols=owner_actor_id|desc=0"
+      ],
+      "foreignKeys": [
+        "owner_actor_id->actors.actor_id|on_update=no action|on_delete=no action|match=none"
+      ],
+      "checks": [
+        "(status in('pending','running','done','skipped','failed','blocked'))"
+      ],
+      "sqlDigest": "876a173e04128eb6022a001fd82330387ad50ddafcb5b9e77fc49fbcdd7830cd"
     },
     "focus_evidence": {
       "type": "table",
@@ -3147,6 +3207,9 @@
     }
   },
   "triggers": {
+    "focus_digest_session_lock": "b75238795d403b774717b5ce458f82cbe79f1b60fb030b3d54d3f2bbe71eeaa0",
+    "focus_digest_session_lock_update": "ba1e853485a5f06a5ae25ff187800faaba4b9d6d733b0bb4de00907c1782e4c2",
+    "focus_job_digest_lock": "25cbfec153ba75b6c37d9c649ada292489851129ee4b53cba4d640bd9389c7aa",
     "memory_contexts_body_immutable": "849c2f9ff7d9e0c2bb83fed122598b73656619b052aeb34cf0402975ce68842b",
     "memory_manifest_items_immutable": "36fa09740228d1a7154dd40932d130855730950bf259417ec509423801bbb0e0",
     "memory_manifest_items_no_delete": "d0cfa05c996bcb5fe0925f84a4bfdbe06d83bae89f871a063ed39435f8d623f6",
@@ -3155,5 +3218,5 @@
     "message_search_fts_ai": "c0d538ed07edf48bcc8dfff50d1adf2158b1ef1c75e528640877b7ac08b0fe71",
     "message_search_fts_au": "af71582b06026e26c1b0acb0e15b6d4e504f8b85450ac9351d70042408abbaf7"
   },
-  "digest": "3139099d474837a6357403aada542833ac78d9f74d2c2d841b0b9f7cabb40ddf"
+  "digest": "15e36b6506f7878245bf6ba009be1a22bd4fbc6ca650eeb7a18353c66c5c1fb8"
 }

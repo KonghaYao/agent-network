@@ -426,9 +426,9 @@ function checkMessageTaskRemoval(db: Database): void {
   checkEqual('空库无 guard_task_mark_*', countNamed('table', 'guard\\_task\\_mark\\_%'), 0);
   checkEqual('空库无旧任务表', countNamed('table', 'task\\_%') + countNamed('table', 'room\\_task\\_%'), 0);
   checkEqual(
-    '空库保留 Focus 表',
+    '空库保留 Focus 表（含摘要与运行记录）',
     countNamed('table', 'focus\\_%'),
-    8,
+    10,
   );
 }
 
@@ -520,7 +520,7 @@ function checkDrizzleBoundary(): void {
 
 async function main() {
   const names = await migrationNames();
-  checkEqual('迁移数量为 50', names.length, 50);
+  checkEqual('迁移数量为 51', names.length, 51);
   const digest = await migrationsDigest(names);
 
   const migrated = new Database(':memory:');
@@ -559,9 +559,9 @@ async function main() {
       0,
     );
     checkEqual(
-      'schema_migrations 行数为 50',
+      'schema_migrations 行数与迁移文件数一致',
       (migrated.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as { n: number }).n,
-      50,
+      names.length,
     );
     checkEqual(
       'Drizzle 不生成 guard 表',

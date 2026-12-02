@@ -29,6 +29,25 @@ export const FOCUS_BINDING_STATUSES = [
 export type FocusBindingStatus = (typeof FOCUS_BINDING_STATUSES)[number];
 
 export const focusStatusSchema = z.object({});
+export const focusDigestListSchema = z.object({}).strict();
+
+export interface FocusDigestItem {
+  digest_id: string;
+  room_id: string;
+  room_name: string;
+  new_message_count: number;
+  progress: string;
+  created_at: string;
+  slot_at: string;
+  window_start: string;
+  window_end: string;
+  source_from_seq: number;
+  source_to_seq: number;
+  policy_revision: number;
+  member_generation: number;
+}
+
+export interface FocusDigestListResult { items: FocusDigestItem[] }
 
 export const focusEnableSchema = z.object({
   request_id: requestId,

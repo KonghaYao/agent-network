@@ -12,6 +12,7 @@
 import { chromium, type Browser, type Page } from 'playwright';
 
 import { check, checkEqual, checksPassed } from './lib/harness';
+import { checkFocusDigest, checkFocusDigestStates, seedFocusDigest } from './lib/focus-digest-web';
 import { initScript, rawTool } from './lib/web-test-fixture';
 import {
   entryIsHitTarget,
@@ -30,6 +31,7 @@ async function closeBoardWithEscape(page: Page): Promise<void> {
 
 async function main() {
   const fixture = await startFocusWebFixture();
+  seedFocusDigest(fixture);
   const { server, db, tokenA, tokenC, humanC, gateRoom, otherRoom } = fixture;
   let browser: Browser | undefined;
   try {
@@ -45,7 +47,7 @@ async function main() {
       if (message.type() === 'error') allErrors.push(`console: ${message.text()}`);
     });
     await page.goto(`${server.base}/`);
-    await page.locator('#focus-entry').waitFor({ state: 'visible' });
+    await page.locator('#focus-entry[data-enabled="1"]').waitFor({ state: 'visible' });
     check('入口：未进入聊天也可开启/打开我的看板', (await page.locator('#focus-entry').innerText()).includes('我的看板'));
     check(
       '入口：可见且可点击',
@@ -66,6 +68,7 @@ async function main() {
       entryLayout,
     );
     await openEntryBoard(page);
+    await checkFocusDigest(page);
     check('浮窗：标题', (await page.locator('#focus-board-title').innerText()).includes('我的看板'));
     check(
       '浮窗：副标题显示需要我的数量',
@@ -629,6 +632,7 @@ async function main() {
     await failPage.locator('[data-focus-item="fit_retro"]').waitFor({ timeout: 10_000 });
     check('错误重试后恢复三列', await failPage.locator('[data-focus-item="fit_retro"]').isVisible());
     await failContext.close();
+    await checkFocusDigestStates(browser, fixture);
 
     // ---------- 手机：AccountMenu 入口、近全屏、三 tab、详情替换列表 ----------
     const mobile = await browser.newContext({
@@ -645,6 +649,7 @@ async function main() {
     check('手机端菜单第一组入口与计数', (await focusItem.innerText()).includes('2 件需要我'));
     await focusItem.click();
     await mobilePage.locator('#focus-board').waitFor({ state: 'visible' });
+    await checkFocusDigest(mobilePage);
     checkEqual(
       '手机端：右上动作区不渲染范围 tabs',
       await mobilePage.locator('.focus-board-actions .focus-tabs').count(),
@@ -777,6 +782,8 @@ async function main() {
     ).run(Date.now(), Date.now(), humanC.actor_id);
     await enablePage.locator('.focus-state').filter({ hasText: '秘书还没有整理出需要你处理的事' }).waitFor({ timeout: 12_000 });
     check('active 后加载并显示空态', (await enablePage.locator('.focus-state').innerText()).includes('秘书还没有整理出需要你处理的事'));
+    await enablePage.locator('.focus-digest').filter({ hasText: '暂无最近关注摘要' }).waitFor();
+    check('最近关注：空态', (await enablePage.locator('.focus-digest').innerText()).includes('暂无最近关注摘要'));
     await enable.close();
 
     check('浏览器无未捕获错误', allErrors.length === 0, allErrors.slice(0, 4));

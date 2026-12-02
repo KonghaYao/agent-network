@@ -779,6 +779,20 @@ export const LIMITS = {
   memoryPanelDateSpanDays: 366,
   /** 列表 offset 上限，避免深分页放大上游压力。 */
   memoryPanelOffsetMax: 5_000,
+  /** 最近关注按北京时间每 6 小时统计最近完整窗口。 */
+  focusDigestSlotMs: 6 * 60 * 60_000,
+  focusDigestLookbackMs: 7 * 24 * 60 * 60_000,
+  focusDigestCandidatesMax: 5,
+  focusDigestRetainMax: 10,
+  focusDigestProgressChars: 160,
+  /** 每群只把最新的有限摘录送入既有 session，计数仍覆盖整个窗口。 */
+  focusDigestMessagesMax: 50,
+  focusDigestRetryMs: 5 * 60_000,
+  /** 结果不明时仅只读重观察；放弃期限固定从 slot_at 起算。 */
+  focusDigestBlockedRetryMs: 30 * 60_000,
+  focusDigestBlockedAbandonMs: 24 * 60 * 60_000,
+  focusDigestAttemptsMax: 3,
+  focusDigestItemPagesMax: 10,
   /** Task Focus 看板每页默认 / 最大条数。 */
   focusListPageDefault: 20,
   focusListPageMax: 50,
