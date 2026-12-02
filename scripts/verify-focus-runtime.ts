@@ -406,6 +406,9 @@ async function run(): Promise<void> {
   );
   check('输入正文含 job_id', submitText.includes(`job_id: ${h1Job.job_id}`));
   check('输入正文含 attempt_ref', submitText.includes(`attempt_ref: ${h1JobAfter.attempt_ref}`));
+  check('输入正文含 progress 区间', submitText.includes('progress（0–100 整数）'));
+  check('输入正文含保守估计', submitText.includes('进行中按证据给保守估计'));
+  check('输入正文含完成 100', submitText.includes('已完成 100'));
   check(
     '输入正文不含消息原文',
     !submitText.includes('回归和安装包齐了'),
