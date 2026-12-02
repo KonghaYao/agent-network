@@ -422,10 +422,6 @@ async function mobileFlow(
   );
   try {
     await page.goto(`${base}/`);
-    // 移动端账号卡片默认折叠，先展开「更多」再读取资料入口。
-    await page.locator('#account-more').waitFor({ state: 'visible' });
-    await page.locator('#account-more').click();
-    await page.locator('#account-more-panel').waitFor({ state: 'visible' });
     const entry = page.locator('#account-intro');
     await entry.waitFor({ state: 'visible' });
     checkEqual('移动端介绍入口显示可见文案', (await entry.textContent() ?? '').trim(), '我的介绍');

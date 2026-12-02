@@ -7,7 +7,6 @@ import { useWebSession } from '../../hooks/useWebSession';
 import type { WebIdentity } from '../../lib/identity';
 import { openInstallGuide } from '../../pwa/install-guide-store';
 import { ActorAvatar } from '../avatar/ActorAvatar';
-import { ActorKindBadge } from '../avatar/ActorKindBadge';
 import { FocusEntry } from '../focus/FocusEntry';
 import { openActorIntro } from '../intro/intro-store';
 import { AgentAvatarMenu } from '../memory/AgentAvatarMenu';
@@ -54,6 +53,7 @@ function ArchiveIcon() {
       aria-hidden="true"
       focusable="false"
       data-kubai-icon="archived-agents"
+      style={{ color: '#c47a00' }}
       dangerouslySetInnerHTML={{ __html: ARCHIVE_INNER }}
     />
   );
@@ -72,6 +72,7 @@ function LogoutIcon() {
       aria-hidden="true"
       focusable="false"
       data-kubai-icon="logout"
+      style={{ color: '#e5484d' }}
       dangerouslySetInnerHTML={{ __html: LOGOUT_INNER }}
     />
   );
@@ -99,59 +100,6 @@ function AvatarEditIcon() {
 }
 
 /**
- * 账号操作入口图标：与归档/退出共用 1.7 描边，命名语义与按钮文案一致。
- */
-function NewAgentIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <circle cx="9" cy="8" r="3.2" />
-      <path d="M3.5 19c.6-3.1 2.9-5 5.5-5s4.9 1.9 5.5 5" />
-      <path d="M18.5 8v5M16 10.5h5" />
-    </svg>
-  );
-}
-
-function PairDeviceIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <rect x="3" y="5" width="8.5" height="14" rx="2" />
-      <rect x="15" y="9" width="6" height="10" rx="1.5" />
-      <path d="M11.5 12h3.5" />
-    </svg>
-  );
-}
-
-function MemoryIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <rect x="7" y="7" width="10" height="10" rx="2" />
-      <path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4" />
-    </svg>
-  );
-}
-
-function MoreIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <circle cx="5" cy="12" r="1.7" />
-      <circle cx="12" cy="12" r="1.7" />
-      <circle cx="19" cy="12" r="1.7" />
-    </svg>
-  );
-}
-
-function IntroIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <rect x="3" y="5" width="18" height="14" rx="2.5" />
-      <circle cx="8.5" cy="11" r="1.8" />
-      <path d="M5.8 16c.4-1.6 1.5-2.4 2.7-2.4s2.3.8 2.7 2.4" />
-      <path d="M14.5 10.5h3.5M14.5 13.5h3.5" />
-    </svg>
-  );
-}
-
-/**
  * 账号头像：上传图片优先，其次本地品牌图标，最后名称色首字。
  *
  * 图片加载失败时由 `ActorAvatar` 移除图片并回退首字，不显示破图。
@@ -170,11 +118,11 @@ function AccountAvatar({ me }: { me: WebIdentity | null }) {
 }
 
 /**
- * 侧栏左下角账号卡片。
+ * 侧栏左下角账号区（legacy 外观）。
  *
- * 结构分四层：身份行（头像、名称、类型标签、改名/头像 ghost 按钮）、
- * 独立的「我的看板」行、2×2 的四个文字入口，以及底部归档/退出图标。
- * 登录后才显示名称编辑与操作区；移动端沿用同一套 CSS 放大命中区。
+ * 结构固定为「首字头像 + 名称行（改名铅笔、头像、聚焦入口）+ 横向操作行」：
+ * 新建 Agent、配对设备、记忆、我的介绍四个文字入口，以及已归档与退出两个图标入口。
+ * 登录后才显示名称编辑与操作行；移动端列表页沿用同一套 CSS 自动换行。
  *
  * 移动端聊天头部仍使用 `AccountMenu`；两个入口不会在同一页面出现。
  * 凭据只从 session 读取，不写入 DOM 或日志。
@@ -189,7 +137,6 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
 
   const closeAndReturnFocus = (
     setter: (open: boolean) => void,
@@ -199,43 +146,31 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
       setter(open);
       if (open) return;
       requestAnimationFrame(() => {
-        const trigger = document.getElementById(triggerId);
-        // 移动端桌面编辑按钮被隐藏；弹窗关闭后回到当前可见的「更多」入口。
-        if (trigger && trigger.getClientRects().length > 0) trigger.focus();
-        else document.getElementById('account-more')?.focus();
+        document.getElementById(triggerId)?.focus();
       });
     };
   };
 
   return (
     <>
-      <div
-        className="account"
-        id="account"
-        data-account-more={moreOpen ? 'open' : 'closed'}
-      >
-        <div className="account-identity">
-          {me?.kind === 'agent' ? (
-            <AgentAvatarMenu
-              target={{ actor_id: me.actor_id, name: me.name }}
-              label={`${me.name} 的账号头像`}
-              menuLabel="查看我的记忆"
-            >
-              <AccountAvatar me={me} />
-            </AgentAvatarMenu>
-          ) : (
+      <div className="account" id="account">
+        {me?.kind === 'agent' ? (
+          <AgentAvatarMenu
+            target={{ actor_id: me.actor_id, name: me.name }}
+            label={`${me.name} 的账号头像`}
+            menuLabel="查看我的记忆"
+          >
             <AccountAvatar me={me} />
-          )}
-          <div className="account-main">
-            <div className="account-name-row">
-              <span className="account-name" id="account-name">
-                {me ? me.name : '未登录'}
-              </span>
-              {me ? <ActorKindBadge className="account-kind" kind={me.kind} /> : null}
-            </div>
-          </div>
-          {me ? (
-            <div className="account-identity-actions">
+          </AgentAvatarMenu>
+        ) : (
+          <AccountAvatar me={me} />
+        )}
+        <div className="account-main">
+          <div className="account-name-row">
+            <span className="account-name" id="account-name">
+              {me ? me.name : '未登录'}
+            </span>
+            {me ? (
               <Tooltip as={Button}
                 className="account-edit"
                 id="account-rename"
@@ -251,6 +186,8 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
               >
                 <PencilIcon />
               </Tooltip>
+            ) : null}
+            {me ? (
               <Tooltip as={Button}
                 className="account-edit"
                 id="account-avatar-edit"
@@ -266,73 +203,29 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
               >
                 <AvatarEditIcon />
               </Tooltip>
-              <Tooltip as={Button}
-                className="account-more-toggle"
-                id="account-more"
+            ) : null}
+            <FocusEntry me={me} />
+          </div>
+          {!me && session.status === 'pairing-required' ? (
+            <div className="account-actions account-guest-actions">
+              <Link className="account-scan" id="account-pair" to="/pair">
+                连接已有账号
+              </Link>
+              <Button
+                className="account-scan"
+                id="account-install-guide"
                 type="button"
                 variant="borderless"
-                isIconOnly
-                aria-label="更多账号操作"
-                hint="更多账号操作"
-                aria-expanded={moreOpen}
-                aria-controls="account-more-panel"
-                onClick={() => setMoreOpen((open) => !open)}
+                onClick={openInstallGuide}
               >
-                <MoreIcon />
-              </Tooltip>
+                安装 WeBots
+              </Button>
             </div>
           ) : null}
-        </div>
-        <FocusEntry me={me} />
-        {!me && session.status === 'pairing-required' ? (
-          <div className="account-actions account-guest-actions">
-            <Link className="account-action" id="account-pair" to="/pair">
-              连接已有账号
-            </Link>
-            <Button
-              className="account-action"
-              id="account-install-guide"
-              type="button"
-              variant="borderless"
-              onClick={openInstallGuide}
-            >
-              安装 WeBots
-            </Button>
-          </div>
-        ) : null}
-        {me ? (
-          <div className="account-actions" id="account-more-panel">
-            <div className="account-profile-actions">
+          {me ? (
+            <div className="account-actions">
               <Button
-                className="account-action"
-                id="account-rename-mobile"
-                type="button"
-                variant="borderless"
-                aria-haspopup="dialog"
-                aria-controls="me-rename-dialog"
-                aria-expanded={renameOpen}
-                onClick={() => setRenameOpen(true)}
-              >
-                <PencilIcon />
-                <span>改名称</span>
-              </Button>
-              <Button
-                className="account-action"
-                id="account-avatar-mobile"
-                type="button"
-                variant="borderless"
-                aria-haspopup="dialog"
-                aria-controls="avatar-edit-dialog"
-                aria-expanded={avatarOpen}
-                onClick={() => setAvatarOpen(true)}
-              >
-                <AvatarEditIcon />
-                <span>改头像</span>
-              </Button>
-            </div>
-            <div className="account-grid">
-              <Button
-                className="account-action"
+                className="account-scan"
                 id="new-agent"
                 type="button"
                 variant="borderless"
@@ -341,11 +234,10 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
                 aria-expanded={newAgentOpen}
                 onClick={() => setNewAgentOpen(true)}
               >
-                <NewAgentIcon />
-                <span>新建 Agent</span>
+                新建 Agent
               </Button>
               <Button
-                className="account-action"
+                className="account-scan"
                 id="device-handoff"
                 type="button"
                 variant="borderless"
@@ -354,11 +246,10 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
                 aria-expanded={handoffOpen}
                 onClick={() => setHandoffOpen(true)}
               >
-                <PairDeviceIcon />
-                <span>配对设备</span>
+                配对设备
               </Button>
               <Button
-                className="account-action"
+                className="account-scan"
                 id="memory-open"
                 type="button"
                 variant="borderless"
@@ -367,11 +258,10 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
                 aria-expanded={memoryOpen}
                 onClick={() => setMemoryOpen(true)}
               >
-                <MemoryIcon />
-                <span>记忆</span>
+                记忆
               </Button>
               <Button
-                className="account-action"
+                className="account-scan"
                 id="account-intro"
                 type="button"
                 variant="borderless"
@@ -384,13 +274,10 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
                   )
                 }
               >
-                <IntroIcon />
-                <span>我的介绍</span>
+                我的介绍
               </Button>
-            </div>
-            <div className="account-footer">
               <Tooltip as={Button}
-                className="account-icon account-icon-warning"
+                className="account-icon"
                 id="archived-agents"
                 type="button"
                 variant="borderless"
@@ -405,7 +292,7 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
                 <ArchiveIcon />
               </Tooltip>
               <Tooltip as={Button}
-                className="account-icon account-icon-danger"
+                className="account-icon"
                 id="logout"
                 type="button"
                 variant="borderless"
@@ -420,8 +307,8 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
                 <LogoutIcon />
               </Tooltip>
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
       {token && me ? (
         <MeRenameDialog

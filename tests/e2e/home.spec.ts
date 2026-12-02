@@ -9,49 +9,31 @@ import { semanticColor } from './fixtures/semantic-colors';
  * 4B-6 Home e2e：`bun run test:e2e` 直接运行 React 页面。
  */
 
-interface AccountBox {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-  width: number;
-  height: number;
-  scrollWidth: number;
-  clientWidth: number;
-}
-
 interface SidebarAccountGeometry {
-  sidebar: AccountBox;
+  sidebar: { left: number; right: number; width: number; scrollWidth: number; clientWidth: number };
   brandColor: string;
-  account: AccountBox;
+  account: {
+    left: number;
+    right: number;
+    width: number;
+    height: number;
+    scrollWidth: number;
+    clientWidth: number;
+  };
   avatar: { width: number; height: number };
-  focus: AccountBox | null;
-  grid: {
-    id: string;
+  nameToActions: number;
+  actions: {
     left: number;
     right: number;
     top: number;
-    bottom: number;
     width: number;
     height: number;
-  }[];
-  footerButtons: {
-    id: string;
-    left: number;
-    right: number;
-    top: number;
-    height: number;
-    width: number;
-  }[];
-  gridRows: number;
-  gridColumns: number;
+    scrollWidth: number;
+    clientWidth: number;
+  };
+  buttons: { id: string; left: number; right: number; top: number; height: number }[];
+  actionRows: number;
   docOverflow: number;
-  panelVisible: boolean;
-  profileVisible: boolean;
-  more: { width: number; height: number; left: number; right: number } | null;
-  moreVisible: boolean;
-  moreExpanded: string | null;
-  accountMore: string | null;
 }
 
 async function readBrandColor(page: Page): Promise<string> {
@@ -62,7 +44,7 @@ async function readBrandColor(page: Page): Promise<string> {
 }
 
 async function readSidebarAccountGeometry(page: Page): Promise<SidebarAccountGeometry> {
-  await expect(page.locator('.account')).toBeVisible();
+  await expect(page.locator('.account-actions #new-agent')).toBeVisible();
   return page.evaluate(() => {
     const read = (selector: string) => {
       const element = document.querySelector<HTMLElement>(selector);
@@ -72,77 +54,39 @@ async function readSidebarAccountGeometry(page: Page): Promise<SidebarAccountGeo
         left: rect.left,
         right: rect.right,
         top: rect.top,
-        bottom: rect.bottom,
         width: rect.width,
         height: rect.height,
         scrollWidth: element.scrollWidth,
         clientWidth: element.clientWidth,
       };
     };
-    const boxes = (selector: string) =>
-      [...document.querySelectorAll<HTMLElement>(selector)]
-        .filter((element) => element.getClientRects().length > 0)
-        .map((element) => {
-          const rect = element.getBoundingClientRect();
-          return {
-            id: element.id,
-            left: rect.left,
-            right: rect.right,
-            top: rect.top,
-            bottom: rect.bottom,
-            width: rect.width,
-            height: rect.height,
-          };
-        });
+    const buttons = [...document.querySelectorAll<HTMLElement>('.account-actions > button')].map(
+      (button) => {
+        const rect = button.getBoundingClientRect();
+        return {
+          id: button.id,
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          height: rect.height,
+        };
+      },
+    );
     const brand = document.querySelector<HTMLElement>('.brand-row h1');
     if (!brand) throw new Error('缺少品牌字标');
-    const actions = document.querySelector<HTMLElement>('.account-actions');
-    const profile = document.querySelector<HTMLElement>('.account-profile-actions');
-    const more = document.getElementById('account-more');
-    const moreRect = more?.getBoundingClientRect();
-    const grid = boxes('.account-grid > button');
-    const footerButtons = boxes('.account-footer > button');
-    const focus = document.querySelector<HTMLElement>('#focus-entry');
-    const focusRect = focus?.getBoundingClientRect();
+    const name = document.querySelector<HTMLElement>('#account-name');
+    if (!name) throw new Error('缺少账号名称');
+    const actions = read('.account-actions');
     return {
       sidebar: read('.sidebar'),
       brandColor: getComputedStyle(brand).color,
       account: read('.account'),
       avatar: read('.account-avatar'),
-      focus: focusRect && focus
-        ? {
-            left: focusRect.left,
-            right: focusRect.right,
-            top: focusRect.top,
-            bottom: focusRect.bottom,
-            width: focusRect.width,
-            height: focusRect.height,
-            scrollWidth: focus.scrollWidth,
-            clientWidth: focus.clientWidth,
-          }
-        : null,
-      grid,
-      footerButtons,
-      gridRows: new Set(grid.map((button) => Math.round(button.top))).size,
-      gridColumns: new Set(grid.map((button) => Math.round(button.left))).size,
+      nameToActions: actions.top - name.getBoundingClientRect().bottom,
+      actions,
+      buttons,
+      actionRows: new Set(buttons.map((button) => Math.round(button.top))).size,
       docOverflow: document.documentElement.scrollWidth - window.innerWidth,
-      panelVisible: actions ? getComputedStyle(actions).display !== 'none' : false,
-      profileVisible: Boolean(
-        profile &&
-          profile.getClientRects().length > 0 &&
-          getComputedStyle(profile).display !== 'none',
-      ),
-      more: moreRect && more
-        ? {
-            left: moreRect.left,
-            right: moreRect.right,
-            width: moreRect.width,
-            height: moreRect.height,
-          }
-        : null,
-      moreVisible: Boolean(more?.getClientRects().length),
-      moreExpanded: more?.getAttribute('aria-expanded') ?? null,
-      accountMore: document.getElementById('account')?.getAttribute('data-account-more') ?? null,
     };
   });
 }
@@ -378,12 +322,13 @@ test.describe('SPA Home', () => {
     expect(await readBrandColor(page)).not.toBe('rgb(7, 193, 96)');
   });
 
-  test('account card stays compact with a 2x2 grid at 240, 300 and 480', async ({ page }) => {
+  test('account block stays compact inside the sidebar at 240, 300 and 480', async ({ page }) => {
     await page.goto(`${base}/`);
     for (const { width, maxHeight } of [
-      { width: 240, maxHeight: 300 },
-      { width: 300, maxHeight: 300 },
-      { width: 480, maxHeight: 300 },
+      // 69a4770 的三档用户块高度为 115/81/81px；收紧后写死目标上限。
+      { width: 240, maxHeight: 100 },
+      { width: 300, maxHeight: 62 },
+      { width: 480, maxHeight: 62 },
     ]) {
       await page.evaluate((sidebarWidth) => {
         localStorage.setItem(
@@ -396,7 +341,6 @@ test.describe('SPA Home', () => {
       }, width);
       await page.reload();
       await expect(page.locator('.account')).toBeVisible();
-      await expect(page.locator('.account-grid #new-agent')).toBeVisible();
       await expect
         .poll(() =>
           page.locator('.sidebar').evaluate((element) => element.getBoundingClientRect().width),
@@ -404,13 +348,15 @@ test.describe('SPA Home', () => {
         .toBeCloseTo(width, 0);
 
       const geometry = await readSidebarAccountGeometry(page);
-      expect(geometry.panelVisible, `桌面面板常显 @ ${width}`).toBe(true);
-      expect(geometry.profileVisible, `桌面不显示移动资料行 @ ${width}`).toBe(false);
-      expect(geometry.moreVisible, `桌面隐藏更多按钮 @ ${width}`).toBe(false);
       expect(geometry.docOverflow, `sidebar ${width}`).toBeLessThanOrEqual(0);
-      expect(geometry.account.height, `账号卡片高度 @ ${width}`).toBeLessThanOrEqual(maxHeight);
-      expect(geometry.avatar.width, `头像宽度 @ ${width}`).toBe(40);
-      expect(geometry.avatar.height, `头像高度 @ ${width}`).toBe(40);
+      expect(geometry.account.height, `用户块高度 @ ${width}`).toBeLessThanOrEqual(maxHeight);
+      // 名称行被 Lenso 的 36px min-height 撑高过，这里守住文本底到操作行顶的间距。
+      expect(geometry.nameToActions, `名字底到操作行顶 @ ${width}`).toBeGreaterThanOrEqual(0);
+      expect(geometry.nameToActions, `名字底到操作行顶 @ ${width}`).toBeLessThanOrEqual(4);
+      expect(geometry.avatar.width, `头像宽度 @ ${width}`).toBeGreaterThanOrEqual(32);
+      expect(geometry.avatar.width, `头像宽度 @ ${width}`).toBeLessThanOrEqual(36);
+      expect(geometry.avatar.height, `头像高度 @ ${width}`).toBeGreaterThanOrEqual(32);
+      expect(geometry.avatar.height, `头像高度 @ ${width}`).toBeLessThanOrEqual(36);
       expect(geometry.sidebar.scrollWidth, `sidebar ${width}`).toBeLessThanOrEqual(
         geometry.sidebar.clientWidth + 1,
       );
@@ -420,52 +366,32 @@ test.describe('SPA Home', () => {
       expect(geometry.account.right, `sidebar ${width}`).toBeLessThanOrEqual(
         geometry.sidebar.right + 0.5,
       );
-      // 四个入口固定为 2×2：两行两列，两个方向都不横向溢出。
-      expect(geometry.grid.map((button) => button.id)).toEqual([
+      expect(geometry.actions.right, `sidebar ${width}`).toBeLessThanOrEqual(
+        geometry.sidebar.right + 0.5,
+      );
+      expect(geometry.actions.scrollWidth, `sidebar ${width}`).toBeLessThanOrEqual(
+        geometry.actions.clientWidth + 1,
+      );
+      // 操作行按内容收窄，不铺满整条侧栏。
+      expect(geometry.actions.width, `sidebar ${width}`).toBeLessThan(geometry.account.width);
+      expect(geometry.buttons.map((button) => button.id)).toEqual([
         'new-agent',
         'device-handoff',
         'memory-open',
-        'account-intro',
-      ]);
-      expect(geometry.gridRows, `2×2 行数 @ ${width}`).toBe(2);
-      expect(geometry.gridColumns, `2×2 列数 @ ${width}`).toBe(2);
-      for (const button of geometry.grid) {
-        expect(button.height, `${button.id} 高度 @ ${width}`).toBeGreaterThanOrEqual(36);
-        expect(button.height, `${button.id} 高度 @ ${width}`).toBeLessThanOrEqual(48);
-        expect(button.left, `${button.id} 左边 @ ${width}`).toBeGreaterThanOrEqual(
-          geometry.account.left,
-        );
-        expect(button.right, `${button.id} 右边 @ ${width}`).toBeLessThanOrEqual(
-          geometry.account.right,
-        );
-      }
-      expect(geometry.grid[0]!.width, `首行左列宽度 @ ${width}`).toBeCloseTo(
-        geometry.grid[1]!.width,
-        0,
-      );
-      expect(geometry.grid[2]!.width, `次行左列宽度 @ ${width}`).toBeCloseTo(
-        geometry.grid[3]!.width,
-        0,
-      );
-      // 看板独占一行且铺满卡片，位于入口网格上方。
-      expect(geometry.focus, `看板行 @ ${width}`).not.toBeNull();
-      expect(geometry.focus!.width, `看板行宽度 @ ${width}`).toBeCloseTo(
-        geometry.account.width - 26,
-        0,
-      );
-      expect(geometry.focus!.bottom, `看板行在网格上方 @ ${width}`).toBeLessThanOrEqual(
-        geometry.grid[0]!.top + 0.5,
-      );
-      // 归档/退出收在底部图标行，仍在侧栏内。
-      expect(geometry.footerButtons.map((button) => button.id)).toEqual([
         'archived-agents',
         'logout',
       ]);
-      for (const button of geometry.footerButtons) {
-        expect(button.height, `${button.id} 高度 @ ${width}`).toBeGreaterThanOrEqual(32);
-        expect(button.right, `${button.id} 右边 @ ${width}`).toBeLessThanOrEqual(
+      for (const button of geometry.buttons) {
+        expect(button.height, `${button.id} @ ${width}`).toBeGreaterThanOrEqual(32);
+        expect(button.left, `${button.id} @ ${width}`).toBeGreaterThanOrEqual(
+          geometry.sidebar.left - 0.5,
+        );
+        expect(button.right, `${button.id} @ ${width}`).toBeLessThanOrEqual(
           geometry.sidebar.right + 0.5,
         );
+      }
+      if (width === 240) {
+        expect(geometry.actionRows, '240 下操作行换行而不是横向溢出').toBeGreaterThan(1);
       }
     }
   });
@@ -767,130 +693,16 @@ test.describe('SPA Home', () => {
       await page.goto(`${base}/`);
       await expect(page.locator('.account')).toBeVisible();
       await expect(page.locator('#empty-state')).toBeHidden();
-      await expect(page.locator('.account')).toHaveAttribute('data-account-more', 'closed');
-      await expect(page.locator('#account-more')).toBeVisible();
-      await expect(page.locator('#account-more')).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.locator('#account-more')).toHaveAttribute(
-        'aria-controls',
-        'account-more-panel',
-      );
-      await expect(page.locator('#account-more-panel')).toBeHidden();
       const geometry = await readSidebarAccountGeometry(page);
       expect(geometry.docOverflow).toBeLessThanOrEqual(0);
-      expect(geometry.account.height).toBeLessThanOrEqual(150);
-      expect(geometry.panelVisible).toBe(false);
-      expect(geometry.profileVisible).toBe(false);
-      expect(geometry.moreVisible).toBe(true);
-      expect(geometry.more?.width).toBeGreaterThanOrEqual(44);
-      expect(geometry.more?.height).toBeGreaterThanOrEqual(44);
-      expect(geometry.accountMore).toBe('closed');
-      expect(geometry.moreExpanded).toBe('false');
       expect(geometry.brandColor).toBe(await semanticColor(page, '--lenso-tint-text', 'color'));
       expect(geometry.account.left).toBeGreaterThanOrEqual(geometry.sidebar.left - 0.5);
       expect(geometry.account.right).toBeLessThanOrEqual(geometry.sidebar.right + 0.5);
-      expect(geometry.account.scrollWidth).toBeLessThanOrEqual(geometry.account.clientWidth + 1);
-      expect(geometry.focus?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect(geometry.focus?.scrollWidth ?? 0).toBeLessThanOrEqual(
-        (geometry.focus?.clientWidth ?? 0) + 1,
-      );
-      expect(geometry.grid).toEqual([]);
-      expect(geometry.footerButtons).toEqual([]);
-
-      await page.locator('#account-more').click();
-      await expect(page.locator('#account-more-panel')).toBeVisible();
-      await expect(page.locator('.account')).toHaveAttribute('data-account-more', 'open');
-      await expect(page.locator('#account-more')).toHaveAttribute('aria-expanded', 'true');
-      expect(await page.evaluate(() => document.activeElement?.id ?? null)).toBe('account-more');
-      const expanded = await readSidebarAccountGeometry(page);
-      expect(expanded.panelVisible).toBe(true);
-      expect(expanded.profileVisible).toBe(true);
-      expect(expanded.gridRows).toBe(2);
-      expect(expanded.gridColumns).toBe(2);
-      expect(expanded.account.scrollWidth).toBeLessThanOrEqual(expanded.account.clientWidth + 1);
-      expect(expanded.docOverflow).toBeLessThanOrEqual(0);
-      for (const button of [...expanded.grid, ...expanded.footerButtons]) {
-        expect(button.height, button.id).toBeGreaterThanOrEqual(44);
+      expect(geometry.actions.right).toBeLessThanOrEqual(geometry.sidebar.right + 0.5);
+      expect(geometry.actions.scrollWidth).toBeLessThanOrEqual(geometry.actions.clientWidth + 1);
+      for (const button of geometry.buttons) {
+        expect(button.height, button.id).toBeGreaterThanOrEqual(32);
         expect(button.right, button.id).toBeLessThanOrEqual(geometry.sidebar.right + 0.5);
-      }
-      for (const id of ['account-rename-mobile', 'account-avatar-mobile']) {
-        const box = await page.locator(`#${id}`).boundingBox();
-        expect(box?.height ?? 0, `${id} 触控高度`).toBeGreaterThanOrEqual(44);
-        expect(box?.width ?? 0, `${id} 触控宽度`).toBeGreaterThanOrEqual(1);
-      }
-
-      await page.locator('#account-more').click();
-      await expect(page.locator('#account-more-panel')).toBeHidden();
-      await expect(page.locator('.account')).toHaveAttribute('data-account-more', 'closed');
-      await expect(page.locator('#account-more')).toHaveAttribute('aria-expanded', 'false');
-      expect(await page.evaluate(() => document.activeElement?.id ?? null)).toBe('account-more');
-      const collapsed = await readSidebarAccountGeometry(page);
-      expect(collapsed.account.height).toBeLessThanOrEqual(150);
-      expect(collapsed.panelVisible).toBe(false);
-    });
-
-    test('account collapses without overflow at 240, 300 and 480', async ({ page }) => {
-      for (const width of [240, 300, 480]) {
-        await page.setViewportSize({ width, height: 844 });
-        await page.goto(`${base}/`);
-        await expect(page.locator('.account')).toBeVisible();
-        await expect(page.locator('#account-more')).toBeVisible();
-        await expect(page.locator('#account-more')).toHaveAttribute('aria-expanded', 'false');
-        await expect(page.locator('#account-more-panel')).toBeHidden();
-        const collapsed = await readSidebarAccountGeometry(page);
-        expect(collapsed.account.height, `折叠高度 @ ${width}`).toBeLessThanOrEqual(150);
-        expect(collapsed.accountMore, `折叠状态 @ ${width}`).toBe('closed');
-        expect(collapsed.docOverflow, `折叠无横向溢出 @ ${width}`).toBeLessThanOrEqual(0);
-        expect(collapsed.account.scrollWidth, `折叠卡片 @ ${width}`).toBeLessThanOrEqual(
-          collapsed.account.clientWidth + 1,
-        );
-        expect(collapsed.more?.width ?? 0, `更多按钮宽度 @ ${width}`).toBeGreaterThanOrEqual(44);
-        expect(collapsed.more?.height ?? 0, `更多按钮高度 @ ${width}`).toBeGreaterThanOrEqual(44);
-
-        await page.locator('#account-more').click();
-        await expect(page.locator('#account-more-panel')).toBeVisible();
-        await expect(page.locator('#account-more')).toHaveAttribute('aria-expanded', 'true');
-        const expanded = await readSidebarAccountGeometry(page);
-        expect(expanded.gridRows, `展开 2×2 行数 @ ${width}`).toBe(2);
-        expect(expanded.gridColumns, `展开 2×2 列数 @ ${width}`).toBe(2);
-        expect(expanded.docOverflow, `展开无横向溢出 @ ${width}`).toBeLessThanOrEqual(0);
-        expect(expanded.account.scrollWidth, `展开卡片 @ ${width}`).toBeLessThanOrEqual(
-          expanded.account.clientWidth + 1,
-        );
-        for (const button of [...expanded.grid, ...expanded.footerButtons]) {
-          expect(button.height, `${button.id} @ ${width}`).toBeGreaterThanOrEqual(44);
-          expect(button.right, `${button.id} @ ${width}`).toBeLessThanOrEqual(
-            expanded.sidebar.right + 0.5,
-          );
-        }
-
-        await page.locator('#account-more').click();
-        await expect(page.locator('#account-more-panel')).toBeHidden();
-        const recollapsed = await readSidebarAccountGeometry(page);
-        expect(recollapsed.account.height, `再次折叠 @ ${width}`).toBeLessThanOrEqual(150);
-      }
-    });
-
-    test('all account actions stay reachable after expanding', async ({ page }) => {
-      await page.goto(`${base}/`);
-      await page.locator('#account-more').click();
-      await expect(page.locator('#account-more-panel')).toBeVisible();
-
-      const cases = [
-        { trigger: '#new-agent', surface: '#new-agent-modal', close: '#new-agent-close' },
-        { trigger: '#device-handoff', surface: '#handoff-modal', close: '#handoff-close' },
-        { trigger: '#memory-open', surface: '#memory-drawer', close: '#memory-close' },
-        { trigger: '#account-intro', surface: '#actor-intro-dialog', close: '.spa-dialog-close' },
-        { trigger: '#account-rename-mobile', surface: '#me-rename-dialog', close: '#me-rename-cancel' },
-        { trigger: '#account-avatar-mobile', surface: '#avatar-edit-dialog', close: '#avatar-edit-cancel' },
-        { trigger: '#archived-agents', surface: '#archive-popover', close: '#archive-popover-close' },
-        { trigger: '#logout', surface: '#logout-modal', close: '#logout-cancel' },
-      ];
-      for (const item of cases) {
-        await page.locator(item.trigger).click();
-        await expect(page.locator(item.surface)).toBeVisible({ timeout: 15_000 });
-        await page.locator(`${item.surface} ${item.close}`).click();
-        await expect(page.locator(item.surface)).toBeHidden();
-        await expect(page.locator('#account-more-panel')).toBeVisible();
       }
     });
   });
@@ -901,28 +713,14 @@ test.describe('SPA Home', () => {
     test('account actions keep 44px touch targets', async ({ page }) => {
       await page.goto(`${base}/`);
       await expect(page.locator('.account')).toBeVisible();
-      await expect(page.locator('#account-more-panel')).toBeHidden();
-      const collapsed = await readSidebarAccountGeometry(page);
-      expect(collapsed.docOverflow).toBeLessThanOrEqual(0);
-      expect(collapsed.account.height).toBeLessThanOrEqual(150);
-      expect(collapsed.avatar.width).toBe(44);
-      expect(collapsed.avatar.height).toBe(44);
-      expect(collapsed.focus?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect(collapsed.more?.width ?? 0).toBeGreaterThanOrEqual(44);
-      expect(collapsed.more?.height ?? 0).toBeGreaterThanOrEqual(44);
-
-      await page.locator('#account-more').click();
-      await expect(page.locator('#account-more-panel')).toBeVisible();
       const geometry = await readSidebarAccountGeometry(page);
       expect(geometry.docOverflow).toBeLessThanOrEqual(0);
-      for (const button of [...geometry.grid, ...geometry.footerButtons]) {
+      expect(geometry.nameToActions).toBeLessThanOrEqual(4);
+      expect(geometry.avatar.width).toBe(44);
+      expect(geometry.avatar.height).toBe(44);
+      for (const button of geometry.buttons) {
         expect(button.height, button.id).toBeGreaterThanOrEqual(44);
         expect(button.right, button.id).toBeLessThanOrEqual(geometry.sidebar.right + 0.5);
-      }
-      for (const id of ['account-rename-mobile', 'account-avatar-mobile']) {
-        const box = await page.locator(`#${id}`).boundingBox();
-        expect(box?.height ?? 0, `${id} 触控高度`).toBeGreaterThanOrEqual(44);
-        expect(box?.width ?? 0, `${id} 触控宽度`).toBeGreaterThanOrEqual(44);
       }
     });
   });

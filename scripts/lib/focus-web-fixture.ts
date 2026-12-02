@@ -423,42 +423,35 @@ export async function openEntryBoard(page: Page): Promise<void> {
 }
 
 export interface EntryRowLayout {
-  ownRow: boolean;
-  fullWidth: boolean;
-  aboveActions: boolean;
-  noOverflow: boolean;
-  accountScrollWidth: number;
-  accountClientWidth: number;
+  sameRow: boolean;
+  entryRightOfName: boolean;
+  sameLine: boolean;
+  rowScrollWidth: number;
+  rowClientWidth: number;
   entryRight: number;
-  accountRight: number;
-  entryHeight: number;
+  rowRight: number;
 }
 
-/** 入口独占账号卡片一行、铺满宽度，并位于 2×2 入口网格上方。 */
+/** 入口必须嵌在账号名称行内、位于名称右侧，且不把名称行撑出横向溢出。 */
 export async function entryRowLayout(page: Page): Promise<EntryRowLayout | null> {
   return page.evaluate(() => {
     const entry = document.getElementById('focus-entry');
-    const account = document.getElementById('account');
-    const grid = account?.querySelector('.account-grid');
-    const wrapper = entry?.closest('.focus-entry');
-    if (!entry || !account || !grid || !(wrapper instanceof HTMLElement)) return null;
+    const name = document.getElementById('account-name');
+    const row = entry?.closest('.account-name-row');
+    if (!entry || !name || !(row instanceof HTMLElement)) return null;
     const entryBox = entry.getBoundingClientRect();
-    const accountBox = account.getBoundingClientRect();
-    const gridBox = grid.getBoundingClientRect();
+    const nameBox = name.getBoundingClientRect();
+    const rowBox = row.getBoundingClientRect();
+    const insideRow = (box: DOMRect): boolean =>
+      box.top >= rowBox.top - 0.5 && box.bottom <= rowBox.bottom + 0.5;
     return {
-      ownRow:
-        entry.closest('.account-name-row') === null && wrapper.parentElement === account,
-      // 卡片内边距 12px + 1px 边框；入口宽度应等于卡片内容宽度。
-      fullWidth: Math.abs(entryBox.width - (accountBox.width - 26)) <= 1,
-      aboveActions: entryBox.bottom <= gridBox.top + 0.5,
-      noOverflow:
-        account.scrollWidth <= account.clientWidth + 1 &&
-        entryBox.right <= accountBox.right + 0.5,
-      accountScrollWidth: account.scrollWidth,
-      accountClientWidth: account.clientWidth,
+      sameRow: row === name.closest('.account-name-row'),
+      entryRightOfName: entryBox.left >= nameBox.right - 0.5,
+      sameLine: insideRow(entryBox) && insideRow(nameBox),
+      rowScrollWidth: row.scrollWidth,
+      rowClientWidth: row.clientWidth,
       entryRight: entryBox.right,
-      accountRight: accountBox.right,
-      entryHeight: entryBox.height,
+      rowRight: rowBox.right,
     };
   });
 }

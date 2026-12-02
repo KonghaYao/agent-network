@@ -5380,7 +5380,7 @@ async function main(): Promise<void> {
       await page.locator('#room-filter-agent').click();
       await waitRoomListName(page, data.agentA.name);
 
-      // 左下角账号区：紧凑卡片，身份行 / 看板行 / 2×2 入口 / 底部图标分层。
+      // 左下角账号区恢复 legacy 横向操作行，而不是收进「···」菜单。
       const accountLayout = (await page.evaluate(
         `(() => {
           const footer = document.querySelector('.sidebar-foot');
@@ -5388,35 +5388,15 @@ async function main(): Promise<void> {
           const avatar = document.getElementById('account-avatar');
           const name = document.getElementById('account-name');
           const actions = document.querySelector('.account-actions');
-          const grid = document.querySelector('.account-grid');
-          const profile = document.querySelector('.account-profile-actions');
-          const more = document.getElementById('account-more');
           const buttons = actions
-            ? Array.from(actions.querySelectorAll('button')).filter(
-                (node) => !node.hidden && node.getClientRects().length > 0
-              )
+            ? Array.from(actions.querySelectorAll('button')).filter((node) => !node.hidden)
             : [];
-          const gridButtons = grid
-            ? Array.from(grid.querySelectorAll('button')).filter(
-                (node) => !node.hidden && node.getClientRects().length > 0
-              )
-            : [];
-          const footerButtons = account
-            ? Array.from(account.querySelectorAll('.account-footer > button'))
-            : [];
-          const focus = document.getElementById('focus-entry');
           const box = (node) => {
             if (!node) return null;
             const rect = node.getBoundingClientRect();
             return { width: Math.round(rect.width), height: Math.round(rect.height) };
           };
-          const gridBoxes = gridButtons.map((node) => {
-            const rect = node.getBoundingClientRect();
-            return { left: Math.round(rect.left), top: Math.round(rect.top),
-              width: Math.round(rect.width), height: Math.round(rect.height) };
-          });
           const pencil = document.getElementById('account-rename');
-          const accountStyle = account ? getComputedStyle(account) : null;
           return {
             hasAccount: Boolean(account),
             actionsVisible: actions ? getComputedStyle(actions).display !== 'none' : false,
@@ -5432,26 +5412,7 @@ async function main(): Promise<void> {
             nameFontSize: name ? getComputedStyle(name).fontSize : null,
             actionFontSize: actions && buttons[0] ? getComputedStyle(buttons[0]).fontSize : null,
             actionGap: actions ? getComputedStyle(actions).gap : null,
-            gridGap: grid ? getComputedStyle(grid).gap : null,
-            gridRows: new Set(gridBoxes.map((item) => item.top)).size,
-            gridColumns: new Set(gridBoxes.map((item) => item.left)).size,
-            gridBoxes,
-            focus: focus ? {
-              ...box(focus),
-              insideNameRow: Boolean(focus.closest('.account-name-row'))
-            } : null,
-            footerIds: footerButtons.map((node) => node.id),
-            accountPadding: accountStyle ? accountStyle.padding : null,
-            accountRadius: accountStyle ? accountStyle.borderRadius : null,
-            accountFits: account ? account.scrollWidth <= account.clientWidth + 1 : false,
-            docFits: document.documentElement.scrollWidth <= window.innerWidth + 1,
-            menuToggle: Boolean(document.getElementById('account-menu-toggle')),
-            moreVisible: Boolean(more && more.getClientRects().length > 0),
-            profileVisible: Boolean(
-              profile &&
-                profile.getClientRects().length > 0 &&
-                getComputedStyle(profile).display !== 'none'
-            )
+            menuToggle: Boolean(document.getElementById('account-menu-toggle'))
           };
         })()`,
       )) as {
@@ -5469,24 +5430,12 @@ async function main(): Promise<void> {
         nameFontSize: string | null;
         actionFontSize: string | null;
         actionGap: string | null;
-        gridGap: string | null;
-        gridRows: number;
-        gridColumns: number;
-        gridBoxes: { left: number; top: number; width: number; height: number }[];
-        focus: { width: number; height: number; insideNameRow: boolean } | null;
-        footerIds: string[];
-        accountPadding: string | null;
-        accountRadius: string | null;
-        accountFits: boolean;
-        docFits: boolean;
         menuToggle: boolean;
-        moreVisible: boolean;
-        profileVisible: boolean;
       } | null;
       check('账号区存在', accountLayout?.hasAccount === true);
-      check('账号区直接显示操作入口', accountLayout?.actionsVisible === true);
+      check('账号区直接显示横向操作行', accountLayout?.actionsVisible === true);
       checkEqual(
-        '账号区操作顺序与入口一致',
+        '账号区操作顺序与 legacy 一致',
         accountLayout?.labels.join('|'),
         '新建 Agent|配对设备|记忆|我的介绍||',
       );
@@ -5496,41 +5445,15 @@ async function main(): Promise<void> {
         'new-agent,device-handoff,memory-open,account-intro,archived-agents,logout',
       );
       check(
-        '账号头像放大到 40×40',
-        accountLayout?.avatar?.width === 40 && accountLayout?.avatar?.height === 40,
+        '账号头像保持 32×32',
+        accountLayout?.avatar?.width === 32 && accountLayout?.avatar?.height === 32,
         accountLayout?.avatar,
       );
-      checkEqual('账号名称字号 14px', accountLayout?.nameFontSize, '14px');
-      checkEqual('账号入口字号 12px', accountLayout?.actionFontSize, '12px');
-      checkEqual('账号入口组间距 8px', accountLayout?.actionGap, '8px');
-      checkEqual('2×2 网格间距 8px', accountLayout?.gridGap, '8px');
-      check(
-        '四个入口排成 2×2',
-        accountLayout?.gridRows === 2 && accountLayout?.gridColumns === 2,
-        { rows: accountLayout?.gridRows, columns: accountLayout?.gridColumns },
-      );
-      check(
-        '2×2 入口高度保持 36–44px',
-        (accountLayout?.gridBoxes ?? []).length === 4 &&
-          (accountLayout?.gridBoxes ?? []).every((item) => item.height >= 36 && item.height <= 44),
-        accountLayout?.gridBoxes,
-      );
-      check(
-        '看板独占一行且铺满卡片',
-        Boolean(
-          accountLayout?.focus &&
-            !accountLayout.focus.insideNameRow &&
-            accountLayout.actions &&
-            Math.abs(accountLayout.focus.width - accountLayout.actions.width) <= 1 &&
-            accountLayout.focus.height >= 36,
-        ),
-        accountLayout?.focus,
-      );
-      checkEqual(
-        '底部归档/退出图标入口',
-        accountLayout?.footerIds.join(','),
-        'archived-agents,logout',
-      );
+      checkEqual('账号名称字号保持 13px', accountLayout?.nameFontSize, '13px');
+      checkEqual('账号操作文字字号保持 12px', accountLayout?.actionFontSize, '12px');
+      checkEqual('账号操作行间距保持 2px 6px', accountLayout?.actionGap, '2px 6px');
+      checkEqual('账号区高度保持紧凑 104px（看板入口在名称行内）', accountLayout?.account?.height, 104);
+      checkEqual('账号操作行两行高度保持 66px', accountLayout?.actions?.height, 66);
       checkEqual(
         '改名铅笔使用 Lenso 次级文字色',
         accountLayout?.pencilColor,
@@ -5547,24 +5470,12 @@ async function main(): Promise<void> {
         '1',
       );
       check(
-        '账号卡片保持紧凑（240–300px）',
-        (accountLayout?.account?.height ?? 0) >= 240 &&
-          (accountLayout?.account?.height ?? 0) <= 300,
-        accountLayout?.account,
-      );
-      checkEqual('账号卡片内边距 12px', accountLayout?.accountPadding, '12px');
-      checkEqual('账号卡片圆角 10px', accountLayout?.accountRadius, '10px');
-      check('账号卡片不横向溢出', accountLayout?.accountFits === true);
-      check('侧栏账号区不引起页面横向溢出', accountLayout?.docFits === true);
-      check(
-        '账号区含任务秘书入口后仍紧凑（260–340px）',
-        (accountLayout?.footer?.height ?? 0) >= 260 &&
-          (accountLayout?.footer?.height ?? 0) <= 340,
+        '账号区含任务秘书入口后仍紧凑（77–130px）',
+        (accountLayout?.footer?.height ?? 0) >= 77 &&
+          (accountLayout?.footer?.height ?? 0) <= 130,
         accountLayout?.footer,
       );
       checkEqual('侧栏账号区不再使用「···」菜单', accountLayout?.menuToggle, false);
-      checkEqual('桌面隐藏手机「更多」按钮', accountLayout?.moreVisible, false);
-      checkEqual('桌面不显示移动资料行', accountLayout?.profileVisible, false);
 
       await page.locator('#memory-open').click();
       await page.locator('#memory-drawer').waitFor({ state: 'visible' });
@@ -5771,11 +5682,7 @@ async function main(): Promise<void> {
       const agentState = (await agent.page.evaluate(
         `(() => {
           const actions = document.querySelector('.account-actions');
-          const buttons = actions
-            ? Array.from(actions.querySelectorAll('button')).filter(
-                (node) => !node.hidden && node.getClientRects().length > 0
-              )
-            : [];
+          const buttons = actions ? Array.from(actions.querySelectorAll('button')) : [];
           const pencil = document.getElementById('account-rename');
           return {
             ids: buttons.map((node) => node.id).join(','),
