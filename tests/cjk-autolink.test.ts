@@ -61,14 +61,45 @@ describe('remarkCjkAutolink', () => {
     expect(textValue(children[1])).toBe('。，！？…');
   });
 
-  test('句中的全角标点保持不变', () => {
-    for (const markdown of ['https://example.com/a。b', 'https://example.com/?q=a，b']) {
+  test('autolink 在第一个全角标点处截断，后文留在链接外', () => {
+    for (const [markdown, url, suffix] of [
+      ['https://example.com/a。b', 'https://example.com/a', '。b'],
+      ['https://example.com/?q=a，b', 'https://example.com/?q=a', '，b'],
+    ] as const) {
       const children = renderChildren(markdown);
-      expect(children).toHaveLength(1);
+      expect(children).toHaveLength(2);
       const link = expectLink(children[0]);
-      expect(link.url).toBe(markdown);
-      expect(linkText(link)).toBe(markdown);
+      expect(link.url).toBe(url);
+      expect(linkText(link)).toBe(url);
+      expect(textValue(children[1])).toBe(suffix);
     }
+  });
+
+  test('URL 后紧跟全角括号时按第一个标点截断', () => {
+    const markdown =
+      '@TiboDots PR 已开：https://github.com/KonghaYao/peri/pull/664（head 50923b58d，base 36384db33，MERGEABLE）。';
+    const children = renderChildren(markdown);
+    const linkIndex = children.findIndex((child) => child.type === 'link');
+    expect(linkIndex).toBeGreaterThan(0);
+
+    const link = expectLink(children[linkIndex]);
+    expect(link.url).toBe('https://github.com/KonghaYao/peri/pull/664');
+    expect(linkText(link)).toBe('https://github.com/KonghaYao/peri/pull/664');
+
+    const rest = children
+      .slice(linkIndex + 1)
+      .map((child) => (child.type === 'text' ? child.value : ''))
+      .join('');
+    expect(rest).toBe('（head 50923b58d，base 36384db33，MERGEABLE）。');
+  });
+
+  test('显式链接不按第一个全角标点截断作者写的 URL', () => {
+    const children = renderChildren('[文档](https://example.com/a，b。)');
+    expect(children).toHaveLength(2);
+    const link = expectLink(children[0]);
+    expect(link.url).toBe('https://example.com/a，b');
+    expect(linkText(link)).toBe('文档');
+    expect(textValue(children[1])).toBe('。');
   });
 
   test('保留正常结尾的斜杠', () => {

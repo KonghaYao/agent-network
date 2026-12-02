@@ -4877,6 +4877,38 @@ async function main(): Promise<void> {
         '。',
       );
 
+      // 链接后紧跟全角左括号：GFM 会把后文并入 href，按第一个全角标点截断。
+      await rawTool(data.agentAToken, 'network_message_send', {
+        request_id: requestId('msg'),
+        client_message_id: crypto.randomUUID(),
+        room_id: roomId,
+        body: '@TiboDots PR 已开：https://github.com/KonghaYao/peri/pull/664（head 50923b58d，base 36384db33，MERGEABLE）。',
+        invoke: [],
+      });
+      await waitForMessageText(page, 'PR 已开：');
+      const autolinkMessage = page
+        .locator('#messages .msg')
+        .filter({ hasText: 'PR 已开：' })
+        .last();
+      const autolinkLink = autolinkMessage.locator('.msg-markdown a').first();
+      await autolinkLink.waitFor({ timeout: 15_000 });
+      checkEqual(
+        '全角括号不进入链接 href',
+        await autolinkLink.getAttribute('href'),
+        'https://github.com/KonghaYao/peri/pull/664',
+      );
+      checkEqual(
+        '全角括号不进入链接文本',
+        (await autolinkLink.innerText()).trim(),
+        'https://github.com/KonghaYao/peri/pull/664',
+      );
+      check(
+        '全角括号后的内容留在链接外',
+        String(await autolinkLink.evaluate((node) => node.nextSibling?.textContent ?? '')).startsWith(
+          '（head',
+        ),
+      );
+
       // 更早历史：首屏之后可继续请求。
       const older = page.locator('#messages #older');
       if (await older.count()) {
