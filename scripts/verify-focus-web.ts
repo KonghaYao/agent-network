@@ -156,6 +156,16 @@ async function main() {
       gateMetaText,
     );
     checkEqual('卡片：meta 保留时间', await gateMeta.locator('time').count(), 1);
+    checkEqual(
+      '卡片：显示进度百分比',
+      (await page.locator('[data-focus-item="fit_gate"] .focus-card-meta-progress').innerText()).trim(),
+      '60%',
+    );
+    checkEqual(
+      '卡片：0 进度不占位',
+      await page.locator('[data-focus-item="fit_done"] .focus-card-meta-progress').count(),
+      0,
+    );
     const metaLayout = await gateMeta.evaluate((node) => {
       const style = getComputedStyle(node);
       const lineHeight = Number.parseFloat(style.lineHeight);
@@ -274,6 +284,11 @@ async function main() {
     );
     check('详情：三列仍与浮层同时可见', await page.locator('.focus-lane[data-lane="needs_me"]').isVisible());
     check('详情：标题', (await page.locator('.focus-detail-title').innerText()).includes('确认 RC2 灰度放行'));
+    checkEqual(
+      '详情：显示进度百分比',
+      (await page.locator('.focus-detail-progress').innerText()).trim(),
+      '60%',
+    );
     await waitText(page, '.focus-evidence-sender', '周敏');
     check('详情：证据显示发送人', (await page.locator('.focus-evidence-sender').allInnerTexts()).includes('周敏'));
     check('详情：证据显示会话名', (await page.locator('.focus-evidence-room').allInnerTexts()).some((text) => text.includes('灰度验收群')));
@@ -684,6 +699,11 @@ async function main() {
           mobileTabsLayout.scrollWidth <= mobileTabsLayout.clientWidth + 1,
       ),
       mobileTabsLayout,
+    );
+    checkEqual(
+      '手机端：卡片显示进度',
+      (await mobilePage.locator('[data-focus-item="fit_retro"] .focus-card-meta-progress').innerText()).trim(),
+      '35%',
     );
     const mobileCardLayout = await mobilePage
       .locator('[data-focus-item="fit_retro"]')

@@ -80,6 +80,11 @@ export function FocusCard({
           </span>
         ) : null}
         <span className="focus-card-meta">
+          {item.progress > 0 ? (
+            <span className="focus-card-meta-progress" aria-label={`进度 ${item.progress}%`}>
+              {item.progress}%
+            </span>
+          ) : null}
           {item.waiting_on ? (
             <span className="focus-card-meta-wait">等 {item.waiting_on}</span>
           ) : null}

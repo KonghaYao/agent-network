@@ -29,6 +29,7 @@ export interface FocusItemRow {
   due_at: number | null;
   due_text: string | null;
   summary: string;
+  progress: number;
   version: number;
   archived_at: number | null;
   archived_by: string | null;

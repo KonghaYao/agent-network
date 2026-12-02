@@ -17,7 +17,7 @@ import { BusinessError } from '../src/contracts/errors';
 import { LIMITS } from '../src/contracts/limits';
 import type { FocusCommitReceipt } from '../src/contracts/focus';
 import { focusDisable, focusEnable, focusStatus } from '../src/domain/focus/bindings';
-import { focusArchive, focusGet } from '../src/domain/focus/items';
+import { focusArchive, focusGet, focusList } from '../src/domain/focus/items';
 import type { FocusBindingRow, FocusJobRow, FocusCandidateRow } from '../src/domain/focus/types';
 import type { Principal } from '../src/domain/principal';
 import type { Env, FocusRuntimeConfig } from '../src/env';
@@ -316,6 +316,7 @@ async function run(): Promise<void> {
   const worker = await principalFor(A1);
   const servicePrincipal = await principalFor(FOCUS_SERVICE_ACTOR_ID);
   expectCodeSync('普通 Agent 调秘书工具被拒', () => requireFocusService(worker), 'PERMISSION_DENIED');
+  expectCodeSync('人类不能调用秘书提交', () => requireFocusService(h1), 'PERMISSION_DENIED');
   requireFocusService(servicePrincipal);
   check('服务身份通过秘书工具门禁', true);
 
@@ -629,6 +630,7 @@ async function run(): Promise<void> {
         title: '跟进 RC2 交付结果',
         column_key: 'tracking',
         next_step: '等待林舟确认',
+        progress: 40,
         evidence: [{ candidate_id: h2DeliveryCandidate.candidate_id }],
       },
     ],
@@ -641,6 +643,13 @@ async function run(): Promise<void> {
   checkEqual('跨 owner 同 decision_id 独立处理', h2Create.items.length, 2);
   checkEqual('一次提交可新建多张卡', h2Create.items.length, 2);
   const h2KeptItemId = h2Create.items[1]?.item_id as string;
+  const h2FirstItemId = h2Create.items[0]?.item_id as string;
+  const h2FirstGet = await focusGet(d1, h2, { item_id: h2FirstItemId });
+  checkEqual('create 省略 progress 默认 0', h2FirstGet.item.progress, 0);
+  const h2KeptGet = await focusGet(d1, h2, { item_id: h2KeptItemId });
+  checkEqual('create 显式 progress 保留', h2KeptGet.item.progress, 40);
+  const h2ProgressList = await focusList(d1, h2, { query: '跟进 RC2 交付结果' });
+  checkEqual('list 返回 progress', h2ProgressList.items[0]?.progress, 40);
   await expectCode(
     '版本不符整批拒绝',
     focusCommit(d1, {
@@ -717,6 +726,102 @@ async function run(): Promise<void> {
     'SELECT version FROM focus_items WHERE item_id = ?',
     h2KeptItemId,
   ).version, 1);
+
+  console.log('  · 卡片进度');
+  await focusCommit(d1, {
+    attempt_ref: h2Attempt,
+    decision_id: 'dec_rt_h2_progress_50',
+    complete: false,
+    decisions: [
+      {
+        type: 'update',
+        item_id: h2KeptItemId,
+        expected_version: 1,
+        changes: { progress: 50 },
+      },
+    ],
+  });
+  checkEqual('update progress=50', (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress, 50);
+  await focusCommit(d1, {
+    attempt_ref: h2Attempt,
+    decision_id: 'dec_rt_h2_progress_keep',
+    complete: false,
+    decisions: [
+      {
+        type: 'update',
+        item_id: h2KeptItemId,
+        expected_version: 2,
+        changes: { next_step: '等待周敏回执' },
+      },
+    ],
+  });
+  checkEqual(
+    'update 省略 progress 保持当前值',
+    (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress,
+    50,
+  );
+  await focusCommit(d1, {
+    attempt_ref: h2Attempt,
+    decision_id: 'dec_rt_h2_progress_100',
+    complete: false,
+    decisions: [
+      {
+        type: 'update',
+        item_id: h2KeptItemId,
+        expected_version: 3,
+        changes: { progress: 100 },
+      },
+    ],
+  });
+  checkEqual('update progress=100', (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress, 100);
+  const h2ProgressListAfter100 = await focusList(d1, h2, { query: '跟进 RC2 交付结果' });
+  checkEqual('list 读取最新 progress', h2ProgressListAfter100.items[0]?.progress, 100);
+  await focusCommit(d1, {
+    attempt_ref: h2Attempt,
+    decision_id: 'dec_rt_h2_progress_clear',
+    complete: false,
+    decisions: [
+      {
+        type: 'update',
+        item_id: h2KeptItemId,
+        expected_version: 4,
+        changes: { progress: 0 },
+      },
+    ],
+  });
+  checkEqual('显式 progress=0 清除', (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress, 0);
+  checkEqual(
+    '清除后 list 也返回 0',
+    (await focusList(d1, h2, { query: '跟进 RC2 交付结果' })).items[0]?.progress,
+    0,
+  );
+  for (const [label, value] of [
+    ['-1', -1],
+    ['101', 101],
+    ['50.5', 50.5],
+  ] as const) {
+    await expectCode(
+      `progress ${label} 被拒绝`,
+      focusCommit(d1, {
+        attempt_ref: h2Attempt,
+        decision_id: `dec_rt_h2_progress_bad_${label.replace('.', '_')}`,
+        complete: false,
+        decisions: [
+          {
+            type: 'update',
+            item_id: h2KeptItemId,
+            expected_version: 5,
+            changes: { progress: value },
+          },
+        ],
+      }),
+      'INVALID_ARGUMENT',
+    );
+  }
+  checkEqual('非法进度不改变版本', scalar<{ version: number }>(
+    'SELECT version FROM focus_items WHERE item_id = ?',
+    h2KeptItemId,
+  ).version, 5);
 
   await expectCode(
     '版本不符拒绝',

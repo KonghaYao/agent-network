@@ -32,6 +32,7 @@ import {
 } from '../storage/transactions/runner';
 import { focusVisibleCounts, resolveEvidenceReads } from '../domain/focus/evidence';
 import { focusUpdatedStatements } from '../domain/focus/notify';
+import { focusProgressValue } from '../domain/focus/progress';
 import type {
   FocusBindingRow,
   FocusCandidateRow,
@@ -44,7 +45,6 @@ import { FOCUS_SERVICE_ACTOR_ID } from './service';
 /** 秘书只能操作已派发的作业；queued 尚未获得远端会话与租约。 */
 const SECRETARY_JOB_STATUSES = ['submitted', 'running', 'waiting'] as const;
 const SECRETARY_JOB_SQL = SECRETARY_JOB_STATUSES.map((status) => `'${status}'`).join(', ');
-
 const MAX_IN_IDS = 90;
 
 interface JobContext {
@@ -724,14 +724,15 @@ export async function focusCommit(
     }
     const itemId = `fit_${crypto.randomUUID()}`;
     const dueAt = dueAtMs(decision.due_at);
+    const progress = focusProgressValue(decision.progress, 0);
     statements.push(
       db
         .prepare(
           `INSERT INTO focus_items
              (item_id, owner_actor_id, secretary_actor_id, title, column_key, next_step,
-              waiting_on, due_at, due_text, summary, version, archived_at, archived_by,
+              waiting_on, due_at, due_text, summary, progress, version, archived_at, archived_by,
               created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, NULL, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, NULL, ?, ?)`,
         )
         .bind(
           itemId,
@@ -744,6 +745,7 @@ export async function focusCommit(
           dueAt,
           decision.due_text ?? null,
           decision.summary ?? '',
+          progress,
           at,
           at,
         ),
@@ -767,6 +769,7 @@ export async function focusCommit(
           due_at: dueAt,
           due_text: decision.due_text ?? null,
           summary: decision.summary ?? '',
+          progress,
         },
         '',
         decision.evidence
@@ -811,13 +814,14 @@ export async function focusCommit(
       due_at: 'due_at' in changes ? dueAtMs(changes.due_at) : current.due_at,
       due_text: 'due_text' in changes ? (changes.due_text ?? null) : current.due_text,
       summary: changes.summary ?? current.summary,
+      progress: focusProgressValue(changes.progress, current.progress),
     };
     statements.push(
       db
         .prepare(
           `UPDATE focus_items
               SET title = ?, column_key = ?, next_step = ?, waiting_on = ?, due_at = ?,
-                  due_text = ?, summary = ?, version = ?, updated_at = ?
+                  due_text = ?, summary = ?, progress = ?, version = ?, updated_at = ?
             WHERE item_id = ? AND owner_actor_id = ? AND version = ? AND archived_at IS NULL`,
         )
         .bind(
@@ -828,6 +832,7 @@ export async function focusCommit(
           next.due_at,
           next.due_text,
           next.summary,
+          next.progress,
           version,
           at,
           decision.item_id,

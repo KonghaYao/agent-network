@@ -110,7 +110,7 @@ export function registerFocusSecretaryTools(
   register(
     server,
     'network_focus_commit',
-    '任务秘书运行时专用：提交 owner 看板决定（新建/更新/忽略/待判断）。owner 由 attempt_ref 推导，不接受 owner 参数。校验作业活跃、租约、启用代次、证据属于本作业且当前可读、卡版本与归档屏障；命中归档或版本冲突整批拒绝。complete=true 时必须覆盖全部 assigned 候选（evidence 与 ignore/pending 的合集）。同一 decision_id 幂等，重放返回同一回执；每次实际变更的卡只通知 owner（actor scope focus_updated），不写 inbox、不增加 pending_count、不产生 delivery。',
+    '任务秘书运行时专用：提交 owner 看板决定（新建/更新/忽略/待判断）。owner 由 attempt_ref 推导，不接受 owner 参数。可选 progress（0–100 整数）：create 省略默认 0，update 省略保持当前值、显式 0 清除；数值越界或非整数返回 INVALID_ARGUMENT。校验作业活跃、租约、启用代次、证据属于本作业且当前可读、卡版本与归档屏障；命中归档或版本冲突整批拒绝。complete=true 时必须覆盖全部 assigned 候选（evidence 与 ignore/pending 的合集）。同一 decision_id 幂等，重放返回同一回执；每次实际变更的卡只通知 owner（actor scope focus_updated），不写 inbox、不增加 pending_count、不产生 delivery。',
     focusCommitSchema,
     focusCommitReceiptSchema,
     async (input) => {

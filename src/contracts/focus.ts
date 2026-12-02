@@ -105,6 +105,8 @@ export interface FocusListItem {
   item_id: string;
   title: string;
   column_key: FocusColumn;
+  /** 秘书提交的 0–100 整数；0 表示未开始或已清除，UI 不展示。 */
+  progress: number;
   next_step: string;
   waiting_on: string | null;
   due_at: string | null;
@@ -199,6 +201,9 @@ const focusEvidenceRefSchema = z.object({
   purpose: z.string().min(1).max(64).optional(),
 });
 
+/** 只约束为数字；整数与 0–100 范围在领域层复核，越界统一返回 INVALID_ARGUMENT。 */
+const focusProgress = z.number().optional();
+
 const focusCreateDecisionSchema = z.object({
   type: z.literal('create'),
   title: z.string().min(1).max(LIMITS.focusSecretaryTextMax),
@@ -208,6 +213,8 @@ const focusCreateDecisionSchema = z.object({
   due_at: focusDueAt.nullable().optional(),
   due_text: z.string().max(LIMITS.focusSecretaryTextMax).nullable().optional(),
   summary: z.string().max(LIMITS.focusSecretaryTextMax).optional(),
+  /** 省略时默认 0。 */
+  progress: focusProgress,
   evidence: z.array(focusEvidenceRefSchema).min(1).max(LIMITS.focusSecretaryEvidenceMax),
 });
 
@@ -219,6 +226,8 @@ const focusUpdateChangesSchema = z.object({
   due_at: focusDueAt.nullable().optional(),
   due_text: z.string().max(LIMITS.focusSecretaryTextMax).nullable().optional(),
   summary: z.string().max(LIMITS.focusSecretaryTextMax).optional(),
+  /** 省略时保持当前值；显式 0 清除。 */
+  progress: focusProgress,
 });
 
 const focusUpdateDecisionSchema = z.object({

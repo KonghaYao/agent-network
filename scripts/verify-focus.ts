@@ -112,6 +112,7 @@ interface SeedItemOptions {
   column?: 'needs_me' | 'tracking' | 'done';
   title?: string;
   summary?: string;
+  progress?: number;
   updatedAt?: number;
   archivedAt?: number | null;
   version?: number;
@@ -123,9 +124,9 @@ function seedItem(options: SeedItemOptions): void {
   db.prepare(
     `INSERT INTO focus_items
        (item_id, owner_actor_id, secretary_actor_id, title, column_key, next_step,
-        waiting_on, due_at, due_text, summary, version, archived_at, archived_by,
+        waiting_on, due_at, due_text, summary, progress, version, archived_at, archived_by,
         created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, '', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, '', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     options.itemId,
     options.owner ?? OWNER,
@@ -133,6 +134,7 @@ function seedItem(options: SeedItemOptions): void {
     options.title ?? options.itemId,
     options.column ?? 'needs_me',
     options.summary ?? '',
+    options.progress ?? 0,
     options.version ?? 1,
     options.archivedAt ?? null,
     options.archivedAt === null || options.archivedAt === undefined ? null : (options.owner ?? OWNER),
@@ -321,7 +323,7 @@ async function run(): Promise<void> {
   seedItem({ itemId: 'fit_owner_a', secretary, column: 'needs_me', updatedAt: AT + 10 });
   seedItem({ itemId: 'fit_owner_b', secretary, column: 'needs_me', updatedAt: AT + 20 });
   seedItem({ itemId: 'fit_owner_extra', secretary, column: 'needs_me', updatedAt: AT + 5 });
-  seedItem({ itemId: 'fit_owner_track', secretary, column: 'tracking', updatedAt: AT + 30 });
+  seedItem({ itemId: 'fit_owner_track', secretary, column: 'tracking', progress: 45, updatedAt: AT + 30 });
   seedItem({ itemId: 'fit_owner_done', secretary, column: 'done', updatedAt: AT + 40 });
   seedItem({
     itemId: 'fit_owner_archived',
@@ -454,6 +456,21 @@ async function run(): Promise<void> {
   checkEqual('默认只返回未归档卡', page1.items.length, 2);
   checkEqual('按 updated_at 倒序', page1.items[0]?.item_id, 'fit_owner_done');
   checkEqual('第二项', page1.items[1]?.item_id, 'fit_owner_track');
+  checkEqual('列表返回进度', page1.items[1]?.progress, 45);
+  checkEqual('旧卡默认进度为 0', page1.items[0]?.progress, 0);
+  const progressDetail = await focusGet(d1, owner, { item_id: 'fit_owner_track' });
+  checkEqual('详情返回进度', progressDetail.item.progress, 45);
+  let progressRejected = false;
+  try {
+    db.prepare("UPDATE focus_items SET progress = 101 WHERE item_id = 'fit_owner_track'").run();
+  } catch {
+    progressRejected = true;
+  }
+  check('progress CHECK 拒绝 101', progressRejected);
+  const progressColumns = (
+    db.prepare('PRAGMA table_info(focus_items)').all() as { name: string }[]
+  ).map((column) => column.name);
+  checkEqual('focus_items 已应用 progress 列', progressColumns.includes('progress'), true);
   check('第一页返回 next_cursor', typeof page1.next_cursor === 'string');
   const page2 = await focusList(d1, owner, { limit: 2, cursor: page1.next_cursor as string });
   checkEqual('第二页条数', page2.items.length, 2);

@@ -28,6 +28,8 @@ export interface FocusItem {
   item_id: string;
   title: string;
   column_key: FocusColumnKey;
+  /** 秘书提交的 0–100 整数；0 表示不展示。 */
+  progress: number;
   next_step: string;
   waiting_on: string | null;
   due_at: string | null;

@@ -51,9 +51,10 @@
     "0052_focus_kanban.sql",
     "0053_drop_message_tasks.sql",
     "0054_actor_profiles.sql",
-    "0055_focus_digest.sql"
+    "0055_focus_digest.sql",
+    "0056_focus_progress.sql"
   ],
-  "migrationsDigest": "d1a9d128fffefb2676d0d0b7b47be412082891edc94fd576e31e36675cfd8726",
+  "migrationsDigest": "e6cfa560b796a930431b96ee8e198d7376e980322d640d6d832f4b9d53c75d63",
   "counts": {
     "tables": 135,
     "guardTables": 51,
@@ -958,7 +959,8 @@
         "archived_at|INTEGER|nn=0|d=null|pk=0|h=0",
         "archived_by|TEXT|nn=0|d=null|pk=0|h=0",
         "created_at|INTEGER|nn=1|d=0|pk=0|h=0",
-        "updated_at|INTEGER|nn=1|d=0|pk=0|h=0"
+        "updated_at|INTEGER|nn=1|d=0|pk=0|h=0",
+        "progress|INTEGER|nn=1|d=0|pk=0|h=0"
       ],
       "indexes": [
         "idx_focus_items_owner|u=0|o=c|p=0|cols=owner_actor_id,archived_at,column_key,updated_at,item_id|desc=0,0,0,1,1",
@@ -972,9 +974,10 @@
       "checks": [
         "((archived_at is null and archived_by is null)or(archived_at is not null and archived_by is not null))",
         "(column_key in('needs_me','tracking','done'))",
+        "(progress between 0 and 100)",
         "(version>=1)"
       ],
-      "sqlDigest": "eedbc490a507b576933b499253f8c62cd3773b7a01afd8e1574b388a3b52d3b7"
+      "sqlDigest": "86170fe99f4ad4a2653a88bccaac5dfd42fe342ad99d4953ed61fcfca50bba0b"
     },
     "focus_jobs": {
       "type": "table",
@@ -3218,5 +3221,5 @@
     "message_search_fts_ai": "c0d538ed07edf48bcc8dfff50d1adf2158b1ef1c75e528640877b7ac08b0fe71",
     "message_search_fts_au": "af71582b06026e26c1b0acb0e15b6d4e504f8b85450ac9351d70042408abbaf7"
   },
-  "digest": "15e36b6506f7878245bf6ba009be1a22bd4fbc6ca650eeb7a18353c66c5c1fb8"
+  "digest": "d9640eddafa3d74934cc96358df6d42047430e78b1a103f4da6c639e7b3a17f9"
 }

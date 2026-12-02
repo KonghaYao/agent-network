@@ -135,6 +135,12 @@ export function FocusDetail({
               </p>
             ) : null}
             <dl className="focus-detail-facts">
+              {item.progress > 0 ? (
+                <div>
+                  <dt>进度</dt>
+                  <dd className="focus-detail-progress">{item.progress}%</dd>
+                </div>
+              ) : null}
               {item.waiting_on ? (
                 <div>
                   <dt>等待</dt>

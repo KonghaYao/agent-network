@@ -40,6 +40,7 @@ export const focusListItemSchema = z.object({
   item_id: z.string(),
   title: z.string(),
   column_key: z.enum(FOCUS_COLUMNS),
+  progress: z.number().int().min(0).max(100),
   next_step: z.string(),
   waiting_on: z.string().nullable(),
   due_at: z.string().nullable(),

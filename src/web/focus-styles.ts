@@ -157,6 +157,8 @@ export const FOCUS_STYLE = `
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .focus-card-meta-due { color: color-mix(in srgb, var(--focus-needs) 82%, var(--wx-text));
     font-weight: 600; }
+  .focus-card-meta-progress { flex: none; color: color-mix(in srgb, var(--wx-green) 72%, var(--wx-text));
+    font-weight: 650; white-space: nowrap; }
   .focus-card-meta time { flex: none; margin-left: auto; }
   .focus-card-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
     padding: 5px 8px 6px; border-top: 1px solid var(--wx-line); }
@@ -231,6 +233,8 @@ export const FOCUS_STYLE = `
   .focus-detail-facts div { min-width: 0; }
   .focus-detail-facts dt { color: var(--wx-muted); font-size: 10px; }
   .focus-detail-facts dd { margin: 1px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+  .focus-detail-progress { color: color-mix(in srgb, var(--wx-green) 72%, var(--wx-text));
+    font-weight: 650; font-variant-numeric: tabular-nums; }
   .focus-detail-summary { margin: 0 0 14px; padding: 10px 11px; border-radius: 8px;
     background: var(--wx-hover); color: var(--wx-text); font-size: 12px; line-height: 1.7;
     overflow-wrap: anywhere; }
