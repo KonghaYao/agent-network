@@ -681,8 +681,15 @@ test.describe('SPA 右栏与剩余入口', () => {
 
   test('new agent entry creates credentials and memory drawer opens', async ({ page }) => {
     await login(page, base, tokenA);
+    const createCalls: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/mcp') && request.headers()['mcp-name'] === 'network_agent_create') {
+        createCalls.push(request.url());
+      }
+    });
     await page.locator('#new-agent').click();
     await expect(page.locator('#new-agent-modal')).toBeVisible();
+    await expect(page.locator('#new-agent-create')).toHaveAttribute('type', 'submit');
     await expect(page.locator('#new-agent-name')).toHaveAttribute('data-lenso-slot', 'input');
     await expect(page.locator('label[for="new-agent-name"]')).toBeVisible();
     await page.locator('#new-agent-create').click();
@@ -702,8 +709,15 @@ test.describe('SPA 右栏与剩余入口', () => {
     await expect(page.locator('#new-agent-modal .new-agent-warning')).toContainText(
       '不要截图、发群或写入日志',
     );
-    await page.locator('#new-agent-close').click();
+    const complete = page.locator('#new-agent-create');
+    await expect(complete).toHaveText('已创建', { timeout: 15_000 });
+    await expect(complete).toBeEnabled();
+    await expect(complete).toHaveAttribute('type', 'button');
+    await complete.click();
     await expect(page.locator('#new-agent-modal')).toBeHidden();
+    await expect(page.locator('#new-agent')).toBeFocused();
+    await page.waitForTimeout(300);
+    expect(createCalls).toHaveLength(1);
 
     await page.locator('#memory-open').click();
     await expect(page.locator('#memory-drawer')).toBeVisible({ timeout: 15_000 });
@@ -719,7 +733,7 @@ test.describe('SPA 右栏与剩余入口', () => {
     await login(page, base, agentToken);
     await expect(page.locator('#account-name')).toHaveText(agentName);
     const entries = page.locator('.account-actions button');
-    await expect(entries).toHaveCount(5);
+    await expect(entries).toHaveCount(6);
     const states = await entries.evaluateAll((nodes) =>
       nodes.map((node) => ({
         id: node.id,
@@ -731,6 +745,7 @@ test.describe('SPA 右栏与剩余入口', () => {
       'new-agent',
       'device-handoff',
       'memory-open',
+      'account-intro',
       'archived-agents',
       'logout',
     ]);

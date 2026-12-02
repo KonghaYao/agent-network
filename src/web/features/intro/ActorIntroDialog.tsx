@@ -9,6 +9,7 @@ import { callTool, type McpError } from '../../lib/mcp-client';
 import { queryKeys } from '../../lib/query-keys';
 import { newRequestId } from '../../lib/request-id';
 import { ActorAvatar } from '../avatar/ActorAvatar';
+import { ActorKindBadge } from '../avatar/ActorKindBadge';
 import { Modal } from '../overlays/Modal';
 import { switchActorIntro, type ActorIntroTarget } from './intro-store';
 import './actor-intro.css';
@@ -179,7 +180,10 @@ export function ActorIntroDialog({
                 shape="circle"
               />
               <div className="actor-intro-identity">
-                <h3 id="actor-intro-name">{profile.name}</h3>
+                <h3>
+                  <span id="actor-intro-name">{profile.name}</span>
+                  <ActorKindBadge kind={profile.kind} />
+                </h3>
                 <p className="actor-intro-kind">
                   {profile.kind === 'agent' ? 'Agent' : '人'}
                   {updated ? ` · 更新于 ${updated}` : ''}

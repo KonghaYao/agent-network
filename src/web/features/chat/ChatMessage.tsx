@@ -34,6 +34,7 @@ import { useRecalledDraft } from '../../hooks/useRecalledDraft';
 import { useUpdateWriteBlocked } from '../../pwa/update-store';
 import { openAgentMemory, type AgentMemoryTarget } from '../memory/memory-store';
 import { ActorAvatar } from '../avatar/ActorAvatar';
+import { ActorKindBadge } from '../avatar/ActorKindBadge';
 import { HumanBody } from './MessageBody';
 import { MarkdownIsland } from './MarkdownIsland';
 import { BodyPendingContext } from './body-pending';
@@ -507,6 +508,7 @@ export const ChatMessage = memo(function ChatMessage({
   const autoRequestedRef = useRef(false);
   const mine = item.sender_id === identityId;
   const agent = isAgentMessage(item, members);
+  const senderKind = mine ? identityKind : (item.sender_kind ?? (agent ? 'agent' : 'human'));
   const name = senderName(item.sender_id, members, identityName, identityId);
   const cachedSender = useActorAvatarRecord(item.sender_id);
   const senderAvatarUrl =
@@ -677,7 +679,10 @@ export const ChatMessage = memo(function ChatMessage({
           />
           <div className="msg-content">
             {room.kind === 'group' ? (
-              <div className="msg-sender">{mine ? identityName : name}</div>
+              <div className="msg-sender">
+                <span className="msg-sender-name">{mine ? identityName : name}</span>
+                <ActorKindBadge kind={senderKind} />
+              </div>
             ) : null}
             <Tooltip as="div"
               className={`bubble${collapsed ? ' is-collapsed' : ''}`}

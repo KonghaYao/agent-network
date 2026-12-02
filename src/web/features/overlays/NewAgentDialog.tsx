@@ -179,9 +179,10 @@ export function NewAgentDialog({ open, onOpenChange, identity, token }: NewAgent
           <Button
             className="primary"
             id="new-agent-create"
-            type="submit"
-            form="new-agent-form"
-            disabled={isSubmitting || created !== null || writeBlocked}
+            type={created ? 'button' : 'submit'}
+            form={created ? undefined : 'new-agent-form'}
+            onClick={created ? () => close(false) : undefined}
+            disabled={isSubmitting || (!created && writeBlocked)}
           >
             {isSubmitting ? '创建中…' : created ? '已创建' : '创建'}
           </Button>

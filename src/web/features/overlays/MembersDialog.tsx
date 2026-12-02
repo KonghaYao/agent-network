@@ -10,6 +10,7 @@ import { queryKeys } from '../../lib/query-keys';
 import { newRequestId } from '../../lib/request-id';
 import { isOfflineAgent } from '../../lib/presence';
 import { ActorAvatar } from '../avatar/ActorAvatar';
+import { ActorKindBadge } from '../avatar/ActorKindBadge';
 import { openActorIntro } from '../intro/intro-store';
 import { AgentAvatarMenu } from '../memory/AgentAvatarMenu';
 import { confirmDialog } from './confirm';
@@ -442,9 +443,12 @@ export function MembersDialog({
                     )}
                     <span className="member-roster-main">
                       <span className="member-roster-name">
-                        {member.name}
-                        {member.actor_id === identityId ? '（我）' : ''}
-                        {offline ? <span className="visually-hidden">（离线）</span> : null}
+                        <span className="member-roster-name-text">
+                          {member.name}
+                          {member.actor_id === identityId ? '（我）' : ''}
+                          {offline ? <span className="visually-hidden">（离线）</span> : null}
+                        </span>
+                        <ActorKindBadge kind={member.kind} />
                       </span>
                       <span className="member-roster-role">{roleText(member)}</span>
                     </span>

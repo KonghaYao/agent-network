@@ -37,6 +37,7 @@ export const GROUP_STYLE = `
   .member-roster-name { min-width: 0; display: -webkit-box; overflow: hidden;
     -webkit-box-orient: vertical; -webkit-line-clamp: 2;
     overflow-wrap: anywhere; line-height: 1.4; }
+  .member-roster-name .actor-kind-badge { margin-left: 4px; }
   .member-roster-role { min-width: 0; font-size: 11px; line-height: 1.35;
     color: var(--wx-muted); white-space: nowrap; overflow: hidden;
     text-overflow: ellipsis; }

@@ -378,7 +378,7 @@ export const APP_STYLE = `
   .chat-id { flex: 1 1 auto; min-width: 0; }
   .chat-head-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
   .title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .title-row h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; overflow: hidden;
+  .title-row h2 { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; }
   /* direct 会话标题打开资料卡；保留 h2 的字号与省略，不继承工具按钮盒。 */
   .chat-title-link:not([data-lenso-slot]) { display: block; max-width: 100%; margin: 0; padding: 0 !important;
@@ -537,8 +537,9 @@ export const APP_STYLE = `
   .msg.mine .msg-content { align-items: flex-end; box-sizing: content-box;
     padding-right: var(--bubble-tail-width); margin-right: calc(-1 * var(--bubble-tail-width)); }
   .msg-sender { max-width: 100%; margin: 0 0 4px 2px; font-size: 11px; color: var(--wx-muted);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .msg.mine .msg-sender { align-self: flex-end; margin: 0 2px 4px 0; text-align: right; }
+    display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .msg-sender-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .msg.mine .msg-sender { align-self: flex-end; justify-content: flex-end; margin: 0 2px 4px 0; text-align: right; }
   .bubble { position: relative; max-width: 100%; padding: 8px 12px; border: 0; border-radius: var(--app-shape-control);
     background: var(--wx-bubble); color: var(--wx-text); font-size: 15px; line-height: 22px;
     white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }

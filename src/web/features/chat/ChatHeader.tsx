@@ -6,6 +6,7 @@ import { Link } from '../../app/router';
 import { AnnouncementPopover } from '../overlays/AnnouncementPopover';
 import { RoomMenu, type RoomOverlay } from '../overlays/RoomMenu';
 import { useViewIntro } from '../intro/use-view-intro';
+import { ActorKindBadge } from '../avatar/ActorKindBadge';
 import { AccountMenu } from '../sidebar/AccountMenu';
 import type { RoomMember, RoomView } from '../../lib/chat';
 import type { GroupColor } from '../../lib/group-colors';
@@ -127,6 +128,9 @@ export function ChatHeader({
               title
             )}
           </h2>
+          {room?.kind === 'direct' && peer ? (
+            <ActorKindBadge className="chat-title-badge" kind={peer.kind} />
+          ) : null}
         </div>
         <p className="muted" id="subtitle" hidden={loading || !subtitle}>
           {subtitle}
