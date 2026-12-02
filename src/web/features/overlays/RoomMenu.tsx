@@ -85,13 +85,14 @@ export function buildRoomMenuEntries({
     action('toggle-disabled', agent?.disabled ? '启用 Agent' : '停用 Agent', onToggleAgentDisabled);
     action('reissue-token', '重置链接', onReissueToken);
   }
-  if (canArchive) action('archive', '归档', onArchive);
+  if (canArchive) action('archive', '归档（从名下移除）', onArchive);
   if (canReport || direct) {
     separator('contact-sep');
     if (canReport) action('report', `举报 ${peerName}`, () => onOpen('report'));
     if (direct && peerName) {
       action('block', blocked ? '解除拉黑' : '拉黑', onToggleBlock);
-      action('delete-friend', '删除好友', onDeleteFriend, true);
+      // 自有 Agent 的归属只由归档解除；“删除好友”只会结束关系，放在这里会误导。
+      if (!canManageAgent) action('delete-friend', '删除好友', onDeleteFriend, true);
     }
   }
   if (canLeave || canDissolve) {

@@ -304,5 +304,9 @@ for (const room of ['group', 'direct'] as const) {
     await expect(page.locator('#room-row-menu-copy-prompt')).toBeVisible();
     await expect.poll(async () => (await snapshot('#room-row-menu')).filter((entry) => entry.id !== 'members')).toEqual(header);
     if (room === 'group') await expect(page.locator('#room-row-menu-members')).toBeVisible();
+    if (room === 'direct') {
+      await expect(page.locator('#room-row-menu-archive')).toHaveText('归档（从名下移除）');
+      await expect(page.locator('#room-row-menu-delete-friend')).toHaveCount(0);
+    }
   });
 }

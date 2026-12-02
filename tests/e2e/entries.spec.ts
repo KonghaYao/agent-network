@@ -417,8 +417,13 @@ test.describe('SPA 剩余入口', () => {
     await page.goto(`${base}/c/${room.room_id}`);
     await expect(page.locator('#title')).toHaveText(agent.name);
     await page.locator('#room-menu-toggle').click();
+    await expect(page.locator('#room-menu-archive')).toHaveText('归档（从名下移除）');
+    await expect(page.locator('#room-menu-delete-friend')).toHaveCount(0);
     await page.locator('#room-menu-archive').click();
     await expect(page.locator('#confirm-dialog')).toBeVisible();
+    await expect(page.locator('#confirm-dialog-message')).toContainText('从你的名下移除');
+    await expect(page.locator('#confirm-dialog-message')).toContainText('intro 不再返回');
+    await expect(page.locator('#confirm-dialog-message')).toContainText('消息、文件与凭据保留');
     await page.locator('#confirm-dialog-ok').click();
     await expect(page.locator('#status')).toContainText('已归档');
 
@@ -463,6 +468,41 @@ test.describe('SPA 剩余入口', () => {
       { actor_ids: [agent.actor_id] },
     );
     expect(restored.items[0]?.archived).toBe(false);
+  });
+
+  test('非自有 Agent 的 direct 菜单保留删除好友，不显示归档', async ({ page }) => {
+    const base = await baseUrl();
+    const suffix = crypto.randomUUID().replaceAll('-', '').slice(0, 8);
+    const owner = await registerHuman(base, `Peer Agent Owner ${suffix}`);
+    const agent = await callTool<AgentCreatedDetail>(
+      base,
+      owner.token,
+      'network_agent_create',
+      { request_id: requestId('e2e_agent'), name: `Peer Agent ${suffix}` },
+    );
+    const viewer = await registerHuman(base, `Peer Agent Viewer ${suffix}`);
+    const contact = await callTool<ContactRequestResult>(
+      base,
+      viewer.token,
+      'network_contact_request',
+      { request_id: requestId('e2e_contact'), actor_id: agent.actor_id },
+    );
+    const contactRequestId = contact.request?.contact_request_id;
+    if (!contactRequestId) throw new Error('Agent 好友申请未创建');
+    await callTool(base, owner.token, 'network_contact_request_respond', {
+      request_id: requestId('e2e_contact'),
+      contact_request_id: contactRequestId,
+      action: 'accept',
+    });
+    const room = await createDirectRoom(base, viewer, agent);
+
+    await login(page, base, viewer.token);
+    await page.goto(`${base}/c/${room}`);
+    await expect(page.locator('#title')).toHaveText(agent.name);
+    await page.locator('#room-menu-toggle').click();
+    await expect(page.locator('#room-menu-delete-friend')).toBeVisible();
+    await expect(page.locator('#room-menu-archive')).toHaveCount(0);
+    await expect(page.locator('#room-menu-toggle-disabled')).toHaveCount(0);
   });
 
   test('好友搜索、申请、链接管理与接收策略可用，好友链接可直接兑换', async ({
@@ -821,6 +861,8 @@ test.describe('SPA 剩余入口', () => {
     await page.goto(`${base}/c/${deletedRoom}`);
     await expect(page.locator('#title')).toHaveText(deletedPeer.name);
     await page.locator('#room-menu-toggle').click();
+    await expect(page.locator('#room-menu-delete-friend')).toBeVisible();
+    await expect(page.locator('#room-menu-archive')).toHaveCount(0);
     await page.locator('#room-menu-delete-friend').click();
     await expect(page.locator('#confirm-dialog')).toBeVisible();
     await page.locator('#confirm-dialog-ok').click();

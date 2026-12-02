@@ -188,7 +188,7 @@ export function useRoomMenuActions({
     if (!peer || peer.kind !== 'agent' || !token || !identity) return;
     const confirmed = await confirmDialog({
       title: '归档 Agent',
-      message: `归档 ${peer.name} 后，这个单聊会从默认会话列表隐藏，可随时在“已归档 Agents”中恢复；消息、文件与凭据都不受影响。`,
+      message: `归档 ${peer.name} 后，这个 Agent 会从你的名下移除，intro 不再返回；消息、文件与凭据保留，可在“已归档 Agents”中恢复。`,
       confirmText: '归档',
     });
     if (!confirmed) return;
