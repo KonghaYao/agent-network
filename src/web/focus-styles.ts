@@ -6,14 +6,31 @@
  */
 
 export const FOCUS_STYLE = `
-  /* 最近关注保持纯文本单栏，不引入卡片或独立横向布局。 */
-  .focus-digest { flex: none; min-width: 0; max-height: 180px; overflow: auto; margin-bottom: 10px; }
+  /* 最近关注用表格：进展完整换行，窄屏由容器横向滚动，看板本身不溢出。 */
+  .focus-digest { flex: none; min-width: 0; margin-bottom: 10px; }
   .focus-digest h3 { margin: 0 0 4px; font-size: 13px; }
   .focus-digest p { margin: 4px 0; font-size: 12px; color: var(--wx-muted); }
-  .focus-digest ul { list-style: none; margin: 0; padding: 0; }
-  .focus-digest li { display: flex; gap: 8px; min-width: 0; line-height: 1.8; font-size: 12px; }
-  .focus-digest-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .focus-digest time { flex: none; color: var(--wx-muted); font-size: 11px; }
+  .focus-digest-scroll { max-height: 240px; max-width: 100%; overflow: auto;
+    border: 1px solid var(--wx-line); border-radius: 8px; }
+  .focus-digest-table { width: 100%; border-collapse: separate; border-spacing: 0;
+    table-layout: fixed; font-size: 12px; }
+  .focus-digest-table th, .focus-digest-table td { padding: 6px; vertical-align: top; text-align: left; }
+  .focus-digest-table thead th { position: sticky; top: 0; z-index: 1; background: var(--wx-panel);
+    border-bottom: 1px solid var(--wx-line); color: var(--wx-muted); font-size: 11px;
+    font-weight: 600; white-space: nowrap; }
+  .focus-digest-table tbody tr:not(:first-child) th,
+  .focus-digest-table tbody tr:not(:first-child) td { border-top: 1px solid var(--wx-line); }
+  .focus-digest-col-room { width: 160px; }
+  .focus-digest-col-count { width: 64px; }
+  .focus-digest-col-time { width: 92px; }
+  .focus-digest-room { font-weight: 600; }
+  .focus-digest-room-name { display: block; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; }
+  .focus-digest-count { color: var(--wx-muted); font-variant-numeric: tabular-nums;
+    white-space: nowrap; }
+  .focus-digest-progress { overflow-wrap: anywhere; white-space: normal; }
+  .focus-digest-time { color: var(--wx-muted); font-size: 11px;
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
 
   :root {
     --focus-needs: #c07a2c;
@@ -378,6 +395,8 @@ export const FOCUS_STYLE = `
     .focus-quick-trigger { min-height: 44px; padding: 0 8px; }
     .focus-quick-trigger kbd { display: none; }
     .focus-board-sub { margin-bottom: 6px; }
+    .focus-digest-scroll { overflow-x: auto; }
+    .focus-digest-table { min-width: 560px; }
     .focus-tabs button { min-height: 44px; }
     .focus-board-work { margin-top: 8px; }
     .focus-lanes { grid-template-columns: minmax(0, 1fr); }
