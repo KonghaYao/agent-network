@@ -3701,7 +3701,7 @@ async function runRpcBodyDeadlineAcceptance(
 }
 
 /**
- * 引用块布局：消息内引用位于正文下方、长文本两行截断、暗色可读；输入框引用条位于输入框上方。
+ * 引用块布局：消息内引用位于正文下方、长文本单行省略、暗色可读；输入框引用条位于输入框上方。
  */
 async function runQuoteReferenceAcceptance(
   browser: Browser,
@@ -3771,29 +3771,44 @@ async function runQuoteReferenceAcceptance(
       if (!content || !bubble || !quote || !quoteText) return null;
       const children = Array.from(content.children);
       const style = getComputedStyle(quoteText);
+      const quoteStyle = getComputedStyle(quote);
       return {
         quoteIndex: children.indexOf(quote),
         bubbleIndex: children.indexOf(bubble),
         text: quote.textContent || '',
-        lineClamp: style.webkitLineClamp,
+        fontSize: style.fontSize,
+        lineHeight: style.lineHeight,
+        whiteSpace: style.whiteSpace,
         overflow: style.overflow,
         textOverflow: style.textOverflow,
+        quoteHeight: quote.getBoundingClientRect().height,
+        quotePaddingTop: parseFloat(quoteStyle.paddingTop),
+        quotePaddingBottom: parseFloat(quoteStyle.paddingBottom),
         clientHeight: quoteText.clientHeight,
         scrollHeight: quoteText.scrollHeight,
         scrollWidth: quoteText.scrollWidth,
         clientWidth: quoteText.clientWidth,
+        quoteScrollWidth: quote.scrollWidth,
+        quoteClientWidth: quote.clientWidth,
       };
     })) as {
       quoteIndex: number;
       bubbleIndex: number;
       text: string;
-      lineClamp: string;
+      fontSize: string;
+      lineHeight: string;
+      whiteSpace: string;
       overflow: string;
       textOverflow: string;
+      quoteHeight: number;
+      quotePaddingTop: number;
+      quotePaddingBottom: number;
       clientHeight: number;
       scrollHeight: number;
       scrollWidth: number;
       clientWidth: number;
+      quoteScrollWidth: number;
+      quoteClientWidth: number;
     } | null;
     check(
       '引用节点位于正文之后',
@@ -3806,13 +3821,25 @@ async function runQuoteReferenceAcceptance(
       layout ? layout.bubbleIndex + 1 : -2,
     );
     check('引用显示原消息摘要', Boolean(layout && layout.text.includes('引用目标消息')), layout?.text);
-    checkEqual('引用最多两行', layout?.lineClamp, '2');
+    checkEqual('引用字号 10px', layout?.fontSize, '10px');
+    checkEqual('引用行高 14px', layout?.lineHeight, '14px');
+    checkEqual('引用单行不换行', layout?.whiteSpace, 'nowrap');
     checkEqual('引用隐藏溢出', layout?.overflow, 'hidden');
     checkEqual('引用使用省略号', layout?.textOverflow, 'ellipsis');
-    check('长引用发生截断', Boolean(layout && layout.scrollHeight > layout.clientHeight), layout);
+    check('长引用单行截断', Boolean(layout && layout.scrollWidth > layout.clientWidth + 1), layout);
+    check('长引用无第二行', Boolean(layout && layout.scrollHeight <= layout.clientHeight + 1), layout);
+    check(
+      '引用外层高度为一行',
+      Boolean(
+        layout &&
+          layout.quoteHeight <=
+            parseFloat(layout.lineHeight) + layout.quotePaddingTop + layout.quotePaddingBottom + 1,
+      ),
+      layout,
+    );
     check(
       '长引用无横向溢出',
-      Boolean(layout && layout.scrollWidth <= layout.clientWidth + 1),
+      Boolean(layout && layout.quoteScrollWidth <= layout.quoteClientWidth + 1),
       layout,
     );
 

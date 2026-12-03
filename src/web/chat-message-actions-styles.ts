@@ -17,16 +17,16 @@ export const MESSAGE_ACTIONS_STYLE = `
     color: var(--wx-muted); cursor: pointer; font: inherit; font-size: 12px; padding: 5px 8px; }
   .message-actions button:hover, .message-actions button:focus-visible { background: var(--wx-hover); }
   .reply-reference { box-sizing: border-box; display: block !important;
-    min-width: 0; max-width: 100%; margin: 6px 0 0; padding: 4px 8px;
+    height: auto !important; min-width: 0; max-width: 100%; margin: 6px 0 0; padding: 4px 8px;
     text-align: left; overflow: hidden;
     border-left: 2px solid color-mix(in srgb, var(--wx-line) 60%, transparent);
     border-radius: 4px; background: transparent !important; color: var(--wx-muted) !important; }
   /* Lenso Button 的 StyleX 原子样式以重复 ID 选择器提升特异性，固定了
-     display/nowrap/width。外层用 !important 还原为普通块级按钮，截断与换行放在
-     内层，否则长引用会被压成单行并从右侧裁掉。 */
-  .reply-reference-text { display: -webkit-box; min-width: 0; max-width: 100%;
-    overflow: hidden; text-overflow: ellipsis; white-space: normal;
-    overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+     display/nowrap/height。外层用 !important 还原为普通块级按钮，单行省略放在
+     内层，否则 Lenso 的 nowrap 会让文本横向溢出而不是显示省略号。 */
+  .reply-reference-text { display: block; min-width: 0; max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 10px; line-height: 14px; }
   .reply-reference:hover, .reply-reference:focus-visible {
     background: var(--wx-hover) !important; color: var(--wx-text) !important; }
   .composer-reply { display: flex; align-items: center; gap: 8px; padding: 6px 12px;
@@ -51,6 +51,9 @@ export const MESSAGE_ACTIONS_STYLE = `
   .forward-preview { max-height: 120px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
   .forward-modal footer { display: flex; gap: 8px; justify-content: flex-end; }
   .room-preference-hint { color: var(--wx-muted); font-size: 11px; padding: 4px 12px; margin: 0; }
-  @media (max-width: 759px) { .message-actions-trigger { min-width: 44px; min-height: 44px; } .message-actions button, .reply-reference { min-height: 44px; }
+  @media (max-width: 759px) { .message-actions-trigger { min-width: 44px; min-height: 44px; } .message-actions button { min-height: 44px; }
+    .reply-reference { position: relative; overflow: visible; }
+    .reply-reference::after { content: ""; position: absolute; left: 0; right: 0;
+      top: 50%; height: 44px; transform: translateY(-50%); }
     .message-actions { gap: 0; } }
 `;

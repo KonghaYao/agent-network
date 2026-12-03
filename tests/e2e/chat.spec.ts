@@ -462,7 +462,7 @@ test.describe('SPA Chat', () => {
     }
   });
 
-  test('长引用按两行换行且末尾不被横向裁切，点击仍跳转', async ({ page }) => {
+  test('长引用单行省略且末尾可省略，点击仍跳转', async ({ page }) => {
     const room = await callTool<RoomDetail>(base, tokenA, 'network_room_create', {
       request_id: requestId('long_reply_room'),
       kind: 'group',
@@ -531,20 +531,22 @@ test.describe('SPA Chat', () => {
           textClass: text.className,
           text: text.textContent ?? '',
           outerDisplay: outer.display,
+          outerHeight: nodeRect.height,
+          outerPaddingTop: parseFloat(outer.paddingTop),
+          outerPaddingBottom: parseFloat(outer.paddingBottom),
           outerScrollWidth: node.scrollWidth,
           outerClientWidth: node.clientWidth,
-          lineClamp: inner.webkitLineClamp,
+          fontSize: parseFloat(inner.fontSize),
+          lineHeight: parseFloat(inner.lineHeight),
           whiteSpace: inner.whiteSpace,
           overflow: inner.overflow,
           textOverflow: inner.textOverflow,
-          lineHeight: parseFloat(inner.lineHeight),
           innerHeight: innerRect.height,
           innerScrollWidth: text.scrollWidth,
           innerClientWidth: text.clientWidth,
           innerScrollHeight: text.scrollHeight,
           innerClientHeight: text.clientHeight,
-          endWithinWidth: endRect.right <= nodeRect.right + 1 && endRect.left >= nodeRect.left - 1,
-          endVisible: endRect.bottom <= innerRect.bottom + 1,
+          endWithinHeight: endRect.bottom <= innerRect.bottom + 1,
           documentOverflow:
             document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
@@ -554,20 +556,22 @@ test.describe('SPA Chat', () => {
         textClass: string;
         text: string;
         outerDisplay: string;
+        outerHeight: number;
+        outerPaddingTop: number;
+        outerPaddingBottom: number;
         outerScrollWidth: number;
         outerClientWidth: number;
-        lineClamp: string;
+        fontSize: number;
+        lineHeight: number;
         whiteSpace: string;
         overflow: string;
         textOverflow: string;
-        lineHeight: number;
         innerHeight: number;
         innerScrollWidth: number;
         innerClientWidth: number;
         innerScrollHeight: number;
         innerClientHeight: number;
-        endWithinWidth: boolean;
-        endVisible: boolean;
+        endWithinHeight: boolean;
         documentOverflow: number;
       } | null;
 
@@ -578,19 +582,22 @@ test.describe('SPA Chat', () => {
       expect(layout.textClass).toContain('reply-reference-text');
       expect(layout.text).toContain('@WeBots 维护员');
       expect(layout.outerDisplay).toBe('block');
-      expect(layout.lineClamp).toBe('2');
-      expect(layout.whiteSpace).toBe('normal');
+      expect(layout.fontSize).toBe(10);
+      expect(layout.lineHeight).toBe(14);
+      expect(layout.whiteSpace).toBe('nowrap');
       expect(layout.overflow).toBe('hidden');
       expect(layout.textOverflow).toBe('ellipsis');
-      // 内层恰好两行；超出部分按 line-clamp 省略，不横向溢出。
-      expect(Math.abs(layout.innerHeight / layout.lineHeight - 2)).toBeLessThanOrEqual(0.1);
+      // 单行：内层高度等于 line-height，没有第二行或垂直裁切。
+      expect(Math.abs(layout.innerHeight - layout.lineHeight)).toBeLessThanOrEqual(1);
+      expect(layout.innerScrollHeight).toBeLessThanOrEqual(layout.innerClientHeight + 1);
+      expect(layout.endWithinHeight).toBe(true);
+      // 长文本在单行内省略，外层与文档都不横向溢出。
+      expect(layout.innerScrollWidth).toBeGreaterThan(layout.innerClientWidth + 1);
       expect(layout.outerScrollWidth).toBeLessThanOrEqual(layout.outerClientWidth + 1);
-      expect(layout.innerScrollWidth).toBeLessThanOrEqual(layout.innerClientWidth + 1);
-      expect(layout.endWithinWidth).toBe(true);
-      // 末尾 E 要么完整落在两行内，要么由两行 clamp 省略。
-      expect(
-        layout.endVisible || layout.innerScrollHeight > layout.innerClientHeight,
-      ).toBe(true);
+      // 外层按钮高度为一行文字加内边距，Lenso 固定高度已还原。
+      expect(layout.outerHeight).toBeLessThanOrEqual(
+        layout.lineHeight + layout.outerPaddingTop + layout.outerPaddingBottom + 1,
+      );
       expect(layout.documentOverflow).toBeLessThanOrEqual(0);
     }
 
