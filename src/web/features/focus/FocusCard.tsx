@@ -79,12 +79,19 @@ export function FocusCard({
             <span>{item.next_step}</span>
           </span>
         ) : null}
-        <span className="focus-card-meta">
-          {item.progress > 0 ? (
-            <span className="focus-card-meta-progress" aria-label={`进度 ${item.progress}%`}>
-              {item.progress}%
+        <span className="focus-todos" aria-label="待办清单">
+          {item.todos.slice(0, 3).map((todo) => (
+            <span key={todo.id} className="focus-todo" data-state={todo.state}>
+              <span aria-label={todo.state === 'done' ? '已完成' : '待办'}>{todo.state === 'done' ? '☑' : '☐'}</span>
+              <span>{todo.text}</span>
             </span>
-          ) : null}
+          ))}
+          {item.todos.length > 3 ? <span className="focus-todo-more">+{item.todos.length - 3}</span> : null}
+        </span>
+        <span className="focus-card-meta">
+          <span className="focus-card-meta-progress" aria-label={`进度 ${item.progress}%`}>
+            {item.todos.filter((todo) => todo.state === 'done').length}/{item.todos.length} · {item.progress}%
+          </span>
           {item.waiting_on ? (
             <span className="focus-card-meta-wait">等 {item.waiting_on}</span>
           ) : null}

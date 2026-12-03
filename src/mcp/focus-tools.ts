@@ -7,7 +7,6 @@
  */
 
 import {
-  focusDigestListSchema,
   focusArchiveSchema,
   focusDisableSchema,
   focusEnableSchema,
@@ -24,10 +23,8 @@ import {
   focusCancelTarget,
   provisionFocusBinding,
 } from '../focus/jobs';
-import { focusDigestList } from '../focus/digest-data';
 import { requireActor } from './auth';
 import {
-  focusDigestListResultSchema,
   focusArchiveResultSchema,
   focusGetResultSchema,
   focusListResultSchema,
@@ -53,19 +50,6 @@ export function registerFocusTools(
 ): void {
   const { db, principal, env } = deps;
   const register = registerTool;
-
-  register(
-    server,
-    'network_focus_digest_list',
-    '读取本人最近关注摘要（最多最近 10 条，按生成时间倒序）。owner 仅由当前 Bearer Human 身份推导，不接受 owner 参数；Agent 返回 PERMISSION_DENIED。群失权、解散、历史策略或成员代次变化后不返回旧摘要。只读，不推进已读，不写 events/outbox/operations。',
-    focusDigestListSchema,
-    focusDigestListResultSchema,
-    async () => {
-      requireActor(principal);
-      return focusDigestList(db, principal);
-    },
-    { readOnlyHint: true },
-  );
 
   register(
     server,

@@ -30,6 +30,7 @@ export interface FocusItemRow {
   due_text: string | null;
   summary: string;
   progress: number;
+  todos_json: string;
   version: number;
   archived_at: number | null;
   archived_by: string | null;

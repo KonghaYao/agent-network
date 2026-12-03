@@ -134,13 +134,21 @@ export function FocusDetail({
                 {item.next_step}
               </p>
             ) : null}
-            <dl className="focus-detail-facts">
-              {item.progress > 0 ? (
-                <div>
-                  <dt>进度</dt>
-                  <dd className="focus-detail-progress">{item.progress}%</dd>
+            <section className="focus-todos" aria-label="完整待办清单">
+              {item.todos.length ? item.todos.map((todo) => (
+                <div key={todo.id} className="focus-todo" data-state={todo.state}>
+                  <span aria-label={todo.state === 'done' ? '已完成' : '待办'}>{todo.state === 'done' ? '☑' : '☐'}</span>
+                  <span>{todo.text}</span>
                 </div>
-              ) : null}
+              )) : <p className="focus-detail-muted">暂无待办</p>}
+            </section>
+            <dl className="focus-detail-facts">
+              <div>
+                <dt>进度</dt>
+                <dd className="focus-detail-progress">
+                  {item.todos.filter((todo) => todo.state === 'done').length}/{item.todos.length} · {item.progress}%
+                </dd>
+              </div>
               {item.waiting_on ? (
                 <div>
                   <dt>等待</dt>

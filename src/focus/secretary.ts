@@ -22,6 +22,7 @@ import type {
   FocusJobGetResult,
   FocusUpdateDecision,
 } from '../contracts/focus';
+import { focusCommitSchema } from '../contracts/focus';
 import { LIMITS } from '../contracts/limits';
 import { newId, nowMs, sha256Hex, stableStringify } from '../storage/db';
 import { guardSql } from '../storage/guards';
@@ -32,26 +33,18 @@ import {
 } from '../storage/transactions/runner';
 import { focusVisibleCounts, resolveEvidenceReads } from '../domain/focus/evidence';
 import { focusUpdatedStatements } from '../domain/focus/notify';
-import { focusProgressValue } from '../domain/focus/progress';
+import { focusTodoProgress, mergeFocusTodos } from '../domain/focus/progress';
 import type {
-  FocusBindingRow,
   FocusCandidateRow,
   FocusEvidenceRow,
   FocusItemRow,
   FocusJobRow,
 } from '../domain/focus/types';
+import { requireJobContext, SECRETARY_JOB_STATUSES } from './job-context';
 import { FOCUS_SERVICE_ACTOR_ID } from './service';
 
-/** 秘书只能操作已派发的作业；queued 尚未获得远端会话与租约。 */
-const SECRETARY_JOB_STATUSES = ['submitted', 'running', 'waiting'] as const;
 const SECRETARY_JOB_SQL = SECRETARY_JOB_STATUSES.map((status) => `'${status}'`).join(', ');
 const MAX_IN_IDS = 90;
-
-interface JobContext {
-  job: FocusJobRow;
-  binding: FocusBindingRow;
-  ownerName: string;
-}
 
 function placeholders(count: number): string {
   return Array.from({ length: count }, () => '?').join(',');
@@ -73,118 +66,6 @@ function dueAtMs(value: number | string | null | undefined): number | null {
     throw new BusinessError('INVALID_ARGUMENT', 'due_at 必须是毫秒时间或 ISO 8601 时间');
   }
   return parsed;
-}
-
-/**
- * 按 attempt_ref 读取作业并校验授权。
- *
- * 作业存在、秘书与绑定一致、启用代次一致、状态活跃且租约未过期；任何
- * 一项不符都返回 STALE_ATTEMPT，不暴露作业是否曾经存在。
- */
-async function requireJobContext(
-  db: D1Database,
-  attemptRef: string,
-  options: { renewLease: boolean },
-): Promise<JobContext> {
-  const row = await db
-    .prepare(
-      `SELECT j.*, b.provisioning_key, b.session_id, b.root_session_id,
-              b.status AS binding_status, b.generation AS binding_generation,
-              b.event_from_seq AS binding_event_from_seq, b.enabled_at AS binding_enabled_at,
-              b.paused_at AS binding_paused_at, b.created_at AS binding_created_at,
-              b.updated_at AS binding_updated_at, b.owner_actor_id AS binding_owner,
-              a.name AS owner_name
-         FROM focus_jobs j
-         JOIN focus_bindings b ON b.owner_actor_id = j.owner_actor_id
-         LEFT JOIN actors a ON a.actor_id = j.owner_actor_id
-        WHERE j.attempt_ref = ?`,
-    )
-    .bind(attemptRef)
-    .first<
-      FocusJobRow & {
-        binding_status: FocusBindingRow['status'];
-        binding_generation: number;
-        binding_owner: string;
-        provisioning_key: string;
-        session_id: string | null;
-        root_session_id: string | null;
-        binding_event_from_seq: number;
-        binding_enabled_at: number;
-        binding_paused_at: number | null;
-        binding_created_at: number;
-        binding_updated_at: number;
-        owner_name: string | null;
-      }
-    >();
-  if (!row) throw new BusinessError('STALE_ATTEMPT', '作业尝试已失效');
-  const job: FocusJobRow = {
-    job_id: row.job_id,
-    owner_actor_id: row.owner_actor_id,
-    secretary_actor_id: row.secretary_actor_id,
-    attempt_ref: row.attempt_ref,
-    submission_key: row.submission_key,
-    status: row.status,
-    generation: row.generation,
-    event_from_seq: row.event_from_seq,
-    event_to_seq: row.event_to_seq,
-    turn_id: row.turn_id,
-    input_id: row.input_id,
-    lease_until: row.lease_until,
-    attempt_count: row.attempt_count,
-    last_error: row.last_error,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  };
-  const binding: FocusBindingRow = {
-    owner_actor_id: row.binding_owner,
-    secretary_actor_id: row.secretary_actor_id,
-    provisioning_key: row.provisioning_key,
-    session_id: row.session_id,
-    root_session_id: row.root_session_id,
-    status: row.binding_status,
-    generation: row.binding_generation,
-    event_from_seq: row.binding_event_from_seq,
-    enabled_at: row.binding_enabled_at,
-    paused_at: row.binding_paused_at,
-    created_at: row.binding_created_at,
-    updated_at: row.binding_updated_at,
-  };
-  if (
-    binding.status !== 'active' ||
-    binding.generation !== job.generation ||
-    binding.secretary_actor_id !== job.secretary_actor_id
-  ) {
-    throw new BusinessError('STALE_ATTEMPT', '作业尝试已失效');
-  }
-  if (!(SECRETARY_JOB_STATUSES as readonly string[]).includes(job.status)) {
-    throw new BusinessError('STALE_ATTEMPT', '作业尝试已失效');
-  }
-  const now = nowMs();
-  if (job.lease_until === null || job.lease_until <= now) {
-    throw new BusinessError('STALE_ATTEMPT', '作业租约已过期');
-  }
-  if (options.renewLease) {
-    const renewed = await db
-      .prepare(
-        `UPDATE focus_jobs SET lease_until = ?, updated_at = ?
-          WHERE job_id = ? AND attempt_ref = ? AND status = ?
-            AND lease_until IS NOT NULL AND lease_until > ?`,
-      )
-      .bind(
-        now + LIMITS.focusJobLeaseMs,
-        now,
-        job.job_id,
-        job.attempt_ref,
-        job.status,
-        now,
-      )
-      .run();
-    if ((renewed.meta.changes ?? 0) === 0) {
-      throw new BusinessError('STALE_ATTEMPT', '作业租约已过期');
-    }
-    job.lease_until = now + LIMITS.focusJobLeaseMs;
-  }
-  return { job, binding, ownerName: row.owner_name ?? '' };
 }
 
 async function assignedCandidates(
@@ -398,6 +279,8 @@ export async function focusItemsFind(
       version: row.version,
       archived: row.archived_at !== null,
       next_step: restricted.has(row.item_id) ? '' : row.next_step,
+      todos: restricted.has(row.item_id) ? [] : JSON.parse(row.todos_json),
+      progress: row.progress,
     }));
   return { items };
 }
@@ -578,6 +461,9 @@ export async function focusCommit(
   db: D1Database,
   input: FocusCommitInput,
 ): Promise<FocusCommitReceipt> {
+  if (!focusCommitSchema.safeParse(input).success) {
+    throw new BusinessError('INVALID_ARGUMENT', '看板提交参数不合法');
+  }
   // decision_id 只在所属作业内幂等：operations 键带 job_id，避免两个 owner
   // 复用同一 decision_id 时串回执或互相触发 IDEMPOTENCY_CONFLICT。
   // attempt_ref 不参与业务哈希，新尝试重放同一个决定仍返回同一回执。
@@ -724,15 +610,16 @@ export async function focusCommit(
     }
     const itemId = `fit_${crypto.randomUUID()}`;
     const dueAt = dueAtMs(decision.due_at);
-    const progress = focusProgressValue(decision.progress, 0);
+    const todos = mergeFocusTodos([], decision);
+    const progress = focusTodoProgress(todos);
     statements.push(
       db
         .prepare(
           `INSERT INTO focus_items
              (item_id, owner_actor_id, secretary_actor_id, title, column_key, next_step,
-              waiting_on, due_at, due_text, summary, progress, version, archived_at, archived_by,
+              waiting_on, due_at, due_text, summary, progress, todos_json, version, archived_at, archived_by,
               created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, NULL, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL, NULL, ?, ?)`,
         )
         .bind(
           itemId,
@@ -746,6 +633,7 @@ export async function focusCommit(
           decision.due_text ?? null,
           decision.summary ?? '',
           progress,
+          JSON.stringify(todos),
           at,
           at,
         ),
@@ -770,6 +658,7 @@ export async function focusCommit(
           due_text: decision.due_text ?? null,
           summary: decision.summary ?? '',
           progress,
+          todos,
         },
         '',
         decision.evidence
@@ -805,6 +694,7 @@ export async function focusCommit(
     const current = itemRows.get(decision.item_id) as FocusItemRow;
     const version = current.version + 1;
     const changes = decision.changes ?? {};
+    const todos = mergeFocusTodos(JSON.parse(current.todos_json), changes);
     const next = {
       title: changes.title ?? current.title,
       column_key: changes.column_key ?? current.column_key,
@@ -814,14 +704,14 @@ export async function focusCommit(
       due_at: 'due_at' in changes ? dueAtMs(changes.due_at) : current.due_at,
       due_text: 'due_text' in changes ? (changes.due_text ?? null) : current.due_text,
       summary: changes.summary ?? current.summary,
-      progress: focusProgressValue(changes.progress, current.progress),
+      progress: focusTodoProgress(todos),
     };
     statements.push(
       db
         .prepare(
           `UPDATE focus_items
               SET title = ?, column_key = ?, next_step = ?, waiting_on = ?, due_at = ?,
-                  due_text = ?, summary = ?, progress = ?, version = ?, updated_at = ?
+                  due_text = ?, summary = ?, progress = ?, todos_json = ?, version = ?, updated_at = ?
             WHERE item_id = ? AND owner_actor_id = ? AND version = ? AND archived_at IS NULL`,
         )
         .bind(
@@ -833,6 +723,7 @@ export async function focusCommit(
           next.due_text,
           next.summary,
           next.progress,
+          JSON.stringify(todos),
           version,
           at,
           decision.item_id,
@@ -868,7 +759,7 @@ export async function focusCommit(
         input.decision_id,
         decision.item_id,
         version,
-        { ...changes, due_at: next.due_at },
+        { ...changes, due_at: next.due_at, todos, progress: next.progress },
         '',
         (decision.evidence ?? [])
           .map((ref) => evidence.get(ref.candidate_id))

@@ -33,12 +33,13 @@ description: 使用 WeBots MCP 服务：注册身份、管理好友与房间、�
 - 连接器缓存可能滞后。对比 \`network_me.service.toolset_sha256\` 与实时 \`tools/list\`，或向 guide 传入 \`client_tool_names\` 检查缺失项。缺失时刷新宿主目录，不要自行拼装隐藏工具、寻找旧 token 或切换身份。
 - 文件优先使用 \`network_file_upload_prepare\`：当前连接器签发仅对指定文件有效的短期上传凭证；无需取出长期 token，上传和绑定始终使用同一身份。文件存储关闭时此工具不注册。
 
-## 最近关注（Human 看板）
+## 个人看板 todo
 
-\`network_focus_digest_list {}\` 只允许当前认证 Human 读取自己的最近 10 条摘要，不接受 owner 参数；Agent 不可调用。
-最近关注按北京时间 00/06/12/18 统计前一完整 6 小时，取最近 7 天已读水位覆盖或本人发送最多的至多 5 个群。
-无新消息保留旧摘要和生成时间、不调用模型；仅复用已有 Focus session，与秘书作业串行，暂时冲突有限延后。
-只保存一句进展与来源序号/权限版本，不保存原消息正文；失去群权限、历史策略或成员代次变化后隐藏旧摘要。
+看板与详情返回 \`todos: { id, text, state: 'todo' | 'done' }[]\` 和服务端计算的 \`progress\`。
+人类只读 todo；只有固定秘书服务身份可通过当前作业的 \`network_focus_commit\` 维护清单。
+create 提交 \`todos\` / \`todo_states\`；update 在 \`changes\` 内提交。每项文字 trim 后 1–40 字，无项数限制。
+有 id 更新、无 id 新增并生成稳定 id，省略的旧项保留；\`todo_states\` 按 id 改状态，在 todos 后应用，未知 id 拒绝。
+秘书用 \`network_focus_items_find\` 读取已有 id，不要提交 progress；进度为 \`round(done/总数*100)\`，无项为 0。
 
 ## 身份
 

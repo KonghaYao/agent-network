@@ -13,6 +13,8 @@ import { join } from 'node:path';
 import { createD1 } from '../src/bun/d1';
 import { migrate } from '../src/bun/migrate';
 import { BusinessError } from '../src/contracts/errors';
+import type { FocusTodo } from '../src/contracts/focus';
+import { focusTodoProgress } from '../src/domain/focus/progress';
 import { FOCUS_UPDATED_EVENT } from '../src/contracts/events';
 import type { FocusBindingRow, FocusItemRow } from '../src/domain/focus/types';
 import { focusDisable, focusEnable, focusStatus } from '../src/domain/focus/bindings';
@@ -112,7 +114,7 @@ interface SeedItemOptions {
   column?: 'needs_me' | 'tracking' | 'done';
   title?: string;
   summary?: string;
-  progress?: number;
+  todos?: FocusTodo[];
   updatedAt?: number;
   archivedAt?: number | null;
   version?: number;
@@ -124,9 +126,9 @@ function seedItem(options: SeedItemOptions): void {
   db.prepare(
     `INSERT INTO focus_items
        (item_id, owner_actor_id, secretary_actor_id, title, column_key, next_step,
-        waiting_on, due_at, due_text, summary, progress, version, archived_at, archived_by,
+        waiting_on, due_at, due_text, summary, progress, todos_json, version, archived_at, archived_by,
         created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, '', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, '', NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     options.itemId,
     options.owner ?? OWNER,
@@ -134,7 +136,8 @@ function seedItem(options: SeedItemOptions): void {
     options.title ?? options.itemId,
     options.column ?? 'needs_me',
     options.summary ?? '',
-    options.progress ?? 0,
+    focusTodoProgress(options.todos ?? []),
+    JSON.stringify(options.todos ?? []),
     options.version ?? 1,
     options.archivedAt ?? null,
     options.archivedAt === null || options.archivedAt === undefined ? null : (options.owner ?? OWNER),
@@ -323,7 +326,10 @@ async function run(): Promise<void> {
   seedItem({ itemId: 'fit_owner_a', secretary, column: 'needs_me', updatedAt: AT + 10 });
   seedItem({ itemId: 'fit_owner_b', secretary, column: 'needs_me', updatedAt: AT + 20 });
   seedItem({ itemId: 'fit_owner_extra', secretary, column: 'needs_me', updatedAt: AT + 5 });
-  seedItem({ itemId: 'fit_owner_track', secretary, column: 'tracking', progress: 45, updatedAt: AT + 30 });
+  seedItem({ itemId: 'fit_owner_track', secretary, column: 'tracking', todos: [
+    { id: 'todo_first', text: '核对材料', state: 'done' },
+    { id: 'todo_second', text: '等待确认', state: 'todo' },
+  ], updatedAt: AT + 30 });
   seedItem({ itemId: 'fit_owner_done', secretary, column: 'done', updatedAt: AT + 40 });
   seedItem({
     itemId: 'fit_owner_archived',
@@ -456,10 +462,11 @@ async function run(): Promise<void> {
   checkEqual('默认只返回未归档卡', page1.items.length, 2);
   checkEqual('按 updated_at 倒序', page1.items[0]?.item_id, 'fit_owner_done');
   checkEqual('第二项', page1.items[1]?.item_id, 'fit_owner_track');
-  checkEqual('列表返回进度', page1.items[1]?.progress, 45);
+  checkEqual('列表返回进度', page1.items[1]?.progress, 50);
+  checkEqual('列表返回清单', page1.items[1]?.todos.length, 2);
   checkEqual('旧卡默认进度为 0', page1.items[0]?.progress, 0);
   const progressDetail = await focusGet(d1, owner, { item_id: 'fit_owner_track' });
-  checkEqual('详情返回进度', progressDetail.item.progress, 45);
+  checkEqual('详情返回进度', progressDetail.item.progress, 50);
   let progressRejected = false;
   try {
     db.prepare("UPDATE focus_items SET progress = 101 WHERE item_id = 'fit_owner_track'").run();

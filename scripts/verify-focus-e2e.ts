@@ -45,6 +45,8 @@ interface FocusList {
     title: string;
     column_key: string;
     version: number;
+    todos: { id: string; text: string; state: 'todo' | 'done' }[];
+    progress: number;
     archived_at: string | null;
   }[];
 }
@@ -219,6 +221,17 @@ async function run(): Promise<void> {
     const linCandidate = firstJob.candidates.find((item) => item.message_id === firstMessageId);
     check('作业包含原消息候选', Boolean(linCandidate));
     const otherCandidates = firstJob.candidates.filter((item) => item !== linCandidate);
+    for (const [label, changes] of Object.entries({
+      unknown_id: { todo_states: [{ id: 'missing', state: 'done' }] },
+      illegal_state: { todos: [{ text: '任务', state: 'invalid' }] },
+      long_text: { todos: [{ text: '中'.repeat(41) }] },
+      old_progress: { progress: 50 },
+    })) {
+      await expectToolError(`HTTP ${label} 拒绝`, commit(service, linJobRef!.attemptRef, [{
+        type: 'create', title: '不能创建', column_key: 'tracking',
+        evidence: [{ candidate_id: linCandidate!.candidate_id }], ...changes,
+      }]), 'INVALID_ARGUMENT');
+    }
     const linReceipt = await commit(service, linJobRef!.attemptRef, [
       {
         type: 'create',
@@ -226,6 +239,7 @@ async function run(): Promise<void> {
         column_key: 'tracking',
         next_step: '等回归结果和周敏交包',
         summary: '由我拍板放行',
+        todos: [{ text: '核对回归', state: 'done' }, { text: '确认放行' }],
         evidence: [{ candidate_id: linCandidate!.candidate_id, purpose: 'request' }],
       },
       ...otherCandidates.map((item) => ({
@@ -261,6 +275,9 @@ async function run(): Promise<void> {
     checkEqual('周敏看到自己的卡', zhouList.items[0]?.item_id, zhouItemId);
     checkEqual('林舟卡在跟进中', linList.items[0]?.column_key, 'tracking');
     checkEqual('周敏卡在需要我', zhouList.items[0]?.column_key, 'needs_me');
+    checkEqual('HTTP create 返回 todo 清单', linList.items[0]?.todos.length, 2);
+    checkEqual('HTTP 服务端计算进度', linList.items[0]?.progress, 50);
+    check('HTTP 生成稳定 todo id', Boolean(linList.items[0]?.todos[0]?.id));
 
     // 2) owner 隔离：周敏读不到林舟的卡；Human 不能用秘书工具。
     const cross = await expectToolError(
@@ -379,6 +396,9 @@ async function run(): Promise<void> {
       '重启后归档卡仍在',
       restartedList.items.some((item) => item.item_id === linItemId),
     );
+    const restartedItem = restartedList.items.find((item) => item.item_id === linItemId);
+    checkEqual('重启后 todo id 保持', restartedItem?.todos[0]?.id, linList.items[0]?.todos[0]?.id);
+    checkEqual('重启后计算进度保持', restartedItem?.progress, 50);
     const restartedCurrent = await callTool<FocusList>(lin.client, 'network_focus_list', {});
     checkEqual('重启后归档卡不在三列', restartedCurrent.items.length, 0);
     await lin.close();

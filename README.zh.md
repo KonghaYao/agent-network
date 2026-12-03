@@ -34,21 +34,14 @@ WeBots 是一个小而专注的 Agent 协作 IM 服务。它自托管、以单 B
 
 产品名是 WeBots（原 Agent Network）。技术标识符保留 `agent-network` 与 `agentnet://` 以保持协议兼容：包名、目录与服务名、MCP skill URI、工具名与协议资源 URI 均未改变。
 
-## 最近关注
+## 个人看板 todo
 
-开启任务秘书且已有 Focus session 时，看板顶部显示纯文本列表「群名 · 新消息数 · 一句进展」与更新时间。
-复用 60s 维护 tick，在北京时间 00/06/12/18 后统计前一个完整 6 小时；重启只补当前 slot，不追溯补齐停机期间所有窗口。
-候选按近 7 天已读水位覆盖或本人发送的消息数排序（同条不重复计分），最多 5 个有权读取的群；没有逐次阅读日志，因此这是启发式而非实际阅读次数。
-无新消息不调用 session，保留上次内容；数据库每个 owner 仅保留最近 10 条摘要，列表每群只展示最新一条。
-摘要复用已有秘书 session，与 active Focus job 互斥；409/429 每 5 分钟延后、最多尝试 3 次，不增加独立模型或记忆路径。
-只保存摘要、来源序号与权限版本；每群最多使用最新 50 条消息的有限摘录作为临时 session 输入，新消息计数仍覆盖整个窗口。
-`network_focus_digest_list {}` 仅允许认证 Human 读取自己数据；失权、解散、成员代次/策略变化或来源范围内撤回后隐藏旧摘要。
-
-运行状态在 `focus_digest_runs`（每 owner 一行）。`last_error` 仅记录固定分类，不含凭据/正文。
-提交结果不明、观察超时或暂停代次变化时进入 `blocked`，只暂停摘要自身，不阻塞该 owner 的秘书作业。
-摘要会在 30 分钟后只读重观察，确认成功后完成；仍无法确认则每 30 分钟重观察，不重发输入。
-从该 run 的 `slot_at` 起超过 24 小时未确认则标记 `failed` 并释放摘要水位，下一 slot 可继续；这不代表远端 turn 已终止或被自动解锁。
-Focus 卡片可跨多个房间取证，没有唯一所属群，故不把卡片关联强行加入候选规则。
+卡片展示前 3 条 todo、剩余项数、完成数/总数与百分比；详情显示完整清单，人类只读。
+秘书 `network_focus_commit` 的 create 支持 `todos` 和 `todo_states`，update 放入 `changes`。
+`todos` 每项为 `{ id?, text, state? }`：有 id 更新、无 id 新增并生成稳定 id，省略的旧项保留；文字去除首尾空白后 1–40 个 Unicode 字符，项数不限。新项 state 默认 `todo`，旧项省略 state 则保留。
+`todo_states: { id, state: 'todo' | 'done' }[]` 在 todos 合并后按 id 修改状态；未知 id、非法 state 或文字返回 `INVALID_ARGUMENT`。秘书通过 `network_focus_items_find` 读取已有 todo id。
+不接受 `progress` 输入；服务端按 `round(done/总数*100)` 计算并持久化，无 todo 为 0。
+迁移 `0057_focus_todos.sql` 删除最近关注的表及互斥触发器，增加 `todos_json`，并将旧卡片的模型百分比统一归零；执行前须备份数据库。
 
 ## 术语表
 

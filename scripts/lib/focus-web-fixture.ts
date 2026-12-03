@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 
 import type { Page } from 'playwright';
 
+import { focusTodoProgress } from '../../src/domain/focus/progress';
 import { rawTool, startServer } from './web-test-fixture';
 
 const ROOT = resolve(import.meta.dir, '../..');
@@ -160,7 +161,7 @@ function seedItem(
     dueText?: string | null;
     dueAt?: number | null;
     summary?: string;
-    progress?: number;
+    todos?: { id: string; text: string; state: 'todo' | 'done' }[];
     version?: number;
     archivedAt?: number | null;
     updatedAt?: number;
@@ -169,9 +170,9 @@ function seedItem(
   db.prepare(
     `INSERT INTO focus_items
        (item_id, owner_actor_id, secretary_actor_id, title, column_key, next_step,
-        waiting_on, due_at, due_text, summary, progress, version, archived_at, archived_by,
+        waiting_on, due_at, due_text, summary, progress, todos_json, version, archived_at, archived_by,
         created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     input.itemId,
     input.owner,
@@ -183,7 +184,8 @@ function seedItem(
     input.dueAt ?? null,
     input.dueText ?? null,
     input.summary ?? '',
-    input.progress ?? 0,
+    focusTodoProgress(input.todos ?? []),
+    JSON.stringify(input.todos ?? []),
     input.version ?? 1,
     input.archivedAt ?? null,
     input.archivedAt ? input.owner : null,
@@ -237,7 +239,10 @@ function seed(db: Database, owner: Actor, other: Actor, secretary: string, data:
     waitingOn: '我来决定',
     dueText: '今天 16:00',
     summary: '回归 32/32 通过，周敏已私聊交付 RC2，轮到你确认是否放行。',
-    progress: 60,
+    todos: Array.from({ length: 5 }, (_, index) => ({
+      id: `gate_todo_${index}`, text: index === 0 ? '已核对回归' : `放行步骤 ${index + 1}`,
+      state: index < 3 ? 'done' : 'todo',
+    })),
     version: 3,
     updatedAt: AT + 100,
   });
@@ -274,7 +279,11 @@ function seed(db: Database, owner: Actor, other: Actor, secretary: string, data:
     waitingOn: '我的交付',
     dueText: '明天 10:00',
     summary: '阿宁另行委托你整理一页复盘，包含放行决定和交付时间。',
-    progress: 35,
+    todos: [
+      { id: 'retro_prepared', text: '准备复盘材料', state: 'done' },
+      { id: 'retro_send', text: '整理并发送复盘', state: 'todo' },
+      { id: 'retro_confirm', text: '确认复盘回执', state: 'todo' },
+    ],
     version: 1,
     updatedAt: AT + 90,
   });

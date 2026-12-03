@@ -52,15 +52,16 @@
     "0053_drop_message_tasks.sql",
     "0054_actor_profiles.sql",
     "0055_focus_digest.sql",
-    "0056_focus_progress.sql"
+    "0056_focus_progress.sql",
+    "0057_focus_todos.sql"
   ],
-  "migrationsDigest": "e6cfa560b796a930431b96ee8e198d7376e980322d640d6d832f4b9d53c75d63",
+  "migrationsDigest": "0ea47bee26925a86f56049e5c89450f8acb82cbb54adaeaf31aa799b701a618e",
   "counts": {
-    "tables": 135,
+    "tables": 133,
     "guardTables": 51,
     "messageSearchTables": 5,
-    "indexes": 249,
-    "triggers": 10
+    "indexes": 245,
+    "triggers": 7
   },
   "tables": {
     "actor_profiles": {
@@ -851,65 +852,6 @@
       "checks": [],
       "sqlDigest": "0fbd1a02773be34bd9a2a7cbd26b7024c59f44ca1eca72cc87ba663d17312b76"
     },
-    "focus_digest": {
-      "type": "table",
-      "virtual": false,
-      "columns": [
-        "digest_id|TEXT|nn=0|d=null|pk=1|h=0",
-        "owner_actor_id|TEXT|nn=1|d=null|pk=0|h=0",
-        "slot_at|INTEGER|nn=1|d=null|pk=0|h=0",
-        "created_at|INTEGER|nn=1|d=null|pk=0|h=0",
-        "window_start|INTEGER|nn=1|d=null|pk=0|h=0",
-        "window_end|INTEGER|nn=1|d=null|pk=0|h=0",
-        "room_id|TEXT|nn=1|d=null|pk=0|h=0",
-        "room_name|TEXT|nn=1|d=null|pk=0|h=0",
-        "new_message_count|INTEGER|nn=1|d=null|pk=0|h=0",
-        "progress|TEXT|nn=1|d=null|pk=0|h=0",
-        "source_from_seq|INTEGER|nn=1|d=null|pk=0|h=0",
-        "source_to_seq|INTEGER|nn=1|d=null|pk=0|h=0",
-        "policy_revision|INTEGER|nn=1|d=null|pk=0|h=0",
-        "member_generation|INTEGER|nn=1|d=null|pk=0|h=0"
-      ],
-      "indexes": [
-        "idx_focus_digest_owner|u=0|o=c|p=0|cols=owner_actor_id,created_at|desc=0,1",
-        "sqlite_autoindex_focus_digest_1|u=1|o=pk|p=0|cols=digest_id|desc=0",
-        "sqlite_autoindex_focus_digest_2|u=1|o=u|p=0|cols=owner_actor_id,slot_at,room_id|desc=0,0,0"
-      ],
-      "foreignKeys": [
-        "owner_actor_id->actors.actor_id|on_update=no action|on_delete=no action|match=none",
-        "room_id->rooms.room_id|on_update=no action|on_delete=no action|match=none"
-      ],
-      "checks": [
-        "(new_message_count>0)"
-      ],
-      "sqlDigest": "03ba5ffcb289d2d6f0c80dad539aae566ada1176dc25847654c3e81334d6a5e0"
-    },
-    "focus_digest_runs": {
-      "type": "table",
-      "virtual": false,
-      "columns": [
-        "owner_actor_id|TEXT|nn=0|d=null|pk=1|h=0",
-        "slot_at|INTEGER|nn=1|d=null|pk=0|h=0",
-        "status|TEXT|nn=1|d=null|pk=0|h=0",
-        "generation|INTEGER|nn=1|d=null|pk=0|h=0",
-        "attempt_count|INTEGER|nn=1|d=0|pk=0|h=0",
-        "retry_at|INTEGER|nn=1|d=null|pk=0|h=0",
-        "input_id|TEXT|nn=0|d=null|pk=0|h=0",
-        "sources_json|TEXT|nn=1|d='[]'|pk=0|h=0",
-        "last_error|TEXT|nn=0|d=null|pk=0|h=0",
-        "updated_at|INTEGER|nn=1|d=null|pk=0|h=0"
-      ],
-      "indexes": [
-        "sqlite_autoindex_focus_digest_runs_1|u=1|o=pk|p=0|cols=owner_actor_id|desc=0"
-      ],
-      "foreignKeys": [
-        "owner_actor_id->actors.actor_id|on_update=no action|on_delete=no action|match=none"
-      ],
-      "checks": [
-        "(status in('pending','running','done','skipped','failed','blocked'))"
-      ],
-      "sqlDigest": "876a173e04128eb6022a001fd82330387ad50ddafcb5b9e77fc49fbcdd7830cd"
-    },
     "focus_evidence": {
       "type": "table",
       "virtual": false,
@@ -960,7 +902,8 @@
         "archived_by|TEXT|nn=0|d=null|pk=0|h=0",
         "created_at|INTEGER|nn=1|d=0|pk=0|h=0",
         "updated_at|INTEGER|nn=1|d=0|pk=0|h=0",
-        "progress|INTEGER|nn=1|d=0|pk=0|h=0"
+        "progress|INTEGER|nn=1|d=0|pk=0|h=0",
+        "todos_json|TEXT|nn=1|d='[]'|pk=0|h=0"
       ],
       "indexes": [
         "idx_focus_items_owner|u=0|o=c|p=0|cols=owner_actor_id,archived_at,column_key,updated_at,item_id|desc=0,0,0,1,1",
@@ -974,10 +917,11 @@
       "checks": [
         "((archived_at is null and archived_by is null)or(archived_at is not null and archived_by is not null))",
         "(column_key in('needs_me','tracking','done'))",
+        "(json_valid(todos_json))",
         "(progress between 0 and 100)",
         "(version>=1)"
       ],
-      "sqlDigest": "86170fe99f4ad4a2653a88bccaac5dfd42fe342ad99d4953ed61fcfca50bba0b"
+      "sqlDigest": "a89f39729685e67b196cba3307ff78ca6e1889a21940cab70c7e22da7fc2b8de"
     },
     "focus_jobs": {
       "type": "table",
@@ -3210,9 +3154,6 @@
     }
   },
   "triggers": {
-    "focus_digest_session_lock": "b75238795d403b774717b5ce458f82cbe79f1b60fb030b3d54d3f2bbe71eeaa0",
-    "focus_digest_session_lock_update": "ba1e853485a5f06a5ae25ff187800faaba4b9d6d733b0bb4de00907c1782e4c2",
-    "focus_job_digest_lock": "25cbfec153ba75b6c37d9c649ada292489851129ee4b53cba4d640bd9389c7aa",
     "memory_contexts_body_immutable": "849c2f9ff7d9e0c2bb83fed122598b73656619b052aeb34cf0402975ce68842b",
     "memory_manifest_items_immutable": "36fa09740228d1a7154dd40932d130855730950bf259417ec509423801bbb0e0",
     "memory_manifest_items_no_delete": "d0cfa05c996bcb5fe0925f84a4bfdbe06d83bae89f871a063ed39435f8d623f6",
@@ -3221,5 +3162,5 @@
     "message_search_fts_ai": "c0d538ed07edf48bcc8dfff50d1adf2158b1ef1c75e528640877b7ac08b0fe71",
     "message_search_fts_au": "af71582b06026e26c1b0acb0e15b6d4e504f8b85450ac9351d70042408abbaf7"
   },
-  "digest": "d9640eddafa3d74934cc96358df6d42047430e78b1a103f4da6c639e7b3a17f9"
+  "digest": "b377fdb5cb7bd02ebf39e5c7b32016aff29e116ffa6cd8178f3897833d2d4d36"
 }

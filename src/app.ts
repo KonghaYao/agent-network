@@ -3,6 +3,8 @@ import { FILE_ID_PATTERN, FileError, fileScopeFor, type FileMount, type FileScop
 import { Hono } from 'hono';
 import { Readable } from 'node:stream';
 
+import { focusCommitSchema } from './contracts/focus';
+import { FOCUS_SERVICE_ACTOR_ID } from './focus/service';
 import { LIMITS } from './contracts/limits';
 import { isBusinessError, type BusinessErrorBody } from './contracts/errors';
 import { attachPublicUrl, publicFileHeaders } from './drive/service';
@@ -407,6 +409,15 @@ async function handleMcp(request: Request, env: Env, mount?: FileMount): Promise
         error instanceof Error ? error.name : 'UnknownError',
       );
     }
+  }
+
+  // SDK 的 schema 错误没有业务码；只为已获秘书工具权限的调用补齐契约错误。
+  if (method === 'tools/call' && body?.params?.name === 'network_focus_commit' &&
+      principal.actor?.actor_id === FOCUS_SERVICE_ACTOR_ID && env.FOCUS &&
+      !focusCommitSchema.safeParse(body.params.arguments).success) {
+    const error = { code: 'INVALID_ARGUMENT', message: '看板提交参数不合法', retryable: false };
+    return Response.json({ jsonrpc: '2.0', id: body.id ?? null,
+      result: { resultType: 'complete', isError: true, content: [{ type: 'text', text: JSON.stringify(error) }] } });
   }
 
   const meta = body?._meta ?? body?.params?._meta;

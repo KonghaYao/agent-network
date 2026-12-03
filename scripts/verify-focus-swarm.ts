@@ -64,11 +64,11 @@ async function run(): Promise<void> {
     checkEqual('agent.model 来自配置', agent.model, 'webots-focus-model');
     checkEqual('agent.instructions 使用秘书正文', agent.instructions, FOCUS_SECRETARY_INSTRUCTIONS);
     const instructions = agent.instructions as string;
-    check('秘书正文含 progress 区间', instructions.includes('progress（0–100 整数）'));
-    check('秘书正文含保守估计', instructions.includes('进行中按证据给保守估计'));
-    check('秘书正文含完成 100', instructions.includes('已完成 100'));
-    check('秘书正文要求能判断阶段就提交', instructions.includes('只要来源能判断所处阶段就提交'));
-    check('秘书正文禁止编造精确数字', instructions.includes('不要编造精确数字'));
+    check('秘书正文含 todo 新规则', instructions.includes('1–40 字') && instructions.includes('todo_states') && instructions.includes('不要提交 progress'));
+    check('秘书正文含不限项数', instructions.includes('无项数限制'));
+    check('秘书正文说明状态值', instructions.includes('todo 或 done'));
+    check('秘书正文说明省略项保留', instructions.includes('未提交的旧项保留'));
+    check('秘书正文说明服务端计算', instructions.includes('done/总数'));
     const tools = agent.tools as Array<Record<string, unknown>>;
     checkEqual('只声明一个 MCP 服务', tools.length, 1);
     const tool = tools[0] as Record<string, unknown>;

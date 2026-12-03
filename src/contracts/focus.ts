@@ -29,25 +29,12 @@ export const FOCUS_BINDING_STATUSES = [
 export type FocusBindingStatus = (typeof FOCUS_BINDING_STATUSES)[number];
 
 export const focusStatusSchema = z.object({});
-export const focusDigestListSchema = z.object({}).strict();
 
-export interface FocusDigestItem {
-  digest_id: string;
-  room_id: string;
-  room_name: string;
-  new_message_count: number;
-  progress: string;
-  created_at: string;
-  slot_at: string;
-  window_start: string;
-  window_end: string;
-  source_from_seq: number;
-  source_to_seq: number;
-  policy_revision: number;
-  member_generation: number;
+export interface FocusTodo {
+  id: string;
+  text: string;
+  state: 'todo' | 'done';
 }
-
-export interface FocusDigestListResult { items: FocusDigestItem[] }
 
 export const focusEnableSchema = z.object({
   request_id: requestId,
@@ -105,8 +92,9 @@ export interface FocusListItem {
   item_id: string;
   title: string;
   column_key: FocusColumn;
-  /** 秘书提交的 0–100 整数；0 表示未开始或已清除，UI 不展示。 */
+  /** 服务端按 done/总数计算的 0–100 整数，无 todo 时为 0。 */
   progress: number;
+  todos: FocusTodo[];
   next_step: string;
   waiting_on: string | null;
   due_at: string | null;
@@ -201,8 +189,18 @@ const focusEvidenceRefSchema = z.object({
   purpose: z.string().min(1).max(64).optional(),
 });
 
-/** 只约束为数字；整数与 0–100 范围在领域层复核，越界统一返回 INVALID_ARGUMENT。 */
-const focusProgress = z.number().optional();
+const focusTodoState = z.enum(['todo', 'done']);
+const focusTodoChanges = {
+  todos: z.array(z.object({
+    id: itemId.optional(),
+    text: z.string().trim().min(1).refine(
+      (text) => Array.from(text).length <= LIMITS.focusTodoTextChars,
+      `每项文字最多 ${LIMITS.focusTodoTextChars} 字`,
+    ),
+    state: focusTodoState.optional(),
+  }).strict()).optional(),
+  todo_states: z.array(z.object({ id: itemId, state: focusTodoState }).strict()).optional(),
+};
 
 const focusCreateDecisionSchema = z.object({
   type: z.literal('create'),
@@ -213,10 +211,9 @@ const focusCreateDecisionSchema = z.object({
   due_at: focusDueAt.nullable().optional(),
   due_text: z.string().max(LIMITS.focusSecretaryTextMax).nullable().optional(),
   summary: z.string().max(LIMITS.focusSecretaryTextMax).optional(),
-  /** 省略时默认 0。 */
-  progress: focusProgress,
+  ...focusTodoChanges,
   evidence: z.array(focusEvidenceRefSchema).min(1).max(LIMITS.focusSecretaryEvidenceMax),
-});
+}).strict();
 
 const focusUpdateChangesSchema = z.object({
   title: z.string().min(1).max(LIMITS.focusSecretaryTextMax).optional(),
@@ -226,9 +223,8 @@ const focusUpdateChangesSchema = z.object({
   due_at: focusDueAt.nullable().optional(),
   due_text: z.string().max(LIMITS.focusSecretaryTextMax).nullable().optional(),
   summary: z.string().max(LIMITS.focusSecretaryTextMax).optional(),
-  /** 省略时保持当前值；显式 0 清除。 */
-  progress: focusProgress,
-});
+  ...focusTodoChanges,
+}).strict();
 
 const focusUpdateDecisionSchema = z.object({
   type: z.literal('update'),
@@ -236,7 +232,7 @@ const focusUpdateDecisionSchema = z.object({
   expected_version: z.number().int().positive(),
   changes: focusUpdateChangesSchema.default({}),
   evidence: z.array(focusEvidenceRefSchema).max(LIMITS.focusSecretaryEvidenceMax).optional(),
-});
+}).strict();
 
 const focusDispositionDecisionSchema = z.object({
   type: z.enum(['ignore', 'pending']),
@@ -317,6 +313,8 @@ export interface FocusFindItem {
   version: number;
   archived: boolean;
   next_step: string;
+  todos: FocusTodo[];
+  progress: number;
 }
 
 export interface FocusItemsFindResult {

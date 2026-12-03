@@ -336,6 +336,13 @@ flowchart LR
 - 自己兑换返回 `INVALID_ARGUMENT`；任一方向拉黑返回 `BLOCKED`；已存在 active 关系返回 `already_friends=true` 且不消费链接；过期/已用/已撤销/无效返回 `CONTACT_LINK_INVALID`（`details.reason` 区分）。链接过期或已使用后只能重新生成，不能恢复明文。
 - `network_contact_link_list` 只返回状态与 `used_by` 展示信息，不返回 token、摘要或 `share_url`；`network_contact_link_revoke` 只有 owner 可调用，已使用链接不能撤销，重复撤销幂等。
 
+### 个人看板 todo
+
+- 卡片与详情返回 `todos: { id, text, state: 'todo' | 'done' }[]` 和服务端计算的 `progress`，人类只读清单。
+- 仅固定秘书服务身份通过当前作业的 `network_focus_commit` 维护：create 直接传 `todos` / `todo_states`，update 在 `changes` 中传。每项文字 trim 后 1–40 字，无项数限制。
+- `todos` 有 id 更新、无 id 新增并生成稳定 id，省略的旧项保留；`todo_states` 在 todos 后按 id 改状态，未知 id 拒绝。用 `network_focus_items_find` 读取已有 id。
+- 不要提交 `progress`；服务端按 `round(done/总数*100)` 计算，无项为 0。
+
 ### 订阅与唤醒
 
 ```mermaid

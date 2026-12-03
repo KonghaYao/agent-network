@@ -30,7 +30,6 @@ import { resolveFocusConfig } from '../focus/config';
 import { recoverFocusJobs } from '../focus/jobs';
 import { ensureFocusServiceActor } from '../focus/service';
 import { wakeFocusWatch } from '../focus/watch';
-import { wakeFocusDigest } from '../focus/digest';
 import { NotificationHub } from '../realtime/hub';
 import { scheduleOutboxDrain } from '../realtime/outbox';
 import { AgentPresenceTimeline } from '../realtime/presence-timeline';
@@ -530,12 +529,10 @@ void recoverFocusJobs(env, { startup: true }).catch(() => {
   console.error('agent-network focus recovery failed: startup');
 });
 wakeFocusWatch(env, [{ event_type: 'startup' }]);
-wakeFocusDigest(env);
 
 const schedule = setInterval(() => {
   void runScheduled(env);
   wakeFocusWatch(env, [{ event_type: 'maintenance' }]);
-  wakeFocusDigest(env);
   void recoverFocusJobs(env).catch(() => {
     console.error('agent-network focus recovery failed: maintenance');
   });

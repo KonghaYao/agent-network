@@ -7,7 +7,6 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { FocusDigestListResult } from '../../../contracts/focus';
 import type { McpError } from '../../lib/mcp-client';
 import { callTool } from '../../lib/mcp-client';
 import { newRequestId } from '../../lib/request-id';
@@ -22,17 +21,6 @@ import type {
 export function focusFailureText(error: unknown): string {
   const message = (error as McpError).message;
   return message || '看板读取失败，请重试';
-}
-
-export function useFocusDigest(actorId: string | null, token: string | null, enabled: boolean) {
-  return useQuery({
-    queryKey: queryKeys.focusDigest(actorId),
-    enabled: enabled && Boolean(actorId && token),
-    queryFn: ({ signal }) => callTool<FocusDigestListResult>(
-      'network_focus_digest_list', {}, { token: token ?? undefined, signal },
-    ),
-    staleTime: 8_000,
-  });
 }
 
 export function useFocusStatus(

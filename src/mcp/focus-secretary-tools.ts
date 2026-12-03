@@ -92,7 +92,7 @@ export function registerFocusSecretaryTools(
   register(
     server,
     'network_focus_items_find',
-    '任务秘书运行时专用：只在 owner 自己的事项中查重（包含已归档），可按标题/下一步/摘要搜索，或按本作业候选来源定位同一事项。只返回证据当前可读的紧凑卡片（id/title/column/version/archived/next_step），最多 20 条。owner 由 attempt_ref 推导，不接受 owner 参数；来源越界返回 PERMISSION_DENIED。只读，不写看板、事件或 outbox。',
+    '任务秘书运行时专用：只在 owner 自己的事项中查重（包含已归档），可按标题/下一步/摘要搜索，或按本作业候选来源定位同一事项。只返回证据当前可读的卡片（id/title/column/version/archived/next_step/todos/progress），todo id 可用于后续状态更新，最多 20 张卡；清单项数不限。owner 由 attempt_ref 推导，不接受 owner 参数；来源越界返回 PERMISSION_DENIED。只读，不写看板、事件或 outbox。',
     focusItemsFindSchema,
     focusItemsFindResultSchema,
     async (input) => {
@@ -110,7 +110,7 @@ export function registerFocusSecretaryTools(
   register(
     server,
     'network_focus_commit',
-    '任务秘书运行时专用：提交 owner 看板决定（新建/更新/忽略/待判断）。owner 由 attempt_ref 推导，不接受 owner 参数。可选 progress（0–100 整数）：create 省略默认 0，update 省略保持当前值、显式 0 清除；数值越界或非整数返回 INVALID_ARGUMENT。校验作业活跃、租约、启用代次、证据属于本作业且当前可读、卡版本与归档屏障；命中归档或版本冲突整批拒绝。complete=true 时必须覆盖全部 assigned 候选（evidence 与 ignore/pending 的合集）。同一 decision_id 幂等，重放返回同一回执；每次实际变更的卡只通知 owner（actor scope focus_updated），不写 inbox、不增加 pending_count、不产生 delivery。',
+    '任务秘书运行时专用：提交 owner 看板决定（新建/更新/忽略/待判断）。owner 由 attempt_ref 推导，不接受 owner 参数。可选 todos（每项 id?/text/state?，文字 trim 后 1–40 字，无项数限制）：有 id 更新、无 id 新增，省略的旧项保留；todo_states 按已有 id 修改 state（todo/done），在 todos 后应用，未知 id 或非法文字/state 返回 INVALID_ARGUMENT。create 直接提交，update 放入 changes。读取 items_find 获取稳定 id；progress 只读，由服务端 round(done/总数*100) 计算，无项为 0，不接受 progress 输入。校验作业活跃、租约、启用代次、证据属于本作业且当前可读、卡版本与归档屏障；命中归档或版本冲突整批拒绝。complete=true 时必须覆盖全部 assigned 候选（evidence 与 ignore/pending 的合集）。同一 decision_id 幂等，重放返回同一回执；每次实际变更的卡只通知 owner（actor scope focus_updated），不写 inbox、不增加 pending_count、不产生 delivery。',
     focusCommitSchema,
     focusCommitReceiptSchema,
     async (input) => {

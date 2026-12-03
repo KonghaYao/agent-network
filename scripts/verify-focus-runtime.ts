@@ -18,7 +18,7 @@ import { LIMITS } from '../src/contracts/limits';
 import type { FocusCommitReceipt } from '../src/contracts/focus';
 import { focusDisable, focusEnable, focusStatus } from '../src/domain/focus/bindings';
 import { focusArchive, focusGet, focusList } from '../src/domain/focus/items';
-import type { FocusBindingRow, FocusJobRow, FocusCandidateRow } from '../src/domain/focus/types';
+import type { FocusJobRow, FocusCandidateRow } from '../src/domain/focus/types';
 import type { Principal } from '../src/domain/principal';
 import type { Env, FocusRuntimeConfig } from '../src/env';
 import { resolveFocusConfig } from '../src/focus/config';
@@ -42,20 +42,18 @@ import { registerFocusSecretaryTools } from '../src/mcp/focus-secretary-tools';
 import type { RegistrationServer } from '../src/mcp/registration';
 import { getActor } from '../src/storage/queries';
 import { check, checkEqual, CheckFailure, checksPassed } from './lib/harness';
+import { focusRuntimeSeed } from './lib/focus-runtime-seed';
 import { startFocusFakeSwarm, type FakeSwarm } from './lib/focus-fake-swarm';
 
 const AT = 1_760_000_000_000;
-
 const H1 = 'usr_focus_h1';
 const H2 = 'usr_focus_h2';
 const A1 = 'agt_focus_worker';
 const G1 = 'rm_focus_shared';
 const G2 = 'rm_focus_acceptance';
 const DM = 'rm_focus_dm';
-
 const SERVICE_TOKEN_1 = 'focus-service-token-one';
 const SERVICE_TOKEN_2 = 'focus-service-token-two';
-
 let db: Database;
 let d1: D1Database;
 let fake: FakeSwarm;
@@ -97,145 +95,14 @@ function expectCodeSync(label: string, action: () => unknown, code: string): voi
   throw new CheckFailure(label, `期望 ${code}，但调用成功`);
 }
 
-function seedBase(): void {
-  db.exec(`
-    INSERT INTO actors
-      (actor_id, kind, agent_session_id, name, metadata, inbox_head_seq, inbox_min_seq,
-       pending_count, created_at, updated_at)
-    VALUES
-      ('${H1}', 'human', NULL, '林舟', '{}', 0, 0, 0, ${AT}, ${AT}),
-      ('${H2}', 'human', NULL, '周敏', '{}', 0, 0, 0, ${AT}, ${AT}),
-      ('${A1}', 'agent', 'sess_worker', '回归 Agent', '{}', 0, 0, 0, ${AT}, ${AT});
-
-    INSERT INTO rooms
-      (room_id, kind, owner_id, title, head_seq, events_min_seq, member_seq,
-       member_history_policy, created_at, updated_at)
-    VALUES
-      ('${G1}', 'group', '${H1}', '版本发布群', 0, 0, 0, 'full', ${AT}, ${AT}),
-      ('${G2}', 'group', '${H1}', '灰度验收群', 0, 0, 0, 'full', ${AT}, ${AT}),
-      ('${DM}', 'direct', NULL, '', 0, 0, 0, 'full', ${AT}, ${AT});
-
-    INSERT INTO room_members
-      (room_id, actor_id, role, status, joined_seq, last_read_seq, joined_at, role_revision, updated_at)
-    VALUES
-      ('${G1}', '${H1}', 'owner', 'active', 0, 0, ${AT}, 1, ${AT}),
-      ('${G1}', '${H2}', 'member', 'active', 0, 0, ${AT}, 1, ${AT}),
-      ('${G1}', '${A1}', 'member', 'active', 0, 0, ${AT}, 1, ${AT}),
-      ('${G2}', '${H1}', 'owner', 'active', 0, 0, ${AT}, 1, ${AT}),
-      ('${G2}', '${A1}', 'member', 'active', 0, 0, ${AT}, 1, ${AT}),
-      ('${DM}', '${H1}', 'owner', 'active', 0, 0, ${AT}, 1, ${AT}),
-      ('${DM}', '${H2}', 'member', 'active', 0, 0, ${AT}, 1, ${AT});
-  `);
-}
-
-interface SeededMessage {
-  messageId: string;
-  seq: number;
-}
-
-let messageCounter = 0;
-
-function seedMessage(roomId: string, sender: string, body: string, messageId?: string): SeededMessage {
-  messageCounter += 1;
-  const id = messageId ?? `msg_focus_rt_${messageCounter}`;
-  const eventKey = `message:${id}`;
-  db.prepare(
-    `INSERT INTO events (scope_kind, scope_id, event_type, ref_id, metadata, event_key, created_at)
-     VALUES ('room', ?, 'message_created', ?, ?, ?, ?)`,
-  ).run(
-    roomId,
-    id,
-    JSON.stringify({ sender_id: sender, sender_name: null, sender_kind: null, deliveries: 0 }),
-    eventKey,
-    AT + messageCounter,
-  );
-  const seq = scalar<{ n: number }>(
-    'SELECT event_seq AS n FROM events WHERE event_key = ?',
-    eventKey,
-  ).n;
-  db.prepare(
-    `INSERT INTO messages
-       (message_id, room_id, sender_id, client_message_id, created_seq, body, body_bytes, preview, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    roomId,
-    sender,
-    `cm_${id}`,
-    seq,
-    body,
-    new TextEncoder().encode(body).length,
-    body.slice(0, 120),
-    AT + messageCounter,
-  );
-  db.prepare('UPDATE rooms SET head_seq = ? WHERE room_id = ?').run(seq, roomId);
-  return { messageId: id, seq };
-}
-
-function seedDeliveryClaimEvent(
-  roomId: string,
-  message: SeededMessage,
-  recipient: string,
-  claimedBy: string,
-): string {
-  const deliveryId = `dlv_focus_rt_${message.messageId}`;
-  db.prepare(
-    `INSERT INTO deliveries
-       (delivery_id, recipient_id, message_id, room_id, state, attempt, claim_id, claimed_at,
-        progress_at, result_message_id, error, created_seq, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 'pending', 0, NULL, NULL, NULL, NULL, NULL, ?, ?, ?)`,
-  ).run(deliveryId, recipient, message.messageId, roomId, message.seq, AT, AT);
-  const eventKey = `room_delivery:claim:${deliveryId}:req_seed_claim`;
-  db.prepare(
-    `INSERT INTO events (scope_kind, scope_id, event_type, ref_id, metadata, event_key, created_at)
-     VALUES ('room', ?, 'delivery_claimed', ?, ?, ?, ?)`,
-  ).run(
-    roomId,
-    deliveryId,
-    JSON.stringify({
-      delivery_id: deliveryId,
-      message_id: message.messageId,
-      state: 'claimed',
-      actor_id: claimedBy,
-      recipient_id: recipient,
-    }),
-    eventKey,
-    AT + 500,
-  );
-  return deliveryId;
-}
-
-function bindingOf(owner: string): FocusBindingRow {
-  return scalar<FocusBindingRow>(
-    'SELECT * FROM focus_bindings WHERE owner_actor_id = ?',
-    owner,
-  );
-}
-
-function jobOf(owner: string): FocusJobRow {
-  return scalar<FocusJobRow>(
-    `SELECT * FROM focus_jobs WHERE owner_actor_id = ?
-      ORDER BY created_at DESC, job_id DESC LIMIT 1`,
-    owner,
-  );
-}
-
-function candidatesOf(owner: string): FocusCandidateRow[] {
-  return db
-    .prepare(
-      `SELECT * FROM focus_candidates WHERE owner_actor_id = ?
-        ORDER BY event_seq, candidate_id`,
-    )
-    .all(owner) as FocusCandidateRow[];
-}
-
-function candidateByKey(owner: string, sourceKey: string): FocusCandidateRow {
-  return scalar<FocusCandidateRow>(
-    'SELECT * FROM focus_candidates WHERE owner_actor_id = ? AND source_key = ?',
-    owner,
-    sourceKey,
-  );
-}
+let seeds: ReturnType<typeof focusRuntimeSeed>;
+const seedBase = () => seeds.seedBase();
+const seedMessage = (...args: Parameters<typeof seeds.seedMessage>) => seeds.seedMessage(...args);
+const seedDeliveryClaimEvent = (...args: Parameters<typeof seeds.seedDeliveryClaimEvent>) => seeds.seedDeliveryClaimEvent(...args);
+const bindingOf = (owner: string) => seeds.bindingOf(owner);
+const jobOf = (owner: string) => seeds.jobOf(owner);
+const candidatesOf = (owner: string) => seeds.candidatesOf(owner);
+const candidateByKey = (owner: string, sourceKey: string) => seeds.candidateByKey(owner, sourceKey);
 
 function baseEnv(): Env {
   return { DB: d1 } as unknown as Env;
@@ -406,9 +273,9 @@ async function run(): Promise<void> {
   );
   check('输入正文含 job_id', submitText.includes(`job_id: ${h1Job.job_id}`));
   check('输入正文含 attempt_ref', submitText.includes(`attempt_ref: ${h1JobAfter.attempt_ref}`));
-  check('输入正文含 progress 区间', submitText.includes('progress（0–100 整数）'));
-  check('输入正文含保守估计', submitText.includes('进行中按证据给保守估计'));
-  check('输入正文含完成 100', submitText.includes('已完成 100'));
+  check('输入正文含 todo 新规则', submitText.includes('1–40 字') && submitText.includes('todo_states') && submitText.includes('不要提交 progress'));
+  check('输入正文说明不限制项数', submitText.includes('无项数限制'));
+  check('输入正文说明服务端计算', submitText.includes('done/总数'));
   check(
     '输入正文不含消息原文',
     !submitText.includes('回归和安装包齐了'),
@@ -633,7 +500,10 @@ async function run(): Promise<void> {
         title: '跟进 RC2 交付结果',
         column_key: 'tracking',
         next_step: '等待林舟确认',
-        progress: 40,
+        todos: Array.from({ length: 12 }, (_, index) => ({
+          text: `交付步骤 ${index + 1}`,
+          state: index < 6 ? 'done' as const : 'todo' as const,
+        })),
         evidence: [{ candidate_id: h2DeliveryCandidate.candidate_id }],
       },
     ],
@@ -648,11 +518,14 @@ async function run(): Promise<void> {
   const h2KeptItemId = h2Create.items[1]?.item_id as string;
   const h2FirstItemId = h2Create.items[0]?.item_id as string;
   const h2FirstGet = await focusGet(d1, h2, { item_id: h2FirstItemId });
-  checkEqual('create 省略 progress 默认 0', h2FirstGet.item.progress, 0);
+  checkEqual('create 省略 todos 默认空清单', h2FirstGet.item.todos.length, 0);
+  checkEqual('create 无 todo 进度为 0', h2FirstGet.item.progress, 0);
   const h2KeptGet = await focusGet(d1, h2, { item_id: h2KeptItemId });
-  checkEqual('create 显式 progress 保留', h2KeptGet.item.progress, 40);
+  checkEqual('create 允许 12 项', h2KeptGet.item.todos.length, 12);
+  checkEqual('create 服务端计算进度', h2KeptGet.item.progress, 50);
   const h2ProgressList = await focusList(d1, h2, { query: '跟进 RC2 交付结果' });
-  checkEqual('list 返回 progress', h2ProgressList.items[0]?.progress, 40);
+  checkEqual('list 返回 progress', h2ProgressList.items[0]?.progress, 50);
+  checkEqual('list 返回 todos', h2ProgressList.items[0]?.todos.length, 12);
   await expectCode(
     '版本不符整批拒绝',
     focusCommit(d1, {
@@ -730,100 +603,51 @@ async function run(): Promise<void> {
     h2KeptItemId,
   ).version, 1);
 
-  console.log('  · 卡片进度');
+  console.log('  · Todo 合并与进度');
+  const todoIds = h2KeptGet.item.todos.map((todo) => todo.id);
   await focusCommit(d1, {
-    attempt_ref: h2Attempt,
-    decision_id: 'dec_rt_h2_progress_50',
-    complete: false,
-    decisions: [
-      {
-        type: 'update',
-        item_id: h2KeptItemId,
-        expected_version: 1,
-        changes: { progress: 50 },
-      },
-    ],
+    attempt_ref: h2Attempt, decision_id: 'dec_rt_h2_todos_state', complete: false,
+    decisions: [{ type: 'update', item_id: h2KeptItemId, expected_version: 1,
+      changes: { todo_states: [{ id: todoIds[6]!, state: 'done' }] } }],
   });
-  checkEqual('update progress=50', (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress, 50);
+  checkEqual('按 id 修改 state 并四舍五入计算', (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress, 58);
   await focusCommit(d1, {
-    attempt_ref: h2Attempt,
-    decision_id: 'dec_rt_h2_progress_keep',
-    complete: false,
-    decisions: [
-      {
-        type: 'update',
-        item_id: h2KeptItemId,
-        expected_version: 2,
-        changes: { next_step: '等待周敏回执' },
-      },
-    ],
+    attempt_ref: h2Attempt, decision_id: 'dec_rt_h2_todos_keep', complete: false,
+    decisions: [{ type: 'update', item_id: h2KeptItemId, expected_version: 2,
+      changes: { next_step: '等待周敏回执' } }],
   });
-  checkEqual(
-    'update 省略 progress 保持当前值',
-    (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress,
-    50,
-  );
+  checkEqual('省略 todos 保持清单', (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.todos.length, 12);
   await focusCommit(d1, {
-    attempt_ref: h2Attempt,
-    decision_id: 'dec_rt_h2_progress_100',
-    complete: false,
-    decisions: [
-      {
-        type: 'update',
-        item_id: h2KeptItemId,
-        expected_version: 3,
-        changes: { progress: 100 },
-      },
-    ],
+    attempt_ref: h2Attempt, decision_id: 'dec_rt_h2_todos_add', complete: false,
+    decisions: [{ type: 'update', item_id: h2KeptItemId, expected_version: 3,
+      changes: { todos: [{ id: todoIds[0]!, text: '  已核对交付  ' }, { text: '补充回执' }] } }],
   });
-  checkEqual('update progress=100', (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress, 100);
-  const h2ProgressListAfter100 = await focusList(d1, h2, { query: '跟进 RC2 交付结果' });
-  checkEqual('list 读取最新 progress', h2ProgressListAfter100.items[0]?.progress, 100);
+  const addedTodoItem = (await focusGet(d1, h2, { item_id: h2KeptItemId })).item;
+  checkEqual('新增项保留旧项', addedTodoItem.todos.length, 13);
+  checkEqual('旧 id 稳定且文字 trim', addedTodoItem.todos[0]?.text, '已核对交付');
+  checkEqual('省略 state 保留原状态', addedTodoItem.todos[0]?.state, 'done');
+  checkEqual('新增项进度重新计算', addedTodoItem.progress, 54);
   await focusCommit(d1, {
-    attempt_ref: h2Attempt,
-    decision_id: 'dec_rt_h2_progress_clear',
-    complete: false,
-    decisions: [
-      {
-        type: 'update',
-        item_id: h2KeptItemId,
-        expected_version: 4,
-        changes: { progress: 0 },
-      },
-    ],
+    attempt_ref: h2Attempt, decision_id: 'dec_rt_h2_todos_done', complete: false,
+    decisions: [{ type: 'update', item_id: h2KeptItemId, expected_version: 4,
+      changes: { todo_states: addedTodoItem.todos.map((todo) => ({ id: todo.id, state: 'done' })) } }],
   });
-  checkEqual('显式 progress=0 清除', (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress, 0);
-  checkEqual(
-    '清除后 list 也返回 0',
-    (await focusList(d1, h2, { query: '跟进 RC2 交付结果' })).items[0]?.progress,
-    0,
-  );
-  for (const [label, value] of [
-    ['-1', -1],
-    ['101', 101],
-    ['50.5', 50.5],
-  ] as const) {
-    await expectCode(
-      `progress ${label} 被拒绝`,
-      focusCommit(d1, {
-        attempt_ref: h2Attempt,
-        decision_id: `dec_rt_h2_progress_bad_${label.replace('.', '_')}`,
-        complete: false,
-        decisions: [
-          {
-            type: 'update',
-            item_id: h2KeptItemId,
-            expected_version: 5,
-            changes: { progress: value },
-          },
-        ],
-      }),
-      'INVALID_ARGUMENT',
-    );
+  checkEqual('全部完成为 100', (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress, 100);
+  const foundTodos = await focusItemsFind(d1, h2Attempt, { query: '跟进 RC2 交付结果' });
+  checkEqual('秘书查重可读稳定 id', foundTodos.items[0]?.todos[0]?.id, todoIds[0]);
+  for (const [label, changes] of Object.entries({
+    unknown: { todo_states: [{ id: 'missing', state: 'done' }] },
+    invalid_state: { todo_states: [{ id: todoIds[0], state: 'invalid' }] },
+    too_long: { todos: [{ text: '中'.repeat(41) }] },
+    old_progress: { progress: 50 },
+  })) {
+    await expectCode(`todo ${label} 被拒绝`, focusCommit(d1, {
+      attempt_ref: h2Attempt, decision_id: `dec_rt_h2_todos_bad_${label}`, complete: false,
+      decisions: [{ type: 'update', item_id: h2KeptItemId, expected_version: 5, changes }],
+    } as unknown as Parameters<typeof focusCommit>[1]), 'INVALID_ARGUMENT');
   }
-  checkEqual('非法进度不改变版本', scalar<{ version: number }>(
-    'SELECT version FROM focus_items WHERE item_id = ?',
-    h2KeptItemId,
+  checkEqual('非法清单不改变版本', scalar<{ version: number }>(
+    'SELECT version FROM focus_items WHERE item_id = ?', h2KeptItemId,
   ).version, 5);
 
   await expectCode(
@@ -1155,6 +979,7 @@ db = new Database(databasePath, { create: true });
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 migrate(db, join(import.meta.dir, '../migrations'));
 d1 = createD1(db);
+seeds = focusRuntimeSeed(db, { AT, H1, H2, A1, G1, G2, DM });
 seedBase();
 fake = startFocusFakeSwarm({ rootSessionId: 'root_rt_fixed' });
 runtimeConfig = {

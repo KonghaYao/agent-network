@@ -5,15 +5,10 @@ import { z } from 'zod';
 import { FOCUS_BINDING_STATUSES, FOCUS_COLUMNS } from '../../contracts/focus';
 import { LIMITS } from '../../contracts/limits';
 
-export const focusDigestListResultSchema = z.object({
-  items: z.array(z.object({
-    digest_id: z.string(), room_id: z.string(), room_name: z.string(),
-    new_message_count: z.number().int().positive(),
-    progress: z.string().min(1).max(LIMITS.focusDigestProgressChars),
-    created_at: z.string(), slot_at: z.string(), window_start: z.string(), window_end: z.string(),
-    source_from_seq: z.number().int().nonnegative(), source_to_seq: z.number().int().nonnegative(),
-    policy_revision: z.number().int().nonnegative(), member_generation: z.number().int().positive(),
-  })).max(LIMITS.focusDigestRetainMax),
+export const focusTodoSchema = z.object({
+  id: z.string(),
+  text: z.string().min(1).refine((text) => Array.from(text).length <= LIMITS.focusTodoTextChars),
+  state: z.enum(['todo', 'done']),
 });
 
 export const focusCountsSchema = z.object({
@@ -41,6 +36,7 @@ export const focusListItemSchema = z.object({
   title: z.string(),
   column_key: z.enum(FOCUS_COLUMNS),
   progress: z.number().int().min(0).max(100),
+  todos: z.array(focusTodoSchema),
   next_step: z.string(),
   waiting_on: z.string().nullable(),
   due_at: z.string().nullable(),
@@ -152,6 +148,8 @@ export const focusFindItemSchema = z.object({
   version: z.number().int().positive(),
   archived: z.boolean(),
   next_step: z.string(),
+  todos: z.array(focusTodoSchema),
+  progress: z.number().int().min(0).max(100),
 });
 
 export const focusItemsFindResultSchema = z.object({

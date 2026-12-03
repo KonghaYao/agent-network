@@ -44,7 +44,7 @@ function itemView(row: FocusItemRow, restricted: boolean, sourceCount: number): 
     due_at: restricted ? null : timeText(row.due_at),
     due_text: restricted ? null : row.due_text,
     summary: restricted ? '' : row.summary,
-    // 进度是秘书独立提交的元数据，不依赖证据正文；失权时不遮蔽。
+    todos: restricted ? [] : JSON.parse(row.todos_json),
     progress: row.progress,
     version: row.version,
     source_count: restricted ? 0 : sourceCount,
