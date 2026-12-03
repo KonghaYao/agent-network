@@ -9,6 +9,7 @@
 
 import { BusinessError } from '../contracts/errors';
 import { LIMITS } from '../contracts/limits';
+import { FOCUS_RELEVANCE_INSTRUCTIONS } from '../domain/focus/relevance';
 import { newId, nowMs, randomToken } from '../storage/db';
 import { guardSql } from '../storage/guards';
 import type { Env } from '../env';
@@ -392,6 +393,8 @@ export async function dispatchFocusJob(
       `attempt_ref: ${job.attempt_ref}`,
       `候选 ${candidateCount?.n ?? 0} 条，事件区间 ${job.event_from_seq}-${job.event_to_seq}。`,
       '只使用本次 job_get 返回的 candidate_id；旧作业 candidate_id 已失效。',
+      `owner_actor_id: ${job.owner_actor_id}`,
+      FOCUS_RELEVANCE_INSTRUCTIONS,
       '请读取本次候选，核对来源后通过 network_focus_commit 提交个人看板决定。',
       '每张 create/update 卡根据来源维护 todos 清单，每项文字去除首尾空白后 1–40 字，无项数限制。state 只能为 todo、doing 或 done；当前正在做的项标 doing，doing 不计入完成。update 在 changes 中提交 todos 或 todo_states；已有项用 id 修改文字或 state，无 id 新增，未提交的旧项保留；todo_states 按 id 改 state（todo/doing/done），在 todos 后应用。不要提交 progress，百分比由服务端按 done/总数计算。先用 items_find 读取已有 todo id。',
     ].join('\n');

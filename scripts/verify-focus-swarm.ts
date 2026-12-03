@@ -64,6 +64,7 @@ async function run(): Promise<void> {
     checkEqual('agent.model 来自配置', agent.model, 'webots-focus-model');
     checkEqual('agent.instructions 使用秘书正文', agent.instructions, FOCUS_SECRETARY_INSTRUCTIONS);
     const instructions = agent.instructions as string;
+    check('秘书正文要求无关来源 ignore 且不建卡', instructions.includes('relevance 守卫') && instructions.includes('必须 ignore') && instructions.includes('不要 create/update 卡'));
     check('秘书正文含 todo 新规则', instructions.includes('1–40 字') && instructions.includes('todo_states') && instructions.includes('不要提交 progress'));
     check('秘书正文含不限项数', instructions.includes('无项数限制'));
     check('秘书正文说明状态值', instructions.includes('todo、doing 或 done'));

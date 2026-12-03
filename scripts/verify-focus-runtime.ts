@@ -1,10 +1,4 @@
-/**
- * Task Focus 秘书运行时验收（临时 SQLite + 真迁移）。
- *
- * 覆盖：服务身份与凭据轮换、Watch 候选（provisioning 入队/active 组批）、
- * 作业派发与租约、四个秘书工具的授权与幂等、owner 隔离、归档/版本/代次
- * 拒绝、暂停重开候选重排、领取流水、focus_updated 只通知 owner。
- */
+/** Task Focus 秘书运行时验收：临时 SQLite + 真迁移，覆盖 Watch、作业、秘书授权与归档/版本/通知。 */
 
 import { Database } from 'bun:sqlite';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -23,17 +17,8 @@ import type { Principal } from '../src/domain/principal';
 import type { Env, FocusRuntimeConfig } from '../src/env';
 import { resolveFocusConfig } from '../src/focus/config';
 import { dispatchFocusJob, ensureJobs, provisionFocusBinding, recoverFocusJobs } from '../src/focus/jobs';
-import {
-  focusCommit,
-  focusEvidenceRead,
-  focusItemsFind,
-  focusJobGet,
-} from '../src/focus/secretary';
-import {
-  FOCUS_SERVICE_ACTOR_ID,
-  ensureFocusServiceActor,
-  requireFocusService,
-} from '../src/focus/service';
+import { focusCommit, focusEvidenceRead, focusItemsFind, focusJobGet } from '../src/focus/secretary';
+import { FOCUS_SERVICE_ACTOR_ID, ensureFocusServiceActor, requireFocusService } from '../src/focus/service';
 import { createFocusSwarmClient } from '../src/focus/swarm-client';
 import { scanFocusEvents } from '../src/focus/watch';
 import { deliveryClaim } from '../src/domain/deliveries';
@@ -200,7 +185,9 @@ async function run(): Promise<void> {
             updated_at = ? WHERE owner_actor_id = ?`,
   ).run(AT, H2);
 
-  const mG1 = seedMessage(G1, A1, '回归和安装包齐了，由林舟拍板。周敏交包。');
+  const mG1 = seedMessage(G1, A1, '回归和安装包齐了，由林舟拍板。@周敏 交包。');
+  db.prepare(`INSERT INTO message_mentions (message_id, actor_id, actor_kind, source, created_at)
+    VALUES (?, ?, 'human', 'text', ?)`).run(mG1.messageId, H2, AT);
   const deliveryId = seedDeliveryClaimEvent(G1, mG1, A1, A1);
   const mG2 = seedMessage(G2, A1, '回归 32/32 通过');
   const mDM = seedMessage(DM, H2, 'RC2 包已交付');
@@ -273,6 +260,7 @@ async function run(): Promise<void> {
   );
   check('输入正文含 job_id', submitText.includes(`job_id: ${h1Job.job_id}`));
   check('输入正文含 attempt_ref', submitText.includes(`attempt_ref: ${h1JobAfter.attempt_ref}`));
+  check('输入正文含 relevance 守卫和 owner', submitText.includes('relevance 守卫') && submitText.includes('必须 ignore') && submitText.includes(`owner_actor_id: ${H1}`));
   check('输入正文含 todo 新规则', submitText.includes('1–40 字') && submitText.includes('todo_states') && submitText.includes('不要提交 progress'));
   check('输入正文说明状态值', submitText.includes('todo、doing 或 done'));
   check('输入正文说明 doing 不计入完成', submitText.includes('doing 不计入完成'));
@@ -739,7 +727,7 @@ async function run(): Promise<void> {
   ), 1);
 
   console.log('  · 暂停、重开与候选重排');
-  const mG1b = seedMessage(G1, A1, '新的交付目标：明早交灰度复盘');
+  const mG1b = seedMessage(G1, H2, '新的交付目标：明早交灰度复盘');
   await scanFocusEvents(baseEnv());
   await ensureJobs(baseEnv(), { dispatch: false });
   const h2BeforePauseCandidates = candidatesOf(H2).filter(

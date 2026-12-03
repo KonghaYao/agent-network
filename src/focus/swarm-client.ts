@@ -10,6 +10,7 @@
 import OpenAI from 'openai';
 
 import type { FocusRuntimeConfig } from '../env';
+import { FOCUS_RELEVANCE_INSTRUCTIONS } from '../domain/focus/relevance';
 
 export type FocusSwarmErrorCategory =
   | 'focus_session_missing'
@@ -155,6 +156,7 @@ export const FOCUS_MCP_TOOLS = [
 export const FOCUS_SECRETARY_INSTRUCTIONS = [
   '你是 WeBots 的任务秘书，只维护当前用户（owner）的个人看板。',
   '你只处理本次作业给出的候选事件，不跨用户读卡，不借用他人的隐私证据。',
+  FOCUS_RELEVANCE_INSTRUCTIONS,
   '只使用本次 network_focus_job_get 返回的 candidate_id；旧作业的 candidate_id 已失效，不要复用。',
   '先调用 network_focus_job_get 读取作业；再用 network_focus_evidence_read 核对来源，',
   '用 network_focus_items_find 的 query（交付物、版本、对方姓名）在 owner 已有事项（含已归档）中查重。',

@@ -40,7 +40,14 @@
 5. 权限：秘书工具从 `attempt_ref` 解析 owner；普通 Agent 或另一位秘书持引用直接调用一律拒绝。卡主工具从 Bearer 身份推导 owner，不接受 owner 参数。
 6. 通知：只写 `scope_kind='actor'` 的 `focus_updated` 事件与 outbox，不写 inbox、不增加 `pending_count`、不推进 `head_seq`、不产生 delivery。
 
-## 4. 旧结构删除
+## 4. 候选关联与一次性清理
+
+1. Watch 在成员资格、历史边界与撤回检查之外，按同一 owner + 源消息判断 relevance：owner 自己发送；结构化 `message_mentions` 或 invoke 持久化的 `deliveries.recipient_id` 命中 owner/其 Agent；owner 是 direct 的 active 成员；其 Agent 发送；或 `rooms.owner_id` 为 owner。仅群成员身份不足以入队。Agent 归属取当前 active `agent_managements.manager_id`，且 `actors.kind='agent'`、`archived_at IS NULL`。
+2. delivery 事件从 `deliveries` 解析源消息，再走相同规则，不以房间、状态操作者或 metadata 中的消息 ID 代替。角色提示词与每次 job 输入均要求无关候选 `ignore`、不建卡，已有 todo 规则不变。
+3. 一次性脚本：`bun scripts/focus-relevance-cleanup.ts --db /path/to/database.sqlite --owner usr_...`。默认只读 dry-run，仅输出 ID、版本、`WOULD_ARCHIVE` / `KEEP` / `SKIP_UNKNOWN` 及汇总；显式追加 `--apply` 才写库，不接入维护任务、不联网、不执行迁移。
+4. 清理只处理该 owner 的未归档卡：任一来源相关即保留；全部来源确认无关才归档；无证据、缺失源消息或 delivery 定位不一致时跳过。按当前管理关系判定，不重建历史归属。apply 在逐卡写锁内重新取证并调用 `focusArchive`：版本 +1、保留证据/修订、写 owner 的 `focus_updated` 与 outbox，不自行 drain、不增加 inbox。重复运行不重复归档；中途失败已完成的卡保留提交，可再次运行。生产执行前应备份并审阅 dry-run，未知项人工判断。
+
+## 5. 旧结构删除
 
 - `messages`：删除 `task_root_id`、`task_marked_by`、`task_marked_at`、`task_completed_at`、`task_completed_by`；删除 `idx_messages_task_root`；删除 `guard_task_mark_unavailable`、`guard_task_mark_conflict`。
 - 若存在早期 `room_tasks` / `tasks` 及指派、进度、交接、成果关联表，一并删除；升级前先盘点实际结构。

@@ -13,6 +13,7 @@ import type { RoomMemberRow, RoomRow } from '../storage/rows';
 import { nowMs } from '../storage/db';
 import type { Env } from '../env';
 import type { FocusCandidateRow } from '../domain/focus/types';
+import { resolveFocusRelevance } from '../domain/focus/relevance';
 import { ensureJobs } from './jobs';
 
 const WATCH_EVENT_TYPES = [
@@ -154,12 +155,27 @@ async function runScan(env: Env): Promise<FocusScanResult> {
 
     const roomIds = [...new Set(batch.map((event) => event.scope_id))];
     const messageIds = new Set<string>();
+    const eventMessages = new Map<number, string>();
+    const deliveryIds = [...new Set(batch.filter((event) => event.event_type !== 'message_created')
+      .map((event) => stringField(readMetadata(event.metadata), 'delivery_id') ?? event.ref_id)
+      .filter((id): id is string => !!id))];
+    const deliveries = new Map<string, { message_id: string; room_id: string }>();
+    for (const ids of chunks(deliveryIds)) {
+      const rows = await db.prepare(
+        `SELECT delivery_id, message_id, room_id FROM deliveries WHERE delivery_id IN (${placeholders(ids.length)})`,
+      ).bind(...ids).all<{ delivery_id: string; message_id: string; room_id: string }>();
+      for (const row of rows.results) deliveries.set(row.delivery_id, row);
+    }
     for (const event of batch) {
       const metadata = readMetadata(event.metadata);
-      const messageId =
-        stringField(metadata, 'message_id') ??
-        (event.event_type === 'message_created' ? event.ref_id : null);
-      if (messageId) messageIds.add(messageId);
+      const delivery = deliveries.get(stringField(metadata, 'delivery_id') ?? event.ref_id ?? '');
+      const messageId = event.event_type === 'message_created'
+        ? (stringField(metadata, 'message_id') ?? event.ref_id)
+        : (delivery?.room_id === event.scope_id ? delivery.message_id : null);
+      if (messageId) {
+        messageIds.add(messageId);
+        eventMessages.set(event.event_seq, messageId);
+      }
     }
 
     const rooms = new Map<string, RoomRow>();
@@ -211,6 +227,7 @@ async function runScan(env: Env): Promise<FocusScanResult> {
       .all<{ owner_actor_id: string; event_from_seq: number }>();
     for (const binding of bindingRows.results) {
       if (!ownerSet.has(binding.owner_actor_id)) continue;
+      const relevance = await resolveFocusRelevance(db, binding.owner_actor_id, [...messages.values()]);
       for (const event of batch) {
         if (event.event_seq <= binding.event_from_seq) continue;
         const room = rooms.get(event.scope_id);
@@ -218,13 +235,12 @@ async function runScan(env: Env): Promise<FocusScanResult> {
         const member = members.get(`${room.room_id}|${binding.owner_actor_id}`);
         if (!member || member.status !== 'active') continue;
         const metadata = readMetadata(event.metadata);
-        const messageId =
-          stringField(metadata, 'message_id') ??
-          (event.event_type === 'message_created' ? event.ref_id : null);
+        const messageId = eventMessages.get(event.event_seq);
         if (!messageId) continue;
         const message = messages.get(messageId);
         if (!message || message.room_id !== room.room_id || message.body_bytes <= 0) continue;
         if (!visibleMessage(message, historyBoundary(room, member))) continue;
+        if (relevance.get(message.message_id) !== true) continue;
 
         const isMessage = event.event_type === 'message_created';
         const deliveryId = isMessage
