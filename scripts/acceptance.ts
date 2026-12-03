@@ -78,6 +78,7 @@ import { runRoomsListPeerAcceptance } from './lib/rooms-list-peer-acceptance';
 import { runMessageSearchAcceptance } from './lib/message-search-acceptance';
 import { runMessageSearchGlobalAcceptance } from './lib/message-search-global-acceptance';
 import { runMessageQuoteAcceptance } from './lib/message-quote-acceptance';
+import { runMessageRootBudgetAcceptance } from './lib/message-root-budget-acceptance';
 
 const STREAM_URI = 'agentnet://stream';
 const STREAM_EVENT_META = 'io.agent-network/event';
@@ -1389,6 +1390,7 @@ async function main(): Promise<void> {
     await runMessageSearchAcceptance();
     await runMessageSearchGlobalAcceptance();
     await runMessageQuoteAcceptance();
+    await runMessageRootBudgetAcceptance();
     await runGroupInviteAcceptance();
     await runGroupInviteLinkAcceptance();
     await runGroupHistoryAcceptance({ hasDrive });

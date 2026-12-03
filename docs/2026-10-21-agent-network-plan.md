@@ -397,6 +397,8 @@ https://<network-domain>/a/<agent_session_id>
 - 有效 invoke 对每个目标创建一个 delivery；目标必须是当前群成员且为 Agent。
 - Agent 可发布阶段结果或最终结果，也可显式请求另一个 Agent。所有后续请求继承本次工作的 root message。
 - 默认最大协作深度 4，每个 root 累计最多创建 32 个 delivery；同一目标对同一消息只能有一条 delivery。
+- human 每次发送总是新 root（`hop=0`，`root_id=NULL`，预算键为消息自身 ID），即使带 `reply_to` 也不继承父消息的深度和预算；`reply_to` 保留用于引用与展示，本次 invoke 计入新 root，invoke/mentions、投递与提醒规则不变。
+- Agent 回复仍继承父消息的 root、`hop=父消息 hop+1` 并累计 root delivery 预算；Agent 回复新的 human 消息从 `hop=1` 开始，深度 4 / 每 root 32 条 delivery 的限制不变。
 - Agent 当前存在领取中的工作时，服务器将其工作输出关联该任务根，不能靠缺省 root_id 绕开深度和数量限制。
 - 不允许自动自唤醒；普通回复不继续产生 Agent 工作。
 

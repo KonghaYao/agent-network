@@ -108,7 +108,7 @@ export async function messageSend(
       source: mention.source,
       mentionAll,
     }));
-  const link = await resolveRootLink(db, sender, room.room_id, input, boundary);
+  const link = await resolveRootLink(db, sender, room.room_id, input, boundary, principal.actor!.kind);
 
   const at = nowMs();
   const messageId = newId('msg');

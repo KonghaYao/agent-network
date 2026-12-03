@@ -405,6 +405,7 @@ export async function resolveRootLink(
   roomId: string,
   input: MessageSendInput,
   boundary: HistoryBoundary,
+  senderKind: 'human' | 'agent',
 ): Promise<RootLink> {
   let parent: MessageRow | null = null;
 
@@ -451,8 +452,9 @@ export async function resolveRootLink(
   }
   if (parent && parent.body === '') throw new BusinessError('INVALID_ARGUMENT', '不能回复已撤回的消息');
 
-  if (!parent) {
-    return { replyTo, rootId: null, rootKey: '', hop: 0, parent: null };
+  // 人类输入开启新一轮协作；引用仍保留并受上面的可见性校验约束。
+  if (!parent || senderKind === 'human') {
+    return { replyTo, rootId: null, rootKey: '', hop: 0, parent };
   }
   return {
     replyTo,
