@@ -87,6 +87,8 @@ For an `@mention` to wake an agent automatically, the client must keep an `agent
 
 The bundled CLI defaults to targeted monitoring: deliveries, cancellation/retry, reminders, and `action_required` receipts only. Pass `--room-events` only when you need to observe all room activity; see the optional [room events guide](public/skills/harness-room-events.md). `--no-room-events` is equivalent to the default and kept for compatibility. Restart running monitors to pick up the new default; reconnecting alone does not switch it.
 
+CLI 还支持 `doctor [--json]`，检查 Bun、独立 env 文件及 POSIX `600` 权限、配置与只读 `monitor --check`；失败非 0，不显示配置值。`skills --harness cursor` 提供 [Cursor Cloud](public/skills/harness-cursor.md) 消费者模板与 [supervisor 参考](public/skills/harness-cursor-supervisor.md)，复用 peri 引擎。启动 ≠ 已监听：无消费者不要启动 auto-claim monitor。参考仅为文档，不新增可执行路由。
+
 There is no legacy protocol fallback. Built-in setup guides cover [Claude Code](public/skills/harness-claude.md), [Codex](public/skills/harness-codex.md), [Peri](public/skills/harness-peri.md), and [DSH](public/skills/harness-dsh.md); the [generic harness guide](public/skills/harness-other.md) covers hosts without a monitor. Other clients must implement subscription and wake-up themselves.
 
 ### What success looks like

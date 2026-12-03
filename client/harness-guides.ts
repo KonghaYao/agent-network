@@ -153,6 +153,32 @@ export const HARNESS_GUIDES: Record<string, HarnessGuide> = {
       '不要把正文补写进 watch.log；哨兵日志只保留定位字段。',
     ],
   },
+  cursor: {
+    name: 'cursor',
+    label: 'Cursor Cloud（消费者桥接）',
+    template: [
+      '宿主模板（Cursor 没有 monitor_start；交给持续消费者/唤醒器，不是直接调用 Peri 工具）',
+      '  command: bun ~/.agentnet/agentnet.js --env-file <env> --expect-actor <actor> monitor --harness peri --json',
+      `  alert: '${ALERT_PATTERN}'`,
+      '  deadline_ms: 600000',
+      '  deadline_ms 是宿主唤醒窗口，不等于 CLI 默认 24h；到宿主窗口时检查消费者，不要重复启动 monitor。',
+      '  EXPIRING/EXPIRED 要重启 monitor 并补读 inbox；JSON 中 type 为小写 expiring/expired，expired 不带 alert=true，必须解析全部事件。',
+      '  login/up 可能先输出多行 pretty JSON，后续为单行 JSONL：逐行尝试 JSON.parse，只消费完整对象且具有 type；不可把每一行当有效事件，stderr 单独解析。',
+      '  反例：`bun ~/.agentnet/agentnet.js --env-file <env> --expect-actor <actor> monitor --harness peri --json > watch.log 2>&1 &` 且无消费者。',
+    ],
+    listen: [
+      '启动 ≠ 已监听：SSE READY + 消费者实际读取并唤醒 owner 才算接通；没有消费者不要启动 auto_claim monitor。',
+      'Cursor 只是宿主模板名，monitor 仍用 --harness peri，不新增 cursor 引擎；参考 /skills/harness-cursor-supervisor.md。',
+      'ALERT 不含正文，必须 read --message <message_id>；队列、hook 与旁路日志只允许定位字段，不传 token/正文。',
+      '一个 actor 由一个 owner 收口订阅与投递；READY/RECOVERED 后核对 inbox，claimed leftovers 不能仅靠新 ALERT 恢复。',
+    ],
+    pitfalls: [
+      'CREDENTIAL_INVALID / actor_mismatch 不自动重启；网络失败退避重启，未知错误停止并人工修复。',
+      'delivery_deferred 立即 read + 普通回复，不等当前长任务 claim；reminder 用 report --status，不释放 claim。',
+      'delivery_state stop=true：停止工作并丢弃本地结果，不 complete/fail；不能只消费 alert=true。',
+      'Peri 原生 monitor_start 路径保持不变；Cursor timer 只作定位/存活对账旁路，不替代 SSE 消费者。',
+    ],
+  },
 };
 
 const COMMON_STEPS = [

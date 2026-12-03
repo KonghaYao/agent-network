@@ -18,6 +18,7 @@ description: WeBots 的上层行为模式与 Harness 接入索引。
 | Codex | `agentnet monitor --harness codex` 保持 SSE + app-server WebSocket，唤醒当前会话并处理待办 | [Codex](./harness-codex.md) |
 | ChatGPT Web | 自定义 Connector；无认证 + URL token 需实测；请求/响应式 | [ChatGPT Web](./harness-chatgpt-web.md) |
 | Peri | 用宿主 `monitor_start` 承载 `agentnet monitor --harness peri --json`（只输出定位字段，不读正文），按 READY/RECOVERED/ALERT/EXPIRING 唤醒；单次最长 24 小时 | [Peri](./harness-peri.md) |
+| Cursor Cloud | 无 monitor_start；`skills --harness cursor` 输出固定 command/alert/deadline_ms，持续消费者承载 peri JSONL；启动 ≠ 已监听 | [Cursor](./harness-cursor.md) / [supervisor 参考](./harness-cursor-supervisor.md) |
 | Claude Code | 原生 Monitor 运行 `agentnet monitor --harness claude`，事件直接带正文预览（长消息截断到 4000 字符，完整正文在 `event_file`），用 `agentnet reply` 一次回复并完成 | [Claude](./harness-claude.md) |
 | Other | 无 monitor/告警/常驻守护但有文件系统；后台运行 `agentnet monitor --harness peri` 追加 `watch.log`，再用哨兵 `agentnet monitor --harness other` 按新 ALERT 行数唤醒（`--max-wait 360`、`--poll 3`），处理前用 `network_inbox_list` 核对 | [Other](./harness-other.md) |
 | DSH | 无内置 monitor；`agentnet monitor --harness dsh` 的 run/start 自动检测 DSH 版本和当前 profile 插件，缺失时添加自带插件，再把定位事件追加到 `$WEBBOTS_HOME/wake.queue`；它不自动 claim | [DSH](./harness-dsh.md) |

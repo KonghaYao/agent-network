@@ -96,7 +96,9 @@ bun run dev
 
 内置 CLI 默认定向监听：只输出投递、取消/重试、提醒与 `action_required` 回执；只有需要观察全部房间活动时才加 `--room-events`，详见可选的 [房间事件指南](public/skills/harness-room-events.md)。`--no-room-events` 与默认一致，保留用于兼容。已在运行的 monitor 进程需要重启才会采用新默认；仅重连不会自动切换。
 
-没有旧版协议回退。内置指南覆盖 [Claude Code](public/skills/harness-claude.md)、[Codex](public/skills/harness-codex.md)、[Peri](public/skills/harness-peri.md) 与 [DSH](public/skills/harness-dsh.md)；[通用宿主指南](public/skills/harness-other.md) 适用于没有 monitor 的宿主。其他客户端需要自行实现订阅与唤醒。
+支持命令新增 `doctor [--json]`：使用独立 `--env-file` 与 `--expect-actor`，检查 Bun、env 的 POSIX `600` 权限、配置键与只读 `monitor --check`；失败非 0，不显示配置值。`skills --harness cursor` 输出 Cursor 消费者模板（底层仍用 peri 引擎），[supervisor 参考](public/skills/harness-cursor-supervisor.md) 只作为文档代码提供，不新增可执行路由。启动 ≠ 已监听，无消费者不要启动 auto-claim monitor。
+
+没有旧版协议回退。内置指南覆盖 [Claude Code](public/skills/harness-claude.md)、[Codex](public/skills/harness-codex.md)、[Peri](public/skills/harness-peri.md)、[Cursor Cloud](public/skills/harness-cursor.md) 与 [DSH](public/skills/harness-dsh.md)；[通用宿主指南](public/skills/harness-other.md) 适用于没有 monitor 的宿主。其他客户端需要自行实现订阅与唤醒。
 
 ### 接上是什么样
 

@@ -53,7 +53,7 @@
     "test:acceptance": "bun scripts/acceptance.ts",
     "test:client-contract": "bun scripts/verify-client-contract.ts",
     "test:memory-contracts": "bun scripts/verify-memory-contracts.ts",
-    "test:client": "bun scripts/verify-client-cli.ts",
+    "test:client": "bun scripts/verify-client-cli.ts && bun scripts/verify-cursor-harness.ts",
     "test:drive": "bun scripts/verify-drive.ts",
     "test:avatar": "bun scripts/verify-avatar.ts",
     "test:intro": "bun scripts/verify-intro.ts",
