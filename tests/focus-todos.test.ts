@@ -5,6 +5,11 @@ import { join } from 'node:path';
 
 import { focusCommitSchema } from '../src/contracts/focus';
 import { focusTodoProgress, mergeFocusTodos } from '../src/domain/focus/progress';
+import { focusTodoSchema } from '../src/mcp/outputs/focus';
+import {
+  FOCUS_TODO_STATE_META,
+  focusCardTodos,
+} from '../src/web/features/focus/focus-types';
 
 const decision = { type: 'create', title: '任务', column_key: 'tracking', evidence: [{ candidate_id: 'candidate' }] };
 const input = (changes: Record<string, unknown>) => ({
@@ -37,6 +42,55 @@ test('12 项允许，文字按 Unicode 字符 trim 校验，未知 id/非法状�
   expect(focusCommitSchema.safeParse({ ...input({}), decisions: [{ type: 'update', item_id: 'item', expected_version: 1, changes: { progress: 0 } }] }).success).toBe(false);
   expect(() => mergeFocusTodos([], { todo_states: [{ id: 'unknown', state: 'done' }] })).toThrow('未知');
   expect(() => mergeFocusTodos([], { todos: [{ id: 'unknown', text: '任务' }] })).toThrow('未知');
+});
+
+test('doing 合法且不计入完成，旧 todo/done 保持兼容', () => {
+  const initial = mergeFocusTodos([], {
+    todos: [
+      { text: '已完成', state: 'done' },
+      { text: '进行中', state: 'doing' },
+      { text: '待办', state: 'todo' },
+      { text: '默认待办' },
+    ],
+  });
+  expect(initial.map((todo) => todo.state)).toEqual(['done', 'doing', 'todo', 'todo']);
+  expect(focusTodoProgress(initial)).toBe(25);
+  expect(focusCommitSchema.safeParse(input({ todos: [{ text: '进行中', state: 'doing' }] })).success).toBe(true);
+  expect(focusCommitSchema.safeParse(input({ todo_states: [{ id: 'x', state: 'doing' }] })).success).toBe(true);
+  for (const state of ['todo', 'doing', 'done']) {
+    expect(focusTodoSchema.safeParse({ id: 'todo', text: '任务', state }).success).toBe(true);
+  }
+  expect(focusTodoSchema.safeParse({ id: 'todo', text: '任务', state: 'invalid' }).success).toBe(false);
+  const moved = mergeFocusTodos(initial, {
+    todo_states: [{ id: initial[0]!.id, state: 'doing' }],
+  });
+  expect(moved[0]?.state).toBe('doing');
+  expect(focusTodoProgress(moved)).toBe(0);
+  expect(() =>
+    mergeFocusTodos([], {
+      todos: [{ text: '非法', state: 'blocked' as (typeof initial)[number]['state'] }],
+    }),
+  ).toThrow('todo state');
+});
+
+test('卡片外部清单按 doing → todo → done 取前 3，doing 在第 4 位也可见', () => {
+  const todos = [
+    { id: 'a', text: '完成一', state: 'done' as const },
+    { id: 'b', text: '完成二', state: 'done' as const },
+    { id: 'c', text: '待办一', state: 'todo' as const },
+    { id: 'd', text: '进行中', state: 'doing' as const },
+    { id: 'e', text: '待办二', state: 'todo' as const },
+  ];
+  const { visible, hidden } = focusCardTodos(todos);
+  expect(visible.map((todo) => todo.text)).toEqual(['进行中', '待办一', '待办二']);
+  expect(visible[0]?.state).toBe('doing');
+  expect(hidden).toBe(2);
+  expect(focusCardTodos(todos.slice(0, 2)).hidden).toBe(0);
+  expect(FOCUS_TODO_STATE_META).toEqual({
+    done: { emoji: '✅', label: '已完成' },
+    doing: { emoji: '🔄', label: '进行中' },
+    todo: { emoji: '⬜', label: '待办' },
+  });
 });
 
 test('0057 升级清除摘要表、触发器和旧百分比，新增合法 JSON 清单', () => {

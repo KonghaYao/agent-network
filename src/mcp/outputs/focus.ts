@@ -2,13 +2,13 @@
 
 import { z } from 'zod';
 
-import { FOCUS_BINDING_STATUSES, FOCUS_COLUMNS } from '../../contracts/focus';
+import { FOCUS_BINDING_STATUSES, FOCUS_COLUMNS, FOCUS_TODO_STATES } from '../../contracts/focus';
 import { LIMITS } from '../../contracts/limits';
 
 export const focusTodoSchema = z.object({
   id: z.string(),
   text: z.string().min(1).refine((text) => Array.from(text).length <= LIMITS.focusTodoTextChars),
-  state: z.enum(['todo', 'done']),
+  state: z.enum(FOCUS_TODO_STATES),
 });
 
 export const focusCountsSchema = z.object({

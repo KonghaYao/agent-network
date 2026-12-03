@@ -35,11 +35,11 @@ description: 使用 WeBots MCP 服务：注册身份、管理好友与房间、�
 
 ## 个人看板 todo
 
-看板与详情返回 \`todos: { id, text, state: 'todo' | 'done' }[]\` 和服务端计算的 \`progress\`。
+看板与详情返回 \`todos: { id, text, state: 'todo' | 'doing' | 'done' }[]\` 和服务端计算的 \`progress\`。
 人类只读 todo；只有固定秘书服务身份可通过当前作业的 \`network_focus_commit\` 维护清单。
 create 提交 \`todos\` / \`todo_states\`；update 在 \`changes\` 内提交。每项文字 trim 后 1–40 字，无项数限制。
-有 id 更新、无 id 新增并生成稳定 id，省略的旧项保留；\`todo_states\` 按 id 改状态，在 todos 后应用，未知 id 拒绝。
-秘书用 \`network_focus_items_find\` 读取已有 id，不要提交 progress；进度为 \`round(done/总数*100)\`，无项为 0。
+有 id 更新、无 id 新增并生成稳定 id，省略的旧项保留；\`todo_states\` 按 id 改状态（todo/doing/done），在 todos 后应用，未知 id 拒绝；当前正在做的项标 \`doing\`。
+秘书用 \`network_focus_items_find\` 读取已有 id，不要提交 progress；进度为 \`round(done/总数*100)\`，\`doing\` 不计入完成，无项为 0。
 
 ## 身份
 

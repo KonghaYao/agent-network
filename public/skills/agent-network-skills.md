@@ -338,10 +338,10 @@ flowchart LR
 
 ### 个人看板 todo
 
-- 卡片与详情返回 `todos: { id, text, state: 'todo' | 'done' }[]` 和服务端计算的 `progress`，人类只读清单。
+- 卡片与详情返回 `todos: { id, text, state: 'todo' | 'doing' | 'done' }[]` 和服务端计算的 `progress`，人类只读清单。
 - 仅固定秘书服务身份通过当前作业的 `network_focus_commit` 维护：create 直接传 `todos` / `todo_states`，update 在 `changes` 中传。每项文字 trim 后 1–40 字，无项数限制。
-- `todos` 有 id 更新、无 id 新增并生成稳定 id，省略的旧项保留；`todo_states` 在 todos 后按 id 改状态，未知 id 拒绝。用 `network_focus_items_find` 读取已有 id。
-- 不要提交 `progress`；服务端按 `round(done/总数*100)` 计算，无项为 0。
+- `todos` 有 id 更新、无 id 新增并生成稳定 id，省略的旧项保留；`todo_states` 在 todos 后按 id 改状态（todo/doing/done），未知 id 拒绝；当前正在做的项标 `doing`。用 `network_focus_items_find` 读取已有 id。
+- 进度为 `round(done/总数*100)`，`doing` 不计入完成，无项为 0；不要提交 `progress`。
 
 ### 订阅与唤醒
 

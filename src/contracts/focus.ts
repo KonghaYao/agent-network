@@ -30,10 +30,14 @@ export type FocusBindingStatus = (typeof FOCUS_BINDING_STATUSES)[number];
 
 export const focusStatusSchema = z.object({});
 
+/** `doing` 只表示当前正在做，不计入完成进度。 */
+export const FOCUS_TODO_STATES = ['todo', 'doing', 'done'] as const;
+export type FocusTodoState = (typeof FOCUS_TODO_STATES)[number];
+
 export interface FocusTodo {
   id: string;
   text: string;
-  state: 'todo' | 'done';
+  state: FocusTodoState;
 }
 
 export const focusEnableSchema = z.object({
@@ -189,7 +193,7 @@ const focusEvidenceRefSchema = z.object({
   purpose: z.string().min(1).max(64).optional(),
 });
 
-const focusTodoState = z.enum(['todo', 'done']);
+const focusTodoState = z.enum(FOCUS_TODO_STATES);
 const focusTodoChanges = {
   todos: z.array(z.object({
     id: itemId.optional(),

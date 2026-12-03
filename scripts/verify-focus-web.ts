@@ -165,6 +165,36 @@ async function main() {
     );
     checkEqual('卡片：只显示前 3 项', await page.locator('[data-focus-item="fit_gate"] .focus-todo').count(), 3);
     checkEqual('卡片：显示剩余项数', await page.locator('[data-focus-item="fit_gate"] .focus-todo-more').innerText(), '+2');
+    const cardTodoOrder = await page.locator('[data-focus-item="fit_gate"] .focus-todo').evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const state = node.querySelector('.focus-todo-state');
+        return {
+          state: node.getAttribute('data-state'),
+          emoji: state?.textContent?.trim(),
+          label: state?.getAttribute('aria-label'),
+          text: node.textContent?.trim() ?? '',
+        };
+      }),
+    );
+    checkEqual(
+      '卡片：外部 3 项按 doing → todo → done 排序',
+      JSON.stringify(cardTodoOrder.map((todo) => todo.state)),
+      JSON.stringify(['doing', 'todo', 'done']),
+    );
+    checkEqual(
+      '卡片：emoji 前缀与 aria-label',
+      JSON.stringify(cardTodoOrder.map((todo) => ({ emoji: todo.emoji, label: todo.label }))),
+      JSON.stringify([
+        { emoji: '🔄', label: '进行中' },
+        { emoji: '⬜', label: '待办' },
+        { emoji: '✅', label: '已完成' },
+      ]),
+    );
+    check(
+      '卡片：原本第 4 位的 doing 项文字可见',
+      cardTodoOrder[0]?.text.includes('放行步骤 4') === true,
+      cardTodoOrder,
+    );
     const metaLayout = await gateMeta.evaluate((node) => {
       const style = getComputedStyle(node);
       const lineHeight = Number.parseFloat(style.lineHeight);
@@ -289,6 +319,38 @@ async function main() {
       '3/5 · 60%',
     );
     checkEqual('详情：完整 5 项', await page.locator('.focus-detail .focus-todo').count(), 5);
+    const detailTodoOrder = await page.locator('.focus-detail .focus-todo').evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const state = node.querySelector('.focus-todo-state');
+        return {
+          state: node.getAttribute('data-state'),
+          emoji: state?.textContent?.trim(),
+          label: state?.getAttribute('aria-label'),
+          text: node.textContent?.trim() ?? '',
+        };
+      }),
+    );
+    checkEqual(
+      '详情：按原顺序显示完整清单状态',
+      JSON.stringify(detailTodoOrder.map((todo) => todo.state)),
+      JSON.stringify(['done', 'done', 'done', 'doing', 'todo']),
+    );
+    checkEqual(
+      '详情：emoji 前缀与 aria-label',
+      JSON.stringify(detailTodoOrder.map((todo) => ({ emoji: todo.emoji, label: todo.label }))),
+      JSON.stringify([
+        { emoji: '✅', label: '已完成' },
+        { emoji: '✅', label: '已完成' },
+        { emoji: '✅', label: '已完成' },
+        { emoji: '🔄', label: '进行中' },
+        { emoji: '⬜', label: '待办' },
+      ]),
+    );
+    check(
+      '详情：doing 项保持原位置',
+      detailTodoOrder[3]?.text.includes('放行步骤 4') === true,
+      detailTodoOrder,
+    );
     checkEqual('详情：todo 人类只读', await page.locator('.focus-detail .focus-todos input, .focus-detail .focus-todos button').count(), 0);
     await waitText(page, '.focus-evidence-sender', '周敏');
     check('详情：证据显示发送人', (await page.locator('.focus-evidence-sender').allInnerTexts()).includes('周敏'));
@@ -704,21 +766,57 @@ async function main() {
       (await mobilePage.locator('[data-focus-item="fit_retro"] .focus-card-meta-progress').innerText()).trim(),
       '1/3 · 33%',
     );
+    const mobileTodoOrder = await mobilePage
+      .locator('[data-focus-item="fit_retro"] .focus-todo')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const state = node.querySelector('.focus-todo-state');
+          return {
+            state: node.getAttribute('data-state'),
+            emoji: state?.textContent?.trim(),
+            label: state?.getAttribute('aria-label'),
+            text: node.textContent?.trim() ?? '',
+          };
+        }),
+      );
+    checkEqual(
+      '手机端：doing 排到卡片首位',
+      JSON.stringify(mobileTodoOrder.map((todo) => todo.state)),
+      JSON.stringify(['doing', 'todo', 'done']),
+    );
+    checkEqual(
+      '手机端：emoji 前缀与 aria-label',
+      JSON.stringify(mobileTodoOrder.map((todo) => ({ emoji: todo.emoji, label: todo.label }))),
+      JSON.stringify([
+        { emoji: '🔄', label: '进行中' },
+        { emoji: '⬜', label: '待办' },
+        { emoji: '✅', label: '已完成' },
+      ]),
+    );
+    check(
+      '手机端：doing 项文字可见',
+      mobileTodoOrder[0]?.text.includes('整理并发送复盘') === true &&
+        mobileTodoOrder[2]?.text.includes('准备复盘材料') === true,
+      mobileTodoOrder,
+    );
     const mobileCardLayout = await mobilePage
       .locator('[data-focus-item="fit_retro"]')
       .evaluate((node) => {
         const meta = node.querySelector('.focus-card-meta');
+        const todos = [...node.querySelectorAll('.focus-todo')];
         return {
           cardScrollWidth: node.scrollWidth,
           cardClientWidth: node.clientWidth,
           metaScrollWidth: meta?.scrollWidth ?? 0,
           metaClientWidth: meta?.clientWidth ?? 0,
+          todoOverflow: todos.some((todo) => todo.scrollWidth > todo.clientWidth + 1),
         };
       });
     check(
-      '手机端：卡片与 meta 不横向溢出',
+      '手机端：卡片、meta 与 todo 不横向溢出',
       mobileCardLayout.cardScrollWidth <= mobileCardLayout.cardClientWidth + 1 &&
-        mobileCardLayout.metaScrollWidth <= mobileCardLayout.metaClientWidth + 1,
+        mobileCardLayout.metaScrollWidth <= mobileCardLayout.metaClientWidth + 1 &&
+        !mobileCardLayout.todoOverflow,
       mobileCardLayout,
     );
     const boardBox = await mobilePage.locator('#focus-board').boundingBox();

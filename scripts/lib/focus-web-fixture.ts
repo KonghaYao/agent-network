@@ -161,7 +161,7 @@ function seedItem(
     dueText?: string | null;
     dueAt?: number | null;
     summary?: string;
-    todos?: { id: string; text: string; state: 'todo' | 'done' }[];
+    todos?: { id: string; text: string; state: 'todo' | 'doing' | 'done' }[];
     version?: number;
     archivedAt?: number | null;
     updatedAt?: number;
@@ -241,7 +241,7 @@ function seed(db: Database, owner: Actor, other: Actor, secretary: string, data:
     summary: '回归 32/32 通过，周敏已私聊交付 RC2，轮到你确认是否放行。',
     todos: Array.from({ length: 5 }, (_, index) => ({
       id: `gate_todo_${index}`, text: index === 0 ? '已核对回归' : `放行步骤 ${index + 1}`,
-      state: index < 3 ? 'done' : 'todo',
+      state: index < 3 ? 'done' : index === 3 ? 'doing' : 'todo',
     })),
     version: 3,
     updatedAt: AT + 100,
@@ -281,7 +281,7 @@ function seed(db: Database, owner: Actor, other: Actor, secretary: string, data:
     summary: '阿宁另行委托你整理一页复盘，包含放行决定和交付时间。',
     todos: [
       { id: 'retro_prepared', text: '准备复盘材料', state: 'done' },
-      { id: 'retro_send', text: '整理并发送复盘', state: 'todo' },
+      { id: 'retro_send', text: '整理并发送复盘', state: 'doing' },
       { id: 'retro_confirm', text: '确认复盘回执', state: 'todo' },
     ],
     version: 1,

@@ -328,7 +328,7 @@ async function run(): Promise<void> {
   seedItem({ itemId: 'fit_owner_extra', secretary, column: 'needs_me', updatedAt: AT + 5 });
   seedItem({ itemId: 'fit_owner_track', secretary, column: 'tracking', todos: [
     { id: 'todo_first', text: '核对材料', state: 'done' },
-    { id: 'todo_second', text: '等待确认', state: 'todo' },
+    { id: 'todo_second', text: '等待确认', state: 'doing' },
   ], updatedAt: AT + 30 });
   seedItem({ itemId: 'fit_owner_done', secretary, column: 'done', updatedAt: AT + 40 });
   seedItem({
@@ -464,9 +464,12 @@ async function run(): Promise<void> {
   checkEqual('第二项', page1.items[1]?.item_id, 'fit_owner_track');
   checkEqual('列表返回进度', page1.items[1]?.progress, 50);
   checkEqual('列表返回清单', page1.items[1]?.todos.length, 2);
+  checkEqual('列表保留 doing 状态', page1.items[1]?.todos[1]?.state, 'doing');
+  checkEqual('doing 不计入列表进度', page1.items[1]?.progress, 50);
   checkEqual('旧卡默认进度为 0', page1.items[0]?.progress, 0);
   const progressDetail = await focusGet(d1, owner, { item_id: 'fit_owner_track' });
   checkEqual('详情返回进度', progressDetail.item.progress, 50);
+  checkEqual('详情保留 doing 状态', progressDetail.item.todos[1]?.state, 'doing');
   let progressRejected = false;
   try {
     db.prepare("UPDATE focus_items SET progress = 101 WHERE item_id = 'fit_owner_track'").run();

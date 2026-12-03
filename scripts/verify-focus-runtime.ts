@@ -274,6 +274,8 @@ async function run(): Promise<void> {
   check('输入正文含 job_id', submitText.includes(`job_id: ${h1Job.job_id}`));
   check('输入正文含 attempt_ref', submitText.includes(`attempt_ref: ${h1JobAfter.attempt_ref}`));
   check('输入正文含 todo 新规则', submitText.includes('1–40 字') && submitText.includes('todo_states') && submitText.includes('不要提交 progress'));
+  check('输入正文说明状态值', submitText.includes('todo、doing 或 done'));
+  check('输入正文说明 doing 不计入完成', submitText.includes('doing 不计入完成'));
   check('输入正文说明不限制项数', submitText.includes('无项数限制'));
   check('输入正文说明服务端计算', submitText.includes('done/总数'));
   check(
@@ -502,7 +504,7 @@ async function run(): Promise<void> {
         next_step: '等待林舟确认',
         todos: Array.from({ length: 12 }, (_, index) => ({
           text: `交付步骤 ${index + 1}`,
-          state: index < 6 ? 'done' as const : 'todo' as const,
+          state: index < 6 ? 'done' as const : index === 6 ? 'doing' as const : 'todo' as const,
         })),
         evidence: [{ candidate_id: h2DeliveryCandidate.candidate_id }],
       },
@@ -522,7 +524,12 @@ async function run(): Promise<void> {
   checkEqual('create 无 todo 进度为 0', h2FirstGet.item.progress, 0);
   const h2KeptGet = await focusGet(d1, h2, { item_id: h2KeptItemId });
   checkEqual('create 允许 12 项', h2KeptGet.item.todos.length, 12);
+  checkEqual('create 接受 doing 状态', h2KeptGet.item.todos[6]?.state, 'doing');
   checkEqual('create 服务端计算进度', h2KeptGet.item.progress, 50);
+  checkEqual('doing 不计入完成数', h2KeptGet.item.todos.filter((todo) => todo.state === 'done').length, 6);
+  const foundDoing = await focusItemsFind(d1, h2Attempt, { query: '跟进 RC2 交付结果' });
+  checkEqual('items_find 返回 doing 状态', foundDoing.items[0]?.todos[6]?.state, 'doing');
+  checkEqual('items_find 进度不含 doing', foundDoing.items[0]?.progress, 50);
   const h2ProgressList = await focusList(d1, h2, { query: '跟进 RC2 交付结果' });
   checkEqual('list 返回 progress', h2ProgressList.items[0]?.progress, 50);
   checkEqual('list 返回 todos', h2ProgressList.items[0]?.todos.length, 12);

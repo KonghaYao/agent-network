@@ -8,6 +8,7 @@ import { newId } from '../../storage/db';
 type TodoChanges = Pick<FocusCreateDecision, 'todos' | 'todo_states'>;
 
 export function focusTodoProgress(todos: FocusTodo[]): number {
+  // doing 只是当前进行项，不改变完成口径。
   return todos.length ? Math.round(todos.filter((todo) => todo.state === 'done').length / todos.length * 100) : 0;
 }
 
@@ -19,9 +20,9 @@ export function mergeFocusTodos(current: FocusTodo[], changes: TodoChanges): Foc
     if (!todo) throw new BusinessError('INVALID_ARGUMENT', '未知的 todo id');
     return todo;
   };
-  const checkState = (state: string): 'todo' | 'done' => {
-    if (state !== 'todo' && state !== 'done') {
-      throw new BusinessError('INVALID_ARGUMENT', 'todo state 必须为 todo 或 done');
+  const checkState = (state: string): FocusTodo['state'] => {
+    if (state !== 'todo' && state !== 'doing' && state !== 'done') {
+      throw new BusinessError('INVALID_ARGUMENT', 'todo state 必须为 todo、doing 或 done');
     }
     return state;
   };

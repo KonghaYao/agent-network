@@ -8,6 +8,48 @@
 export type FocusColumnKey = 'needs_me' | 'tracking' | 'done';
 export type FocusBindingStatus = 'disabled' | 'provisioning' | 'active' | 'paused' | 'failed';
 export type FocusTab = 'current' | 'archived';
+export type FocusTodoState = 'todo' | 'doing' | 'done';
+
+export interface FocusTodo {
+  id: string;
+  text: string;
+  state: FocusTodoState;
+}
+
+/** 卡片与详情共用的状态前缀；doing 只是当前进行项，不参与完成进度。 */
+export const FOCUS_TODO_STATE_META: Record<
+  FocusTodoState,
+  { emoji: string; label: string }
+> = {
+  done: { emoji: '✅', label: '已完成' },
+  doing: { emoji: '🔄', label: '进行中' },
+  todo: { emoji: '⬜', label: '待办' },
+};
+
+export const FOCUS_CARD_TODO_LIMIT = 3;
+
+const FOCUS_TODO_SORT_ORDER: Record<FocusTodoState, number> = {
+  doing: 0,
+  todo: 1,
+  done: 2,
+};
+
+/**
+ * 卡片外部清单：按 doing → todo → done 稳定排序后取前 3，确保正在做的项
+ * 不会因为原顺序靠后而被折叠；详情仍按原顺序展示完整清单。
+ */
+export function focusCardTodos(todos: FocusTodo[]): { visible: FocusTodo[]; hidden: number } {
+  const visible = todos
+    .map((todo, index) => ({ todo, index }))
+    .sort(
+      (left, right) =>
+        FOCUS_TODO_SORT_ORDER[left.todo.state] - FOCUS_TODO_SORT_ORDER[right.todo.state] ||
+        left.index - right.index,
+    )
+    .slice(0, FOCUS_CARD_TODO_LIMIT)
+    .map(({ todo }) => todo);
+  return { visible, hidden: Math.max(0, todos.length - visible.length) };
+}
 
 export interface FocusCounts {
   needs_me: number;
@@ -30,7 +72,7 @@ export interface FocusItem {
   column_key: FocusColumnKey;
   /** 服务端按 todo 完成数计算的百分比。 */
   progress: number;
-  todos: { id: string; text: string; state: 'todo' | 'done' }[];
+  todos: FocusTodo[];
   next_step: string;
   waiting_on: string | null;
   due_at: string | null;

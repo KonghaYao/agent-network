@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { callTool } from '../../lib/mcp-client';
 import type { FocusDetailData, FocusEvidence, FocusItem } from './focus-types';
-import { FOCUS_COLUMN_LABELS, focusTimeLabel } from './focus-types';
+import { FOCUS_COLUMN_LABELS, FOCUS_TODO_STATE_META, focusTimeLabel } from './focus-types';
 import { FocusQuickAsk } from './FocusQuickAsk';
 
 interface ContextView {
@@ -137,7 +137,13 @@ export function FocusDetail({
             <section className="focus-todos" aria-label="完整待办清单">
               {item.todos.length ? item.todos.map((todo) => (
                 <div key={todo.id} className="focus-todo" data-state={todo.state}>
-                  <span aria-label={todo.state === 'done' ? '已完成' : '待办'}>{todo.state === 'done' ? '☑' : '☐'}</span>
+                  <span
+                    className="focus-todo-state"
+                    role="img"
+                    aria-label={FOCUS_TODO_STATE_META[todo.state].label}
+                  >
+                    {FOCUS_TODO_STATE_META[todo.state].emoji}
+                  </span>
                   <span>{todo.text}</span>
                 </div>
               )) : <p className="focus-detail-muted">暂无待办</p>}

@@ -66,7 +66,9 @@ async function run(): Promise<void> {
     const instructions = agent.instructions as string;
     check('秘书正文含 todo 新规则', instructions.includes('1–40 字') && instructions.includes('todo_states') && instructions.includes('不要提交 progress'));
     check('秘书正文含不限项数', instructions.includes('无项数限制'));
-    check('秘书正文说明状态值', instructions.includes('todo 或 done'));
+    check('秘书正文说明状态值', instructions.includes('todo、doing 或 done'));
+    check('秘书正文说明当前项标 doing', instructions.includes('当前正在做的项标 doing'));
+    check('秘书正文说明 doing 不计入完成', instructions.includes('doing 不计入完成'));
     check('秘书正文说明省略项保留', instructions.includes('未提交的旧项保留'));
     check('秘书正文说明服务端计算', instructions.includes('done/总数'));
     const tools = agent.tools as Array<Record<string, unknown>>;

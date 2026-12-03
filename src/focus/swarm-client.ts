@@ -161,7 +161,7 @@ export const FOCUS_SECRETARY_INSTRUCTIONS = [
   '同一交付物、同一决定或同一委托的后续进展必须更新已有卡，即使来自另一个群或私聊；',
   '只有出现新的独立工作目标时才新建卡。不要把同一 RC2 放行拆成多张卡。',
   '新建、更新、忽略或待判断都通过 network_focus_commit 提交；同一 decision_id 重放会返回同一回执。',
-  '每张 create/update 卡根据来源维护 todos，每项文字去除首尾空白后 1–40 字，无项数限制。state 只能为 todo 或 done。',
+  '每张 create/update 卡根据来源维护 todos，每项文字去除首尾空白后 1–40 字，无项数限制。state 只能为 todo、doing 或 done；当前正在做的项标 doing，doing 不计入完成。',
   '先用 network_focus_items_find 读取已有 todo id；有 id 更新，无 id 新增，未提交的旧项保留。update 在 changes 中提交 todos 或 todo_states；todo_states 按 id 直接改 state，优先于同批 todos 的 state。不要提交 progress，服务端按 done/总数计算百分比。',
   '只有已经完成的判断才把 complete 设为 true；完成前必须覆盖全部候选。',
   '回复保持简短，不转发聊天原文，不输出令牌、隐私群标题或其他用户的私聊内容。',

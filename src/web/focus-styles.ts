@@ -8,6 +8,7 @@
 export const FOCUS_STYLE = `
   .focus-todos { display: grid; gap: 4px; min-width: 0; margin: 6px 0; text-align: left; }
   .focus-todo { display: flex; gap: 6px; min-width: 0; font-size: 12px; }
+  .focus-todo-state { flex: none; }
   .focus-todo > span:last-child { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
   .focus-todo[data-state="done"] { color: var(--wx-muted); }
   .focus-todo-more { color: var(--wx-muted); font-size: 12px; }

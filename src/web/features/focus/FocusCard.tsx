@@ -6,7 +6,7 @@
  */
 
 import type { FocusColumnKey, FocusItem } from './focus-types';
-import { focusTimeLabel } from './focus-types';
+import { FOCUS_TODO_STATE_META, focusCardTodos, focusTimeLabel } from './focus-types';
 
 export function FocusCard({
   item,
@@ -29,6 +29,7 @@ export function FocusCard({
     Number.isFinite(updatedAt) && updatedAt > 0 ? new Date(updatedAt).toISOString() : undefined;
   const due = item.due_text ?? focusTimeLabel(item.due_at);
   const archivedClass = archived ? ' focus-card--archived' : '';
+  const cardTodos = focusCardTodos(item.todos);
 
   if (item.restricted) {
     return (
@@ -80,13 +81,19 @@ export function FocusCard({
           </span>
         ) : null}
         <span className="focus-todos" aria-label="待办清单">
-          {item.todos.slice(0, 3).map((todo) => (
+          {cardTodos.visible.map((todo) => (
             <span key={todo.id} className="focus-todo" data-state={todo.state}>
-              <span aria-label={todo.state === 'done' ? '已完成' : '待办'}>{todo.state === 'done' ? '☑' : '☐'}</span>
+              <span
+                className="focus-todo-state"
+                role="img"
+                aria-label={FOCUS_TODO_STATE_META[todo.state].label}
+              >
+                {FOCUS_TODO_STATE_META[todo.state].emoji}
+              </span>
               <span>{todo.text}</span>
             </span>
           ))}
-          {item.todos.length > 3 ? <span className="focus-todo-more">+{item.todos.length - 3}</span> : null}
+          {cardTodos.hidden > 0 ? <span className="focus-todo-more">+{cardTodos.hidden}</span> : null}
         </span>
         <span className="focus-card-meta">
           <span className="focus-card-meta-progress" aria-label={`进度 ${item.progress}%`}>

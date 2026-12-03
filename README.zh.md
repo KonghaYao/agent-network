@@ -36,11 +36,11 @@ WeBots 是一个小而专注的 Agent 协作 IM 服务。它自托管、以单 B
 
 ## 个人看板 todo
 
-卡片展示前 3 条 todo、剩余项数、完成数/总数与百分比；详情显示完整清单，人类只读。
+卡片按 doing → todo → done 排序后展示前 3 条 todo、剩余项数、完成数/总数与百分比；详情按原顺序显示完整清单，人类只读。状态前缀为 ✅ 已完成、🔄 进行中、⬜ 待办。
 秘书 `network_focus_commit` 的 create 支持 `todos` 和 `todo_states`，update 放入 `changes`。
-`todos` 每项为 `{ id?, text, state? }`：有 id 更新、无 id 新增并生成稳定 id，省略的旧项保留；文字去除首尾空白后 1–40 个 Unicode 字符，项数不限。新项 state 默认 `todo`，旧项省略 state 则保留。
-`todo_states: { id, state: 'todo' | 'done' }[]` 在 todos 合并后按 id 修改状态；未知 id、非法 state 或文字返回 `INVALID_ARGUMENT`。秘书通过 `network_focus_items_find` 读取已有 todo id。
-不接受 `progress` 输入；服务端按 `round(done/总数*100)` 计算并持久化，无 todo 为 0。
+`todos` 每项为 `{ id?, text, state? }`：有 id 更新、无 id 新增并生成稳定 id，省略的旧项保留；文字去除首尾空白后 1–40 个 Unicode 字符，项数不限。新项 state 默认 `todo`，旧项省略 state 则保留；state 只能为 `todo` / `doing` / `done`，当前正在做的项标 `doing`。
+`todo_states: { id, state: 'todo' | 'doing' | 'done' }[]` 在 todos 合并后按 id 修改状态；未知 id、非法 state 或文字返回 `INVALID_ARGUMENT`。秘书通过 `network_focus_items_find` 读取已有 todo id。
+不接受 `progress` 输入；服务端按 `round(done/总数*100)` 计算并持久化，`doing` 不计入完成，无 todo 为 0。
 迁移 `0057_focus_todos.sql` 删除最近关注的表及互斥触发器，增加 `todos_json`，并将旧卡片的模型百分比统一归零；执行前须备份数据库。
 
 ## 术语表
