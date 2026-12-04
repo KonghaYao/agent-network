@@ -25,6 +25,8 @@ export const roomBoardCommitSchema = z.object({
 }).strict();
 export const roomBoardPersonSchema = z.object({
   actor_id: id, name: z.string(), kind: z.enum(['human', 'agent']),
+  /** 该人在本事项来源消息中的最新可见一条，用于网页引用。 */
+  latest_source: z.object({ message_id: id, preview: z.string() }),
 });
 export const roomBoardItemSchema = z.object({
   item_id: id, room_id: id, title: z.string(), column_key: z.enum(FOCUS_COLUMNS),
@@ -42,4 +44,6 @@ export const roomBoardCommitResultSchema = z.object({
   items: z.array(z.object({ item_id: id, version: z.number().int() })),
 });
 export type RoomBoardResult = z.infer<typeof roomBoardResultSchema>;
+export type RoomBoardItem = z.infer<typeof roomBoardItemSchema>;
+export type RoomBoardPerson = z.infer<typeof roomBoardPersonSchema>;
 export type RoomBoardCommitInput = z.input<typeof roomBoardCommitSchema>;

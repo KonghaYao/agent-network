@@ -35,10 +35,10 @@ function seed(database: Database) {
 async function principal(id: string): Promise<Principal> {
   return { actor: await getActor(d1, id), credentialHash: '', credential: null };
 }
-async function message(roomId = 'group', senderId = 'owner') {
+async function message(roomId = 'group', senderId = 'owner', body = '整理群任务') {
   seq++;
   const core: MessageCore = { messageId: `m${seq}`, roomId, senderId, clientMessageId: `c${seq}`,
-    body: '整理群任务', preview: '整理群任务', bodyBytes: 18, replyTo: null, rootId: null, rootKey: `m${seq}`,
+    body, preview: body, bodyBytes: new TextEncoder().encode(body).length, replyTo: null, rootId: null, rootKey: `m${seq}`,
     hop: 0, invoke: [], mentionAll: false, mentions: [], reminders: [], deliveries: [], eventKey: `msg${seq}`, at: Date.now() };
   await d1.batch(messageCoreStatements(d1, core));
   return core;
@@ -76,23 +76,39 @@ describe('群看板', () => {
     expect(db.query("SELECT name FROM sqlite_master WHERE name = 'actor_room_monitors'").get()).toBeNull();
     expect(db.query("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_room_board_%'").all()).toHaveLength(5);
   });
-  test('people 取来源消息发送者、按 actor 去重，只含当前群成员，无则空数组', async () => {
+  test('people 取来源消息发送者、按 actor 去重，附每人最新可见来源', async () => {
     await job();
     await message('group', 'secretary');
     await message('group', 'other');
+    const newest = await message('group', 'owner', '最新来源');
     const service = await principal(FOCUS_SERVICE_ACTOR_ID);
     const draft = input();
     draft.items = [
-      { ...draft.items[0]!, title: '群工作', evidence: ['m1', 'm2', 'm11'] },
+      { ...draft.items[0]!, title: '群工作', evidence: ['m1', 'm11', newest.messageId] },
       { title: '外部来源', column_key: 'tracking', evidence: ['m12'] },
     ];
     await roomBoardCommit(d1, service, draft);
-    const board = await roomBoardGet(d1, await principal('owner'), 'group');
+    const owner = await principal('owner');
+    const board = await roomBoardGet(d1, owner, 'group');
     const deduped = board.items.find((item) => item.title === '群工作')!;
     expect(deduped.people.map((person) => person.actor_id).sort()).toEqual(['owner', 'secretary']);
-    expect(deduped.people.find((person) => person.actor_id === 'owner')).toMatchObject({ name: '群主', kind: 'human' });
-    expect(deduped.people.find((person) => person.actor_id === 'secretary')).toMatchObject({ name: '秘书', kind: 'agent' });
+    expect(deduped.people.find((person) => person.actor_id === 'owner')).toMatchObject({
+      name: '群主', kind: 'human',
+      latest_source: { message_id: newest.messageId, preview: '最新来源' },
+    });
+    expect(deduped.people.find((person) => person.actor_id === 'secretary')?.latest_source)
+      .toEqual({ message_id: 'm11', preview: '整理群任务' });
     expect(board.items.find((item) => item.title === '外部来源')?.people).toEqual([]);
+    await nextAttempt();
+    const contextBoard = await roomBoardContext(d1, service, 'group', 'attempt');
+    expect(contextBoard.items.find((item) => item.title === '群工作')?.people).toEqual(deduped.people);
+    // 人员离开后从相关人员中移除，卡片本身仍按来源可见性保留。
+    db.exec("UPDATE room_members SET status='left' WHERE room_id='group' AND actor_id='secretary'");
+    expect((await roomBoardGet(d1, owner, 'group')).items.find((item) => item.title === '群工作')?.people
+      .map((person) => person.actor_id)).toEqual(['owner']);
+    // 最新来源撤回后整卡按现有可见性规则隐藏，不会回退暴露已撤回消息。
+    db.exec(`UPDATE messages SET body='', body_bytes=0 WHERE message_id='${newest.messageId}'`);
+    expect((await roomBoardGet(d1, owner, 'group')).items.find((item) => item.title === '群工作')).toBeUndefined();
     await expect(roomBoardGet(d1, await principal('other'), 'group')).rejects.toMatchObject({ code: 'NOT_MEMBER' });
   });
   test('秘书写、进度、版本、幂等、来源失权及不改个人作业', async () => {

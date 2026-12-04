@@ -61,7 +61,7 @@ try {
     title: '确认群交付', column_key: 'tracking',
     summary: '等待确认后交付全部产物，包括发布记录、验收证据、截图与群内公告，确认后统一交付',
     next_step: '复核交付清单', waiting_on: '群成员', due_text: '本周五',
-    todos: [{ text: '检查', state: 'done' }, { text: '交付', state: 'doing' }], evidence: ids.slice(0, 2),
+    todos: [{ text: '检查', state: 'done' }, { text: '交付', state: 'doing' }], evidence: [ids[0]!, ids[2]!],
   }, {
     title: '整理发布记录', column_key: 'tracking', summary: '发布记录已归档', next_step: '', waiting_on: null,
     todos: [{ text: '汇总', state: 'done' }, { text: '归档', state: 'done' }], evidence: [ids[3]!],
@@ -77,18 +77,21 @@ try {
   const receipt = await rawTool<{ items: { item_id: string; version: number }[] }>(serviceToken, 'network_room_board_commit', body);
   check('秘书 HTTP commit 成功', Boolean(receipt.items[0]?.item_id));
   checkEqual('秘书 HTTP 幂等重放', JSON.stringify(await rawTool(serviceToken, 'network_room_board_commit', body)), JSON.stringify(receipt));
+  checkEqual('群看板写入不推进 head', (db.query('SELECT head_seq FROM rooms WHERE room_id=?').get(roomId) as { head_seq: number }).head_seq, head);
   const readResult = await rawTool<RoomBoardResult>(token, 'network_room_board_get', { room_id: roomId });
   const readDeduped = readResult.items.find((boardItem) => boardItem.title === '确认群交付')!;
-  checkEqual('MCP people 按发送者去重', readDeduped.people.length, 1);
-  checkEqual('MCP people 返回发送者名称', readDeduped.people[0]?.name, '群看板测试');
-  checkEqual('MCP people 返回发送者 kind', readDeduped.people[0]?.kind, 'human');
+  checkEqual('MCP people 按发送者去重', readDeduped.people.length, 2);
+  const readAgent = readDeduped.people.find((person) => person.kind === 'agent')!;
+  checkEqual('MCP people 返回发送者名称', readAgent.name, '群成员');
+  checkEqual('MCP people 返回发送者 kind', readAgent.kind, 'agent');
+  checkEqual('MCP people 附带最新来源消息', readAgent.latest_source.message_id, ids[2]);
+  checkEqual('MCP people 最新来源为消息预览', readAgent.latest_source.preview, '群任务 2');
   await page.getByText('确认群交付', { exact: true }).waitFor();
   check('outbox 提示刷新群看板，无需轮询或手动刷新', true);
   const listItems = page.locator('#board-pane ul.board-list > li.board-item');
   checkEqual('群看板按分组渲染列表项', await listItems.count(), 4);
   checkEqual('群看板无卡片容器', await page.locator('#board-pane article, #board-pane .focus-card, #board-pane .board-card').count(), 0);
   const item = listItems.filter({ hasText: '确认群交付' });
-  const row = item.locator('.board-row');
   const itemMetrics = await item.evaluate((node) => {
     const itemStyle = getComputedStyle(node);
     const rowNode = node.querySelector<HTMLElement>('.board-row')!;
@@ -136,7 +139,8 @@ try {
   checkEqual('状态 icon 带 aria-label', `${itemMetrics.statusRole}/${itemMetrics.statusLabel}`, 'img/进行中');
   check('折叠行不出现状态文字', !itemMetrics.rowText.includes('进行中'));
   checkEqual('相关人员 12px', itemMetrics.peopleSize, '12px');
-  check('相关人员行取发送者并去重', itemMetrics.peopleText.includes('相关人员：群看板测试')
+  check('相关人员行取发送者并去重', itemMetrics.peopleText.includes('相关人员：')
+    && itemMetrics.peopleText.includes('群看板测试') && itemMetrics.peopleText.includes('群成员')
     && itemMetrics.peopleText.split('群看板测试').length === 2);
   check('doing 行合并文本并带图标', itemMetrics.doingText.includes('🔄') && itemMetrics.doingText.includes('交付'));
   checkEqual('doing 12px', itemMetrics.doingSize, '12px');
@@ -154,14 +158,55 @@ try {
   checkEqual('done 状态 icon aria-label', await doneItem.locator('.board-row-status').getAttribute('aria-label'), '已完成');
   checkEqual('已完成事项默认进度 100%', await doneItem.getAttribute('data-progress-complete'), '1');
   checkEqual('成员发送者的相关人员行可见', await doneItem.locator('.board-row-people').isVisible(), true);
-  checkEqual('折叠行默认收起', await row.getAttribute('aria-expanded'), 'false');
-  const bodyId = await row.getAttribute('aria-controls');
+  const toggle = item.locator('.board-row-toggle');
+  checkEqual('折叠行默认收起', await toggle.getAttribute('aria-expanded'), 'false');
+  const bodyId = await toggle.getAttribute('aria-controls');
   check('折叠行 aria-controls 指向展开区', Boolean(bodyId)
     && await page.evaluate((id) => Boolean(document.getElementById(id)), bodyId!));
+  const person = item.getByRole('button', { name: '引用 群成员 的最新来源消息' });
+  checkEqual('相关人员姓名渲染为按钮', await item.locator('.board-person').count(), 2);
+  const personMetrics = await person.evaluate((node) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--wx-link)';
+    document.body.append(probe);
+    const link = getComputedStyle(probe).color;
+    probe.remove();
+    const style = getComputedStyle(node);
+    return { tag: node.tagName, type: node.getAttribute('type'), color: style.color, link,
+      size: style.fontSize, cursor: style.cursor };
+  });
+  checkEqual('人员姓名是原生按钮', `${personMetrics.tag}/${personMetrics.type}`, 'BUTTON/button');
+  checkEqual('人员姓名使用链接蓝', personMetrics.color, personMetrics.link);
+  checkEqual('人员姓名沿用 12px', personMetrics.size, '12px');
+  checkEqual('人员姓名可点击', personMetrics.cursor, 'pointer');
+  await person.focus();
+  checkEqual('人员按钮可聚焦', await person.evaluate((node) => document.activeElement === node), true);
+  await page.keyboard.press('Enter');
+  checkEqual('键盘引用人员不切换展开', await toggle.getAttribute('aria-expanded'), 'false');
+  checkEqual('引用人员后输入框 @ 该人', await page.locator('#body').inputValue(), '@群成员 ');
+  checkEqual('引用人员后显示来源 label', (await page.locator('#composer-reply > span').textContent())?.trim(),
+    '引用 群成员：群任务 2');
+  checkEqual('桌面引用人员不关闭看板', await page.locator('#board-pane').isVisible(), true);
+  // 发送链路：引用状态随发送进入 reply_to，验证引用的就是该人最新来源。
+  const messageCountBeforeQuote = (db.query('SELECT COUNT(*) n FROM messages WHERE room_id=?').get(roomId) as { n: number }).n;
+  await page.locator('#body').fill('@群成员 补充');
+  await page.locator('#send').click();
+  await page.waitForFunction(() => (document.getElementById('body') as HTMLTextAreaElement | null)?.value === '');
+  let quotedSend: { body: string; reply_to: string | null } | null = null;
+  for (let attempt = 0; attempt < 40 && !quotedSend; attempt++) {
+    quotedSend = db.query('SELECT body, reply_to FROM messages WHERE room_id=? ORDER BY created_seq DESC LIMIT 1')
+      .get(roomId) as { body: string; reply_to: string | null } | null;
+    if (!quotedSend) await Bun.sleep(50);
+  }
+  checkEqual('引用发送后 reply_to 指向最新来源', quotedSend?.reply_to, ids[2]);
+  checkEqual('引用发送仍带 @ 正文', quotedSend?.body, '@群成员 补充');
+  checkEqual('引用发送只新增一条消息', (db.query('SELECT COUNT(*) n FROM messages WHERE room_id=?').get(roomId) as { n: number }).n,
+    messageCountBeforeQuote + 1);
+  const headAfterQuoteSend = (db.query('SELECT head_seq FROM rooms WHERE room_id=?').get(roomId) as { head_seq: number }).head_seq;
   const itemBody = item.locator('.board-item-body');
   checkEqual('默认不显示展开区', await itemBody.isVisible(), false);
-  await row.click();
-  checkEqual('点击整行展开', await row.getAttribute('aria-expanded'), 'true');
+  await item.locator('.board-row-doing').click();
+  checkEqual('点击整行（标题外区域）展开', await toggle.getAttribute('aria-expanded'), 'true');
   checkEqual('展开区可见', await itemBody.isVisible(), true);
   const summaryNode = itemBody.locator('.board-item-summary');
   checkEqual('展开区显示 summary', await summaryNode.count(), 1);
@@ -169,7 +214,7 @@ try {
   checkEqual('展开区 summary 完整文本', await summaryNode.textContent(),
     '等待确认后交付全部产物，包括发布记录、验收证据、截图与群内公告，确认后统一交付');
   const emptyItem = listItems.filter({ hasText: '无说明事项' });
-  await emptyItem.locator('.board-row').click();
+  await emptyItem.locator('.board-row-toggle').click();
   checkEqual('空 summary 事项可展开', await emptyItem.locator('.board-item-body').isVisible(), true);
   checkEqual('空 summary 不渲染节点', await emptyItem.locator('.board-item-summary').count(), 0);
   const doneTodo = itemBody.locator('.board-todo[data-state="done"]');
@@ -220,6 +265,7 @@ try {
       active: probe('--wx-green'),
       complete: probe('--lenso-status-success-fill'),
       muted: probe('--wx-muted'),
+      link: probe('--wx-link'),
       nextColor: getComputedStyle(next).color,
       nextSize: getComputedStyle(next).fontSize,
       nextText: next.textContent,
@@ -273,23 +319,41 @@ try {
   }, body: JSON.stringify({ jsonrpc: '2.0', id: 'readonly', method: 'tools/call', params: { name: 'network_room_board_commit', arguments: body } }) });
   const denied = await unauthorized.json() as { error?: unknown; result?: { isError?: boolean } };
   check('人类 HTTP 写入拒绝（不暴露秘书工具）', Boolean(denied.error || denied.result?.isError));
-  checkEqual('群看板更新不推进 head', (db.query('SELECT head_seq FROM rooms WHERE room_id=?').get(roomId) as { head_seq: number }).head_seq, head);
+  checkEqual('群看板更新不推进 head', (db.query('SELECT head_seq FROM rooms WHERE room_id=?').get(roomId) as { head_seq: number }).head_seq, headAfterQuoteSend);
   for (const width of [900, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.locator('#board-toggle').click();
     await page.locator('#board-pane').waitFor({ state: 'visible' });
     if (width === 390) {
-      await page.locator('#board-pane .board-row').first().click();
-      await page.locator('#board-pane .board-done-toggle').first().click();
+      const mobileItem = page.locator('#board-pane .board-item').filter({ hasText: '确认群交付' });
+      await mobileItem.locator('.board-row-toggle').click();
+      await mobileItem.locator('.board-done-toggle').click();
     }
     checkEqual(`${width}px 无横向溢出`, await page.locator('#board-pane').evaluate((node) => node.scrollWidth <= node.clientWidth + 1), true);
     checkEqual(`${width}px 内容区无横向溢出`, await page.locator('#board-pane .board-content')
       .evaluate((node) => node.scrollWidth <= node.clientWidth + 1), true);
     const rowHeight = await page.locator('#board-pane .board-row').first().evaluate((node) => node.getBoundingClientRect().height);
     check(`${width}px 折叠行热区至少 44px`, rowHeight >= 44);
-    if (width === 390) checkEqual('移动端只显示群看板单栏', await page.locator('.chat-pane').isVisible(), false);
-    else await page.keyboard.press('Escape');
-    if (width === 390) await page.locator('#board-close').click();
+    if (width === 390) {
+      checkEqual('移动端只显示群看板单栏', await page.locator('.chat-pane').isVisible(), false);
+      const mobileItem = page.locator('#board-pane .board-item').filter({ hasText: '确认群交付' });
+      await mobileItem.locator('.board-person').first().click();
+      await page.locator('#board-pane').waitFor({ state: 'hidden' });
+      checkEqual('移动端引用人员后看板关闭', await page.locator('#board-pane').isVisible(), false);
+      checkEqual('移动端引用人员后聊天区恢复', await page.locator('.chat-pane').isVisible(), true);
+      await page.waitForFunction(() => document.activeElement?.id === 'body');
+      check('移动端引用人员后聚焦输入框', true);
+      // Agent 已离开，此时只剩本人；Composer 不自 @ 自己，引用 label 仍可见。
+      checkEqual('移动端引用人员后输入框不重复 @ 自己', await page.locator('#body').inputValue(), '');
+      checkEqual('移动端引用人员后显示来源 label', (await page.locator('#composer-reply > span').textContent())?.trim(),
+        '引用 群看板测试：群任务 0');
+      // 保留原有关闭按钮覆盖：重新打开再关闭。
+      await page.locator('#board-toggle').click();
+      await page.locator('#board-pane').waitFor({ state: 'visible' });
+      await page.locator('#board-close').click();
+    } else {
+      await page.keyboard.press('Escape');
+    }
     await page.locator('#board-toggle').waitFor({ state: 'visible' });
   }
   await page.route('**/mcp', async (route) => {

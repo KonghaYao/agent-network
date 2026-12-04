@@ -36,6 +36,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useRoomChat } from '../hooks/useRoomChat';
 import { useRoomFiles, type RoomFilesFilter } from '../hooks/useRoomFiles';
 import { useRoomBoard } from '../hooks/useRoomBoard';
+import { useRoomBoardQuote } from '../hooks/useRoomBoardQuote';
 import { useChatPaneLayout, readPreference, writePreference } from '../hooks/useChatPaneLayout';
 import { useRoomPreferences } from '../hooks/useRoomPreferences';
 import { useRoomMenuActions, type AgentManagementView } from '../hooks/useRoomMenuActions';
@@ -366,6 +367,8 @@ export function ChatPage({ roomId }: ChatPageProps) {
     },
     [chat.items, identity, members, room?.kind],
   );
+
+  const onQuoteBoardPerson = useRoomBoardQuote(desktop, setReply, setOverlayPane);
 
   const onStatus = useCallback((message: string) => {
     setStatus(message);
@@ -950,7 +953,7 @@ export function ChatPage({ roomId }: ChatPageProps) {
             ) : null}
             {boardVisible ? (
               <Suspense fallback={null}>
-                <RoomBoardPane open={boardVisible} onClose={closeBoard} board={board} />
+                <RoomBoardPane open={boardVisible} onClose={closeBoard} board={board} onQuotePerson={onQuoteBoardPerson} />
               </Suspense>
             ) : null}
             <div

@@ -19,10 +19,17 @@ export const ROOM_BOARD_STYLE = `
   .board-item[data-progress-complete='1'] { --board-progress-fill: var(--board-progress-complete); }
   .board-row { display: flex; flex-direction: column; align-items: stretch; gap: 2px;
     width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 0;
-    border: 0; border-radius: 0; background: transparent; color: var(--wx-text);
-    font: inherit; text-align: left; cursor: pointer; }
+    color: var(--wx-text); cursor: pointer; }
   .board-row:hover { background: var(--wx-hover); }
-  .board-row:focus-visible { outline: 2px solid var(--wx-green); outline-offset: -2px; }
+  .board-row-toggle { display: block; width: 100%; min-width: 0; margin: 0; padding: 0;
+    border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit;
+    text-align: left; cursor: pointer; }
+  .board-row-toggle:focus-visible { outline: 2px solid var(--wx-green); outline-offset: -2px; }
+  .board-person { display: inline; margin: 0; padding: 0 1px; border: 0; border-radius: 3px;
+    background: transparent; color: var(--wx-link); font: inherit; line-height: inherit;
+    text-align: left; cursor: pointer; }
+  .board-person:hover { text-decoration: underline; }
+  .board-person:focus-visible { outline: 2px solid var(--wx-green); outline-offset: 1px; }
   .board-row-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; }
   .board-row-status { flex: 0 0 auto; width: 14px; color: var(--wx-muted); font-size: 13px;
     line-height: 1.2; text-align: center; }

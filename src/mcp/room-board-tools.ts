@@ -7,7 +7,7 @@ import type { RegistrationServer } from './registration';
 import { register } from './tool-registration';
 
 export function registerRoomBoardRead(server: RegistrationServer, env: Env, principal: Principal) {
-  register(server, 'network_room_board_get', '读取群看板，仅 active 群成员可读；不足 10 条消息返回空态，direct 不适用。所有成员只读，来源失权的卡片不返回。people 为来源消息发送者去重后的当前群成员。',
+  register(server, 'network_room_board_get', '读取群看板，仅 active 群成员可读；不足 10 条消息返回空态，direct 不适用。所有成员只读，来源失权的卡片不返回。people 为来源消息发送者去重后的当前群成员，每人附带其在该事项中最新可见来源消息 latest_source（message_id/preview）。',
     roomBoardGetSchema, roomBoardResultSchema, (input) => roomBoardGet(env.DB, principal, input.room_id), { readOnlyHint: true }, { safeErrors: true });
 }
 export function registerRoomBoardCommit(server: RegistrationServer, env: Env, principal: Principal) {

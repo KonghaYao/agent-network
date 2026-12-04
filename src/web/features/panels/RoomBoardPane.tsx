@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import type { RoomBoardResult } from '../../../contracts/room-board';
+import { Fragment, useId, useState } from 'react';
+import type { RoomBoardItem, RoomBoardPerson, RoomBoardResult } from '../../../contracts/room-board';
 import { Button } from '../../app/lenso-controls';
 import type { useRoomBoard } from '../../hooks/useRoomBoard';
 import { FOCUS_TODO_STATE_META } from '../focus/focus-types';
@@ -14,11 +14,16 @@ type BoardItem = RoomBoardResult['items'][number];
 type BoardColumn = keyof typeof columns;
 
 /** 折叠行 3 行：状态 icon + 标题 + 进度；相关人员；doing 项。展开区显示 summary。空行按需隐藏。 */
-function RoomBoardItem({ item, column }: { item: BoardItem; column: BoardColumn }) {
+function RoomBoardItem({ item, column, onQuotePerson }: {
+  item: RoomBoardItem;
+  column: BoardColumn;
+  onQuotePerson: (person: RoomBoardPerson) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const bodyId = useId();
   const doneId = useId();
+  const toggleExpanded = () => setExpanded((value) => !value);
   const doingTodos = item.todos.filter((todo) => todo.state === 'doing');
   const doneTodos = item.todos.filter((todo) => todo.state === 'done');
   const activeTodos = item.todos.filter((todo) => todo.state !== 'done');
@@ -35,40 +40,60 @@ function RoomBoardItem({ item, column }: { item: BoardItem; column: BoardColumn 
   );
 
   return <li className="board-item" data-column={column} data-progress-complete={complete ? '1' : undefined}>
-    <button
-      type="button"
+    <div
       className="board-row"
-      aria-expanded={expanded}
-      aria-controls={bodyId}
-      aria-label={`${meta.label}：${item.title}，进度 ${item.progress}%`}
-      onClick={() => setExpanded((value) => !value)}
+      onClick={(event) => {
+        // 整行鼠标点击保持原体验；按钮自己处理点击，避免一次点击切换两次。
+        if ((event.target as Element).closest('button')) return;
+        toggleExpanded();
+      }}
     >
-      <span className="board-row-head">
-        <span className="board-row-status" data-column={column} role="img" aria-label={meta.label}>{meta.icon}</span>
-        <span className="board-row-title">{item.title}</span>
-        <span className="board-row-progress">
-          <span
-            className="board-progress"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={item.progress}
-            aria-label={`进度 ${item.progress}%`}
-          >
-            <span className="board-progress-fill" style={{ width: `${Math.max(0, Math.min(100, item.progress))}%` }} />
+      <button
+        type="button"
+        className="board-row-toggle"
+        aria-expanded={expanded}
+        aria-controls={bodyId}
+        aria-label={`${meta.label}：${item.title}，进度 ${item.progress}%`}
+        onClick={toggleExpanded}
+      >
+        <span className="board-row-head">
+          <span className="board-row-status" data-column={column} role="img" aria-label={meta.label}>{meta.icon}</span>
+          <span className="board-row-title">{item.title}</span>
+          <span className="board-row-progress">
+            <span
+              className="board-progress"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={item.progress}
+              aria-label={`进度 ${item.progress}%`}
+            >
+              <span className="board-progress-fill" style={{ width: `${Math.max(0, Math.min(100, item.progress))}%` }} />
+            </span>
+            <span className="board-row-percent">{item.progress}%</span>
           </span>
-          <span className="board-row-percent">{item.progress}%</span>
+          <span className="board-row-caret" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
         </span>
-        <span className="board-row-caret" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
-      </span>
+      </button>
       {item.people.length ? <span className="board-row-people">
-        相关人员：{item.people.map((person) => person.name).join('、')}
+        相关人员：{item.people.map((person, index) => <Fragment key={person.actor_id}>
+          {index ? '、' : ''}
+          {person.latest_source ? <button
+            type="button"
+            className="board-person"
+            aria-label={`引用 ${person.name} 的最新来源消息`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onQuotePerson(person);
+            }}
+          >{person.name}</button> : person.name}
+        </Fragment>)}
       </span> : null}
       {doingTodos.length ? <span className="board-row-doing">
         <span className="board-row-doing-icon" aria-hidden="true">🔄</span>
         {doingTodos.map((todo) => todo.text).join('、')}
       </span> : null}
-    </button>
+    </div>
     <div className="board-item-body" id={bodyId} hidden={!expanded}>
       {item.summary ? <p className="board-item-summary">{item.summary}</p> : null}
       {activeTodos.length ? <ul className="board-todos" aria-label="待办清单">
@@ -94,11 +119,12 @@ function RoomBoardItem({ item, column }: { item: BoardItem; column: BoardColumn 
   </li>;
 }
 
-/** 群看板只有展示，不挂接个人 Focus 的归档、问答或改列动作。 */
-export function RoomBoardPane({ open, onClose, board }: {
+/** 群看板只有展示与引用，不挂接个人 Focus 的归档、问答或改列动作。 */
+export function RoomBoardPane({ open, onClose, board, onQuotePerson }: {
   open: boolean;
   onClose: () => void;
   board: ReturnType<typeof useRoomBoard>;
+  onQuotePerson: (person: RoomBoardPerson) => void;
 }) {
   return <aside id="board-pane" className="board-pane" hidden={!open} aria-labelledby="board-title">
     <header className="board-toolbar">
@@ -116,7 +142,8 @@ export function RoomBoardPane({ open, onClose, board }: {
           return <section key={key} aria-label={meta.label}>
             <h3>{meta.label}</h3>
             {items.length ? <ul className="board-list">
-              {items.map((item) => <RoomBoardItem key={item.item_id} item={item} column={key} />)}
+              {items.map((item) => <RoomBoardItem key={item.item_id} item={item} column={key}
+                onQuotePerson={onQuotePerson} />)}
             </ul> : null}
           </section>;
         })}
