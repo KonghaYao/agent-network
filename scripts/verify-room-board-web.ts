@@ -57,7 +57,8 @@ try {
   checkEqual('没有个人 Focus 绑定', (db.query('SELECT COUNT(*) n FROM focus_bindings').get() as { n: number }).n, 0);
   checkEqual('没有个人 Focus job', (db.query('SELECT COUNT(*) n FROM focus_jobs').get() as { n: number }).n, 0);
   const body = { ...request(), room_id: roomId, attempt_ref: 'board_attempt', items: [{ title: '确认群交付',
-    column_key: 'tracking', todos: [{ text: '检查', state: 'done' }, { text: '交付', state: 'doing' }], evidence: ids.slice(0, 2) }] };
+    column_key: 'tracking', summary: '等待确认后交付全部产物', next_step: '复核交付清单', waiting_on: '群成员',
+    todos: [{ text: '检查', state: 'done' }, { text: '交付', state: 'doing' }], evidence: ids.slice(0, 2) }] };
   const contextResult = await rawTool<RoomBoardResult & { messages: unknown[] }>(serviceToken, 'network_room_board_context', { room_id: roomId, attempt_ref: 'board_attempt' });
   checkEqual('秘书 HTTP context 可扫描最近十条群消息', contextResult.messages.length, 10);
   const receipt = await rawTool<{ items: { item_id: string; version: number }[] }>(serviceToken, 'network_room_board_commit', body);
@@ -65,6 +66,49 @@ try {
   checkEqual('秘书 HTTP 幂等重放', JSON.stringify(await rawTool(serviceToken, 'network_room_board_commit', body)), JSON.stringify(receipt));
   await page.getByRole('heading', { name: '确认群交付', exact: true }).waitFor();
   check('outbox 提示刷新群卡，无需轮询或手动刷新', true);
+  const card = page.locator('#board-pane .board-card');
+  const cardMetrics = await card.evaluate((node) => {
+    const style = (selector: string) => getComputedStyle(node.querySelector(selector)!);
+    const progress = node.querySelector('progress')!;
+    return {
+      padding: ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']
+        .map((key) => (getComputedStyle(node) as unknown as Record<string, string>)[key]).join('/'),
+      gap: getComputedStyle(node).gap,
+      titleSize: style('h4').fontSize,
+      titleWeight: style('h4').fontWeight,
+      descSize: style('.board-card-desc').fontSize,
+      todoSize: style('.focus-todo').fontSize,
+      nextSize: style('.board-card-next').fontSize,
+      waitSize: style('.board-card-wait').fontSize,
+      progressHeight: progress.getBoundingClientRect().height,
+    };
+  });
+  checkEqual('群卡紧凑内边距 10/12', cardMetrics.padding, '10px/12px/10px/12px');
+  checkEqual('群卡紧凑间距 6px', cardMetrics.gap, '6px');
+  checkEqual('群卡标题 14px', cardMetrics.titleSize, '14px');
+  checkEqual('群卡标题加粗 600', cardMetrics.titleWeight, '600');
+  checkEqual('群卡描述小字 12px', cardMetrics.descSize, '12px');
+  checkEqual('群卡 todo 12px', cardMetrics.todoSize, '12px');
+  checkEqual('群卡下一步 12px', cardMetrics.nextSize, '12px');
+  checkEqual('群卡等待 12px', cardMetrics.waitSize, '12px');
+  checkEqual('群卡进度条 4px', Math.round(cardMetrics.progressHeight), 4);
+  const doneTodo = card.locator('.focus-todo[data-state="done"]');
+  const doingTodo = card.locator('.focus-todo[data-state="doing"]');
+  checkEqual('done todo 仍保留在卡片内', await doneTodo.count(), 1);
+  checkEqual('done todo 默认隐藏', await doneTodo.isVisible(), false);
+  checkEqual('doing todo 仍显示', await doingTodo.isVisible(), true);
+  const doneToggle = card.getByRole('button', { name: '已完成 1', exact: true });
+  checkEqual('已完成按钮默认收起', await doneToggle.getAttribute('aria-expanded'), 'false');
+  const doneRegion = await doneToggle.getAttribute('aria-controls');
+  check('已完成按钮 aria-controls 指向折叠区', Boolean(doneRegion)
+    && await page.evaluate((id) => Boolean(document.getElementById(id)), doneRegion!));
+  await doneToggle.click();
+  checkEqual('点击已完成展开 done', await doneTodo.isVisible(), true);
+  checkEqual('展开后 aria-expanded=true', await doneToggle.getAttribute('aria-expanded'), 'true');
+  await doneToggle.click();
+  checkEqual('再次点击收起 done', await doneTodo.isVisible(), false);
+  await doneToggle.click();
+  check('展开状态用于后续移动端溢出检查', await doneTodo.isVisible());
   checkEqual('只读卡进度', await page.locator('#board-pane progress').getAttribute('value'), '50');
   checkEqual('无归档按钮', await page.locator('#board-pane').getByRole('button', { name: '归档' }).count(), 0);
   const humanTools = await page.locator('#board-pane input, #board-pane select').count();
