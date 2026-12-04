@@ -678,12 +678,10 @@ export const ChatMessage = memo(function ChatMessage({
             avatarUrl={senderAvatarUrl}
           />
           <div className="msg-content">
-            {room.kind === 'group' ? (
-              <div className="msg-sender">
-                <span className="msg-sender-name">{mine ? identityName : name}</span>
-                <ActorKindBadge kind={senderKind} />
-              </div>
-            ) : null}
+            <div className="msg-sender">
+              <span className="msg-sender-name">{mine ? identityName : name}</span>
+              <ActorKindBadge kind={senderKind} />
+            </div>
             <Tooltip as="div"
               className={`bubble${collapsed ? ' is-collapsed' : ''}`}
               hint={fullTime(item.created_at)}

@@ -4922,6 +4922,37 @@ async function main(): Promise<void> {
       check('Agent Markdown 渲染粗体', (await page.locator('#messages .msg-markdown strong').count()) >= 1);
       checkEqual('Markdown 不渲染 img 标签', await page.locator('#messages .msg-markdown img').count(), 0);
 
+      // 私聊与群聊一致：气泡上方显示发送者姓名与「人」/「Agent」标签。
+      const ownDirect = page.locator('#messages .msg').filter({ hasText: 'React 发送验收' }).last();
+      await ownDirect.locator('.msg-sender').waitFor();
+      checkEqual(
+        '私聊自己的消息显示当前人类名称',
+        (await ownDirect.locator('.msg-sender-name').textContent())?.trim(),
+        data.human.name,
+      );
+      checkEqual(
+        '私聊自己的消息显示人标签',
+        (await ownDirect.locator('.msg-sender .actor-kind-badge').textContent())?.trim(),
+        '人',
+      );
+      check('私聊自己的消息显示发送者行', await ownDirect.locator('.msg-sender').isVisible());
+
+      const agentDirect = page
+        .locator('#messages .msg')
+        .filter({ hasText: '安全 Markdown' })
+        .last();
+      await agentDirect.locator('.msg-sender').waitFor();
+      checkEqual(
+        '私聊 Agent 消息显示 Agent 名称',
+        (await agentDirect.locator('.msg-sender-name').textContent())?.trim(),
+        data.agentA.name,
+      );
+      checkEqual(
+        '私聊 Agent 消息显示 Agent 标签',
+        (await agentDirect.locator('.msg-sender .actor-kind-badge').textContent())?.trim(),
+        'Agent',
+      );
+
       // 全角标点：GFM 只认 ASCII 终止符，CJK 插件把句号留在链接外。
       await rawTool(data.agentAToken, 'network_message_send', {
         request_id: requestId('msg'),
