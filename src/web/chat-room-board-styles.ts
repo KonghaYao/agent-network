@@ -2,43 +2,64 @@
 export const ROOM_BOARD_STYLE = `
   .board-toggle { flex: 0 0 auto; }
   .board-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0;
-    width: 420px; max-width: 100%; background: var(--wx-sidebar); border-left: 1px solid var(--wx-line); }
+    width: 420px; max-width: 100%; background: var(--wx-sidebar); border-left: 1px solid var(--wx-line);
+    /* 未完成沿用现有进度色；100% 改用 Lenso success 语义绿。 */
+    --board-progress-active: var(--wx-green);
+    --board-progress-complete: var(--lenso-status-success-fill); }
   .board-pane[hidden], .board-backdrop[hidden] { display: none; }
   .board-toolbar { display: flex; gap: 8px; align-items: center; padding: 12px; border-bottom: 1px solid var(--wx-line); }
   .board-toolbar h2 { flex: 1; font-size: 16px; margin: 0; }
   .board-content { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px 12px; overflow-wrap: anywhere; }
-  .board-content h3 { margin: 8px 0 4px; font-size: 12px; font-weight: 600; color: var(--wx-muted); }
+  .board-content h3 { margin: 12px 0 2px; font-size: 12px; font-weight: 600; color: var(--wx-muted); }
   .board-content section:first-child h3 { margin-top: 2px; }
-  .board-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; margin: 6px 0; min-width: 0; }
-  .board-card-head { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .board-card h4 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35;
-    letter-spacing: -0.1px; overflow-wrap: anywhere; }
-  .board-card .board-card-desc { margin: 0; color: var(--wx-muted); font-size: 12px; line-height: 1.4; }
-  .board-card p { white-space: pre-wrap; }
-  .board-card .board-card-todos { margin: 0; gap: 4px; }
-  .board-card .board-card-done { display: grid; gap: 4px; }
-  .board-card .board-card-done[hidden] { display: none; }
-  .board-card .focus-todo { display: flex; gap: 5px; font-size: 12px; line-height: 1.4; }
-  .board-card-done-toggle { display: inline-flex; align-items: center; align-self: flex-start; gap: 2px;
+  .board-list { list-style: none; margin: 0; padding: 0; }
+  .board-item { --board-progress-fill: var(--board-progress-active);
+    min-width: 0; background: transparent; border-radius: 0; box-shadow: none;
+    border-bottom: 1px solid var(--wx-line); }
+  .board-item[data-progress-complete='1'] { --board-progress-fill: var(--board-progress-complete); }
+  .board-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px;
+    width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 0;
+    border: 0; border-radius: 0; background: transparent; color: var(--wx-text);
+    font: inherit; text-align: left; cursor: pointer; }
+  .board-row:hover { background: var(--wx-hover); }
+  .board-row:focus-visible { outline: 2px solid var(--wx-green); outline-offset: -2px; }
+  .board-row-status { flex: 0 0 auto; color: var(--wx-muted); font-size: 11px; line-height: 1.4; white-space: nowrap; }
+  .board-row-status[data-column='needs_me'] { color: var(--lenso-status-warning-indicator); }
+  .board-row-status[data-column='tracking'] { color: var(--lenso-status-info-indicator); }
+  .board-row-status[data-column='done'] { color: var(--lenso-status-success-indicator); }
+  .board-row-main { display: flex; flex: 1 1 auto; align-items: baseline; gap: 6px; min-width: 0; }
+  .board-row-title { flex: 0 1 auto; min-width: 0; max-width: 58%; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; line-height: 1.35; }
+  .board-row-summary { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; color: var(--wx-muted); font-size: 12px; line-height: 1.4; }
+  .board-row-progress { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; }
+  .board-progress { display: block; flex: 0 0 auto; width: 48px; height: 4px; overflow: hidden;
+    border-radius: 999px; background: var(--wx-active); }
+  .board-progress-fill { display: block; height: 100%; border-radius: 999px; background: var(--board-progress-fill); }
+  .board-row-percent { flex: 0 0 auto; min-width: 3.1em; color: var(--board-progress-fill);
+    font-size: 11px; line-height: 1.4; font-variant-numeric: tabular-nums; text-align: right; }
+  .board-row-caret { flex: 0 0 auto; width: 12px; color: var(--wx-muted); font-size: 10px;
+    line-height: 1; text-align: center; }
+  .board-item-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0 0 12px; }
+  .board-item-body[hidden], .board-todos[hidden] { display: none; }
+  .board-item-summary { margin: 0; color: var(--wx-muted); font-size: 12px; line-height: 1.5;
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+  .board-todos { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+  .board-todo { display: flex; gap: 6px; min-width: 0; font-size: 12px; line-height: 1.5; }
+  .board-todo-state { flex: 0 0 auto; }
+  .board-todo-text { min-width: 0; overflow-wrap: anywhere; }
+  .board-todo[data-state='done'] { color: var(--wx-muted); }
+  .board-done-toggle { display: inline-flex; align-items: center; align-self: flex-start; gap: 2px;
     min-height: 32px; margin: -2px 0 -2px -6px; padding: 0 6px; border: 0; border-radius: 6px;
     background: transparent; color: var(--wx-link); font: inherit; font-size: 11px; font-weight: 600;
     cursor: pointer; }
-  .board-card-done-toggle:hover { background: var(--wx-hover); }
-  .board-card-done-toggle:focus-visible { outline: 2px solid var(--wx-green); outline-offset: 1px; }
-  .board-card-done-caret { font-size: 10px; line-height: 1; }
-  @media (pointer: coarse) { .board-card-done-toggle { min-height: 44px; } }
-  .board-card progress { display: block; width: 100%; max-width: 100%; height: 4px; border: 0;
-    border-radius: 999px; appearance: none; -webkit-appearance: none; overflow: hidden;
-    background: var(--wx-active); accent-color: var(--wx-green); }
-  .board-card progress::-webkit-progress-bar { border-radius: 999px; background: var(--wx-active); }
-  .board-card progress::-webkit-progress-value { border-radius: 999px; background: var(--wx-green); }
-  .board-card progress::-moz-progress-bar { border-radius: 999px; background: var(--wx-green); }
-  .board-card .board-card-progress-label { display: block; color: var(--wx-muted); font-size: 11px;
-    line-height: 1.4; font-variant-numeric: tabular-nums; }
-  .board-card .board-card-next, .board-card .board-card-wait, .board-card .board-card-due {
-    margin: 0; color: var(--wx-muted); font-size: 12px; line-height: 1.4; }
-  .board-card .board-card-next { color: var(--wx-text); }
-  .board-card .board-card-due { font-size: 11px; }
+  .board-done-toggle:hover { background: var(--wx-hover); }
+  .board-done-toggle:focus-visible { outline: 2px solid var(--wx-green); outline-offset: 1px; }
+  .board-done-caret { font-size: 10px; line-height: 1; }
+  @media (pointer: coarse) { .board-done-toggle { min-height: 44px; } }
+  .board-item-next, .board-item-meta { margin: 0; color: var(--wx-muted); font-size: 12px;
+    line-height: 1.5; overflow-wrap: anywhere; }
+  .board-item-meta { font-size: 11px; }
   .board-empty { color: var(--wx-muted); }
   .board-backdrop { position: fixed; inset: 0; z-index: var(--app-z-pane-scrim); background: var(--lenso-scrim); }
   @media (min-width: 1200px) {
