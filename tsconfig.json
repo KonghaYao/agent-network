@@ -6,6 +6,7 @@
     "types": ["bun"],
     "paths": {
       "@webots/contracts": ["./packages/contracts/src/index.ts"],
+      "@webots/db": ["./packages/db/src/index.ts"],
       "@webots/kernel": ["./packages/kernel/src/index.ts"]
     }
   },
