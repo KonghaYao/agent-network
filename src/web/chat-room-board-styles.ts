@@ -25,9 +25,9 @@ export const ROOM_BOARD_STYLE = `
     border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit;
     text-align: left; cursor: pointer; }
   .board-row-toggle:focus-visible { outline: 2px solid var(--wx-green); outline-offset: -2px; }
-  .board-person { display: inline; margin: 0; padding: 0 1px; border: 0; border-radius: 3px;
+  .board-person { display: inline; max-width: 100%; margin: 0; padding: 0 1px; border: 0; border-radius: 3px;
     background: transparent; color: var(--wx-link); font: inherit; line-height: inherit;
-    text-align: left; cursor: pointer; }
+    overflow-wrap: anywhere; white-space: normal; text-align: left; cursor: pointer; }
   .board-person:hover { text-decoration: underline; }
   .board-person:focus-visible { outline: 2px solid var(--wx-green); outline-offset: 1px; }
   .board-row-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; }
@@ -38,9 +38,8 @@ export const ROOM_BOARD_STYLE = `
   .board-row-status[data-column='done'] { color: var(--lenso-status-success-indicator); }
   .board-row-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; font-size: 14px; font-weight: 600; line-height: 1.35; }
-  .board-row-people { min-width: 0; padding-left: 22px; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.4;
-    color: var(--wx-muted); }
+  .board-row-people { min-width: 0; padding-left: 22px; overflow-wrap: anywhere;
+    font-size: 12px; line-height: 1.4; color: var(--wx-muted); }
   .board-row-doing { display: flex; align-items: flex-start; min-width: 0; padding-left: 22px;
     font-size: 12px; line-height: 1.4; color: var(--wx-text); }
   .board-row-doing-icon { flex: 0 0 auto; margin-right: 4px; }
@@ -75,9 +74,19 @@ export const ROOM_BOARD_STYLE = `
     line-height: 1.5; overflow-wrap: anywhere; }
   .board-item-meta { font-size: 11px; }
   .board-empty { color: var(--wx-muted); }
+  /* 左缘拖拽手柄：8px 命中区贴在分隔线上，<760 全屏页隐藏；含 1px 分隔线。 */
+  .board-resizer { display: none; }
+  @media (min-width: 760px) {
+    .board-resizer { display: block; position: absolute; left: -1px; top: 0; bottom: 0;
+      width: 8px; z-index: var(--app-z-drop); cursor: col-resize; touch-action: none; }
+    .board-resizer::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+      width: 1px; background: var(--wx-line); }
+    .board-resizer:hover::before, .board-resizer:focus-visible::before { background: var(--wx-green); }
+    .board-resizer:focus-visible { outline: 2px solid var(--wx-green); outline-offset: -2px; }
+  }
   .board-backdrop { position: fixed; inset: 0; z-index: var(--app-z-pane-scrim); background: var(--lenso-scrim); }
   @media (min-width: 1200px) {
-    .board-pane { flex: 0 0 calc((100% - var(--app-sidebar-width) - var(--pane-resizer-width)) * var(--right-pane-ratio, 0.5));
+    .board-pane { position: relative; flex: 0 0 calc((100% - var(--app-sidebar-width) - var(--pane-resizer-width)) * var(--right-pane-ratio, 0.5));
       width: calc((100% - var(--app-sidebar-width) - var(--pane-resizer-width)) * var(--right-pane-ratio, 0.5));
       min-width: var(--app-pane-min); max-width: calc(100% - var(--app-sidebar-width) - var(--pane-resizer-width) - var(--app-chat-min)); box-sizing: border-box; }
     .board-backdrop { display: none !important; }

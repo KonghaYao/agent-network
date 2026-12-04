@@ -18,7 +18,13 @@ const request = () => ({ request_id: crypto.randomUUID() });
 try {
   await rawTool(token, 'network_register', { ...request(), kind: 'human', name: '群看板测试' });
   const agent = await rawTool<{ actor_id: string; token: string }>(token, 'network_agent_create', { ...request(), name: '群成员' });
-  const group = await rawTool<{ room: { room_id: string } }>(token, 'network_room_create', { ...request(), kind: 'group', members: [agent.actor_id] });
+  // 长名 Agent 用于验证折叠行“相关人员”在窄看板下换行且完整显示。
+  const longAgent = await rawTool<{ actor_id: string; token: string }>(token, 'network_agent_create', {
+    ...request(), name: '19曙光服务器上的Metalnfer总管',
+  });
+  const group = await rawTool<{ room: { room_id: string } }>(token, 'network_room_create', {
+    ...request(), kind: 'group', members: [agent.actor_id, longAgent.actor_id],
+  });
   const roomId = group.room.room_id;
   const db = new Database(join(server.dataDir, 'agent-network.sqlite'));
   const d1 = createD1(db);
@@ -43,8 +49,9 @@ try {
   checkEqual('群卡无成员写控件', await page.locator('#board-pane input, #board-pane textarea, #board-pane select').count(), 0);
   const ids: string[] = [];
   for (let i = 0; i < 10; i++) {
-    // 第 3 条由 Agent 发送，用于验证相关人员行与非成员隐藏。
-    const sent = await rawTool<{ message: { message_id: string } }>(i === 2 ? agent.token : token, 'network_message_send', {
+    // 第 3 条由 Agent 发送，用于验证相关人员行与非成员隐藏；最后一条由长名 Agent 发送，保持十条上下文不变。
+    const sender = i === 2 ? agent.token : i === 9 ? longAgent.token : token;
+    const sent = await rawTool<{ message: { message_id: string } }>(sender, 'network_message_send', {
       ...request(), room_id: roomId, client_message_id: crypto.randomUUID(), body: `群任务 ${i}`, invoke: [],
     });
     ids.push(sent.message.message_id);
@@ -75,6 +82,9 @@ try {
       { text: '补ThreatDefense对练与回归验证', state: 'doing' },
     ], evidence: [ids[5]!],
   }, {
+    title: '人员换行事项', column_key: 'tracking', summary: '', next_step: '', waiting_on: null,
+    todos: [], evidence: [ids[9]!, ids[0]!],
+  }, {
     title: '外部来源', column_key: 'done', summary: '已完成事项说明', next_step: '', waiting_on: null,
     todos: [{ text: '归档', state: 'done' }], evidence: [ids[2]!],
   }] };
@@ -95,7 +105,7 @@ try {
   await page.getByText('确认群交付', { exact: true }).waitFor();
   check('outbox 提示刷新群看板，无需轮询或手动刷新', true);
   const listItems = page.locator('#board-pane ul.board-list > li.board-item');
-  checkEqual('群看板按分组渲染列表项', await listItems.count(), 5);
+  checkEqual('群看板按分组渲染列表项', await listItems.count(), 6);
   checkEqual('群看板无卡片容器', await page.locator('#board-pane article, #board-pane .focus-card, #board-pane .board-card').count(), 0);
   const item = listItems.filter({ hasText: '确认群交付' });
   const itemMetrics = await item.evaluate((node) => {
@@ -352,10 +362,96 @@ try {
   const denied = await unauthorized.json() as { error?: unknown; result?: { isError?: boolean } };
   check('人类 HTTP 写入拒绝（不暴露秘书工具）', Boolean(denied.error || denied.result?.isError));
   checkEqual('群看板更新不推进 head', (db.query('SELECT head_seq FROM rooms WHERE room_id=?').get(roomId) as { head_seq: number }).head_seq, headAfterQuoteSend);
+  // 左缘手柄：向左变宽、向右变窄，可突破 440 默认上限；键盘每次 10px。
+  const resizer = page.locator('#board-resizer');
+  const boardWidth = () => page.locator('#board-pane').evaluate((node) => node.getBoundingClientRect().width);
+  const waitBoardWidth = (expected: number) => page.waitForFunction(
+    (target) => Math.abs(document.querySelector<HTMLElement>('#board-pane')!.getBoundingClientRect().width - target) < 1,
+    expected,
+  );
+  const dragResizer = async (deltaX: number) => {
+    const box = await resizer.boundingBox();
+    if (!box) throw new Error('board-resizer 不可见');
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + deltaX, y, { steps: 8 });
+    await page.mouse.up();
+  };
+  checkEqual('看板左缘 resizer 可见', await resizer.isVisible(), true);
+  checkEqual('board-resizer 是 separator', await resizer.getAttribute('role'), 'separator');
+  checkEqual('board-resizer 纵向', await resizer.getAttribute('aria-orientation'), 'vertical');
+  checkEqual('board-resizer aria-label', await resizer.getAttribute('aria-label'), '调整群看板宽度');
+  checkEqual('board-resizer aria-controls', await resizer.getAttribute('aria-controls'), 'board-pane');
+  checkEqual('board-resizer aria-valuemin', await resizer.getAttribute('aria-valuemin'), '280');
+  check('board-resizer 上限突破 440', Number(await resizer.getAttribute('aria-valuemax')) > 440);
+  const startWidth = await boardWidth();
+  await dragResizer(-100);
+  await waitBoardWidth(startWidth + 100);
+  const widened = await boardWidth();
+  check('向左拖动看板变宽', widened >= startWidth + 90);
+  check('拖拽突破 440 默认上限', widened > 500);
+  checkEqual('拖宽后 aria-valuenow 同步', await resizer.getAttribute('aria-valuenow'), String(Math.round(widened)));
+  check('拖宽后聊天区仍可用', await page.locator('.chat-pane')
+    .evaluate((node) => node.getBoundingClientRect().width >= 320));
+  await dragResizer(100);
+  await waitBoardWidth(startWidth);
+  const narrowed = await boardWidth();
+  check('向右拖动看板变窄', narrowed < widened);
+  await resizer.focus();
+  await page.keyboard.press('ArrowLeft');
+  await waitBoardWidth(narrowed + 10);
+  const keyWide = await boardWidth();
+  check('键盘 ArrowLeft 加宽约 10px', Math.abs(keyWide - narrowed - 10) <= 1);
+  checkEqual('键盘加宽后 aria-valuenow 同步', await resizer.getAttribute('aria-valuenow'), String(Math.round(keyWide)));
+  await page.keyboard.press('ArrowRight');
+  await waitBoardWidth(narrowed);
+  const keyNarrow = await boardWidth();
+  check('键盘 ArrowRight 收窄约 10px', Math.abs(keyWide - keyNarrow - 10) <= 1);
+  checkEqual('键盘收窄后 aria-valuenow 同步', await resizer.getAttribute('aria-valuenow'), String(Math.round(keyNarrow)));
+  // 压到最小宽度，验证长名“相关人员”换行而不是省略。
+  await dragResizer(200);
+  await waitBoardWidth(280);
+  const wrapItem = listItems.filter({ hasText: '人员换行事项' });
+  const wrapNode = wrapItem.locator('.board-row-people');
+  checkEqual('人员换行事项渲染相关人员行', await wrapNode.isVisible(), true);
+  check('人员行包含完整长名', (await wrapNode.textContent())?.includes('19曙光服务器上的Metalnfer总管') === true);
+  const wrapMetrics = await wrapNode.evaluate((node) => {
+    const style = getComputedStyle(node);
+    const rect = node.getBoundingClientRect();
+    const buttons = [...node.querySelectorAll<HTMLElement>('.board-person')];
+    return {
+      whiteSpace: style.whiteSpace,
+      overflow: style.overflow,
+      textOverflow: style.textOverflow,
+      overflowWrap: style.overflowWrap,
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth,
+      height: rect.height,
+      lineHeight: Number.parseFloat(style.lineHeight),
+      text: node.textContent?.trim() ?? '',
+      buttonsWrap: buttons.every((button) => getComputedStyle(button).whiteSpace !== 'nowrap'),
+      buttonsInside: buttons.every((button) => button.getBoundingClientRect().right <= rect.right + 0.5),
+    };
+  });
+  check('人员行不再单行省略', wrapMetrics.whiteSpace !== 'nowrap' && wrapMetrics.overflow !== 'hidden'
+    && wrapMetrics.textOverflow !== 'ellipsis');
+  checkEqual('人员长名可折行', wrapMetrics.overflowWrap, 'anywhere');
+  check('人员行无横向溢出', wrapMetrics.scrollWidth <= wrapMetrics.clientWidth + 1);
+  check('人员行高于单行', wrapMetrics.height > wrapMetrics.lineHeight + 0.1);
+  check('人员姓名按钮可换行且不溢出', wrapMetrics.buttonsWrap && wrapMetrics.buttonsInside);
+  checkEqual('压缩后看板无横向溢出', await page.locator('#board-pane')
+    .evaluate((node) => node.scrollWidth <= node.clientWidth + 1), true);
   for (const width of [900, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.locator('#board-toggle').click();
     await page.locator('#board-pane').waitFor({ state: 'visible' });
+    if (width === 900) {
+      checkEqual('900px 看板 resizer 可见', await page.locator('#board-resizer').isVisible(), true);
+    } else {
+      checkEqual('390px 看板 resizer 不可见', await page.locator('#board-resizer:visible').count(), 0);
+    }
     if (width === 390) {
       const mobileItem = page.locator('#board-pane .board-item').filter({ hasText: '确认群交付' });
       await mobileItem.locator('.board-row-toggle').click();
