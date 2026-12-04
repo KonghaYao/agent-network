@@ -69,6 +69,12 @@ try {
     title: '无说明事项', column_key: 'tracking', summary: '', next_step: '', waiting_on: null,
     todos: [{ text: '观察', state: 'doing' }], evidence: [ids[4]!],
   }, {
+    title: '多进行中事项', column_key: 'tracking', summary: '', next_step: '', waiting_on: null,
+    todos: [
+      { text: 'C线：672步正式训练进行中（卡0）', state: 'doing' },
+      { text: '补ThreatDefense对练与回归验证', state: 'doing' },
+    ], evidence: [ids[5]!],
+  }, {
     title: '外部来源', column_key: 'done', summary: '已完成事项说明', next_step: '', waiting_on: null,
     todos: [{ text: '归档', state: 'done' }], evidence: [ids[2]!],
   }] };
@@ -89,7 +95,7 @@ try {
   await page.getByText('确认群交付', { exact: true }).waitFor();
   check('outbox 提示刷新群看板，无需轮询或手动刷新', true);
   const listItems = page.locator('#board-pane ul.board-list > li.board-item');
-  checkEqual('群看板按分组渲染列表项', await listItems.count(), 4);
+  checkEqual('群看板按分组渲染列表项', await listItems.count(), 5);
   checkEqual('群看板无卡片容器', await page.locator('#board-pane article, #board-pane .focus-card, #board-pane .board-card').count(), 0);
   const item = listItems.filter({ hasText: '确认群交付' });
   const itemMetrics = await item.evaluate((node) => {
@@ -129,7 +135,7 @@ try {
   checkEqual('列表项无卡片背景', itemMetrics.background, 'rgba(0, 0, 0, 0)');
   checkEqual('列表项无卡片圆角', itemMetrics.borderRadius, '0px');
   checkEqual('列表项无卡片阴影', itemMetrics.boxShadow, 'none');
-  checkEqual('折叠行三行纵向排列', itemMetrics.rowDirection, 'column');
+  checkEqual('折叠行各区纵向排列', itemMetrics.rowDirection, 'column');
   checkEqual('第 1 行状态/标题/进度不换行', itemMetrics.headWrap, 'nowrap');
   check('折叠行热区至少 44px', itemMetrics.rowHeight >= 44);
   checkEqual('标题 14px', itemMetrics.titleSize, '14px');
@@ -142,8 +148,34 @@ try {
   check('相关人员行取发送者并去重', itemMetrics.peopleText.includes('相关人员：')
     && itemMetrics.peopleText.includes('群看板测试') && itemMetrics.peopleText.includes('群成员')
     && itemMetrics.peopleText.split('群看板测试').length === 2);
-  check('doing 行合并文本并带图标', itemMetrics.doingText.includes('🔄') && itemMetrics.doingText.includes('交付'));
+  check('doing 行带图标并显示完整文本', itemMetrics.doingText.includes('🔄') && itemMetrics.doingText.includes('交付'));
   checkEqual('doing 12px', itemMetrics.doingSize, '12px');
+  const multiDoing = listItems.filter({ hasText: '多进行中事项' });
+  const multiDoingMetrics = await multiDoing.locator('.board-row-doing').evaluate((node) => {
+    const doingItems = [...node.querySelectorAll<HTMLElement>('.board-row-doing-item')];
+    const style = getComputedStyle(node);
+    return {
+      text: node.textContent?.trim() ?? '',
+      iconCount: node.querySelectorAll('.board-row-doing-icon').length,
+      listDirection: getComputedStyle(node.querySelector<HTMLElement>('.board-row-doing-list')!).flexDirection,
+      tops: doingItems.map((doingItem) => doingItem.getBoundingClientRect().top),
+      texts: doingItems.map((doingItem) => doingItem.textContent?.trim() ?? ''),
+      sizes: doingItems.map((doingItem) => getComputedStyle(doingItem).fontSize),
+      whiteSpace: style.whiteSpace,
+      overflow: style.overflow,
+      overflowWrap: doingItems.length ? getComputedStyle(doingItems[0]!).overflowWrap : '',
+    };
+  });
+  checkEqual('doing 每个 todo 独立节点', multiDoingMetrics.texts.length, 2);
+  check('doing 保留一个刷新图标', multiDoingMetrics.iconCount === 1 && multiDoingMetrics.text.includes('🔄'));
+  checkEqual('doing 列表纵向排列', multiDoingMetrics.listDirection, 'column');
+  check('doing 每个 todo 各占一行', multiDoingMetrics.tops[0]! < multiDoingMetrics.tops[1]!);
+  check('doing 不再用顿号合并为一行', !multiDoingMetrics.text.includes('、'));
+  checkEqual('doing 两项文本完整显示', multiDoingMetrics.texts.join('|'),
+    'C线：672步正式训练进行中（卡0）|补ThreatDefense对练与回归验证');
+  checkEqual('doing 每项独立 12px', multiDoingMetrics.sizes.join('|'), '12px|12px');
+  check('doing 行不裁切多行文本', multiDoingMetrics.whiteSpace !== 'nowrap' && multiDoingMetrics.overflow !== 'hidden');
+  checkEqual('doing 长文本可折行', multiDoingMetrics.overflowWrap, 'anywhere');
   checkEqual('进度条 4px', Math.round(itemMetrics.barHeight), 4);
   checkEqual('折叠行内无 summary 节点', await page.locator('#board-pane .board-row .board-item-summary, #board-pane .board-row-summary').count(), 0);
   check('折叠行文本不含 summary', !itemMetrics.rowText.includes('等待确认后交付全部产物'));

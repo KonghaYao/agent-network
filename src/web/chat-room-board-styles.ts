@@ -38,11 +38,14 @@ export const ROOM_BOARD_STYLE = `
   .board-row-status[data-column='done'] { color: var(--lenso-status-success-indicator); }
   .board-row-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; font-size: 14px; font-weight: 600; line-height: 1.35; }
-  .board-row-people, .board-row-doing { min-width: 0; padding-left: 22px; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.4; }
-  .board-row-people { color: var(--wx-muted); }
-  .board-row-doing { color: var(--wx-text); }
-  .board-row-doing-icon { margin-right: 4px; }
+  .board-row-people { min-width: 0; padding-left: 22px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.4;
+    color: var(--wx-muted); }
+  .board-row-doing { display: flex; align-items: flex-start; min-width: 0; padding-left: 22px;
+    font-size: 12px; line-height: 1.4; color: var(--wx-text); }
+  .board-row-doing-icon { flex: 0 0 auto; margin-right: 4px; }
+  .board-row-doing-list { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+  .board-row-doing-item { min-width: 0; overflow-wrap: anywhere; }
   .board-row-progress { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; }
   .board-progress { display: block; flex: 0 0 auto; width: 48px; height: 4px; overflow: hidden;
     border-radius: 999px; background: var(--wx-active); }

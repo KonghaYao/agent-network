@@ -13,7 +13,7 @@ const columns = {
 type BoardItem = RoomBoardResult['items'][number];
 type BoardColumn = keyof typeof columns;
 
-/** 折叠行 3 行：状态 icon + 标题 + 进度；相关人员；doing 项。展开区显示 summary。空行按需隐藏。 */
+/** 折叠行：状态 icon + 标题 + 进度；相关人员单行；每个 doing 项独立一行并完整显示。展开区显示 summary。空行按需隐藏。 */
 function RoomBoardItem({ item, column, onQuotePerson }: {
   item: RoomBoardItem;
   column: BoardColumn;
@@ -91,7 +91,9 @@ function RoomBoardItem({ item, column, onQuotePerson }: {
       </span> : null}
       {doingTodos.length ? <span className="board-row-doing">
         <span className="board-row-doing-icon" aria-hidden="true">🔄</span>
-        {doingTodos.map((todo) => todo.text).join('、')}
+        <span className="board-row-doing-list">
+          {doingTodos.map((todo) => <span key={todo.id} className="board-row-doing-item">{todo.text}</span>)}
+        </span>
       </span> : null}
     </div>
     <div className="board-item-body" id={bodyId} hidden={!expanded}>
