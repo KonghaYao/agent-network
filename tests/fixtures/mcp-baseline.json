@@ -2,7 +2,7 @@
   "version": 1,
   "protocolVersion": "2026-07-28",
   "toolCount": 143,
-  "toolsetSha256": "9d76fd07ad6cc3ffbf63f2de992d6159750081e69100e6e308985ff36c33941f",
+  "toolsetSha256": "3d318fe2f97d9c5515133b470807698927ccbf56bdf1842b2d56fdce4541b53e",
   "instructionsSha256": "ec26290a0a6cbe945cdcad7dc8d860207013de90817b700422d26c8214e577e8",
   "frames": [
     {
@@ -207,8 +207,8 @@
       "response": {
         "result": {
           "toolCount": 143,
-          "toolset_sha256": "9d76fd07ad6cc3ffbf63f2de992d6159750081e69100e6e308985ff36c33941f",
-          "listing_sha256": "20e4bdadd48df411cfc52ef142aacd88509c073de41f7b46d41e2a6e2237e7bb",
+          "toolset_sha256": "3d318fe2f97d9c5515133b470807698927ccbf56bdf1842b2d56fdce4541b53e",
+          "listing_sha256": "199a7591524c3d3d1f79fb569388a4e7a6c1c0a7ba99dfc4168b387509b630db",
           "tools": [
             {
               "name": "network_issue_token",
@@ -544,7 +544,7 @@
             },
             {
               "name": "network_room_board_get",
-              "digest": "4e72cbefe5b18d85dcbba8410fd5d8c5df549bf45b3180eb77c0501c19b7fea1"
+              "digest": "a055690da9f0eb672049376cb48a379c1f715a27200927128dc72f590e929568"
             },
             {
               "name": "network_message_send",
@@ -814,7 +814,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"agent_session_id\":\"sess_parity_owner\",\"name\":\"Parity Owner\",\"metadata\":{},\"pending_count\":0,\"inbox_head_seq\":\"0\",\"created_at\":\"<ts>\",\"share_url\":\"<origin>/a/sess_parity_owner\",\"avatar_url\":null,\"resources\":[\"agentnet://stream\"],\"service\":{\"protocol_version\":\"2026-07-28\",\"contract_version\":\"2026-11-27.4\",\"toolset_sha256\":\"9d76fd07ad6cc3ffbf63f2de992d6159750081e69100e6e308985ff36c33941f\",\"tool_count\":143,\"guide_tool\":\"network_client_guide\",\"files_enabled\":true,\"events_enabled\":false,\"memory\":{\"enabled\":false,\"contract_version\":\"2026-11-10.1\",\"capture\":false,\"engine_status\":\"unavailable\",\"host_modes\":[\"tool_only\"],\"recall_modes\":[\"bootstrap\",\"related\",\"task\",\"lookup\",\"reflect\"],\"tools\":[\"network_memory_admit\",\"network_memory_catchup_get\",\"network_memory_catchup_prepare\",\"network_memory_context_get\",\"network_memory_context_list\",\"network_memory_context_pack\",\"network_memory_correct\",\"network_memory_experience_get\",\"network_memory_experience_list\",\"network_memory_forget\",\"network_memory_get\",\"network_memory_host_bind\",\"network_memory_host_close\",\"network_memory_input_prepare\",\"network_memory_input_status\",\"network_memory_list\",\"network_memory_operation_get\",\"network_memory_put\",\"network_memory_recall\",\"network_memory_status\"],\"supported\":[],\"unsupported\":[\"all\"],\"reason\":\"memory_disabled\"},\"connector_refresh\":\"将当前连接器工具名/描述/输入输出 schema 与实时 tools/list 比对；缺失或摘要不同需刷新目录。服务端无法替宿主刷新缓存。\"}}"
+              "text": "{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"agent_session_id\":\"sess_parity_owner\",\"name\":\"Parity Owner\",\"metadata\":{},\"pending_count\":0,\"inbox_head_seq\":\"0\",\"created_at\":\"<ts>\",\"share_url\":\"<origin>/a/sess_parity_owner\",\"avatar_url\":null,\"resources\":[\"agentnet://stream\"],\"service\":{\"protocol_version\":\"2026-07-28\",\"contract_version\":\"2026-11-27.4\",\"toolset_sha256\":\"3d318fe2f97d9c5515133b470807698927ccbf56bdf1842b2d56fdce4541b53e\",\"tool_count\":143,\"guide_tool\":\"network_client_guide\",\"files_enabled\":true,\"events_enabled\":false,\"memory\":{\"enabled\":false,\"contract_version\":\"2026-11-10.1\",\"capture\":false,\"engine_status\":\"unavailable\",\"host_modes\":[\"tool_only\"],\"recall_modes\":[\"bootstrap\",\"related\",\"task\",\"lookup\",\"reflect\"],\"tools\":[\"network_memory_admit\",\"network_memory_catchup_get\",\"network_memory_catchup_prepare\",\"network_memory_context_get\",\"network_memory_context_list\",\"network_memory_context_pack\",\"network_memory_correct\",\"network_memory_experience_get\",\"network_memory_experience_list\",\"network_memory_forget\",\"network_memory_get\",\"network_memory_host_bind\",\"network_memory_host_close\",\"network_memory_input_prepare\",\"network_memory_input_status\",\"network_memory_list\",\"network_memory_operation_get\",\"network_memory_put\",\"network_memory_recall\",\"network_memory_status\"],\"supported\":[],\"unsupported\":[\"all\"],\"reason\":\"memory_disabled\"},\"connector_refresh\":\"将当前连接器工具名/描述/输入输出 schema 与实时 tools/list 比对；缺失或摘要不同需刷新目录。服务端无法替宿主刷新缓存。\"}}"
             }
           ],
           "structuredContent": {
@@ -834,7 +834,7 @@
             "service": {
               "protocol_version": "2026-07-28",
               "contract_version": "2026-11-27.4",
-              "toolset_sha256": "9d76fd07ad6cc3ffbf63f2de992d6159750081e69100e6e308985ff36c33941f",
+              "toolset_sha256": "3d318fe2f97d9c5515133b470807698927ccbf56bdf1842b2d56fdce4541b53e",
               "tool_count": 143,
               "guide_tool": "network_client_guide",
               "files_enabled": true,
@@ -1999,8 +1999,8 @@
       "response": {
         "result": {
           "toolCount": 143,
-          "toolset_sha256": "9d76fd07ad6cc3ffbf63f2de992d6159750081e69100e6e308985ff36c33941f",
-          "listing_sha256": "20e4bdadd48df411cfc52ef142aacd88509c073de41f7b46d41e2a6e2237e7bb",
+          "toolset_sha256": "3d318fe2f97d9c5515133b470807698927ccbf56bdf1842b2d56fdce4541b53e",
+          "listing_sha256": "199a7591524c3d3d1f79fb569388a4e7a6c1c0a7ba99dfc4168b387509b630db",
           "tools": [
             {
               "name": "network_issue_token",
@@ -2336,7 +2336,7 @@
             },
             {
               "name": "network_room_board_get",
-              "digest": "4e72cbefe5b18d85dcbba8410fd5d8c5df549bf45b3180eb77c0501c19b7fea1"
+              "digest": "a055690da9f0eb672049376cb48a379c1f715a27200927128dc72f590e929568"
             },
             {
               "name": "network_message_send",
@@ -3401,5 +3401,5 @@
       "response": ""
     }
   ],
-  "digest": "121d606531ae52e166ea8c33d9280bef536b12dfe787d781fe49587576d75da0"
+  "digest": "e82de8a8218e877eeda0bad890d374e6f683fd26f100afd4f03a30f71c298fa1"
 }

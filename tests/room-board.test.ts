@@ -35,9 +35,9 @@ function seed(database: Database) {
 async function principal(id: string): Promise<Principal> {
   return { actor: await getActor(d1, id), credentialHash: '', credential: null };
 }
-async function message(roomId = 'group') {
+async function message(roomId = 'group', senderId = 'owner') {
   seq++;
-  const core: MessageCore = { messageId: `m${seq}`, roomId, senderId: 'owner', clientMessageId: `c${seq}`,
+  const core: MessageCore = { messageId: `m${seq}`, roomId, senderId, clientMessageId: `c${seq}`,
     body: '整理群任务', preview: '整理群任务', bodyBytes: 18, replyTo: null, rootId: null, rootKey: `m${seq}`,
     hop: 0, invoke: [], mentionAll: false, mentions: [], reminders: [], deliveries: [], eventKey: `msg${seq}`, at: Date.now() };
   await d1.batch(messageCoreStatements(d1, core));
@@ -75,6 +75,25 @@ describe('群看板', () => {
     await expect(roomBoardGet(d1, owner, 'direct')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     expect(db.query("SELECT name FROM sqlite_master WHERE name = 'actor_room_monitors'").get()).toBeNull();
     expect(db.query("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_room_board_%'").all()).toHaveLength(5);
+  });
+  test('people 取来源消息发送者、按 actor 去重，只含当前群成员，无则空数组', async () => {
+    await job();
+    await message('group', 'secretary');
+    await message('group', 'other');
+    const service = await principal(FOCUS_SERVICE_ACTOR_ID);
+    const draft = input();
+    draft.items = [
+      { ...draft.items[0]!, title: '群工作', evidence: ['m1', 'm2', 'm11'] },
+      { title: '外部来源', column_key: 'tracking', evidence: ['m12'] },
+    ];
+    await roomBoardCommit(d1, service, draft);
+    const board = await roomBoardGet(d1, await principal('owner'), 'group');
+    const deduped = board.items.find((item) => item.title === '群工作')!;
+    expect(deduped.people.map((person) => person.actor_id).sort()).toEqual(['owner', 'secretary']);
+    expect(deduped.people.find((person) => person.actor_id === 'owner')).toMatchObject({ name: '群主', kind: 'human' });
+    expect(deduped.people.find((person) => person.actor_id === 'secretary')).toMatchObject({ name: '秘书', kind: 'agent' });
+    expect(board.items.find((item) => item.title === '外部来源')?.people).toEqual([]);
+    await expect(roomBoardGet(d1, await principal('other'), 'group')).rejects.toMatchObject({ code: 'NOT_MEMBER' });
   });
   test('秘书写、进度、版本、幂等、来源失权及不改个人作业', async () => {
     await job();

@@ -23,9 +23,13 @@ export const roomBoardCommitSchema = z.object({
     evidence: z.array(id).min(1).max(LIMITS.focusSecretaryEvidenceMax),
   }).strict()).max(LIMITS.focusJobCandidatesMax),
 }).strict();
+export const roomBoardPersonSchema = z.object({
+  actor_id: id, name: z.string(), kind: z.enum(['human', 'agent']),
+});
 export const roomBoardItemSchema = z.object({
   item_id: id, room_id: id, title: z.string(), column_key: z.enum(FOCUS_COLUMNS),
   todos: z.array(z.object({ id, text: z.string(), state: z.enum(FOCUS_TODO_STATES) })),
+  people: z.array(roomBoardPersonSchema),
   progress: z.number().int(), summary: z.string(), next_step: z.string(),
   waiting_on: z.string().nullable(), due_at: z.number().nullable(), due_text: z.string().nullable(),
   version: z.number().int(), created_at: z.number(), updated_at: z.number(),

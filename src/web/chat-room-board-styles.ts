@@ -17,21 +17,25 @@ export const ROOM_BOARD_STYLE = `
     min-width: 0; background: transparent; border-radius: 0; box-shadow: none;
     border-bottom: 1px solid var(--wx-line); }
   .board-item[data-progress-complete='1'] { --board-progress-fill: var(--board-progress-complete); }
-  .board-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px;
+  .board-row { display: flex; flex-direction: column; align-items: stretch; gap: 2px;
     width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 0;
     border: 0; border-radius: 0; background: transparent; color: var(--wx-text);
     font: inherit; text-align: left; cursor: pointer; }
   .board-row:hover { background: var(--wx-hover); }
   .board-row:focus-visible { outline: 2px solid var(--wx-green); outline-offset: -2px; }
-  .board-row-status { flex: 0 0 auto; color: var(--wx-muted); font-size: 11px; line-height: 1.4; white-space: nowrap; }
+  .board-row-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; }
+  .board-row-status { flex: 0 0 auto; width: 14px; color: var(--wx-muted); font-size: 13px;
+    line-height: 1.2; text-align: center; }
   .board-row-status[data-column='needs_me'] { color: var(--lenso-status-warning-indicator); }
   .board-row-status[data-column='tracking'] { color: var(--lenso-status-info-indicator); }
   .board-row-status[data-column='done'] { color: var(--lenso-status-success-indicator); }
-  .board-row-main { display: flex; flex: 1 1 auto; align-items: baseline; gap: 6px; min-width: 0; }
-  .board-row-title { flex: 0 1 auto; min-width: 0; max-width: 58%; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; line-height: 1.35; }
-  .board-row-summary { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap; color: var(--wx-muted); font-size: 12px; line-height: 1.4; }
+  .board-row-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; font-size: 14px; font-weight: 600; line-height: 1.35; }
+  .board-row-people, .board-row-doing { min-width: 0; padding-left: 22px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.4; }
+  .board-row-people { color: var(--wx-muted); }
+  .board-row-doing { color: var(--wx-text); }
+  .board-row-doing-icon { margin-right: 4px; }
   .board-row-progress { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; }
   .board-progress { display: block; flex: 0 0 auto; width: 48px; height: 4px; overflow: hidden;
     border-radius: 999px; background: var(--wx-active); }
@@ -40,10 +44,8 @@ export const ROOM_BOARD_STYLE = `
     font-size: 11px; line-height: 1.4; font-variant-numeric: tabular-nums; text-align: right; }
   .board-row-caret { flex: 0 0 auto; width: 12px; color: var(--wx-muted); font-size: 10px;
     line-height: 1; text-align: center; }
-  .board-item-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0 0 12px; }
+  .board-item-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 2px 0 12px 22px; }
   .board-item-body[hidden], .board-todos[hidden] { display: none; }
-  .board-item-summary { margin: 0; color: var(--wx-muted); font-size: 12px; line-height: 1.5;
-    white-space: pre-wrap; overflow-wrap: anywhere; }
   .board-todos { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; }
   .board-todo { display: flex; gap: 6px; min-width: 0; font-size: 12px; line-height: 1.5; }
   .board-todo-state { flex: 0 0 auto; }

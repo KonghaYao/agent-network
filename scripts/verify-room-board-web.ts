@@ -17,7 +17,7 @@ const serviceToken = crypto.randomUUID();
 const request = () => ({ request_id: crypto.randomUUID() });
 try {
   await rawTool(token, 'network_register', { ...request(), kind: 'human', name: '群看板测试' });
-  const agent = await rawTool<{ actor_id: string }>(token, 'network_agent_create', { ...request(), name: '群成员' });
+  const agent = await rawTool<{ actor_id: string; token: string }>(token, 'network_agent_create', { ...request(), name: '群成员' });
   const group = await rawTool<{ room: { room_id: string } }>(token, 'network_room_create', { ...request(), kind: 'group', members: [agent.actor_id] });
   const roomId = group.room.room_id;
   const db = new Database(join(server.dataDir, 'agent-network.sqlite'));
@@ -43,7 +43,8 @@ try {
   checkEqual('群卡无成员写控件', await page.locator('#board-pane input, #board-pane textarea, #board-pane select').count(), 0);
   const ids: string[] = [];
   for (let i = 0; i < 10; i++) {
-    const sent = await rawTool<{ message: { message_id: string } }>(token, 'network_message_send', {
+    // 第 3 条由 Agent 发送，用于验证相关人员行与非成员隐藏。
+    const sent = await rawTool<{ message: { message_id: string } }>(i === 2 ? agent.token : token, 'network_message_send', {
       ...request(), room_id: roomId, client_message_id: crypto.randomUUID(), body: `群任务 ${i}`, invoke: [],
     });
     ids.push(sent.message.message_id);
@@ -63,41 +64,57 @@ try {
     todos: [{ text: '检查', state: 'done' }, { text: '交付', state: 'doing' }], evidence: ids.slice(0, 2),
   }, {
     title: '整理发布记录', column_key: 'tracking', summary: '发布记录已归档', next_step: '', waiting_on: null,
-    todos: [{ text: '汇总', state: 'done' }, { text: '归档', state: 'done' }], evidence: ids.slice(2, 3),
+    todos: [{ text: '汇总', state: 'done' }, { text: '归档', state: 'done' }], evidence: [ids[3]!],
+  }, {
+    title: '外部来源', column_key: 'done', summary: '不应展示的已完成说明', next_step: '', waiting_on: null,
+    todos: [{ text: '归档', state: 'done' }], evidence: [ids[2]!],
   }] };
   const contextResult = await rawTool<RoomBoardResult & { messages: unknown[] }>(serviceToken, 'network_room_board_context', { room_id: roomId, attempt_ref: 'board_attempt' });
   checkEqual('秘书 HTTP context 可扫描最近十条群消息', contextResult.messages.length, 10);
   const receipt = await rawTool<{ items: { item_id: string; version: number }[] }>(serviceToken, 'network_room_board_commit', body);
   check('秘书 HTTP commit 成功', Boolean(receipt.items[0]?.item_id));
   checkEqual('秘书 HTTP 幂等重放', JSON.stringify(await rawTool(serviceToken, 'network_room_board_commit', body)), JSON.stringify(receipt));
+  const readResult = await rawTool<RoomBoardResult>(token, 'network_room_board_get', { room_id: roomId });
+  const readDeduped = readResult.items.find((boardItem) => boardItem.title === '确认群交付')!;
+  checkEqual('MCP people 按发送者去重', readDeduped.people.length, 1);
+  checkEqual('MCP people 返回发送者名称', readDeduped.people[0]?.name, '群看板测试');
+  checkEqual('MCP people 返回发送者 kind', readDeduped.people[0]?.kind, 'human');
   await page.getByText('确认群交付', { exact: true }).waitFor();
   check('outbox 提示刷新群看板，无需轮询或手动刷新', true);
   const listItems = page.locator('#board-pane ul.board-list > li.board-item');
-  checkEqual('群看板按分组渲染列表项', await listItems.count(), 2);
+  checkEqual('群看板按分组渲染列表项', await listItems.count(), 3);
   checkEqual('群看板无卡片容器', await page.locator('#board-pane article, #board-pane .focus-card, #board-pane .board-card').count(), 0);
   const item = listItems.filter({ hasText: '确认群交付' });
   const row = item.locator('.board-row');
   const itemMetrics = await item.evaluate((node) => {
     const itemStyle = getComputedStyle(node);
-    const rowStyle = getComputedStyle(node.querySelector('.board-row')!);
+    const rowNode = node.querySelector<HTMLElement>('.board-row')!;
+    const rowStyle = getComputedStyle(rowNode);
+    const headStyle = getComputedStyle(node.querySelector('.board-row-head')!);
     const titleStyle = getComputedStyle(node.querySelector('.board-row-title')!);
-    const summaryStyle = getComputedStyle(node.querySelector('.board-row-summary')!);
-    const summary = node.querySelector<HTMLElement>('.board-row-summary')!;
+    const status = node.querySelector<HTMLElement>('.board-row-status')!;
+    const people = node.querySelector<HTMLElement>('.board-row-people')!;
+    const doing = node.querySelector<HTMLElement>('.board-row-doing')!;
     return {
       borderBottomWidth: itemStyle.borderBottomWidth,
       borderBottomStyle: itemStyle.borderBottomStyle,
       background: itemStyle.backgroundColor,
       borderRadius: itemStyle.borderRadius,
       boxShadow: itemStyle.boxShadow,
-      rowHeight: node.querySelector('.board-row')!.getBoundingClientRect().height,
-      wrap: rowStyle.flexWrap,
+      rowHeight: rowNode.getBoundingClientRect().height,
+      rowDirection: rowStyle.flexDirection,
+      headWrap: headStyle.flexWrap,
+      rowText: rowNode.textContent ?? '',
       titleSize: titleStyle.fontSize,
       titleWeight: titleStyle.fontWeight,
       titleWhiteSpace: titleStyle.whiteSpace,
-      summaryWhiteSpace: summaryStyle.whiteSpace,
-      summaryOverflow: summaryStyle.overflow,
-      summaryTextOverflow: summaryStyle.textOverflow,
-      summaryTruncated: summary.scrollWidth > summary.clientWidth,
+      statusText: status.textContent?.trim() ?? '',
+      statusRole: status.getAttribute('role'),
+      statusLabel: status.getAttribute('aria-label'),
+      peopleText: people.textContent?.trim() ?? '',
+      peopleSize: getComputedStyle(people).fontSize,
+      doingText: doing.textContent?.trim() ?? '',
+      doingSize: getComputedStyle(doing).fontSize,
       barHeight: node.querySelector('.board-progress')!.getBoundingClientRect().height,
     };
   });
@@ -106,15 +123,32 @@ try {
   checkEqual('列表项无卡片背景', itemMetrics.background, 'rgba(0, 0, 0, 0)');
   checkEqual('列表项无卡片圆角', itemMetrics.borderRadius, '0px');
   checkEqual('列表项无卡片阴影', itemMetrics.boxShadow, 'none');
-  checkEqual('折叠行单行不换行', itemMetrics.wrap, 'nowrap');
+  checkEqual('折叠行三行纵向排列', itemMetrics.rowDirection, 'column');
+  checkEqual('第 1 行状态/标题/进度不换行', itemMetrics.headWrap, 'nowrap');
   check('折叠行热区至少 44px', itemMetrics.rowHeight >= 44);
   checkEqual('标题 14px', itemMetrics.titleSize, '14px');
   checkEqual('标题加粗 600', itemMetrics.titleWeight, '600');
   checkEqual('标题单行省略', itemMetrics.titleWhiteSpace, 'nowrap');
-  checkEqual('摘要单行省略', [itemMetrics.summaryWhiteSpace, itemMetrics.summaryOverflow,
-    itemMetrics.summaryTextOverflow].join('/'), 'nowrap/hidden/ellipsis');
-  check('超长摘要实际被截断', itemMetrics.summaryTruncated);
+  checkEqual('状态 icon 按列映射', itemMetrics.statusText, '◐');
+  checkEqual('状态 icon 带 aria-label', `${itemMetrics.statusRole}/${itemMetrics.statusLabel}`, 'img/进行中');
+  check('折叠行不出现状态文字', !itemMetrics.rowText.includes('进行中'));
+  checkEqual('相关人员 12px', itemMetrics.peopleSize, '12px');
+  check('相关人员行取发送者并去重', itemMetrics.peopleText.includes('相关人员：群看板测试')
+    && itemMetrics.peopleText.split('群看板测试').length === 2);
+  check('doing 行合并文本并带图标', itemMetrics.doingText.includes('🔄') && itemMetrics.doingText.includes('交付'));
+  checkEqual('doing 12px', itemMetrics.doingSize, '12px');
   checkEqual('进度条 4px', Math.round(itemMetrics.barHeight), 4);
+  checkEqual('无 description 节点', await page.locator('#board-pane .board-row-summary, #board-pane .board-item-summary').count(), 0);
+  const paneText = await page.locator('#board-pane').innerText();
+  check('群看板不展示 summary', ['等待确认后交付全部产物', '发布记录已归档', '不应展示的已完成说明']
+    .every((text) => !paneText.includes(text)));
+  const noDoing = listItems.filter({ hasText: '整理发布记录' });
+  checkEqual('没有 doing 时隐藏第 3 行', await noDoing.locator('.board-row-doing').count(), 0);
+  const doneItem = listItems.filter({ hasText: '外部来源' });
+  checkEqual('done 分区使用完成 icon', await doneItem.locator('.board-row-status').textContent(), '✓');
+  checkEqual('done 状态 icon aria-label', await doneItem.locator('.board-row-status').getAttribute('aria-label'), '已完成');
+  checkEqual('已完成事项默认进度 100%', await doneItem.getAttribute('data-progress-complete'), '1');
+  checkEqual('成员发送者的相关人员行可见', await doneItem.locator('.board-row-people').isVisible(), true);
   checkEqual('折叠行默认收起', await row.getAttribute('aria-expanded'), 'false');
   const bodyId = await row.getAttribute('aria-controls');
   check('折叠行 aria-controls 指向展开区', Boolean(bodyId)
@@ -124,6 +158,7 @@ try {
   await row.click();
   checkEqual('点击整行展开', await row.getAttribute('aria-expanded'), 'true');
   checkEqual('展开区可见', await itemBody.isVisible(), true);
+  checkEqual('展开区不显示 summary', await itemBody.locator('.board-item-summary').count(), 0);
   const doneTodo = itemBody.locator('.board-todo[data-state="done"]');
   const doingTodo = itemBody.locator('.board-todo[data-state="doing"]');
   checkEqual('done todo 仍保留在展开区', await doneTodo.count(), 1);
@@ -172,6 +207,9 @@ try {
       nextColor: getComputedStyle(next).color,
       nextSize: getComputedStyle(next).fontSize,
       nextText: next.textContent,
+      peopleColor: getComputedStyle(itemNode.querySelector<HTMLElement>('.board-row-people')!).color,
+      doingColor: getComputedStyle(itemNode.querySelector<HTMLElement>('.board-row-doing')!).color,
+      text: probe('--wx-text'),
       meta,
       half: progressOf('确认群交付'),
       full: progressOf('整理发布记录'),
@@ -188,8 +226,18 @@ try {
   checkEqual('下一步使用 muted 灰色', metaMetrics.nextColor, metaMetrics.muted);
   checkEqual('下一步显示内容', metaMetrics.nextText, '下一步：复核交付清单');
   checkEqual('等待与截止灰色小字', metaMetrics.meta.join('|'), '等待：群成员|本周五');
+  checkEqual('相关人员使用 muted 灰色', metaMetrics.peopleColor, metaMetrics.muted);
+  checkEqual('doing 行使用正文色', metaMetrics.doingColor, metaMetrics.text);
   checkEqual('50% 未标记完成态', await item.getAttribute('data-progress-complete'), null);
   checkEqual('100% 标记完成态', await listItems.filter({ hasText: '整理发布记录' }).getAttribute('data-progress-complete'), '1');
+  check('成员发送者显示姓名', (await doneItem.locator('.board-row-people').textContent())?.includes('群成员') === true);
+  db.prepare("UPDATE room_members SET status='left' WHERE room_id=? AND actor_id=?").run(roomId, agent.actor_id);
+  const afterLeave = await rawTool<RoomBoardResult>(token, 'network_room_board_get', { room_id: roomId });
+  checkEqual('来源发送者离开后 MCP people 为空', afterLeave.items.find((boardItem) => boardItem.title === '外部来源')?.people.length, 0);
+  await page.getByRole('button', { name: '刷新', exact: true }).click();
+  await doneItem.locator('.board-row-people').waitFor({ state: 'hidden' });
+  checkEqual('来源发送者离开后事项仍显示', await doneItem.isVisible(), true);
+  check('非当前群成员不显示在相关人员行', true);
   checkEqual('无归档按钮', await page.locator('#board-pane').getByRole('button', { name: '归档', exact: true }).count(), 0);
   const humanTools = await page.locator('#board-pane input, #board-pane select').count();
   checkEqual('无 todo/列编辑控件', humanTools, 0);

@@ -12,7 +12,8 @@ import { actorId, type Principal } from './principal';
 import { loadRoomAccess } from './room-access';
 import { focusTodoProgress, mergeFocusTodos } from './focus/progress';
 
-interface ItemRow extends Omit<RoomBoardResult['items'][number], 'todos'> { todos_json: string }
+interface ItemRow extends Omit<RoomBoardResult['items'][number], 'todos' | 'people'> { todos_json: string }
+interface PersonRow { item_id: string; actor_id: string; name: string; kind: 'human' | 'agent' }
 
 /** 每次读写都重算来源可见性；不把加入前或已撤回材料的摘要泄露给新成员。 */
 function invisibleEvidenceSql(): string {
@@ -31,13 +32,34 @@ export async function roomBoardGet(db: D1Database, principal: Principal, roomId:
   const board = await db.prepare('SELECT enabled_at, message_count FROM room_boards WHERE room_id = ?')
     .bind(roomId).first<NonNullable<RoomBoardResult['room_board']>>();
   if (!board) return { room_board: null, items: [] };
-  const rows = await db.prepare(`SELECT i.* FROM room_board_items i WHERE i.room_id = ?
-    AND EXISTS (SELECT 1 FROM room_board_evidence e WHERE e.item_id = i.item_id AND e.room_id = i.room_id)
-    AND NOT EXISTS (SELECT 1 FROM room_board_evidence e WHERE e.item_id = i.item_id
-      AND e.room_id = i.room_id AND ${invisibleEvidenceSql()})
-    ORDER BY i.column_key, i.updated_at DESC, i.item_id`).bind(roomId, caller).all<ItemRow>();
+  const [rows, people] = await Promise.all([
+    db.prepare(`SELECT i.* FROM room_board_items i WHERE i.room_id = ?
+      AND EXISTS (SELECT 1 FROM room_board_evidence e WHERE e.item_id = i.item_id AND e.room_id = i.room_id)
+      AND NOT EXISTS (SELECT 1 FROM room_board_evidence e WHERE e.item_id = i.item_id
+        AND e.room_id = i.room_id AND ${invisibleEvidenceSql()})
+      ORDER BY i.column_key, i.updated_at DESC, i.item_id`).bind(roomId, caller).all<ItemRow>(),
+    // 相关人员只取来源消息发送者：按 actor 去重，且只保留当前 active 群成员，
+    // 避免把已离开成员或非成员发送者暴露给读者；消息可见范围与卡片一致。
+    db.prepare(`SELECT DISTINCT e.item_id, a.actor_id, a.name, a.kind
+      FROM room_board_evidence e
+      JOIN messages m ON m.message_id = e.message_id AND m.room_id = e.room_id
+      JOIN actors a ON a.actor_id = m.sender_id
+      JOIN rooms r ON r.room_id = e.room_id
+      JOIN room_members caller ON caller.room_id = r.room_id AND caller.actor_id = ? AND caller.status = 'active'
+      JOIN room_members sender ON sender.room_id = e.room_id AND sender.actor_id = a.actor_id AND sender.status = 'active'
+      WHERE e.room_id = ? AND r.dissolved_at IS NULL AND m.body_bytes > 0
+        AND (r.member_history_policy = 'full' OR m.created_seq >= caller.joined_seq)
+      ORDER BY e.item_id, a.name COLLATE NOCASE, a.actor_id`)
+      .bind(caller, roomId).all<PersonRow>(),
+  ]);
+  const peopleByItem = new Map<string, RoomBoardResult['items'][number]['people']>();
+  for (const person of people.results) {
+    const list = peopleByItem.get(person.item_id) ?? [];
+    list.push({ actor_id: person.actor_id, name: person.name, kind: person.kind });
+    peopleByItem.set(person.item_id, list);
+  }
   return { room_board: board, items: rows.results.map(({ todos_json, ...item }) => ({
-    ...item, todos: JSON.parse(todos_json) as FocusTodo[],
+    ...item, todos: JSON.parse(todos_json) as FocusTodo[], people: peopleByItem.get(item.item_id) ?? [],
   })) };
 }
 
