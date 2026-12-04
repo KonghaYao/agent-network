@@ -1,7 +1,15 @@
-# WeBots V2 · Compose 骨架（M1-01）
-# 只固定服务形状、端口与卷；app 镜像、init.sql、Nginx 与真实探测在 M1-07 补齐。
-# 不要在 M1-01 启动：docker compose config 可用于静态校验，禁止 up。
-# 预留诊断端口（仅回环）：18082 ACD、18084 Peri-Swarm。
+# WeBots V2 · M1 独立 Compose 骨架（PostgreSQL 17 + Logto 1.46.0）
+#
+# 隔离边界：
+# - 项目名 wbnext-m1（可用 COMPOSE_PROJECT_NAME 覆盖），独立网络/命名卷/容器。
+# - 默认只启动 postgres 与 logto；app/acd/swarm 通过 profiles 占位，不会被 up 拉起。
+# - PostgreSQL 不发布宿主端口；Logto 18081/18083 只绑定回环。
+# - 真实凭据只放在目标机受限运行目录的 .env（0600），禁止提交或写入镜像。
+#
+# 常用命令（在运行目录执行）：
+#   docker compose --env-file .env -f compose/compose.yaml config --quiet
+#   docker compose --env-file .env -f compose/compose.yaml up -d --wait postgres logto
+#   docker compose --env-file .env -f compose/compose.yaml ps
 
 name: ${COMPOSE_PROJECT_NAME:-wbnext-m1}
 
@@ -10,16 +18,23 @@ services:
     image: ${POSTGRES_IMAGE:-postgres:17-alpine}
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_SUPERUSER_DB:-postgres}
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD}
+      # 仅用于首次初始化脚本创建业务角色/数据库；不会改写已存在卷。
+      WEBOTS_DB_PASSWORD: ${WEBOTS_DB_PASSWORD:?set WEBOTS_DB_PASSWORD}
+      LOGTO_DB_PASSWORD: ${LOGTO_DB_PASSWORD:?set LOGTO_DB_PASSWORD}
+      ACD_DB_PASSWORD: ${ACD_DB_PASSWORD:?set ACD_DB_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - ./db/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
+      - ./db/init.sql:/opt/webots-next/db/init.sql:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      test: ['CMD-SHELL', 'pg_isready -U webots_app -d webots']
       interval: 5s
       timeout: 3s
       retries: 20
+      start_period: 10s
     networks:
       - backend
 
@@ -29,16 +44,33 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    entrypoint: ['sh', '/opt/webots-next/logto-start.sh']
     environment:
-      DB_URL: ${LOGTO_DB_URL:?set LOGTO_DB_URL}
+      # 密码由 openssl rand -hex 生成，不含需要 URL 编码的字符。
+      DB_URL: postgres://logto:${LOGTO_DB_PASSWORD:?set LOGTO_DB_PASSWORD}@postgres:5432/logto
       ENDPOINT: ${LOGTO_ISSUER:-http://127.0.0.1:18081}
       ADMIN_ENDPOINT: ${LOGTO_ADMIN_ENDPOINT:-http://127.0.0.1:18083}
+      TRUST_PROXY_HEADER: ${LOGTO_TRUST_PROXY_HEADER:-0}
+    volumes:
+      - ./logto/start.sh:/opt/webots-next/logto-start.sh:ro
     ports:
       - '127.0.0.1:${LOGTO_PORT:-18081}:3001'
       - '127.0.0.1:${LOGTO_ADMIN_PORT:-18083}:3002'
+    healthcheck:
+      # 镜像基于 Node，自带 fetch；不依赖 curl。
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/oidc/.well-known/openid-configuration').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
     networks:
       - backend
 
+  # 占位：M1-07 接入 app 镜像与反向代理后才启用。
   app:
     image: ${WEBOTS_APP_IMAGE:-webots-next-app:dev}
     restart: unless-stopped
@@ -49,12 +81,40 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: '18090'
-      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
-      LOGTO_ISSUER: ${LOGTO_ISSUER:-http://logto:3001}
+      DATABASE_URL: postgres://webots_app:${WEBOTS_DB_PASSWORD:?set WEBOTS_DB_PASSWORD}@postgres:5432/webots
+      LOGTO_ISSUER: ${LOGTO_ISSUER:-http://127.0.0.1:18081}
       ACD_URL: ${ACD_URL:-}
       SWARM_URL: ${SWARM_URL:-}
     ports:
       - '127.0.0.1:${WEBOTS_APP_PORT:-18090}:18090'
+    networks:
+      - backend
+
+  # 占位：M1-08 动态身份补丁完成前不启动；只暴露回环诊断端口。
+  acd:
+    image: ${ACD_IMAGE:-webots-next-acd:4bf57b8}
+    restart: unless-stopped
+    profiles: ['acd']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ACD_DATABASE_URL: postgres://acd:${ACD_DB_PASSWORD:?set ACD_DB_PASSWORD}@postgres:5432/acd
+      ACD_BLOB_DIR: /data/blobs
+    volumes:
+      - acd-blobs:/data/blobs
+    ports:
+      - '127.0.0.1:${ACD_DIAG_PORT:-18082}:8090'
+    networks:
+      - backend
+
+  # 占位：M2+ 才引入独立 swarm-pg/rivet；本服务默认不随 M1 启动。
+  swarm:
+    image: ${SWARM_IMAGE:-peri-swarm:local}
+    restart: unless-stopped
+    profiles: ['swarm']
+    ports:
+      - '127.0.0.1:${SWARM_DIAG_PORT:-18084}:8080'
     networks:
       - backend
 
@@ -63,3 +123,4 @@ networks:
 
 volumes:
   postgres-data:
+  acd-blobs:
