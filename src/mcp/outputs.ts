@@ -815,16 +815,6 @@ export const artifactReleasedSchema = z.object({
   retained: z.boolean(),
 });
 
-/** 当前 human 在此会话私有的网页监控地址；null 表示未配置。 */
-export const roomMonitorSchema = z.object({
-  room_id: z.string(),
-  url: z.string(),
-  updated_at: z.string(),
-});
-
-export const roomMonitorResultSchema = z.object({
-  monitor: roomMonitorSchema.nullable(),
-});
 
 
 /** 反馈提交结果：不回显 environment/harness/problem。 */

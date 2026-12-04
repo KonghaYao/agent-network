@@ -30,7 +30,6 @@ async function fixture(page: Page, ready = true, member = false) {
   const group = (await tool<{ room: { room_id: string } }>(member ? peerToken : token, 'network_room_create', {
     ...request(), kind: 'group', title: 'S04 alerts', members: [member ? owner.actor_id : peer.actor_id],
   })).room.room_id;
-  await tool(token, 'network_room_monitor_set', { ...request(), room_id: group, url: `${base}/health` });
   await page.addInitScript((auth) => {
     if (sessionStorage.getItem('s04-seeded')) return;
     localStorage.setItem('agent-network-token', auth);
@@ -42,10 +41,6 @@ async function fixture(page: Page, ready = true, member = false) {
   return { token, group };
 }
 
-async function confirm(page: Page) {
-  if (!(await page.locator('#monitor-pane').isVisible())) await page.locator('#monitor-toggle').click();
-  await page.locator('#monitor-clear').click();
-}
 async function lenso(page: Page, id: string, message: string) {
   const dialog = page.locator(`#${id}`);
   await expect(dialog).toHaveAttribute('data-lenso-slot', 'alert-dialog-popup');
@@ -88,43 +83,6 @@ test('Modal shell 注册表：顶层优先、关闭回退、非顶层卸载与�
   next();
   expect(getTopModalShell()).toBeNull();
 });
-
-for (const delayed of [true, false]) {
-  test(`页面 confirm：${delayed ? '慢加载到达不换壳、重开升级' : '阻断真实 chunk、fallback 可操作'}`, async ({ page }) => {
-    let release!: () => void;
-    const gate = new Promise<void>((done) => { release = done; });
-    let intercepted = 0;
-    await page.route('**/assets/index-*.js', async (route) => {
-      intercepted++;
-      if (delayed) { await gate; await route.continue(); }
-      else await route.abort('failed');
-    });
-    try {
-      await fixture(page, false);
-      await confirm(page);
-      const dialog = page.locator('#confirm-dialog');
-      await expect(dialog).toHaveAttribute('data-alert-shell', 'radix');
-      await dialog.evaluate((node) => {
-        (window as unknown as { __alertNodes: Element[] }).__alertNodes = [node, ...node.querySelectorAll('button')];
-      });
-      expect(intercepted).toBeGreaterThan(0);
-      if (delayed) {
-        release();
-        await expect(page.locator('#message-search-button')).toHaveAttribute('data-lenso-slot', 'button');
-        await expect(dialog).toHaveAttribute('data-alert-shell', 'radix');
-        expect(await page.evaluate(() => (window as unknown as { __alertNodes: Element[] }).__alertNodes.every((node) => node.isConnected))).toBe(true);
-      }
-      await page.locator('#confirm-dialog-cancel').click();
-      await expect(dialog).toHaveCount(0);
-      await expect(page.locator('#monitor-clear')).toBeFocused();
-      await confirm(page);
-      await expect(dialog).toHaveAttribute('data-alert-shell', delayed ? 'lenso' : 'radix');
-      await page.locator('#confirm-dialog-ok').click();
-      await expect(dialog).toHaveCount(0);
-      await expect(page.locator('#monitor-url')).toHaveValue('');
-    } finally { release(); }
-  });
-}
 
 for (const name of ['Logout', 'LeaveRoom']) {
   test(`${name}：延迟模块的 lease 与焦点不丢失，关闭重开升级`, async ({ page }) => {
@@ -193,28 +151,6 @@ test('LeaveRoom：真实请求阻塞、busy、错误原位与重试结算', asyn
   } finally { release(); }
 });
 
-test('页面 confirm：真实 Lenso、ids、取消/Esc/背板、true/false、危险项与还焦', async ({ page }) => {
-  await fixture(page);
-  let clears = 0;
-  page.on('request', (req) => { if (req.headers()['mcp-name'] === 'network_room_monitor_set') clears++; });
-  for (const mode of ['cancel', 'escape', 'backdrop']) {
-    await confirm(page);
-    const dialog = await lenso(page, 'confirm-dialog', 'confirm-dialog-message');
-    await expect(dialog).toHaveClass(/modal-card spa-dialog-content confirm-card/);
-    await expect(page.locator('#confirm-dialog-title')).toHaveText('清除网址');
-    await expect(page.locator('#confirm-dialog-ok')).toHaveClass(/danger/);
-    await close(page, mode, 'confirm-dialog-cancel');
-    await expect(dialog).toHaveCount(0);
-    await expect(page.locator('#monitor-clear')).toBeFocused();
-    expect(clears).toBe(0);
-  }
-  await confirm(page);
-  await page.locator('#confirm-dialog-ok').click();
-  await expect(page.locator('#confirm-dialog')).toHaveCount(0);
-  await expect(page.locator('#monitor-url')).toHaveValue('');
-  expect(clears).toBe(1);
-});
-
 for (const parent of ['Members', 'ContactRequests']) {
   test(`${parent}：Lenso confirm 取消不误关父层且还焦`, async ({ page }) => {
     await fixture(page);
@@ -240,9 +176,6 @@ for (const parent of ['Members', 'ContactRequests']) {
       await expect(trigger).toBeFocused();
     }
     await page.keyboard.press('Escape');
-    // 注销父层后下一次 confirm 恢复 Lenso。
-    await confirm(page);
-    await lenso(page, 'confirm-dialog', 'confirm-dialog-message');
   });
 }
 

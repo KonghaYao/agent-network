@@ -207,7 +207,7 @@ async function run(): Promise<void> {
     const first = await sendMessage(
       lin,
       roomId,
-      '回归和安装包齐了，由我拍板。周敏交包，我确认后请你通知值班。',
+      '回归和安装包齐了，由我拍板。@周敏 交包，我确认后请你通知值班。',
     );
     const firstMessageId = first.message.message_id;
 

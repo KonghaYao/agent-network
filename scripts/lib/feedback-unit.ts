@@ -234,7 +234,7 @@ function checkMigrationUpgrade(): void {
       '0047_message_search_fts.sql,0048_message_task_completion.sql,' +
       '0049_message_global_order_index.sql,0050_actor_avatar.sql,' +
       '0051_group_message_moderation.sql,0052_focus_kanban.sql,0053_drop_message_tasks.sql,' +
-      '0054_actor_profiles.sql,0055_focus_digest.sql,0056_focus_progress.sql,0057_focus_todos.sql',
+      '0054_actor_profiles.sql,0055_focus_digest.sql,0056_focus_progress.sql,0057_focus_todos.sql,0058_room_boards.sql',
   );
   checkEqual(
     '旧库升级保留原业务数据',

@@ -25,7 +25,7 @@ export interface ChatHeaderProps {
   identity: WebIdentity | null;
   mobile: boolean;
   filesVisible: boolean;
-  monitorVisible: boolean;
+  boardVisible: boolean;
   membersButtonRef: RefObject<HTMLButtonElement | null>;
   roomMenuToggleRef: RefObject<HTMLButtonElement | null>;
   preference: RoomPreference;
@@ -38,7 +38,7 @@ export interface ChatHeaderProps {
   onRenameAgent: () => void;
   onSearch: () => void;
   onOpenMembers: () => void;
-  onToggleMonitor: () => void;
+  onToggleRoomBoard: () => void;
   onToggleFiles: () => void;
   onTogglePreference: (field: keyof RoomPreference) => void;
   onArchive: () => void;
@@ -69,7 +69,7 @@ export function ChatHeader({
   identity,
   mobile,
   filesVisible,
-  monitorVisible,
+  boardVisible,
   membersButtonRef,
   roomMenuToggleRef,
   preference,
@@ -78,7 +78,7 @@ export function ChatHeader({
   onRenameAgent,
   onSearch,
   onOpenMembers,
-  onToggleMonitor,
+  onToggleRoomBoard,
   onToggleFiles,
   onTogglePreference,
   onArchive,
@@ -148,7 +148,7 @@ export function ChatHeader({
       {loading ? (
         <div className="chat-head-actions chat-head-actions--skeleton" aria-hidden="true">
           <Toolbar style={{ display: 'contents' }}>
-            {['search', 'monitor', 'files', 'account', 'menu'].map((part) => (
+            {['search', 'board', 'files', 'account', 'menu'].map((part) => (
               <span key={part} className={`head-skeleton head-skeleton--${part}`} />
             ))}
           </Toolbar>
@@ -194,21 +194,21 @@ export function ChatHeader({
                 群成员
               </Button>
             ) : null}
-            <Tooltip
+            {room.kind === 'group' ? <Tooltip
               as={Button}
-              className={`monitor-toggle${monitorVisible ? ' active' : ''}`}
+              className={`board-toggle${boardVisible ? ' active' : ''}`}
               variant="borderless"
               size="sm"
-              id="monitor-toggle"
+              id="board-toggle"
               type="button"
-              aria-controls="monitor-pane"
-              aria-expanded={monitorVisible}
-              aria-label="打开网页监控"
-              hint="网页监控"
-              onClick={onToggleMonitor}
+              aria-controls="board-pane"
+              aria-expanded={boardVisible}
+              aria-label="打开群看板"
+              hint="群看板"
+              onClick={onToggleRoomBoard}
             >
-              <span>网页</span>
-            </Tooltip>
+              <span>群看板</span>
+            </Tooltip> : null}
             <Button
               className={`files-toggle${filesVisible ? ' active' : ''}`}
               variant="borderless"

@@ -12,10 +12,10 @@
   --app-sidebar-width: 300px;
   --app-sidebar-min: 240px;
   --app-sidebar-max: 480px;
-  /* 桌面右栏：文件 360、监控 420；窄屏文件栏保留原有 300 初始值。 */
+  /* 桌面右栏：文件 360、群看板 420；窄屏文件栏保留原有 300 初始值。 */
   --app-pane-width: 360px;
   --app-pane-width-inline: 300px;
-  --app-monitor-width: 420px;
+  --app-board-width: 420px;
   --app-pane-min: 280px;
   /* 文件栏最大宽度随窗口增长：下限 440，上限 1000，中间值由 React 岛写入。 */
   --app-pane-max: 440px;

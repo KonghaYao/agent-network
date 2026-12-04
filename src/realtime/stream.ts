@@ -242,12 +242,26 @@ export function roomStreamItems(
     case 'message_created': {
       const senderId = stringField(metadata, 'sender_id');
       for (const member of activeRecipients(members, eventSeq)) {
-        if (member.actor_id === senderId) continue;
+        if (member.actor_id === senderId) {
+          if (metadata.room_board !== true) continue;
+          // 发送者的另一窗口也需刷新群看板；复用已提交消息事件，不另造房间事件。
+          const item = withLocation(baseItem(row, 'room.board', 'room', 'informational'), row, metadata);
+          result.push({ actorId: member.actor_id, item });
+          continue;
+        }
         const item = withLocation(
           baseItem(row, 'room.message', 'message', 'informational'),
           row,
           metadata,
         );
+        result.push({ actorId: member.actor_id, item });
+      }
+      return result;
+    }
+    case 'room_board_updated': {
+      for (const member of activeRecipients(members, eventSeq)) {
+        const item = withLocation(baseItem(row, 'room.board', 'room', 'informational'), row, metadata);
+        item.change = 'updated';
         result.push({ actorId: member.actor_id, item });
       }
       return result;

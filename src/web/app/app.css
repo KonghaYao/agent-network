@@ -583,25 +583,25 @@
   }
 }
 
-/* ---- Chat 右栏：文件 / 网页监控 / Memory ---------------------------------- */
+/* ---- Chat 右栏：文件 / 群看板 / Memory ---------------------------------- */
 
 /*
  * React Chat 桌面 ≥760px 与 Home 一样由侧栏 + 聊天区组成；右栏宽度按
- * 聊天区自身容器计算，宽度来自 `--app-pane-*` / `--app-monitor-width`。
- * 平板抽屉与移动端全屏仍由 FILES_STYLE/MONITOR_STYLE 控制。
+ * 聊天区自身容器计算，宽度来自 `--app-pane-*` / `--app-board-width`。
+ * 平板抽屉与移动端全屏仍由 FILES_STYLE/ROOM_BOARD_STYLE 控制。
  */
 @media (min-width: 1200px) {
   body.page-room #root > .lenso-root > main > .files-pane,
-  body.page-room #root > .lenso-root > main > .monitor-pane {
+  body.page-room #root > .lenso-root > main > .board-pane {
     flex: 0 0 var(--app-pane-width);
     width: var(--app-pane-width);
     min-width: var(--app-pane-min);
     max-width: var(--app-pane-max);
   }
 
-  body.page-room #root > .lenso-root > main > .monitor-pane {
-    flex-basis: var(--app-monitor-width);
-    width: var(--app-monitor-width);
+  body.page-room #root > .lenso-root > main > .board-pane {
+    flex-basis: var(--app-board-width);
+    width: var(--app-board-width);
   }
 
   body.page-room #root > .lenso-root > main > .chat-pane {

@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { semanticColor } from './fixtures/semantic-colors';
 
 /**
- * 4B-5 右侧面板与剩余入口：文件、网页监控、画板、Memory、新建 Agent、
+ * 4B-5 右侧面板与剩余入口：文件、群看板、画板、Memory、新建 Agent、
  * 管理权交接与群主转让。
  */
 
@@ -454,59 +454,21 @@ test.describe('SPA 右栏与剩余入口', () => {
     await expect(page.locator('#file-preview')).toBeHidden();
   });
 
-  test('monitor URL saves, renders iframe and closes back to files', async ({ page }) => {
+  test('群看板只读第三栏与文件互斥', async ({ page }) => {
     await login(page, base, tokenA);
     await page.goto(`${base}/c/${roomId}`);
     await expect(page.locator('#files-pane')).toBeVisible();
-
-    await page.locator('#monitor-toggle').click();
-    await expect(page.locator('#monitor-pane')).toBeVisible();
-    await expect(page.locator('#monitor-form [data-lenso-slot="toolbar"]')).toBeVisible();
-    await expect(page.locator('#monitor-form [data-lenso-slot="separator"]')).toBeVisible();
-    await expect(page.locator('#monitor-frame-wrap')).toHaveAttribute(
-      'data-lenso-slot',
-      'surface',
-    );
+    await page.goto(`${base}/c/${groupId}`);
+    await page.locator('#board-toggle').click();
+    await expect(page.locator('#board-pane')).toBeVisible();
     await expect(page.locator('#files-pane')).toBeHidden();
-    await page.fill('#monitor-url', 'https://example.com/4b5');
-    await page.locator('#monitor-save').click();
-    await expect(page.locator('#monitor-status')).toContainText('已保存');
-    await expect(page.locator('#monitor-frame')).toHaveAttribute(
-      'src',
-      'https://example.com/4b5',
-    );
-
-    await page.locator('#monitor-close').click();
-    await expect(page.locator('#monitor-pane')).toBeHidden();
-    await expect(page.locator('#monitor-toggle')).toBeFocused();
-
+    await expect(page.locator('#board-pane input, #board-pane textarea, #board-pane select')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '归档', exact: true })).toHaveCount(0);
+    await page.locator('#board-close').click();
+    await expect(page.locator('#board-pane')).toBeHidden();
+    await expect(page.locator('#board-toggle')).toBeFocused();
     await page.locator('#files-toggle').click();
     await expect(page.locator('#files-pane')).toBeVisible();
-  });
-
-  test('monitor URL errors stay associated with the input', async ({ page }) => {
-    await login(page, base, tokenA);
-    await page.goto(`${base}/c/${roomId}`);
-    await expect(page.locator('#files-pane')).toBeVisible();
-
-    await page.locator('#monitor-toggle').click();
-    await expect(page.locator('#monitor-pane')).toBeVisible();
-    const input = page.locator('#monitor-url');
-    const error = page.locator('#monitor-url-error');
-
-    await input.fill('example.com');
-    await page.locator('#monitor-save').click();
-    await expect(error).toBeVisible();
-    await expect(error).toHaveAttribute('role', 'alert');
-    await expect(input).toHaveAttribute('aria-invalid', 'true');
-    await expect(input).toHaveAttribute('aria-describedby', 'monitor-url-error');
-
-    await input.fill('https://example.com/monitor-linkage');
-    await page.locator('#monitor-save').click();
-    await expect(page.locator('#monitor-status')).toContainText('已保存');
-    await expect(error).toHaveCount(0);
-    await expect(input).not.toHaveAttribute('aria-invalid', 'true');
-    await expect(input).not.toHaveAttribute('aria-describedby', 'monitor-url-error');
   });
 
   test('tablet drawer uses backdrop and Escape returns focus', async ({ page }) => {
@@ -522,10 +484,11 @@ test.describe('SPA 右栏与剩余入口', () => {
     await page.locator('#files-backdrop').click();
     await expect(page.locator('#files-pane')).toBeHidden();
 
-    await page.locator('#monitor-toggle').click();
-    await expect(page.locator('#monitor-pane')).toBeVisible();
+    await page.goto(`${base}/c/${groupId}`);
+    await page.locator('#board-toggle').click();
+    await expect(page.locator('#board-pane')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('#monitor-pane')).toBeHidden();
+    await expect(page.locator('#board-pane')).toBeHidden();
   });
 
   test('files pane reserves its width before the lazy chunk loads', async ({ page }) => {
@@ -643,11 +606,12 @@ test.describe('SPA 右栏与剩余入口', () => {
     await page.locator('#files-close').click();
     await expect(page.locator('#files-pane')).toBeHidden();
 
-    await page.locator('#monitor-toggle').click();
-    await expect(page.locator('#monitor-pane')).toBeVisible();
-    await expect(page.locator('body')).toHaveClass(/monitor-page-open/u);
-    await page.locator('#monitor-close').click();
-    await expect(page.locator('#monitor-pane')).toBeHidden();
+    await page.goto(`${base}/c/${groupId}`);
+    await page.locator('#board-toggle').click();
+    await expect(page.locator('#board-pane')).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(/board-page-open/u);
+    await page.locator('#board-close').click();
+    await expect(page.locator('#board-pane')).toBeHidden();
   });
 
   test('dark mode keeps right-pane surfaces dark', async ({ page }) => {
@@ -659,12 +623,13 @@ test.describe('SPA 右栏与剩余入口', () => {
       () => getComputedStyle(document.getElementById('files-pane')!).backgroundColor,
     );
     expect(color).toBe(await semanticColor(page, '--lenso-background-secondary'));
-    await page.locator('#monitor-toggle').click();
-    await expect(page.locator('#monitor-pane')).toBeVisible();
-    const monitorColor = await page.evaluate(
-      () => getComputedStyle(document.getElementById('monitor-pane')!).backgroundColor,
+    await page.goto(`${base}/c/${groupId}`);
+    await page.locator('#board-toggle').click();
+    await expect(page.locator('#board-pane')).toBeVisible();
+    const boardColor = await page.evaluate(
+      () => getComputedStyle(document.getElementById('board-pane')!).backgroundColor,
     );
-    expect(monitorColor).toBe(await semanticColor(page, '--lenso-background-secondary'));
+    expect(boardColor).toBe(await semanticColor(page, '--lenso-background-secondary'));
   });
 
   test('drawboard loads on demand and cancels without uploading', async ({ page }) => {
@@ -910,11 +875,12 @@ test.describe('SPA 右栏与剩余入口', () => {
     await page.waitForTimeout(220);
     expect(await violations('#files-pane')).toEqual([]);
 
-    await page.locator('#monitor-toggle').click();
-    await expect(page.locator('#monitor-pane')).toBeVisible();
+    await page.goto(`${base}/c/${groupId}`);
+    await page.locator('#board-toggle').click();
+    await expect(page.locator('#board-pane')).toBeVisible();
     await page.waitForTimeout(220);
-    expect(await violations('#monitor-pane')).toEqual([]);
-    await page.locator('#monitor-close').click();
+    expect(await violations('#board-pane')).toEqual([]);
+    await page.locator('#board-close').click();
 
     await page.locator('#new-agent').click();
     await expect(page.locator('#new-agent-modal')).toBeVisible();

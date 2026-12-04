@@ -447,7 +447,7 @@ export const APP_STYLE = `
     border-radius: 4px; background: var(--wx-line);
     animation: skeleton-pulse 1.3s ease-in-out infinite; }
   .head-skeleton--search { width: 40px; }
-  .head-skeleton--monitor { width: 42px; }
+  .head-skeleton--board { width: 42px; }
   .head-skeleton--files { width: 46px; }
   .head-skeleton--account { width: 36px; border-radius: 50%; }
   .head-skeleton--menu { width: 28px; }
@@ -751,8 +751,8 @@ ${MODERATION_STYLE}
   }
 
   @media (min-width: 1200px) {
-    /* 文件/监控面板打开时显示分隔条；没有右栏、平板抽屉与移动端都不显示。 */
-    body.page-room:has(#files-pane:not([hidden]), #monitor-pane:not([hidden])) .pane-resizer {
+    /* 文件/群看板面板打开时显示分隔条；没有右栏、平板抽屉与移动端都不显示。 */
+    body.page-room:has(#files-pane:not([hidden]), #board-pane:not([hidden])) .pane-resizer {
       display: block;
     }
   }

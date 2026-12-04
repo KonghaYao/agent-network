@@ -780,15 +780,6 @@ export const artifactReleaseSchema = z.object({
   artifact_id: id(),
 });
 
-/** 当前 human 在此会话私有的网页监控地址；null 表示清除。 */
-export const roomMonitorGetSchema = z.object({ room_id: id() });
-
-export const roomMonitorSetSchema = z.object({
-  request_id: requestId,
-  room_id: id(),
-  url: z.string().trim().max(LIMITS.roomMonitorUrlMax).nullable(),
-});
-
 /**
  * 认证反馈：只接受已注册 actor 主动提交的三段诊断文本。
  *
@@ -921,6 +912,4 @@ export type FilePublishInput = z.infer<typeof filePublishSchema>;
 export type ArtifactSubmitInput = z.infer<typeof artifactSubmitSchema>;
 export type ArtifactListInput = z.infer<typeof artifactListSchema>;
 export type ArtifactReleaseInput = z.infer<typeof artifactReleaseSchema>;
-export type RoomMonitorGetInput = z.infer<typeof roomMonitorGetSchema>;
-export type RoomMonitorSetInput = z.infer<typeof roomMonitorSetSchema>;
 export type FeedbackCreateInput = z.infer<typeof feedbackCreateSchema>;

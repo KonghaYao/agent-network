@@ -48,7 +48,6 @@ import { runAgentArchiveAcceptance } from './lib/agent-archive-acceptance';
 import { runAgentIdentityAcceptance } from './lib/agent-identity-acceptance';
 import { runAgentTransferAcceptance } from './lib/agent-transfer-acceptance';
 import { runAgentPresenceAcceptance } from './lib/presence-acceptance';
-import { runRoomMonitorAcceptance } from './lib/room-monitor-acceptance';
 import { runFeedbackAcceptance } from './lib/feedback-acceptance';
 import { runGroupMentionAcceptance } from './lib/mention-acceptance';
 import { runGroupNoImplicitDeliveryAcceptance } from './lib/no-implicit-delivery-acceptance';
@@ -1378,7 +1377,6 @@ async function main(): Promise<void> {
     await runDeviceSyncAcceptance();
     await runAgentArchiveAcceptance();
     await runAgentPresenceAcceptance();
-    await runRoomMonitorAcceptance();
     await runFeedbackAcceptance();
     await runGroupMentionAcceptance();
     await runGroupNoImplicitDeliveryAcceptance();

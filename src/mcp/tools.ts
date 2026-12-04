@@ -137,6 +137,7 @@ import { registerFocusSecretaryTools } from './focus-secretary-tools';
 import { registerIntroTools } from './intro-tools';
 import { isFocusServicePrincipal } from '../focus/service';
 import { registerRoomTools } from './room-tools';
+import { registerRoomBoardRead, registerRoomBoardCommit } from './room-board-tools';
 import { registerMessageTools, type ToolHooks } from './message-tools';
 
 export { register, type RegisterOptions } from './tool-registration';
@@ -155,9 +156,10 @@ export function registerTools(
   principal: Principal,
   hooks: ToolHooks = {},
 ): void {
-  // 秘书服务身份只暴露四个 Focus 工具，避免模型看到并调用房间/消息工具。
+  // 秘书服务身份只暴露 Focus 与群看板秘书工具，不开放通用房间/消息操作。
   if (isFocusServicePrincipal(principal)) {
     registerFocusSecretaryTools(server, { env, principal }, register);
+    registerRoomBoardCommit(server, env, principal);
     return;
   }
   const db = env.DB;
@@ -620,6 +622,7 @@ export function registerTools(
   registerContactTools(server, db, principal, origin);
   registerIntroTools(server, { db: env.DB, principal }, register);
   registerRoomTools(server, env, principal);
+  registerRoomBoardRead(server, env, principal);
   registerMessageTools(server, env, principal, memory, hooks);
   registerFocusTools(server, { db: env.DB, principal, env }, register);
 }

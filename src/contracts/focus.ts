@@ -194,7 +194,7 @@ const focusEvidenceRefSchema = z.object({
 });
 
 const focusTodoState = z.enum(FOCUS_TODO_STATES);
-const focusTodoChanges = {
+export const focusTodoChanges = {
   todos: z.array(z.object({
     id: itemId.optional(),
     text: z.string().trim().min(1).refine(

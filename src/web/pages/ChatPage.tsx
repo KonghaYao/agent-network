@@ -35,7 +35,8 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useRoomChat } from '../hooks/useRoomChat';
 import { useRoomFiles, type RoomFilesFilter } from '../hooks/useRoomFiles';
-import { useRoomMonitor } from '../hooks/useRoomMonitor';
+import { useRoomBoard } from '../hooks/useRoomBoard';
+import { useChatPaneLayout, readPreference, writePreference } from '../hooks/useChatPaneLayout';
 import { useRoomPreferences } from '../hooks/useRoomPreferences';
 import { useRoomMenuActions, type AgentManagementView } from '../hooks/useRoomMenuActions';
 import { useRoomModerationEvents } from '../hooks/useRoomModerationEvents';
@@ -63,8 +64,8 @@ import { isUpdateWriteBlocked, useUpdateWriteBlocked } from '../pwa/update-store
 const FilesPane = lazy(() =>
   import('../features/panels/FilesPane').then((module) => ({ default: module.FilesPane })),
 );
-const MonitorPane = lazy(() =>
-  import('../features/panels/MonitorPane').then((module) => ({ default: module.MonitorPane })),
+const RoomBoardPane = lazy(() =>
+  import('../features/panels/RoomBoardPane').then((module) => ({ default: module.RoomBoardPane })),
 );
 
 /**
@@ -72,25 +73,7 @@ const MonitorPane = lazy(() =>
  */
 
 const FILES_OPEN_KEY = 'agent-network-files-open';
-const MONITOR_OPEN_KEY = 'agent-network-monitor-open';
-
-function readPreference(key: string, fallback: boolean): boolean {
-  try {
-    const value = localStorage.getItem(key);
-    if (value === null) return fallback;
-    return value === '1';
-  } catch {
-    return fallback;
-  }
-}
-
-function writePreference(key: string, value: boolean): void {
-  try {
-    localStorage.setItem(key, value ? '1' : '0');
-  } catch {
-    // 隐私模式只影响记忆，不影响本次开关。
-  }
-}
+const ROOM_BOARD_OPEN_KEY = 'agent-network-board-open';
 
 interface ChatPageProps {
   roomId: string;
@@ -141,10 +124,10 @@ export function ChatPage({ roomId }: ChatPageProps) {
   const [filesDesktopOpen, setFilesDesktopOpen] = useState(() =>
     readPreference(FILES_OPEN_KEY, true),
   );
-  const [monitorDesktopOpen, setMonitorDesktopOpen] = useState(() =>
-    readPreference(MONITOR_OPEN_KEY, false),
+  const [boardDesktopOpen, setBoardDesktopOpen] = useState(() =>
+    readPreference(ROOM_BOARD_OPEN_KEY, false),
   );
-  const [overlayPane, setOverlayPane] = useState<'files' | 'monitor' | null>(null);
+  const [overlayPane, setOverlayPane] = useState<'files' | 'board' | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [forwardItem, setForwardItem] = useState<HistoryMessage | null>(null);
   const [previewFile, setPreviewFile] = useState<RoomFileItem | null>(null);
@@ -259,7 +242,13 @@ export function ChatPage({ roomId }: ChatPageProps) {
   useEffect(() => {
     setRestoreDraft(null);
   }, [identity?.actor_id]);
-  chatEventRef.current = moderationEvents.onChatEvent;
+  chatEventRef.current = (event) => {
+    moderationEvents.onChatEvent(event);
+    if (event.roomId === roomId || event.source === 'stream.gap') {
+      queryClient.removeQueries({ queryKey: ['room-board'], type: 'inactive' });
+      void queryClient.invalidateQueries({ queryKey: ['room-board'] });
+    }
+  };
 
   const refresh = chat.refresh;
   const queue = useSendQueue({
@@ -569,16 +558,16 @@ export function ChatPage({ roomId }: ChatPageProps) {
   const filesVisible = ready && filesRequested;
   // 用户是否仍希望文件栏打开：断点只改变呈现方式，不改变这个意图。
   // 桌面缩窄到平板/移动后 overlayPane 为空，但 filesDesktopOpen 仍保留打开状态；
-  // 主动关闭文件栏/toggle 监控时该值会同步为 false。
+  // 主动关闭文件栏/toggle 群看板时该值会同步为 false。
   const filesIntentOpen = desktop
     ? filesDesktopOpen
     : overlayPane === 'files' || (overlayPane === null && filesDesktopOpen);
   // 房间读取失败时不再显示骨架，避免错误页被永久占位；就绪前仍按最终宽度占位。
   const filesShellVisible = filesRequested && chat.status !== 'error';
-  const monitorVisible =
-    ready && (desktop ? monitorDesktopOpen : overlayPane === 'monitor');
+  const boardVisible =
+    ready && room?.kind === 'group' && (desktop ? boardDesktopOpen : overlayPane === 'board');
   const files = useRoomFiles(roomId, token, filesVisible, filesFilter);
-  const monitor = useRoomMonitor(roomId, token, monitorVisible);
+  const board = useRoomBoard(roomId, token, boardVisible, room?.head_seq, identity?.actor_id);
 
   useEffect(() => {
     setOverlayPane(null);
@@ -588,50 +577,16 @@ export function ChatPage({ roomId }: ChatPageProps) {
     setFilesFilter({ query: '', kind: 'all' });
   }, [roomId]);
 
-  useEffect(() => {
-    const body = document.body;
-    body.classList.toggle('files-drawer-open', tablet && filesVisible);
-    body.classList.toggle('monitor-drawer-open', tablet && monitorVisible);
-    body.classList.toggle('files-page-open', mobile && filesVisible);
-    body.classList.toggle('monitor-page-open', mobile && monitorVisible);
-    return () => {
-      body.classList.remove(
-        'files-drawer-open',
-        'monitor-drawer-open',
-        'files-page-open',
-        'monitor-page-open',
-      );
-    };
-  }, [filesVisible, mobile, monitorVisible, tablet]);
-
-  useEffect(() => {
-    if (!overlayPane) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      const toggle =
-        overlayPane === 'files'
-          ? document.getElementById('files-toggle')
-          : document.getElementById('monitor-toggle');
-      setOverlayPane(null);
-      toggle?.focus();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [overlayPane]);
-
-  useEffect(() => {
-    if (!mobile) return;
-    if (filesVisible) document.getElementById('files-close')?.focus();
-    else if (monitorVisible) document.getElementById('monitor-close')?.focus();
-  }, [filesVisible, mobile, monitorVisible]);
+  useChatPaneLayout({ filesVisible, boardVisible, mobile, tablet, overlayPane,
+    closeOverlay: useCallback(() => setOverlayPane(null), []) });
 
   const openFilePreview = useCallback((item: RoomFileItem) => {
     const kind = filePreviewKind(item);
     if (desktop && (kind === 'html' || kind === 'markdown')) {
       setPreviewFile(null);
       setPanePreviewFile(item);
-      setMonitorDesktopOpen(false);
-      writePreference(MONITOR_OPEN_KEY, false);
+      setBoardDesktopOpen(false);
+      writePreference(ROOM_BOARD_OPEN_KEY, false);
       setFilesDesktopOpen(true);
       writePreference(FILES_OPEN_KEY, true);
     } else {
@@ -658,8 +613,8 @@ export function ChatPage({ roomId }: ChatPageProps) {
     if (!ready) return;
     setPanePreviewFile(null);
     if (desktop) {
-      setMonitorDesktopOpen(false);
-      writePreference(MONITOR_OPEN_KEY, false);
+      setBoardDesktopOpen(false);
+      writePreference(ROOM_BOARD_OPEN_KEY, false);
       setFilesDesktopOpen((open) => {
         const next = !open;
         writePreference(FILES_OPEN_KEY, next);
@@ -670,21 +625,21 @@ export function ChatPage({ roomId }: ChatPageProps) {
     setOverlayPane((current) => (current === 'files' ? null : 'files'));
   }, [desktop, ready]);
 
-  const toggleMonitor = useCallback(() => {
+  const toggleBoard = useCallback(() => {
     if (!ready) return;
-    // 桌面监控与文件共用右栏；移动/平板切换 overlay 也会隐藏文件栏。
+    // 群看板与文件共用右栏；窄屏切换 overlay 隐藏文件栏。
     setPanePreviewFile(null);
     if (desktop) {
       setFilesDesktopOpen(false);
       writePreference(FILES_OPEN_KEY, false);
-      setMonitorDesktopOpen((open) => {
+      setBoardDesktopOpen((open) => {
         const next = !open;
-        writePreference(MONITOR_OPEN_KEY, next);
+        writePreference(ROOM_BOARD_OPEN_KEY, next);
         return next;
       });
       return;
     }
-    setOverlayPane((current) => (current === 'monitor' ? null : 'monitor'));
+    setOverlayPane((current) => (current === 'board' ? null : 'board'));
   }, [desktop, ready]);
 
   const closeFiles = useCallback(() => {
@@ -698,14 +653,14 @@ export function ChatPage({ roomId }: ChatPageProps) {
     document.getElementById('files-toggle')?.focus();
   }, [desktop]);
 
-  const closeMonitor = useCallback(() => {
+  const closeBoard = useCallback(() => {
     if (desktop) {
-      setMonitorDesktopOpen(false);
-      writePreference(MONITOR_OPEN_KEY, false);
+      setBoardDesktopOpen(false);
+      writePreference(ROOM_BOARD_OPEN_KEY, false);
     } else {
       setOverlayPane(null);
     }
-    document.getElementById('monitor-toggle')?.focus();
+    document.getElementById('board-toggle')?.focus();
   }, [desktop]);
 
   return (
@@ -731,7 +686,7 @@ export function ChatPage({ roomId }: ChatPageProps) {
                 identity={identity}
                 mobile={mobile}
                 filesVisible={filesVisible}
-                monitorVisible={monitorVisible}
+                boardVisible={boardVisible}
                 membersButtonRef={membersButtonRef}
                 roomMenuToggleRef={roomMenuToggleRef}
                 preference={roomPreferences.preference(roomId)}
@@ -740,7 +695,7 @@ export function ChatPage({ roomId }: ChatPageProps) {
                 onRenameAgent={() => roomActions.setRenameAgentOpen(true)}
                 onSearch={() => setSearchOpen(true)}
                 onOpenMembers={() => setOverlay('members')}
-                onToggleMonitor={toggleMonitor}
+                onToggleRoomBoard={toggleBoard}
                 onToggleFiles={toggleFiles}
                 onTogglePreference={roomActions.onTogglePreference}
                 onArchive={() => void roomActions.onArchive()}
@@ -993,9 +948,9 @@ export function ChatPage({ roomId }: ChatPageProps) {
                 )}
               </Suspense>
             ) : null}
-            {monitorVisible ? (
+            {boardVisible ? (
               <Suspense fallback={null}>
-                <MonitorPane open={monitorVisible} onClose={closeMonitor} monitor={monitor} />
+                <RoomBoardPane open={boardVisible} onClose={closeBoard} board={board} />
               </Suspense>
             ) : null}
             <div
@@ -1005,9 +960,9 @@ export function ChatPage({ roomId }: ChatPageProps) {
               onClick={() => setOverlayPane(null)}
             />
             <div
-              className="monitor-backdrop"
-              id="monitor-backdrop"
-              hidden={!tablet || !monitorVisible}
+              className="board-backdrop"
+              id="board-backdrop"
+              hidden={!tablet || !boardVisible}
               onClick={() => setOverlayPane(null)}
             />
           </>

@@ -5378,28 +5378,15 @@ async function main(): Promise<void> {
       await context.close();
     }
 
-    // 4. 网页监控：保存地址、iframe 加载与互斥。
+    // 4. direct 不出现群看板，也不保留旧网页面板。
     {
       const roomId = data.extra.room.room_id;
-      const { context, page } = await makeContext(
-        browser,
-        data.humanToken,
-        { width: 1440, height: 900 },
-        allErrors,
-      );
+      const { context, page } = await makeContext(browser, data.humanToken,
+        { width: 1440, height: 900 }, allErrors);
       await page.goto(`${server.base}/c/${roomId}`);
       await waitRoom(page, roomId, data.agentB.name);
-      await page.locator('#monitor-toggle').click();
-      await page.locator('#monitor-pane').waitFor({ state: 'visible' });
-      await page.locator('#monitor-empty').waitFor({ state: 'visible' });
-      await page.fill('#monitor-url', `${server.base}/health`);
-      await page.locator('#monitor-save').click();
-      await page.waitForFunction(
-        `(() => { const frame = document.getElementById('monitor-frame'); return frame && !frame.hidden && frame.src.includes('/health'); })()`,
-      );
-      check('监控保存后 iframe 指向配置地址', true);
-      await page.locator('#monitor-close').click();
-      checkEqual('关闭监控面板', await page.locator('#monitor-pane').isHidden(), true);
+      checkEqual('direct 无群看板入口', await page.locator('#board-toggle').count(), 0);
+      checkEqual('网页面板不存在', await page.locator('#monitor-pane').count(), 0);
       await context.close();
     }
 

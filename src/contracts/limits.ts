@@ -321,8 +321,8 @@ export const LIMITS = {
    * Authorization 的场景；每次使用仍检查成员代次与当前历史边界。
    */
   fileTicketTtlMs: 60 * 60_000,
-  /** 网页监控面板 URL 的 UTF-8 字节上限；只允许 http/https。 */
-  roomMonitorUrlMax: 2048,
+  /** 群看板自动开启的累计消息阈值。 */
+  roomBoardEnableMessages: 10,
   /** 房间文件列表默认 / 最大条数。 */
   roomFilePageDefault: 20,
   roomFilePageMax: 100,
@@ -802,6 +802,11 @@ export const LIMITS = {
   focusJobAttemptMax: 3,
   /** 秘书作业租约；每次工具调用续租，过期后可被恢复任务重派。 */
   focusJobLeaseMs: 10 * 60_000,
+  /** 群秘书批处理：固定窗口合并，独立 tick，失败指数退避。 */
+  roomBoardDebounceMs: 5_000,
+  roomBoardTickMs: 5_000,
+  roomBoardRetryMs: 15_000,
+  roomBoardWorkerBatchMax: 20,
   /** Watch 单次数据库读取的已提交事件条数。 */
   focusScanBatchMax: 200,
   /** 单次唤醒最多连续追赶的批数，剩余的留到下一次唤醒。 */

@@ -34,7 +34,6 @@ const UPDATE_BLOCKED_TOOLS: ReadonlySet<string> = new Set([
   'network_room_invite_respond',
   'network_room_invite_revoke',
   'network_room_announcement_set',
-  'network_room_monitor_set',
   'network_room_owner_transfer_propose',
   'network_room_owner_transfer_respond',
   'network_room_owner_transfer_cancel',

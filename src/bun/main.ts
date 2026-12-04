@@ -28,6 +28,7 @@ import type { FileMount } from '@peri-code/mcpp/files';
 import { remindStaleDeliveries } from '../domain/delivery-reminders';
 import { resolveFocusConfig } from '../focus/config';
 import { recoverFocusJobs } from '../focus/jobs';
+import { tickRoomBoardJobs, wakeRoomBoardJobs, stopRoomBoardJobs } from '../focus/room-board-jobs';
 import { ensureFocusServiceActor } from '../focus/service';
 import { wakeFocusWatch } from '../focus/watch';
 import { NotificationHub } from '../realtime/hub';
@@ -529,6 +530,10 @@ void recoverFocusJobs(env, { startup: true }).catch(() => {
   console.error('agent-network focus recovery failed: startup');
 });
 wakeFocusWatch(env, [{ event_type: 'startup' }]);
+void tickRoomBoardJobs(env, { startup: true }).catch(() => {
+  console.error('agent-network room board recovery failed: startup');
+});
+const roomBoardTick = setInterval(() => wakeRoomBoardJobs(env), LIMITS.roomBoardTickMs);
 
 const schedule = setInterval(() => {
   void runScheduled(env);
@@ -574,6 +579,8 @@ const reminderSweep = setInterval(() => {
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {
     clearInterval(schedule);
+    clearInterval(roomBoardTick);
+    stopRoomBoardJobs(env);
     clearInterval(presenceSweep);
     clearInterval(reminderSweep);
     await memoryIntegration?.stop();

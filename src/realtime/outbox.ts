@@ -1,5 +1,6 @@
 import { LIMITS } from '../contracts/limits';
 import { wakeFocusWatch } from '../focus/watch';
+import { wakeRoomBoardJobs } from '../focus/room-board-jobs';
 import { backoffMs, nowMs } from '../storage/db';
 import type { Env } from '../env';
 import { fanoutStreamItems, type OutboxStreamRow } from './stream';
@@ -99,6 +100,7 @@ export async function drainOutbox(env: Env, limit = LIMITS.outboxBatchMax): Prom
   // 已提交房间事件先唤醒 Watch 中心（异步、单飞）；失败不影响本次 fan-out，
   // 下一次唤醒或 60s 维护会按持久游标补扫。
   wakeFocusWatch(env, claimed);
+  if (claimed.length > 0) wakeRoomBoardJobs(env);
 
   // 统一 actor stream：按事件映射后 fan-out。outbox 的 topic 仅是内部
   // 写分区键，cutover 后不再作为可订阅 URI 或 hub topic 发布。

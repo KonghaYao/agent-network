@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 /**
- * S5：文件卡、网页监控与 Memory 抽屉的细节收口。
+ * S5：文件卡、群看板与 Memory 抽屉的细节收口。
  *
  * 只验证展示契约（尺寸/边框/格式/溢出）与既有交互入口；不重跑完整业务
  * 旅程，也不改服务端 fixture。Memory 只读工具用页内 stub，身份、房间与
@@ -546,181 +546,23 @@ test.describe('S5 面板细节', () => {
     ).toBeLessThanOrEqual(1);
   });
 
-  test('Monitor：两行工具栏、44px 操作、状态/错误文案与 390 无溢出', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await login(page, base, humanToken);
-    await page.goto(`${base}/c/${roomId}`);
-
-    await page.locator('#monitor-toggle').click();
-    const pane = page.locator('#monitor-pane');
-    await expect(pane).toBeVisible();
-    await expect(page.locator('#monitor-form [data-lenso-slot="toolbar"]')).toBeVisible();
-    await expect(pane.locator('.monitor-empty')).toHaveText('暂无网页');
-
-    const metrics = await page.evaluate(() => {
-      const read = (selector: string) => {
-        const element = document.querySelector<HTMLElement>(selector);
-        if (!element) return null;
-        const box = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
-        return {
-          x: box.x,
-          y: box.y,
-          top: box.top,
-          right: box.right,
-          bottom: box.bottom,
-          width: box.width,
-          height: box.height,
-          borderRadius: style.borderRadius,
-          fontSize: style.fontSize,
-          lineHeight: style.lineHeight,
-          borderTopWidth: style.borderTopWidth,
-          background: style.backgroundColor,
-          scrollWidth: element.scrollWidth,
-          clientWidth: element.clientWidth,
-        };
-      };
-      return {
-        pane: read('#monitor-pane'),
-        input: read('#monitor-url'),
-        save: read('#monitor-save'),
-        clear: read('#monitor-clear'),
-        external: read('#monitor-external'),
-        refresh: read('#monitor-refresh'),
-        close: read('#monitor-close'),
-        status: read('#monitor-status'),
-      };
-    });
-    expect(metrics.pane).not.toBeNull();
-    expect(metrics.input).not.toBeNull();
-    for (const key of ['save', 'clear', 'external', 'refresh', 'close'] as const) {
-      const action = metrics[key]!;
-      expect(action.width).toBeGreaterThanOrEqual(43.5);
-      expect(action.height).toBeGreaterThanOrEqual(43.5);
-      expect(action.borderRadius).toBe('8px');
-      expect(action.borderTopWidth).toBe('0px');
-    }
-    expect(metrics.input!.height).toBeGreaterThanOrEqual(35.5);
-    expect(metrics.input!.height).toBeLessThanOrEqual(36.5);
-    expect(metrics.input!.fontSize).toBe('13px');
-    expect(metrics.input!.borderRadius).toBe('8px');
-    expect(metrics.input!.width).toBeGreaterThanOrEqual(160);
-    expect(metrics.save!.top).toBeLessThan(metrics.clear!.top);
-    expect(metrics.clear!.top).toBeGreaterThanOrEqual(metrics.input!.bottom - 1);
-    expect(metrics.pane!.background).not.toBe('rgba(0, 0, 0, 0)');
-    expect(metrics.pane!.scrollWidth).toBeLessThanOrEqual(metrics.pane!.clientWidth + 1);
-    expect(metrics.status!.fontSize).toBe('12px');
-    expect(metrics.status!.lineHeight).toBe('16px');
-
-    // 长错误走 role=alert，不横向溢出，重试仍可点击。
-    await page.route('**/mcp', async (route) => {
-      if (route.request().method() !== 'POST') {
-        await route.fallback();
-        return;
-      }
-      let body: { id?: unknown; params?: { name?: string } } | null = null;
-      try {
-        body = JSON.parse(route.request().postData() ?? 'null') as {
-          id?: unknown;
-          params?: { name?: string };
-        };
-      } catch {
-        // 非 JSON 请求直接放行。
-      }
-      if (body?.params?.name !== 'network_room_monitor_set') {
-        await route.fallback();
-        return;
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: body.id ?? null,
-          error: {
-            code: -32000,
-            message: `保存失败测试：${'monitor-error-'.repeat(24)}`,
-          },
-        }),
-      });
-    });
-    await page.fill('#monitor-url', `https://example.com/${'x'.repeat(200)}`);
-    await page.locator('#monitor-save').click();
-    const error = page.locator('#monitor-error');
-    await expect(error).toBeVisible();
-    const errorMetrics = await error.evaluate((element) => {
-      const text = element.querySelector('p')!;
-      const retry = element.querySelector('button')!;
-      const style = getComputedStyle(text);
-      const box = retry.getBoundingClientRect();
-      return {
-        fontSize: style.fontSize,
-        lineHeight: style.lineHeight,
-        scrollWidth: text.scrollWidth,
-        clientWidth: text.clientWidth,
-        retryWidth: box.width,
-        retryHeight: box.height,
-        retryRadius: getComputedStyle(retry).borderRadius,
-        paneOverflow: document.getElementById('monitor-pane')!.scrollWidth -
-          document.getElementById('monitor-pane')!.clientWidth,
-      };
-    });
-    expect(errorMetrics.fontSize).toBe('12px');
-    expect(errorMetrics.lineHeight).toBe('16px');
-    expect(errorMetrics.scrollWidth).toBeLessThanOrEqual(errorMetrics.clientWidth + 1);
-    expect(errorMetrics.retryWidth).toBeGreaterThanOrEqual(43.5);
-    expect(errorMetrics.retryHeight).toBeGreaterThanOrEqual(43.5);
-    expect(errorMetrics.retryRadius).toBe('8px');
-    expect(errorMetrics.paneOverflow).toBeLessThanOrEqual(1);
-    await page.unroute('**/mcp');
-
-    await page.fill('#monitor-url', 'https://example.com/panel-detail');
-    await page.locator('#monitor-save').click();
-    await expect(page.locator('#monitor-status')).toContainText('已保存');
-    await expect(error).toHaveCount(0);
-
-    // 390 单栏不继承桌面右栏状态，用聊天头入口重新打开全屏监控。
+  test('群看板：390 单栏只读且无横向溢出', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(pane).toBeHidden();
-    await page.locator('#monitor-toggle').click();
-    await expect(pane).toBeVisible();
-    await page.locator('#monitor-url').waitFor();
-    const mobile = await page.evaluate(() => {
-      const pane = document.getElementById('monitor-pane')!;
-      const input = document.getElementById('monitor-url')!;
-      const style = getComputedStyle(input);
-      const box = (id: string) => {
-        const rect = document.getElementById(id)!.getBoundingClientRect();
-        return { width: rect.width, height: rect.height };
-      };
-      return {
-        paneWidth: pane.getBoundingClientRect().width,
-        paneRight: pane.getBoundingClientRect().right,
-        inputHeight: input.getBoundingClientRect().height,
-        inputFont: style.fontSize,
-        save: box('monitor-save'),
-        clear: box('monitor-clear'),
-        close: box('monitor-close'),
-        paneOverflow: pane.scrollWidth - pane.clientWidth,
-        documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      };
+    await login(page, base, humanToken);
+    const group = await callTool<RoomDetail>(base, humanToken, 'network_room_create', {
+      request_id: requestId('e2e_board_room'), kind: 'group', members: [agentId],
     });
-    expect(mobile.paneWidth).toBeGreaterThanOrEqual(389.5);
-    expect(mobile.paneWidth).toBeLessThanOrEqual(390.5);
-    expect(mobile.paneRight).toBeLessThanOrEqual(390.5);
-    expect(mobile.inputHeight).toBeGreaterThanOrEqual(43.5);
-    expect(mobile.inputFont).toBe('16px');
-    for (const action of [mobile.save, mobile.clear, mobile.close]) {
-      expect(action.width).toBeGreaterThanOrEqual(43.5);
-      expect(action.height).toBeGreaterThanOrEqual(43.5);
-    }
-    expect(mobile.paneOverflow).toBeLessThanOrEqual(1);
-    expect(mobile.documentOverflow).toBeLessThanOrEqual(1);
-
-    await page.locator('#monitor-close').click();
+    await page.goto(`${base}/c/${group.room.room_id}`);
+    await page.locator('#board-toggle').click();
+    const pane = page.locator('#board-pane');
+    await expect(pane).toBeVisible();
+    await expect(page.locator('.chat-pane')).toBeHidden();
+    await expect(pane.locator('input, textarea, iframe')).toHaveCount(0);
+    expect(await pane.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await page.locator('#board-close').click();
     await expect(pane).toBeHidden();
-    await expect(page.locator('#monitor-toggle')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#board-toggle')).toBeFocused();
   });
 
   test('Memory：单壳、单层 chip、行分隔、S2 未知值与 390 无溢出', async ({ page }) => {

@@ -840,18 +840,6 @@ export async function listRoomAuditRows(
   return result.results;
 }
 
-/** 读取当前 actor 在房间内的网页监控配置；无行表示未配置。 */
-export async function getActorRoomMonitor(
-  db: D1Like,
-  actorId: string,
-  roomId: string,
-): Promise<import('./rows').ActorRoomMonitorRow | null> {
-  return db
-    .prepare('SELECT * FROM actor_room_monitors WHERE actor_id = ? AND room_id = ?')
-    .bind(actorId, roomId)
-    .first<import('./rows').ActorRoomMonitorRow>();
-}
-
 export async function getOperation(
   db: D1Like,
   actorId: string,

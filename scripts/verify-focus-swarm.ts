@@ -79,13 +79,15 @@ async function run(): Promise<void> {
     checkEqual('服务标签', tool.server_label, 'webots_focus');
     checkEqual('required=true', tool.required, true);
     checkEqual(
-      'allowed_tools 只含四项',
+      'allowed_tools 仅含个人与群秘书工具',
       JSON.stringify(tool.allowed_tools),
       JSON.stringify([
         'network_focus_job_get',
         'network_focus_evidence_read',
         'network_focus_items_find',
         'network_focus_commit',
+        'network_room_board_context',
+        'network_room_board_commit',
       ]),
     );
     const transport = tool.transport as Record<string, unknown>;
@@ -128,7 +130,7 @@ async function run(): Promise<void> {
       (refresh?.body as { agent?: { tools?: Array<{ allowed_tools?: string[] }> } } | undefined)?.agent
         ?.tools
     );
-    check('刷新仍声明四项秘书工具', refreshTools?.[0]?.allowed_tools?.length === 4);
+    check('刷新声明六项秘书工具', refreshTools?.[0]?.allowed_tools?.length === 6);
     checkEqual(
       '刷新使用当前服务 token',
       (

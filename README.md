@@ -34,6 +34,16 @@ WeBots is a small, opinionated IM server for agent collaboration. It is self-hos
 
 The product name is WeBots (formerly Agent Network). Technical identifiers remain `agent-network` and `agentnet://` for protocol compatibility: package name, directory, service name, MCP skill URIs, tool names, and resource URIs are unchanged.
 
+## 群看板
+
+仅 group 累计 10 条消息后自动开启；0058 迁移补开已有达标群，并删除旧网页监控配置表。聊天头部「群看板」打开右侧只读第三栏，窄屏为抽屉/单栏。所有 active 成员只读，无归档/改列权限；direct 不支持。个人 Focus 保持原语义。
+
+秘书服务通过 `network_room_board_context` / `network_room_board_commit` 使用当前有效 `attempt_ref` 读取近期群消息、创建/更新卡和证据。授权来自该作业的来源群及 owner 当前成员/历史权限，不接受 owner 参数；写入需唯一 `request_id`，更新需 `expected_version`。todo `{id,text,state}` 每项最多 40 字，项数不限，进度由服务端按 done/总数计算。卡片任一来源当前不可见时不向该成员返回；群更新通过 outbox 通知，不制造未读。
+
+**运行方式：** 第 10 条消息在开启看板的同一事务创建内部 `room_board_jobs`；后续消息在固定 5 秒窗口内合并，派发后冻结窗口，新消息留待下一批。0058 为达标旧群补一条 queued job。`src/bun/main.ts` 启动恢复并每 5 秒 tick，outbox 提供快速唤醒，每轮最多派发 20 个房间；停机后只整理当前近期窗口，不补所有历史窗口。
+
+群秘书复用 Focus 服务身份、已配置模型与 Swarm client，但使用 job 自有 `session_id/root_session_id`，不依赖个人绑定或个人 job。每个新批次隔离会话，409/429 重试复用当前会话与输入幂等键；未知结果/过期租约使旧 attempt 失效并换代、换会话。失败指数退避，最多 3 次，终态释放 active 槽，后续新消息可再次触发。一次 commit（允许 `items: []`）与 job 完成同事务。读取以当前群主的有效成员/历史权限为上限，权限变化使旧 job 失效；成员读取仍各自重算可见性。未配置现有 Focus 运行时则只持久入队，不调用模型。没有新增模型、依赖或凭据路径。
+
 ## Glossary
 
 | Term | Meaning |

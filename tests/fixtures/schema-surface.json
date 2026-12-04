@@ -53,15 +53,16 @@
     "0054_actor_profiles.sql",
     "0055_focus_digest.sql",
     "0056_focus_progress.sql",
-    "0057_focus_todos.sql"
+    "0057_focus_todos.sql",
+    "0058_room_boards.sql"
   ],
-  "migrationsDigest": "0ea47bee26925a86f56049e5c89450f8acb82cbb54adaeaf31aa799b701a618e",
+  "migrationsDigest": "41537255205461786c457ec2835ebbec2996a468b22c37c5e97d677637eb1077",
   "counts": {
-    "tables": 133,
+    "tables": 136,
     "guardTables": 51,
     "messageSearchTables": 5,
-    "indexes": 245,
-    "triggers": 7
+    "indexes": 256,
+    "triggers": 8
   },
   "tables": {
     "actor_profiles": {
@@ -81,28 +82,6 @@
       ],
       "checks": [],
       "sqlDigest": "cd23f90b4fbc28f45904fbdce2c264146e7492719a51fca1585b802835c8db4d"
-    },
-    "actor_room_monitors": {
-      "type": "table",
-      "virtual": false,
-      "columns": [
-        "actor_id|TEXT|nn=1|d=null|pk=1|h=0",
-        "room_id|TEXT|nn=1|d=null|pk=2|h=0",
-        "url|TEXT|nn=1|d=null|pk=0|h=0",
-        "created_at|INTEGER|nn=1|d=null|pk=0|h=0",
-        "updated_at|INTEGER|nn=1|d=null|pk=0|h=0"
-      ],
-      "indexes": [
-        "sqlite_autoindex_actor_room_monitors_1|u=1|o=pk|p=0|cols=actor_id,room_id|desc=0,0"
-      ],
-      "foreignKeys": [
-        "actor_id->actors.actor_id|on_update=no action|on_delete=cascade|match=none",
-        "room_id->rooms.room_id|on_update=no action|on_delete=cascade|match=none"
-      ],
-      "checks": [
-        "(url<>'')"
-      ],
-      "sqlDigest": "81fda1facfc113c9cca5462bb5b66ad3b6d5586e38cae7f61bcd6d96e1260636"
     },
     "actors": {
       "type": "table",
@@ -2802,6 +2781,123 @@
       "checks": [],
       "sqlDigest": "a1bda286ec7e6efed2be9a1939eb411d56f1a8551fb565cec1f4201c793a0581"
     },
+    "room_board_evidence": {
+      "type": "table",
+      "virtual": false,
+      "columns": [
+        "item_id|TEXT|nn=1|d=null|pk=1|h=0",
+        "room_id|TEXT|nn=1|d=null|pk=0|h=0",
+        "message_id|TEXT|nn=1|d=null|pk=2|h=0",
+        "created_at|INTEGER|nn=1|d=null|pk=0|h=0"
+      ],
+      "indexes": [
+        "idx_room_board_evidence_room_message|u=0|o=c|p=0|cols=room_id,message_id|desc=0,0",
+        "sqlite_autoindex_room_board_evidence_1|u=1|o=pk|p=0|cols=item_id,message_id|desc=0,0"
+      ],
+      "foreignKeys": [],
+      "checks": [],
+      "sqlDigest": "13fa47ddc7fb7c73e314865d8a1fc616c7298402e47d87f6fea40925fccd84de"
+    },
+    "room_board_items": {
+      "type": "table",
+      "virtual": false,
+      "columns": [
+        "item_id|TEXT|nn=0|d=null|pk=1|h=0",
+        "room_id|TEXT|nn=1|d=null|pk=0|h=0",
+        "title|TEXT|nn=1|d=null|pk=0|h=0",
+        "column_key|TEXT|nn=1|d=null|pk=0|h=0",
+        "todos_json|TEXT|nn=1|d='[]'|pk=0|h=0",
+        "progress|INTEGER|nn=1|d=0|pk=0|h=0",
+        "summary|TEXT|nn=1|d=''|pk=0|h=0",
+        "next_step|TEXT|nn=1|d=''|pk=0|h=0",
+        "waiting_on|TEXT|nn=0|d=null|pk=0|h=0",
+        "due_at|INTEGER|nn=0|d=null|pk=0|h=0",
+        "due_text|TEXT|nn=0|d=null|pk=0|h=0",
+        "version|INTEGER|nn=1|d=1|pk=0|h=0",
+        "created_at|INTEGER|nn=1|d=null|pk=0|h=0",
+        "updated_at|INTEGER|nn=1|d=null|pk=0|h=0"
+      ],
+      "indexes": [
+        "idx_room_board_items_room_column_updated|u=0|o=c|p=0|cols=room_id,column_key,updated_at|desc=0,0,0",
+        "sqlite_autoindex_room_board_items_1|u=1|o=pk|p=0|cols=item_id|desc=0"
+      ],
+      "foreignKeys": [
+        "room_id->rooms.room_id|on_update=no action|on_delete=no action|match=none"
+      ],
+      "checks": [
+        "(json_valid(todos_json))",
+        "(progress between 0 and 100)"
+      ],
+      "sqlDigest": "2247571c64c3c73f43d40f1f191510a1627d04896dc5939746317fef93826b7e"
+    },
+    "room_board_jobs": {
+      "type": "table",
+      "virtual": false,
+      "columns": [
+        "job_id|TEXT|nn=0|d=null|pk=1|h=0",
+        "room_id|TEXT|nn=1|d=null|pk=0|h=0",
+        "source_actor_id|TEXT|nn=1|d=null|pk=0|h=0",
+        "member_generation|INTEGER|nn=1|d=null|pk=0|h=0",
+        "policy_revision|INTEGER|nn=1|d=null|pk=0|h=0",
+        "status|TEXT|nn=1|d=null|pk=0|h=0",
+        "attempt_count|INTEGER|nn=1|d=0|pk=0|h=0",
+        "attempt_ref|TEXT|nn=1|d=null|pk=0|h=0",
+        "submission_key|TEXT|nn=1|d=null|pk=0|h=0",
+        "provisioning_key|TEXT|nn=1|d=null|pk=0|h=0",
+        "session_id|TEXT|nn=0|d=null|pk=0|h=0",
+        "root_session_id|TEXT|nn=0|d=null|pk=0|h=0",
+        "turn_id|TEXT|nn=0|d=null|pk=0|h=0",
+        "input_id|TEXT|nn=0|d=null|pk=0|h=0",
+        "lease_until|INTEGER|nn=0|d=null|pk=0|h=0",
+        "retry_at|INTEGER|nn=1|d=null|pk=0|h=0",
+        "last_error|TEXT|nn=0|d=null|pk=0|h=0",
+        "generation|INTEGER|nn=1|d=1|pk=0|h=0",
+        "event_from_seq|INTEGER|nn=1|d=null|pk=0|h=0",
+        "event_to_seq|INTEGER|nn=1|d=null|pk=0|h=0",
+        "pending_to_seq|INTEGER|nn=1|d=null|pk=0|h=0",
+        "created_at|INTEGER|nn=1|d=null|pk=0|h=0",
+        "updated_at|INTEGER|nn=1|d=null|pk=0|h=0"
+      ],
+      "indexes": [
+        "idx_room_board_jobs_due|u=0|o=c|p=0|cols=status,retry_at,lease_until|desc=0,0,0",
+        "idx_room_board_jobs_one_active|u=1|o=c|p=1|cols=room_id|desc=0",
+        "idx_room_board_jobs_room_window|u=0|o=c|p=0|cols=room_id,event_to_seq|desc=0,0",
+        "sqlite_autoindex_room_board_jobs_1|u=1|o=pk|p=0|cols=job_id|desc=0",
+        "sqlite_autoindex_room_board_jobs_2|u=1|o=u|p=0|cols=attempt_ref|desc=0",
+        "sqlite_autoindex_room_board_jobs_3|u=1|o=u|p=0|cols=submission_key|desc=0",
+        "sqlite_autoindex_room_board_jobs_4|u=1|o=u|p=0|cols=provisioning_key|desc=0"
+      ],
+      "foreignKeys": [
+        "room_id->room_boards.room_id|on_update=no action|on_delete=no action|match=none",
+        "source_actor_id->actors.actor_id|on_update=no action|on_delete=no action|match=none"
+      ],
+      "checks": [
+        "(attempt_count>=0)",
+        "(generation>=1)",
+        "(pending_to_seq>=event_to_seq)",
+        "(status in('queued','submitted','running','waiting','completed','failed','cancelled'))"
+      ],
+      "sqlDigest": "d31b9d192c31c458d28a42dca5da24649013a1a62419a0e505e34c73dce64112"
+    },
+    "room_boards": {
+      "type": "table",
+      "virtual": false,
+      "columns": [
+        "room_id|TEXT|nn=0|d=null|pk=1|h=0",
+        "enabled_at|INTEGER|nn=1|d=null|pk=0|h=0",
+        "message_count|INTEGER|nn=1|d=null|pk=0|h=0",
+        "created_at|INTEGER|nn=1|d=null|pk=0|h=0",
+        "updated_at|INTEGER|nn=1|d=null|pk=0|h=0"
+      ],
+      "indexes": [
+        "sqlite_autoindex_room_boards_1|u=1|o=pk|p=0|cols=room_id|desc=0"
+      ],
+      "foreignKeys": [
+        "room_id->rooms.room_id|on_update=no action|on_delete=no action|match=none"
+      ],
+      "checks": [],
+      "sqlDigest": "171af19d4632974a3a35a0d558eddd4758a092cc636804a2ce0e3a66ab20ef1f"
+    },
     "room_files": {
       "type": "table",
       "virtual": false,
@@ -3160,7 +3256,8 @@
     "memory_tombstones_no_delete": "e21f0b249f1afe15b638cf3fc99b601fd240ed76c823f3169a64cb9f9ed599e5",
     "message_search_fts_ad": "d9b06b2983f2eaa38352d48f306e73315760c521d3e03cdd30ea445313c21b77",
     "message_search_fts_ai": "c0d538ed07edf48bcc8dfff50d1adf2158b1ef1c75e528640877b7ac08b0fe71",
-    "message_search_fts_au": "af71582b06026e26c1b0acb0e15b6d4e504f8b85450ac9351d70042408abbaf7"
+    "message_search_fts_au": "af71582b06026e26c1b0acb0e15b6d4e504f8b85450ac9351d70042408abbaf7",
+    "room_board_jobs_attempt_immutable": "7f1598db19a69ebc6f251d6714d8626f4601327024d0c77d5de5e0f84e4b2fcf"
   },
-  "digest": "b377fdb5cb7bd02ebf39e5c7b32016aff29e116ffa6cd8178f3897833d2d4d36"
+  "digest": "eaf8260df4d597f82f9b6940c1f38005757e630c1ff08cf288fc27fd08993bf2"
 }

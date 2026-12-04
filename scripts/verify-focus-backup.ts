@@ -114,7 +114,7 @@ async function main(): Promise<void> {
       checkEqual('备份保留绑定', after.bindings, before.bindings);
       checkEqual('备份保留证据', after.evidence, before.evidence);
       checkEqual('备份保留迁移记录', after.migrations, before.migrations);
-      checkEqual('迁移记录为 49', before.migrations, 49);
+      checkEqual('迁移记录为 54', before.migrations, 54);
       const taskColumns = backup
         .prepare("SELECT COUNT(*) AS n FROM pragma_table_info('messages') WHERE name LIKE 'task_%'")
         .get() as { n: number };

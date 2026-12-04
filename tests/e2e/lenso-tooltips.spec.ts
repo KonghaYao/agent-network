@@ -240,26 +240,6 @@ test('会话行与监控五个提示保留语义、安全说明及确认框还�
   await expect(bubble).toHaveAccessibleName('');
   await expect(bubble).toMatchAriaSnapshot('- text: audit message body');
   await page.keyboard.press('Escape');
-  await page.locator('#monitor-toggle').click();
-  for (const [id, hint, name] of [
-    ['monitor-save', '保存网页地址（Enter）', '保存网页地址'],
-    ['monitor-clear', '清除网页地址', '清除网页地址'],
-    ['monitor-external', 'iframe 未加 sandbox', '新标签页打开网页；仅限可信地址，iframe 未加 sandbox，同源页面可读取本页登录凭据'],
-    ['monitor-refresh', '刷新网页（重新读取地址）', '刷新网页'],
-    ['monitor-close', '关闭网页监控', '关闭网页监控'],
-  ] as const) {
-    const trigger = page.locator(`#${id}`);
-    await trigger.focus();
-    await expect(page.getByRole('tooltip')).toContainText(hint);
-    await expect(trigger).not.toHaveAttribute('title');
-    await expect(trigger).toHaveAccessibleName(name);
-    await page.keyboard.press('Escape');
-  }
-  await expect(page.locator('#monitor-frame')).toHaveAttribute('title', /网页内容/);
-  await page.locator('#monitor-clear').click();
-  await expect(page.locator('#confirm-dialog')).toBeVisible();
-  await page.locator('#confirm-dialog-cancel').click();
-  await expect(page.locator('#monitor-clear')).toBeFocused();
   expect(owner.actor_id).not.toBe(peer.actor_id);
 });
 

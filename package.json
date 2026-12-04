@@ -28,6 +28,7 @@
     "test:pwa:e2e": "E2E_PWA_UPDATE=1 playwright test tests/e2e/pwa-update.spec.ts",
     "test:pwa:recovery:e2e": "E2E_PWA_RECOVERY=1 playwright test tests/e2e/pwa-recovery.spec.ts",
     "test:schema-parity": "bun scripts/verify-drizzle-schema.ts",
+    "test:room-board": "bun test tests/room-board.test.ts && bun scripts/verify-room-board-worker.ts && bun scripts/verify-room-board-web.ts",
     "test:focus": "bun test tests/focus-todos.test.ts tests/focus-relevance.test.ts && bun scripts/verify-focus.ts",
     "test:focus-runtime": "bun scripts/verify-focus-runtime.ts",
     "test:focus-swarm": "bun scripts/verify-focus-swarm.ts",

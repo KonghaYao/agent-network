@@ -78,6 +78,7 @@ export function markPendingRefresh(
     pending.rooms = true;
     return;
   }
+  if (source === 'room.board') return;
   if (source === 'room.file' || kind === 'file') {
     pending.files = true;
     return;

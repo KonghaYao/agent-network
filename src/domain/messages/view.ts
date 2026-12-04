@@ -1,5 +1,6 @@
 /** messages.ts 拆分模块：view。纯移动，行为保持不变。 */
 
+import { roomBoardMessageStatements } from '../room-board-message';
 import { BusinessError } from '../../contracts/errors';
 import { MENTION_REMINDER_EVENT } from '../../contracts/events';
 import { LIMITS } from '../../contracts/limits';
@@ -304,6 +305,7 @@ export function messageCoreStatements(
         core.invoke.length,
         core.at,
       ),
+    ...roomBoardMessageStatements(db, core.roomId, core.messageId, core.at),
     ...core.deliveries.map((delivery) =>
       db
         .prepare(
