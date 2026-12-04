@@ -1,0 +1,65 @@
+# WeBots V2 · Compose 骨架（M1-01）
+# 只固定服务形状、端口与卷；app 镜像、init.sql、Nginx 与真实探测在 M1-07 补齐。
+# 不要在 M1-01 启动：docker compose config 可用于静态校验，禁止 up。
+# 预留诊断端口（仅回环）：18082 ACD、18084 Peri-Swarm。
+
+name: ${COMPOSE_PROJECT_NAME:-wbnext-m1}
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - backend
+
+  logto:
+    image: ${LOGTO_IMAGE:-ghcr.io/logto-io/logto:1.46.0}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: ${LOGTO_DB_URL:?set LOGTO_DB_URL}
+      ENDPOINT: ${LOGTO_ISSUER:-http://127.0.0.1:18081}
+      ADMIN_ENDPOINT: ${LOGTO_ADMIN_ENDPOINT:-http://127.0.0.1:18083}
+    ports:
+      - '127.0.0.1:${LOGTO_PORT:-18081}:3001'
+      - '127.0.0.1:${LOGTO_ADMIN_PORT:-18083}:3002'
+    networks:
+      - backend
+
+  app:
+    image: ${WEBOTS_APP_IMAGE:-webots-next-app:dev}
+    restart: unless-stopped
+    profiles: ['app']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HOST: 0.0.0.0
+      PORT: '18090'
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      LOGTO_ISSUER: ${LOGTO_ISSUER:-http://logto:3001}
+      ACD_URL: ${ACD_URL:-}
+      SWARM_URL: ${SWARM_URL:-}
+    ports:
+      - '127.0.0.1:${WEBOTS_APP_PORT:-18090}:18090'
+    networks:
+      - backend
+
+networks:
+  backend:
+
+volumes:
+  postgres-data:

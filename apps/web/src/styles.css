@@ -1,0 +1,114 @@
+:root {
+  color-scheme: light dark;
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei',
+    sans-serif;
+  background: #f4f4f2;
+  color: #191919;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+.shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+}
+
+.card {
+  width: min(560px, 100%);
+  padding: 40px;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 8%);
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7a7a75;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(30px, 6vw, 42px);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.lede {
+  margin: 16px 0 32px;
+  color: #5f5f5a;
+  line-height: 1.7;
+}
+
+.facts {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #ecece8;
+}
+
+.facts dt {
+  color: #7a7a75;
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    background: #191919;
+    color: #f2f2f0;
+  }
+
+  .card {
+    background: #232323;
+    box-shadow: 0 18px 50px rgb(0 0 0 / 40%);
+  }
+
+  .lede,
+  .facts dt,
+  .eyebrow {
+    color: #a3a39d;
+  }
+
+  .facts div {
+    border-top-color: #343434;
+  }
+}
+
+@media (max-width: 520px) {
+  .card {
+    padding: 28px;
+  }
+
+  .facts div {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .facts dd {
+    text-align: left;
+  }
+}
