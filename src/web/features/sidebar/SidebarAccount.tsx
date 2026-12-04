@@ -1,5 +1,5 @@
 import { Tooltip } from '../../app/lenso-tooltip';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import { Button } from '../../app/lenso-controls';
 import { Link } from '../../app/router';
@@ -17,10 +17,6 @@ import { LogoutDialog } from '../overlays/LogoutDialog';
 import { MeRenameDialog } from '../overlays/MeRenameDialog';
 import { NewAgentDialog } from '../overlays/NewAgentDialog';
 import { ARCHIVE_INNER, LOGOUT_INNER, PENCIL_INNER } from './account-icons';
-
-const MemoryDialog = lazy(() =>
-  import('../panels/MemoryDialog').then((module) => ({ default: module.MemoryDialog })),
-);
 
 function PencilIcon() {
   return (
@@ -121,7 +117,7 @@ function AccountAvatar({ me }: { me: WebIdentity | null }) {
  * 侧栏左下角账号区（legacy 外观）。
  *
  * 结构固定为「首字头像 + 名称行（改名铅笔、头像、聚焦入口）+ 横向操作行」：
- * 新建 Agent、配对设备、记忆、我的介绍四个文字入口，以及已归档与退出两个图标入口。
+ * 新建 Agent、配对设备、我的介绍三个文字入口，以及已归档与退出两个图标入口。
  * 登录后才显示名称编辑与操作行；移动端列表页沿用同一套 CSS 自动换行。
  *
  * 移动端聊天头部仍使用 `AccountMenu`；两个入口不会在同一页面出现。
@@ -134,7 +130,6 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
-  const [memoryOpen, setMemoryOpen] = useState(false);
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
 
@@ -250,18 +245,6 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
               </Button>
               <Button
                 className="account-scan"
-                id="memory-open"
-                type="button"
-                variant="borderless"
-                aria-haspopup="dialog"
-                aria-controls="memory-drawer"
-                aria-expanded={memoryOpen}
-                onClick={() => setMemoryOpen(true)}
-              >
-                记忆
-              </Button>
-              <Button
-                className="account-scan"
                 id="account-intro"
                 type="button"
                 variant="borderless"
@@ -341,14 +324,6 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
         open={archiveOpen}
         onOpenChange={closeAndReturnFocus(setArchiveOpen, 'archived-agents')}
       />
-      {memoryOpen ? (
-        <Suspense fallback={null}>
-          <MemoryDialog
-            open={memoryOpen}
-            onOpenChange={closeAndReturnFocus(setMemoryOpen, 'memory-open')}
-          />
-        </Suspense>
-      ) : null}
       <LogoutDialog
         open={logoutOpen}
         onOpenChange={closeAndReturnFocus(setLogoutOpen, 'logout')}

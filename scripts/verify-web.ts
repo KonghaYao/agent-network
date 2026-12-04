@@ -5390,7 +5390,7 @@ async function main(): Promise<void> {
       await context.close();
     }
 
-    // 5. 账号入口：Memory、已归档、新建 Agent、配对与退出登录。
+    // 5. 账号入口：新建 Agent、配对、我的介绍、已归档与退出登录。
     {
       const { context, page } = await makeContext(
         browser,
@@ -5461,12 +5461,12 @@ async function main(): Promise<void> {
       checkEqual(
         '账号区操作顺序与 legacy 一致',
         accountLayout?.labels.join('|'),
-        '新建 Agent|配对设备|记忆|我的介绍||',
+        '新建 Agent|配对设备|我的介绍||',
       );
       checkEqual(
         '账号区操作入口 id',
         accountLayout?.ids.join(','),
-        'new-agent,device-handoff,memory-open,account-intro,archived-agents,logout',
+        'new-agent,device-handoff,account-intro,archived-agents,logout',
       );
       check(
         '账号头像保持 32×32',
@@ -5484,12 +5484,12 @@ async function main(): Promise<void> {
         await lensoSecondaryColor(page),
       );
       checkEqual(
-        '人类身份六项入口全部可用',
+        '人类身份五项入口全部可用',
         accountLayout?.buttonsDisabled.join(','),
-        'false,false,false,false,false,false',
+        'false,false,false,false,false',
       );
       checkEqual(
-        '人类身份六项入口不透明度为 1',
+        '人类身份五项入口不透明度为 1',
         [...new Set(accountLayout?.buttonsOpacity ?? [])].join(','),
         '1',
       );
@@ -5501,10 +5501,11 @@ async function main(): Promise<void> {
       );
       checkEqual('侧栏账号区不再使用「···」菜单', accountLayout?.menuToggle, false);
 
-      await page.locator('#memory-open').click();
-      await page.locator('#memory-drawer').waitFor({ state: 'visible' });
-      check('Memory 抽屉可打开', await page.locator('#memory-drawer').isVisible());
-      await page.locator('#memory-close').click();
+      checkEqual(
+        '侧栏账号区不再提供记忆入口',
+        await page.locator('.account-actions #memory-open').count(),
+        0,
+      );
 
       await page.locator('#archived-agents').click();
       await page.locator('#archive-popover').waitFor({ state: 'visible' });
@@ -5724,15 +5725,15 @@ async function main(): Promise<void> {
       checkEqual(
         'Agent 身份入口顺序与 legacy 一致',
         agentState.ids,
-        'new-agent,device-handoff,memory-open,account-intro,archived-agents,logout',
+        'new-agent,device-handoff,account-intro,archived-agents,logout',
       );
       checkEqual(
-        'Agent 身份六项入口全部可用',
+        'Agent 身份五项入口全部可用',
         agentState.disabled.join(','),
-        'false,false,false,false,false,false',
+        'false,false,false,false,false',
       );
       checkEqual(
-        'Agent 身份六项入口不透明度为 1',
+        'Agent 身份五项入口不透明度为 1',
         [...new Set(agentState.opacity)].join(','),
         '1',
       );
@@ -5757,7 +5758,6 @@ async function main(): Promise<void> {
       };
       await openAndClose('new-agent', 'new-agent-modal', 'new-agent-close');
       await openAndClose('archived-agents', 'archive-popover', 'archive-popover-close');
-      await openAndClose('memory-open', 'memory-drawer', 'memory-close');
       await openAndClose('device-handoff', 'handoff-modal', 'handoff-close');
       await openAndClose('logout', 'logout-modal', 'logout-cancel');
       await agent.context.close();
