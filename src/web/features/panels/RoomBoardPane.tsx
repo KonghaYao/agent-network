@@ -13,7 +13,7 @@ const columns = {
 type BoardItem = RoomBoardResult['items'][number];
 type BoardColumn = keyof typeof columns;
 
-/** 折叠行 3 行：状态 icon + 标题 + 进度；相关人员；doing 项。空行按需隐藏。 */
+/** 折叠行 3 行：状态 icon + 标题 + 进度；相关人员；doing 项。展开区显示 summary。空行按需隐藏。 */
 function RoomBoardItem({ item, column }: { item: BoardItem; column: BoardColumn }) {
   const [expanded, setExpanded] = useState(false);
   const [showDone, setShowDone] = useState(false);
@@ -70,6 +70,7 @@ function RoomBoardItem({ item, column }: { item: BoardItem; column: BoardColumn 
       </span> : null}
     </button>
     <div className="board-item-body" id={bodyId} hidden={!expanded}>
+      {item.summary ? <p className="board-item-summary">{item.summary}</p> : null}
       {activeTodos.length ? <ul className="board-todos" aria-label="待办清单">
         {activeTodos.map(renderTodo)}
       </ul> : null}

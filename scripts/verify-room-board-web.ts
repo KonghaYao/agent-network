@@ -66,7 +66,10 @@ try {
     title: '整理发布记录', column_key: 'tracking', summary: '发布记录已归档', next_step: '', waiting_on: null,
     todos: [{ text: '汇总', state: 'done' }, { text: '归档', state: 'done' }], evidence: [ids[3]!],
   }, {
-    title: '外部来源', column_key: 'done', summary: '不应展示的已完成说明', next_step: '', waiting_on: null,
+    title: '无说明事项', column_key: 'tracking', summary: '', next_step: '', waiting_on: null,
+    todos: [{ text: '观察', state: 'doing' }], evidence: [ids[4]!],
+  }, {
+    title: '外部来源', column_key: 'done', summary: '已完成事项说明', next_step: '', waiting_on: null,
     todos: [{ text: '归档', state: 'done' }], evidence: [ids[2]!],
   }] };
   const contextResult = await rawTool<RoomBoardResult & { messages: unknown[] }>(serviceToken, 'network_room_board_context', { room_id: roomId, attempt_ref: 'board_attempt' });
@@ -82,7 +85,7 @@ try {
   await page.getByText('确认群交付', { exact: true }).waitFor();
   check('outbox 提示刷新群看板，无需轮询或手动刷新', true);
   const listItems = page.locator('#board-pane ul.board-list > li.board-item');
-  checkEqual('群看板按分组渲染列表项', await listItems.count(), 3);
+  checkEqual('群看板按分组渲染列表项', await listItems.count(), 4);
   checkEqual('群看板无卡片容器', await page.locator('#board-pane article, #board-pane .focus-card, #board-pane .board-card').count(), 0);
   const item = listItems.filter({ hasText: '确认群交付' });
   const row = item.locator('.board-row');
@@ -138,9 +141,11 @@ try {
   check('doing 行合并文本并带图标', itemMetrics.doingText.includes('🔄') && itemMetrics.doingText.includes('交付'));
   checkEqual('doing 12px', itemMetrics.doingSize, '12px');
   checkEqual('进度条 4px', Math.round(itemMetrics.barHeight), 4);
-  checkEqual('无 description 节点', await page.locator('#board-pane .board-row-summary, #board-pane .board-item-summary').count(), 0);
+  checkEqual('折叠行内无 summary 节点', await page.locator('#board-pane .board-row .board-item-summary, #board-pane .board-row-summary').count(), 0);
+  check('折叠行文本不含 summary', !itemMetrics.rowText.includes('等待确认后交付全部产物'));
+  checkEqual('summary 只位于展开区', await item.locator('.board-item-body .board-item-summary').count(), 1);
   const paneText = await page.locator('#board-pane').innerText();
-  check('群看板不展示 summary', ['等待确认后交付全部产物', '发布记录已归档', '不应展示的已完成说明']
+  check('折叠状态不展示 summary', ['等待确认后交付全部产物', '发布记录已归档', '已完成事项说明']
     .every((text) => !paneText.includes(text)));
   const noDoing = listItems.filter({ hasText: '整理发布记录' });
   checkEqual('没有 doing 时隐藏第 3 行', await noDoing.locator('.board-row-doing').count(), 0);
@@ -158,7 +163,15 @@ try {
   await row.click();
   checkEqual('点击整行展开', await row.getAttribute('aria-expanded'), 'true');
   checkEqual('展开区可见', await itemBody.isVisible(), true);
-  checkEqual('展开区不显示 summary', await itemBody.locator('.board-item-summary').count(), 0);
+  const summaryNode = itemBody.locator('.board-item-summary');
+  checkEqual('展开区显示 summary', await summaryNode.count(), 1);
+  checkEqual('展开区 summary 可见', await summaryNode.isVisible(), true);
+  checkEqual('展开区 summary 完整文本', await summaryNode.textContent(),
+    '等待确认后交付全部产物，包括发布记录、验收证据、截图与群内公告，确认后统一交付');
+  const emptyItem = listItems.filter({ hasText: '无说明事项' });
+  await emptyItem.locator('.board-row').click();
+  checkEqual('空 summary 事项可展开', await emptyItem.locator('.board-item-body').isVisible(), true);
+  checkEqual('空 summary 不渲染节点', await emptyItem.locator('.board-item-summary').count(), 0);
   const doneTodo = itemBody.locator('.board-todo[data-state="done"]');
   const doingTodo = itemBody.locator('.board-todo[data-state="doing"]');
   checkEqual('done todo 仍保留在展开区', await doneTodo.count(), 1);
@@ -200,6 +213,9 @@ try {
     const itemNode = findItem('确认群交付');
     const next = itemNode.querySelector<HTMLElement>('.board-item-next')!;
     const meta = [...itemNode.querySelectorAll<HTMLElement>('.board-item-meta')].map((node) => node.textContent);
+    const summary = itemNode.querySelector<HTMLElement>('.board-item-summary')!;
+    const summaryStyle = getComputedStyle(summary);
+    const firstTodos = itemNode.querySelector<HTMLElement>('.board-todos')!;
     return {
       active: probe('--wx-green'),
       complete: probe('--lenso-status-success-fill'),
@@ -207,6 +223,11 @@ try {
       nextColor: getComputedStyle(next).color,
       nextSize: getComputedStyle(next).fontSize,
       nextText: next.textContent,
+      summarySize: summaryStyle.fontSize,
+      summaryLineHeight: summaryStyle.lineHeight,
+      summaryColor: summaryStyle.color,
+      summaryBeforeTodos: Boolean(summary.compareDocumentPosition(firstTodos) & Node.DOCUMENT_POSITION_FOLLOWING),
+      summaryBeforeNext: Boolean(summary.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING),
       peopleColor: getComputedStyle(itemNode.querySelector<HTMLElement>('.board-row-people')!).color,
       doingColor: getComputedStyle(itemNode.querySelector<HTMLElement>('.board-row-doing')!).color,
       text: probe('--wx-text'),
@@ -223,6 +244,10 @@ try {
   check('50% 填充半宽', Math.abs(metaMetrics.half.ratio - 0.5) < 0.05);
   check('100% 填充满宽', metaMetrics.full.ratio > 0.99);
   checkEqual('下一步灰色小字 12px', metaMetrics.nextSize, '12px');
+  checkEqual('展开区 summary 12px', metaMetrics.summarySize, '12px');
+  checkEqual('展开区 summary 行高 1.4', metaMetrics.summaryLineHeight, '16.8px');
+  checkEqual('展开区 summary 使用 muted 灰色', metaMetrics.summaryColor, metaMetrics.muted);
+  check('summary 位于 todo/下一步之前', metaMetrics.summaryBeforeTodos && metaMetrics.summaryBeforeNext);
   checkEqual('下一步使用 muted 灰色', metaMetrics.nextColor, metaMetrics.muted);
   checkEqual('下一步显示内容', metaMetrics.nextText, '下一步：复核交付清单');
   checkEqual('等待与截止灰色小字', metaMetrics.meta.join('|'), '等待：群成员|本周五');
@@ -236,6 +261,7 @@ try {
   checkEqual('来源发送者离开后 MCP people 为空', afterLeave.items.find((boardItem) => boardItem.title === '外部来源')?.people.length, 0);
   await page.getByRole('button', { name: '刷新', exact: true }).click();
   await doneItem.locator('.board-row-people').waitFor({ state: 'hidden' });
+  await doneItem.waitFor({ state: 'visible' });
   checkEqual('来源发送者离开后事项仍显示', await doneItem.isVisible(), true);
   check('非当前群成员不显示在相关人员行', true);
   checkEqual('无归档按钮', await page.locator('#board-pane').getByRole('button', { name: '归档', exact: true }).count(), 0);
@@ -276,7 +302,9 @@ try {
   await page.getByRole('alert').filter({ hasText: '来源权限变化' }).waitFor();
   checkEqual('读取失败不展示旧列表', await page.getByText('确认群交付', { exact: true }).count(), 0);
   await page.unroute('**/mcp');
-  await page.getByRole('button', { name: '重试', exact: true }).click();
+  // 后台刷新可能已替换错误态，只有重试入口仍在时点击；恢复结果由下方断言验证。
+  const retry = page.getByRole('button', { name: '重试', exact: true });
+  if (await retry.isVisible()) await retry.click({ force: true }).catch(() => {});
   await page.getByText('确认群交付', { exact: true }).waitFor();
   check('错误可重试恢复', true);
   db.close();

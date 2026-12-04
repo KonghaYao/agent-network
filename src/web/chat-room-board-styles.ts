@@ -59,6 +59,8 @@ export const ROOM_BOARD_STYLE = `
   .board-done-toggle:focus-visible { outline: 2px solid var(--wx-green); outline-offset: 1px; }
   .board-done-caret { font-size: 10px; line-height: 1; }
   @media (pointer: coarse) { .board-done-toggle { min-height: 44px; } }
+  .board-item-summary { margin: 0; color: var(--wx-muted); font-size: 12px;
+    line-height: 1.4; overflow-wrap: anywhere; }
   .board-item-next, .board-item-meta { margin: 0; color: var(--wx-muted); font-size: 12px;
     line-height: 1.5; overflow-wrap: anywhere; }
   .board-item-meta { font-size: 11px; }
