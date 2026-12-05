@@ -4,6 +4,7 @@
  */
 export const ERROR_CODES = [
   'INVALID_ARGUMENT',
+  'UNAUTHORIZED',
   'NOT_FOUND',
   'FORBIDDEN',
   'CONFLICT',
@@ -16,6 +17,7 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 
 export const ERROR_HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   INVALID_ARGUMENT: 400,
+  UNAUTHORIZED: 401,
   NOT_FOUND: 404,
   FORBIDDEN: 403,
   CONFLICT: 409,

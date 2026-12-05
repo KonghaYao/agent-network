@@ -70,21 +70,49 @@ services:
     networks:
       - backend
 
-  # 占位：M1-07 接入 app 镜像与反向代理后才启用。
+  # BFF + built Web assets. Credentials come from 0600 runtime env files.
   app:
     image: ${WEBOTS_APP_IMAGE:-webots-next-app:dev}
+    build:
+      context: ${WEBOTS_REPO_PATH:-/opt/webots-next-runtime/repo}
+      dockerfile: apps/server/Dockerfile
     restart: unless-stopped
     profiles: ['app']
     depends_on:
       postgres:
         condition: service_healthy
+      logto:
+        condition: service_healthy
+    env_file:
+      - ${WEBOTS_WEB_ENV_FILE:-/opt/webots-next-runtime/logto-web.env}
+      - ${WEBOTS_M2M_ENV_FILE:-/opt/webots-next-runtime/logto-m2m.env}
+      - ${WEBOTS_APP_SECRET_ENV_FILE:-/opt/webots-next-runtime/app-secrets.env}
     environment:
       HOST: 0.0.0.0
       PORT: '18090'
       DATABASE_URL: postgres://webots_app:${WEBOTS_DB_PASSWORD:?set WEBOTS_DB_PASSWORD}@postgres:5432/webots
-      LOGTO_ISSUER: ${LOGTO_ISSUER:-http://127.0.0.1:18081}
+      APP_ORIGIN: ${APP_ORIGIN:-http://127.0.0.1:18090}
+      LOGTO_ISSUER: ${LOGTO_ISSUER:-http://127.0.0.1:18081/oidc}
+      LOGTO_INTERNAL_BASE_URL: ${LOGTO_INTERNAL_BASE_URL:-http://logto:3001}
+      LOGTO_REDIRECT_URI: ${LOGTO_REDIRECT_URI:-http://127.0.0.1:18090/auth/callback}
+      LOGTO_POST_LOGOUT_REDIRECT_URI: ${LOGTO_POST_LOGOUT_REDIRECT_URI:-http://127.0.0.1:18090/}
+      LOGTO_API_RESOURCE: ${LOGTO_API_RESOURCE:-https://v2.net.peri-code.dev/api}
+      LOGTO_API_SCOPES: ${LOGTO_API_SCOPES:-network:read network:write task:read task:write file:read file:write}
+      LOGTO_DEFAULT_ORGANIZATION_ID: ${LOGTO_DEFAULT_ORGANIZATION_ID:-mbprd6p0bkvy}
       ACD_URL: ${ACD_URL:-}
       SWARM_URL: ${SWARM_URL:-}
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "fetch('http://127.0.0.1:18090/readyz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
     ports:
       - '127.0.0.1:${WEBOTS_APP_PORT:-18090}:18090'
     networks:

@@ -1,0 +1,28 @@
+# WeBots V2 app image: Bun serves the BFF, API and built Web assets.
+FROM oven/bun:1.4.2-alpine AS build
+WORKDIR /app
+
+COPY package.json bun.lock tsconfig.base.json tsconfig.json ./
+COPY apps/server/package.json apps/server/package.json
+COPY apps/web/package.json apps/web/package.json
+COPY packages/contracts/package.json packages/contracts/package.json
+COPY packages/db/package.json packages/db/package.json
+COPY packages/identity/package.json packages/identity/package.json
+COPY packages/kernel/package.json packages/kernel/package.json
+RUN bun install --frozen-lockfile
+
+COPY apps ./apps
+COPY packages ./packages
+RUN bun run build:web
+
+FROM oven/bun:1.4.2-alpine AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV PORT=18090
+
+COPY --from=build /app /app
+USER bun
+EXPOSE 18090
+
+CMD ["bun", "apps/server/src/main.ts"]

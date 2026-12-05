@@ -1,10 +1,65 @@
+import { createDb } from '@webots/db';
+import { LogtoClient } from '@webots/identity';
 import { createLogger } from '@webots/kernel';
 import { createApp } from './app.ts';
+import { AuthServiceImpl } from './auth/service.ts';
+import { SessionStore } from './auth/store.ts';
 import { loadConfig } from './config.ts';
+import { logtoProbe, postgresProbe, type ReadinessOptions } from './readiness.ts';
 
 const config = loadConfig();
 const logger = createLogger({ service: config.service });
-const app = createApp({ config, logger });
+const db = config.dependencies.databaseUrl
+  ? createDb(config.dependencies.databaseUrl)
+  : undefined;
+
+const logto =
+  config.auth === null
+    ? undefined
+    : new LogtoClient({
+        issuer: config.auth.logtoIssuer,
+        internalBaseUrl: config.auth.logtoInternalBaseUrl,
+        clientId: config.auth.logtoClientId,
+        clientSecret: config.auth.logtoClientSecret,
+        redirectUri: config.auth.logtoRedirectUri,
+        postLogoutRedirectUri: config.auth.logtoPostLogoutRedirectUri,
+        apiResource: config.auth.logtoApiResource,
+        apiScopes: config.auth.logtoApiScopes,
+        ...(config.auth.management === undefined
+          ? {}
+          : { management: config.auth.management }),
+      });
+
+const auth =
+  config.auth !== null && db !== undefined && logto !== undefined
+    ? new AuthServiceImpl({
+        config: config.auth,
+        store: new SessionStore(db),
+        logto,
+        logger,
+      })
+    : null;
+
+if (config.auth !== null && auth === null) {
+  logger.warn('auth_configuration_incomplete');
+}
+
+const probes: NonNullable<ReadinessOptions['probes']> = {};
+if (db !== undefined) {
+  probes.postgres = postgresProbe(async () => {
+    await db`select 1`;
+  });
+}
+if (logto !== undefined) {
+  probes.logto = logtoProbe(() => logto.refreshDiscovery());
+}
+
+const app = createApp({
+  config,
+  logger,
+  auth,
+  ...(Object.keys(probes).length === 0 ? {} : { readiness: { probes } }),
+});
 
 const server = Bun.serve({
   hostname: config.host,
@@ -17,6 +72,8 @@ logger.info('server_started', {
   version: config.version,
   host: config.host,
   port: server.port ?? config.port,
+  auth_configured: auth !== null,
+  database_configured: db !== undefined,
 });
 
 let shuttingDown = false;
@@ -32,6 +89,7 @@ async function shutdown(signal: string): Promise<void> {
 
   try {
     await server.stop(true);
+    await db?.end({ timeout: 4 });
     logger.info('server_stopped');
   } finally {
     clearTimeout(forceExit);

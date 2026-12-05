@@ -2,8 +2,16 @@ import { AppError, toErrorBody } from '@webots/contracts';
 import { createLogger, type Logger } from '@webots/kernel';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { join } from 'node:path';
+import type { AuthService } from './auth/types.ts';
 import type { ServerConfig } from './config.ts';
+import { registerApiRoutes } from './http/routes/api.ts';
+import {
+  registerAuthRoutes,
+  registerUnavailableAuthRoutes,
+} from './http/routes/auth.ts';
 import { registerHealthRoutes } from './http/routes/health.ts';
+import { registerWebRoutes } from './http/routes/web.ts';
 import type { AppEnv } from './http/types.ts';
 import type { ReadinessOptions } from './readiness.ts';
 
@@ -13,6 +21,9 @@ export interface CreateAppOptions {
   readonly logger?: Logger;
   readonly now?: () => number;
   readonly readiness?: ReadinessOptions;
+  readonly auth?: AuthService | null;
+  /** `null` disables static Web serving (tests and API-only deployments). */
+  readonly webDistDir?: string | null;
 }
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,64}$/;
@@ -58,6 +69,25 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.readiness === undefined ? {} : { readiness: options.readiness }),
   });
+
+  if (options.auth && config.auth) {
+    registerAuthRoutes(app, {
+      config: config.auth,
+      auth: options.auth,
+      logger,
+    });
+    registerApiRoutes(app, { config: config.auth, auth: options.auth });
+  } else {
+    registerUnavailableAuthRoutes(app);
+  }
+
+  const webDistDir =
+    options.webDistDir === null
+      ? null
+      : (options.webDistDir ?? join(import.meta.dir, '../../web/dist'));
+  if (webDistDir !== null) {
+    registerWebRoutes(app, webDistDir);
+  }
 
   app.notFound((c) => {
     const requestId = c.get('requestId');

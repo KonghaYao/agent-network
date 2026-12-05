@@ -14,6 +14,8 @@
       "version": "0.1.0",
       "dependencies": {
         "@webots/contracts": "workspace:*",
+        "@webots/db": "workspace:*",
+        "@webots/identity": "workspace:*",
         "@webots/kernel": "workspace:*",
         "hono": "^4.13.13",
       },
@@ -41,6 +43,14 @@
       "version": "0.1.0",
       "dependencies": {
         "postgres": "^4.2.0",
+      },
+    },
+    "packages/identity": {
+      "name": "@webots/identity",
+      "version": "0.1.0",
+      "dependencies": {
+        "@webots/contracts": "workspace:*",
+        "jose": "^6.1.0",
       },
     },
     "packages/kernel": {
@@ -267,6 +277,8 @@
 
     "@webots/db": ["@webots/db@workspace:packages/db"],
 
+    "@webots/identity": ["@webots/identity@workspace:packages/identity"],
+
     "@webots/kernel": ["@webots/kernel@workspace:packages/kernel"],
 
     "@webots/server": ["@webots/server@workspace:apps/server"],
@@ -300,6 +312,8 @@
     "gensync": ["gensync@1.0.0-beta.2", "", {}, "sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg=="],
 
     "hono": ["hono@4.13.23", "", {}, "sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg=="],
+
+    "jose": ["jose@6.2.19", "", {}, "sha512-NnThKzdK4dJTUQOBoMB0bF3Xmw4EtbFTo4xzeLaoBwcuOdBVDQcKB3/86DUTWjVMXkZOdaqZVo2OU6DllhS+9Q=="],
 
     "js-tokens": ["js-tokens@4.0.0", "", {}, "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ=="],
 

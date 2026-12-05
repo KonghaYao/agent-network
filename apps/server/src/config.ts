@@ -1,6 +1,17 @@
 export const SERVICE_NAME = 'webots-server';
 export const DEFAULT_HOST = '127.0.0.1';
 export const DEFAULT_PORT = 18090;
+export const DEFAULT_APP_ORIGIN = 'http://127.0.0.1:18090';
+export const DEFAULT_API_RESOURCE = 'https://v2.net.peri-code.dev/api';
+export const DEFAULT_API_SCOPES = [
+  'network:read',
+  'network:write',
+  'task:read',
+  'task:write',
+  'file:read',
+  'file:write',
+] as const;
+export const DEFAULT_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 export type EnvSource = Readonly<Record<string, string | undefined>>;
 
@@ -11,27 +22,184 @@ export interface DependencyEndpoints {
   readonly swarmUrl: string | undefined;
 }
 
+export interface LogtoManagementEnv {
+  readonly appId: string;
+  readonly appSecret: string;
+  readonly apiBase: string;
+  readonly resource: string;
+  readonly scope: string;
+}
+
+export interface AuthConfig {
+  readonly databaseUrl: string;
+  readonly appOrigin: string;
+  readonly sessionSecret: string;
+  readonly secureCookies: boolean;
+  readonly sessionTtlSeconds: number;
+  readonly logtoIssuer: string;
+  readonly logtoInternalBaseUrl: string;
+  readonly logtoClientId: string;
+  readonly logtoClientSecret: string;
+  readonly logtoRedirectUri: string;
+  readonly logtoPostLogoutRedirectUri: string;
+  readonly logtoApiResource: string;
+  readonly logtoApiScopes: readonly string[];
+  readonly defaultOrganizationId: string | undefined;
+  readonly management: LogtoManagementEnv | undefined;
+}
+
 export interface ServerConfig {
   readonly service: string;
   readonly version: string;
   readonly host: string;
   readonly port: number;
   readonly dependencies: DependencyEndpoints;
+  readonly auth: AuthConfig | null;
+  readonly webDistDir: string | undefined;
 }
 
 export function loadConfig(env: EnvSource = process.env): ServerConfig {
+  const appOrigin = normalizeOrigin(normalized(env.APP_ORIGIN) ?? DEFAULT_APP_ORIGIN);
+  const databaseUrl = normalized(env.DATABASE_URL);
+  const logtoIssuer = normalizeIssuer(normalized(env.LOGTO_ISSUER));
+  const logtoClientId = normalized(env.LOGTO_CLIENT_ID);
+  const logtoClientSecret = normalized(env.LOGTO_CLIENT_SECRET);
+  const sessionSecret = normalized(env.SESSION_SECRET);
+
   return {
     service: SERVICE_NAME,
     version: normalized(env.SERVICE_VERSION) ?? '0.1.0',
     host: normalized(env.HOST) ?? DEFAULT_HOST,
     port: parsePort(env.PORT),
     dependencies: {
-      databaseUrl: normalized(env.DATABASE_URL),
-      logtoIssuer: normalized(env.LOGTO_ISSUER),
+      databaseUrl,
+      logtoIssuer,
       acdUrl: normalized(env.ACD_URL),
       swarmUrl: normalized(env.SWARM_URL),
     },
+    auth:
+      databaseUrl !== undefined &&
+      logtoIssuer !== undefined &&
+      logtoClientId !== undefined &&
+      logtoClientSecret !== undefined &&
+      sessionSecret !== undefined
+        ? {
+            databaseUrl,
+            appOrigin,
+            sessionSecret,
+            secureCookies: parseBoolean(env.COOKIE_SECURE, appOrigin.startsWith('https://')),
+            sessionTtlSeconds: parseInteger(
+              env.SESSION_TTL_SECONDS,
+              DEFAULT_SESSION_TTL_SECONDS,
+              300,
+              90 * 24 * 60 * 60,
+            ),
+            logtoIssuer,
+            logtoInternalBaseUrl: (
+              normalized(env.LOGTO_INTERNAL_BASE_URL) ?? new URL(logtoIssuer).origin
+            ).replace(/\/$/, ''),
+            logtoClientId,
+            logtoClientSecret,
+            logtoRedirectUri:
+              normalized(env.LOGTO_REDIRECT_URI) ?? `${appOrigin}/auth/callback`,
+            logtoPostLogoutRedirectUri:
+              normalized(env.LOGTO_POST_LOGOUT_REDIRECT_URI) ?? `${appOrigin}/`,
+            logtoApiResource: normalized(env.LOGTO_API_RESOURCE) ?? DEFAULT_API_RESOURCE,
+            logtoApiScopes: parseScopes(env.LOGTO_API_SCOPES),
+            defaultOrganizationId: normalized(env.LOGTO_DEFAULT_ORGANIZATION_ID),
+            management: parseManagement(env),
+          }
+        : null,
+    webDistDir: normalized(env.WEB_DIST_DIR),
   };
+}
+
+export function normalizeIssuer(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('LOGTO_ISSUER must be an absolute http(s) URL');
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error('LOGTO_ISSUER must use http or https');
+  }
+  if (url.pathname === '' || url.pathname === '/') {
+    url.pathname = '/oidc';
+  }
+  return url.toString().replace(/\/$/, '');
+}
+
+function parseManagement(env: EnvSource): LogtoManagementEnv | undefined {
+  const appId = normalized(env.LOGTO_M2M_APP_ID);
+  const appSecret = normalized(env.LOGTO_M2M_APP_SECRET);
+  const apiBase = normalized(env.LOGTO_M2M_API_BASE);
+  const resource = normalized(env.LOGTO_M2M_RESOURCE);
+  if (
+    appId === undefined ||
+    appSecret === undefined ||
+    apiBase === undefined ||
+    resource === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    appId,
+    appSecret,
+    apiBase,
+    resource,
+    scope: normalized(env.LOGTO_M2M_SCOPE) ?? 'all',
+  };
+}
+
+function normalizeOrigin(value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('APP_ORIGIN must be an absolute http(s) URL');
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error('APP_ORIGIN must use http or https');
+  }
+  if (url.pathname !== '/' || url.search !== '' || url.hash !== '') {
+    throw new Error('APP_ORIGIN must be an origin without path, query or fragment');
+  }
+  return url.origin;
+}
+
+function parseScopes(raw: string | undefined): readonly string[] {
+  const value = normalized(raw);
+  if (value === undefined) return DEFAULT_API_SCOPES;
+  const scopes = [...new Set(value.split(/\s+/).filter(Boolean))];
+  if (scopes.length === 0 || scopes.length > 50) {
+    throw new Error('LOGTO_API_SCOPES must contain between 1 and 50 scopes');
+  }
+  return scopes;
+}
+
+function parseBoolean(raw: string | undefined, fallback: boolean): boolean {
+  const value = normalized(raw);
+  if (value === undefined) return fallback;
+  if (value === '1' || value.toLowerCase() === 'true') return true;
+  if (value === '0' || value.toLowerCase() === 'false') return false;
+  throw new Error('COOKIE_SECURE must be 0/1 or true/false');
+}
+
+function parseInteger(
+  raw: string | undefined,
+  fallback: number,
+  minimum: number,
+  maximum: number,
+): number {
+  const value = normalized(raw);
+  if (value === undefined) return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < minimum || parsed > maximum) {
+    throw new Error(`Integer setting must be between ${minimum} and ${maximum}`);
+  }
+  return parsed;
 }
 
 function normalized(value: string | undefined): string | undefined {

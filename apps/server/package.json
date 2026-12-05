@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@webots/contracts": "workspace:*",
+    "@webots/db": "workspace:*",
+    "@webots/identity": "workspace:*",
     "@webots/kernel": "workspace:*",
     "hono": "^4.13.13"
   }

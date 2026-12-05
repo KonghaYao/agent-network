@@ -30,10 +30,9 @@ export interface ReadinessOptions {
 
 const DEPENDENCY_NAMES: readonly DependencyName[] = ['postgres', 'logto', 'acd', 'swarm'];
 
-/**
- * M1-01 only verifies configuration presence. Swap entries for real probes as
- * each dependency lands; until then a configured dependency is not "ready".
- */
+/** M1 serves Web/API from PostgreSQL and Logto; ACD/Swarm arrive later. */
+const REQUIRED_DEPENDENCIES: ReadonlySet<DependencyName> = new Set(['postgres', 'logto']);
+
 const DEFAULT_PROBES: Readonly<Record<DependencyName, DependencyProbe>> = {
   postgres: (config) => configuredOnly(config.dependencies.databaseUrl),
   logto: (config) => configuredOnly(config.dependencies.logtoIssuer),
@@ -48,6 +47,28 @@ async function configuredOnly(
   return { status: 'unreachable', detail: 'probe_not_implemented' };
 }
 
+export function postgresProbe(query: () => Promise<unknown>): DependencyProbe {
+  return async () => {
+    try {
+      await withTimeout(query(), 2000);
+      return { status: 'ready' };
+    } catch {
+      return { status: 'unreachable', detail: 'database_unreachable' };
+    }
+  };
+}
+
+export function logtoProbe(discover: () => Promise<unknown>): DependencyProbe {
+  return async () => {
+    try {
+      await withTimeout(discover(), 2500);
+      return { status: 'ready' };
+    } catch {
+      return { status: 'unreachable', detail: 'discovery_unreachable' };
+    }
+  };
+}
+
 export async function checkReadiness(
   config: ServerConfig,
   options: ReadinessOptions = {},
@@ -59,11 +80,31 @@ export async function checkReadiness(
     }),
   );
 
+  const ready = checks.every(
+    (check) =>
+      check.status === 'ready' ||
+      (check.status === 'not_configured' && !REQUIRED_DEPENDENCIES.has(check.name)),
+  );
+
   return {
-    status: checks.every((check) => check.status === 'ready') ? 'ready' : 'not_ready',
+    status: ready ? 'ready' : 'not_ready',
     service: config.service,
     version: config.version,
     checked_at: (options.now?.() ?? new Date()).toISOString(),
     checks,
   };
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }

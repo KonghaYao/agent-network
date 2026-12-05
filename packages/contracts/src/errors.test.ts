@@ -5,6 +5,7 @@ describe('error contract', () => {
   test('exposes the stable code list', () => {
     expect(ERROR_CODES).toEqual([
       'INVALID_ARGUMENT',
+      'UNAUTHORIZED',
       'NOT_FOUND',
       'FORBIDDEN',
       'CONFLICT',
@@ -17,6 +18,7 @@ describe('error contract', () => {
   test('maps every code to a stable HTTP status', () => {
     expect(ERROR_HTTP_STATUS).toEqual({
       INVALID_ARGUMENT: 400,
+      UNAUTHORIZED: 401,
       NOT_FOUND: 404,
       FORBIDDEN: 403,
       CONFLICT: 409,
