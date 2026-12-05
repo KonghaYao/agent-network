@@ -1,0 +1,26 @@
+HEAD: 8254b526fb8f831060217964b64115dd958dfd4a
+source sync: git archive HEAD -> /opt/webots-next-m6/repo
+build: docker compose --project-name wbnext-m6 --env-file .env -f repo/deploy/next/compose.yaml -f compose.acd.override.yaml --profile app build app
+
+#28 DONE 1.5s
+
+#29 [app runtime 3/3] COPY --from=build /app /app
+#29 DONE 0.7s
+
+#30 [app] exporting to image
+#30 exporting layers
+#30 exporting layers 3.3s done
+#30 exporting manifest sha256:aed761ebb49af7dd8834956c3c06dac52272108b6dd7a0a1801328fe4ae653dd done
+#30 exporting config sha256:7357a3477780c6da25ef7af74c9e7833ad48c83afbd4885b41ff8efd8bef5dda done
+#30 exporting attestation manifest sha256:130800d7c1161a8e6b47daf3f087e183f5957d6075539603c6fd572f6ce4646c 0.0s done
+#30 exporting manifest list sha256:2e9c5ed5fcf7e267e0a301d2ef6daf6953906950dc9ff79eb8fd94379b09d28e done
+#30 naming to docker.io/library/webots-next-app:m6 done
+#30 unpacking to docker.io/library/webots-next-app:m6
+#30 unpacking to docker.io/library/webots-next-app:m6 0.7s done
+#30 DONE 4.0s
+
+#31 [app] resolving provenance for metadata file
+#31 DONE 0.0s
+ app  Built
+
+image_id=sha256:2e9c5ed5fcf7e267e0a301d2ef6daf6953906950dc9ff79eb8fd94379b09d28e created=2026-12-05T23:03:48.267336466+08:00 size=72138443 repo_digests=["webots-next-app@sha256:2e9c5ed5fcf7e267e0a301d2ef6daf6953906950dc9ff79eb8fd94379b09d28e"]

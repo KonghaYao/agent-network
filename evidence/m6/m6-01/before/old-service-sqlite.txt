@@ -1,0 +1,5 @@
+ok
+---
+137
+---
+-rw------- 1 agentnet agentnet 210636800 Dec  5 23:01 /var/lib/agent-network/data/agent-network.sqlite

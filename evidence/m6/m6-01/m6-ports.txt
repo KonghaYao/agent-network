@@ -1,0 +1,24 @@
+== new M6 listeners ==
+0.0.0.0:18443       M6 TLS app (nginx)
+0.0.0.0:18444       M6 TLS Logto (nginx)
+127.0.0.1:18085     M6 Logto 3001
+127.0.0.1:18086     M6 Logto admin 3002
+127.0.0.1:18087     M6 ACD 8090
+127.0.0.1:18088     M6 Swarm nginx
+127.0.0.1:18091     M6 app 18090
+127.0.0.1:18113     M6 Swarm replica (allocated from 18100-18199)
+127.0.0.1:18445     M6 Logto admin TLS (loopback only)
+
+== pre-existing listener still present (not M6) ==
+127.0.0.1:18109     wbnext-m1 swarm replica
+
+== old listeners unchanged ==
+0.0.0.0:443
+127.0.0.1:8792
+
+== M6 postgres host bindings (expect empty) ==
+/wbnext-m6-postgres-1 {}
+/wbnext-m6-swarm-postgres-1 {}
+
+== host 5432 belongs to old peri-swarm ==
+peri-swarm-postgres-1 127.0.0.1:5432->5432/tcp

@@ -1,0 +1,17 @@
+HEAD: 8254b526fb8f831060217964b64115dd958dfd4a
+target repo: /opt/webots-next-m6/repo (git archive HEAD + 3 untracked M6 templates)
+
+local template sha256:
+750f14d75391c229ff4b801d0d0b1f94060d8f524ce64521aa0beeb89a4cb97b  deploy/next/m6.env.example
+78cb2106982b3d462a44f36180ff0f87bc442414dabb42e3b04965f8869342ed  deploy/next/m6-acd.override.yaml
+c943ea0d1eeb3688d1751db76a8c15a637c6153fd507eb5ece4f4465e731937d  deploy/next/swarm/m6.env.example
+
+target repo template sha256:
+750f14d75391c229ff4b801d0d0b1f94060d8f524ce64521aa0beeb89a4cb97b  /opt/webots-next-m6/repo/deploy/next/m6.env.example
+78cb2106982b3d462a44f36180ff0f87bc442414dabb42e3b04965f8869342ed  /opt/webots-next-m6/repo/deploy/next/m6-acd.override.yaml
+c943ea0d1eeb3688d1751db76a8c15a637c6153fd507eb5ece4f4465e731937d  /opt/webots-next-m6/repo/deploy/next/swarm/m6.env.example
+
+compose config hashes (comments differ; rendered config must match):
+runtime=d8c9e7e0e4b342d20ce186f4fd7eceba71dd2014a08e999fe26719f7e16f62a3
+repo=d8c9e7e0e4b342d20ce186f4fd7eceba71dd2014a08e999fe26719f7e16f62a3
+MATCH

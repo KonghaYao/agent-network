@@ -1,0 +1,37 @@
+# WeBots V2 · M6-01 ACD identity override.
+#
+# Used together with deploy/next/compose.yaml:
+#   docker compose --project-name wbnext-m6 --env-file .env \
+#     -f deploy/next/compose.yaml -f deploy/next/m6-acd.override.yaml \
+#     --profile acd up -d acd
+#
+# The 0600 host secret files stay root-only; the isolated stack runs ACD as root.
+# No secret values belong in this file.
+
+services:
+  acd:
+    image: webots-next-acd:4bf57b8-wb1
+    restart: unless-stopped
+    user: "0:0"
+    environment:
+      ACD_ACTORS_FILE: /run/secrets/acd_actors
+      ACD_TRUSTED_ISSUER: https://wbnext-m6.test/acd
+      ACD_TRUSTED_AUDIENCE: acd.webots-next
+      ACD_TRUSTED_PUBLIC_KEY_FILE: /run/secrets/acd_trusted_public
+      ACD_TRUSTED_MAX_TTL: 60s
+      ACD_LOG_LEVEL: info
+    secrets:
+      - acd_actors
+      - acd_trusted_public
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/readyz >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+secrets:
+  acd_actors:
+    file: /opt/webots-next-m6/acd/actors.json
+  acd_trusted_public:
+    file: /opt/webots-next-m6/acd/trusted-public.pem

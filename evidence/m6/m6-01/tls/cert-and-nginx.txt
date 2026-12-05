@@ -1,0 +1,30 @@
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+== vhost checksums (old must match before) ==
+71cd4e4e1811bff3e8b2ae9e0238a9e21070f5e53ce77433107f3356e690ca1e  /etc/nginx/sites-available/webots-netbird-80
+73a525932c3ad56e05efa5c8476ee63fc497f056b238a2ffc8bf4d1f6287b226  /etc/nginx/sites-available/agent-network
+1cd18c7d84f29b85c869cdd3e43e08a841c2fdb78c8c70fa0e2bdcc04c2081e6  /etc/nginx/sites-available/weknora
+ce0901350a021608139b5639cf4ccd7717bef8c3a9e4f79031eb46386b67b03f  /etc/nginx/sites-available/default
+e2c428ec0f124f70d9221e87216ee0ea9af37a911246773dea0497585caa6273  /etc/nginx/sites-available/wbnext-m6-tls
+== nginx master ==
+ActiveState=active
+MainPID=4028072
+NRestarts=0
+== 18443 cert ==
+subject=CN=webots.hpxing.com.cn
+issuer=C=US, O=Let's Encrypt, CN=YE1
+notBefore=Nov 11 09:18:47 2026 GMT
+notAfter=Feb  9 09:18:46 2027 GMT
+sha256 Fingerprint=B6:49:85:AE:09:2C:90:D6:4F:50:85:07:0F:C8:2C:28:30:80:C3:EA:62:35:52:0B:10:84:F4:9E:B8:82:58:B1
+== 18444 cert ==
+subject=CN=webots.hpxing.com.cn
+issuer=C=US, O=Let's Encrypt, CN=YE1
+notBefore=Nov 11 09:18:47 2026 GMT
+notAfter=Feb  9 09:18:46 2027 GMT
+sha256 Fingerprint=B6:49:85:AE:09:2C:90:D6:4F:50:85:07:0F:C8:2C:28:30:80:C3:EA:62:35:52:0B:10:84:F4:9E:B8:82:58:B1
+== 18445 cert ==
+subject=CN=webots.hpxing.com.cn
+issuer=C=US, O=Let's Encrypt, CN=YE1
+notBefore=Nov 11 09:18:47 2026 GMT
+notAfter=Feb  9 09:18:46 2027 GMT
+sha256 Fingerprint=B6:49:85:AE:09:2C:90:D6:4F:50:85:07:0F:C8:2C:28:30:80:C3:EA:62:35:52:0B:10:84:F4:9E:B8:82:58:B1

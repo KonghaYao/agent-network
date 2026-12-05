@@ -1,0 +1,12 @@
+NAME                   IMAGE                           COMMAND                  SERVICE    CREATED         STATUS                     PORTS
+wbnext-m6-acd-1        webots-next-acd:4bf57b8-wb1     "/usr/local/bin/acd …"   acd        4 minutes ago   Up 4 minutes (healthy)     127.0.0.1:18087->8090/tcp
+wbnext-m6-app-1        webots-next-app:m6              "/usr/local/bin/dock…"   app        4 minutes ago   Up 4 minutes (unhealthy)   127.0.0.1:18091->18090/tcp
+wbnext-m6-logto-1      ghcr.io/logto-io/logto:1.46.0   "sh /opt/webots-next…"   logto      5 minutes ago   Up 5 minutes (healthy)     127.0.0.1:18085->3001/tcp, 127.0.0.1:18086->3002/tcp
+wbnext-m6-postgres-1   postgres:17-alpine              "docker-entrypoint.s…"   postgres   5 minutes ago   Up 5 minutes (healthy)     5432/tcp
+===SWARM===
+NAME                             IMAGE                    COMMAND                  SERVICE        CREATED          STATUS                      PORTS
+wbnext-m6-swarm-nginx-1          nginx:alpine             "/docker-entrypoint.…"   nginx          3 minutes ago    Up 3 minutes (healthy)      127.0.0.1:18088->80/tcp
+wbnext-m6-swarm-peri-swarm-1     peri-swarm:local         "/usr/bin/tini -- /u…"   peri-swarm     18 seconds ago   Up 17 seconds (healthy)     127.0.0.1:18113->8080/tcp
+wbnext-m6-swarm-postgres-1       postgres:16-alpine       "docker-entrypoint.s…"   postgres       4 minutes ago    Up 4 minutes (healthy)      5432/tcp
+wbnext-m6-swarm-rivet-engine-1   rivetdev/engine:latest   "/usr/bin/rivet-engi…"   rivet-engine   4 minutes ago    Up 4 minutes
+wbnext-m6-swarm-rivet-init-1     python:3.12-slim         "python3 /opt/rivet-…"   rivet-init     4 minutes ago    Exited (0) 18 seconds ago

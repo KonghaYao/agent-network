@@ -1,0 +1,12 @@
+== from Mac (public path) ==
+-- port 18443 --
+curl: (28) Connection timed out after 8003 milliseconds
+http=000 ip= err=Connection timed out after 8003 milliseconds
+-- port 18444 --
+curl: (28) Connection timed out after 8010 milliseconds
+http=000 ip= err=Connection timed out after 8010 milliseconds
+-- port 18445 --
+curl: (28) Connection timed out after 8010 milliseconds
+http=000 ip= err=Connection timed out after 8010 milliseconds
+== control: public 443 ==
+http=200 ip=8.163.119.107

@@ -1,0 +1,37 @@
+== docker ps ==
+wbnext-m1-app-1	webots-next-app:m5-12-13	Up 15 minutes (healthy)	127.0.0.1:18090->18090/tcp
+wbnext-m1-swarm-nginx-1	nginx:alpine	Up 7 hours (healthy)	127.0.0.1:18084->80/tcp
+wbnext-m1-swarm-peri-swarm-1	peri-swarm:local	Up 6 hours (healthy)	127.0.0.1:18109->8080/tcp
+wbnext-m1-swarm-postgres-1	postgres:16-alpine	Up 7 hours (healthy)	5432/tcp
+wbnext-m1-swarm-rivet-engine-1	rivetdev/engine:latest	Up 7 hours
+wbnext-m1-postgres-1	postgres:17-alpine	Up 9 hours (healthy)	5432/tcp
+wbnext-m1-acd-1	webots-next-acd:4bf57b8-wb1	Up 4 hours (healthy)	127.0.0.1:18082->8090/tcp
+wbnext-m1-logto-1	ghcr.io/logto-io/logto:1.46.0	Up 9 hours (healthy)	127.0.0.1:18081->3001/tcp, 127.0.0.1:18083->3002/tcp
+WeKnora-app	wechatopenai/weknora-app:v0.9.1	Up 3 days (healthy)	127.0.0.1:18080->8080/tcp
+WeKnora-frontend	wechatopenai/weknora-ui:v0.9.1	Up 3 days	127.0.0.1:8090->80/tcp
+WeKnora-postgres	paradedb/paradedb:v0.25.11-pg17	Up 3 days (healthy)	5432/tcp
+WeKnora-redis	redis:7.0-alpine	Up 3 days	6379/tcp
+WeKnora-docreader	wechatopenai/weknora-docreader:v0.9.1	Up 3 days (healthy)	50051/tcp
+peri-swarm-peri-swarm-1	peri-swarm:local	Up 5 days (healthy)	127.0.0.1:8112->8080/tcp
+peri-swarm-nginx-1	nginx:alpine	Up 5 days	127.0.0.1:8080->80/tcp
+peri-swarm-postgres-1	postgres:16-alpine	Up 5 days (healthy)	127.0.0.1:5432->5432/tcp
+peri-swarm-rivet-engine-1	rivetdev/engine:latest	Up 5 days
+== volumes ==
+2fec81a395828a44c2b19e96aef7a2afa1ce8feaf263dfc680ad3c8d182a8f9c
+peri-swarm_peri-swarm-data
+peri-swarm_postgres-data
+peri-swarm_rivet-log
+peri-swarm_rivet-objects
+wbnext-m1_acd-blobs
+wbnext-m1_postgres-data
+wbnext-m1-swarm_swarm-peri-data
+wbnext-m1-swarm_swarm-postgres-data
+wbnext-m1-swarm_swarm-rivet-log
+wbnext-m1-swarm_swarm-rivet-objects
+wbnext-m513-pgdata
+weknora_data-files
+weknora_docreader-tmp
+weknora_postgres-data
+== old repo ==
+4cd02691648b06b0d3fc965e8ff0065240bcf0cc
+?? backups/

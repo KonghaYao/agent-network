@@ -5,6 +5,11 @@
 旧 `peri-swarm` 完全隔离。Swarm 是另一个独立项目 `wbnext-m1-swarm`，见
 [`deploy/next/swarm/`](swarm/README.md)。
 
+M6 最终独立栈使用 `wbnext-m6` / `wbnext-m6-swarm`，模板为
+[`m6.env.example`](m6.env.example)、[`m6-acd.override.yaml`](m6-acd.override.yaml) 与
+[`swarm/m6.env.example`](swarm/m6.env.example)；部署记录见
+[`docs/next/M6-01-bootstrap.md`](../../docs/next/M6-01-bootstrap.md)。
+
 ## 边界
 
 - 不发布 PostgreSQL 宿主端口；容器内 `postgres:5432`。

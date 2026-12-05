@@ -1,0 +1,7 @@
+tunnel_pid=98908
+== app via SSH tunnel ==
+{"status":"ok","service":"webots-server","version":"0.1.0","uptime_seconds":178}
+http=200 tls=0
+== logto via SSH tunnel ==
+{"issuer":"https://webots.hpxing.com.cn:18444/oidc","authorization_endpoint":"https://webots.hpxing.com.cn:18444/oidc/auth"}
+tunnel_closed

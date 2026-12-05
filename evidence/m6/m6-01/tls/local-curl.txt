@@ -1,0 +1,11 @@
+== app TLS (local resolve) ==
+{"status":"ok","service":"webots-server","version":"0.1.0","uptime_seconds":108}
+http=200 tls=0
+== logto TLS (local resolve) ==
+{"issuer":"https://webots.hpxing.com.cn:18444/oidc","authorization_endpoint":"https://webots.hpxing.com.cn:18444/oidc/auth","token_endpoint":"https://webots.hpxing.com.cn:18444/oidc/token"}
+== admin TLS (local resolve) ==
+http=302 tls=0
+== old 443 ==
+http=200 tls=0
+{"ok":true,"env":"production","drive":"enabled","stream":{"actors":29,"connections":31,"online":23}}
+{"deploymentId":"r1796370424411-30e44935","buildId":"sha256:6cc88cf38f7af07fa47c86b47ad9fcf6338f4dc880c8e1a21ba6707d69178a11","minWebContract":1,"maxWebContract":1}

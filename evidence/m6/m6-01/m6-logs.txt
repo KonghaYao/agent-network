@@ -1,0 +1,46 @@
+== app ps ==
+wbnext-m6-app-1 Up 2 minutes (unhealthy) 127.0.0.1:18091->18090/tcp
+== app logs ==
+{"ts":"2026-12-05T15:04:21.693Z","level":"warn","service":"webots-server","event":"coordinator_configuration_incomplete"}
+{"service":"webots-server","version":"0.1.0","host":"0.0.0.0","port":18090,"auth_configured":false,"mcp_configured":false,"manual_mcp_configured":false,"coordinator_configured":false,"network_configured":true,"agents_configured":true,"agent_claims_configured":false,"database_configured":true,"ts":"2026-12-05T15:04:21.695Z","level":"info","event":"server_started"}
+{"request_id":"0ca96fe5-2950-4840-9650-192bfad783a2","method":"GET","path":"/healthz","status":200,"duration_ms":0,"ts":"2026-12-05T15:04:24.647Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"4e78e428-af6c-4559-a7b0-9a37ecfa3410","method":"GET","path":"/readyz","status":503,"duration_ms":2502,"ts":"2026-12-05T15:04:27.154Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"36e0f604-12f0-4fc6-8fa0-00f75e6321e0","method":"GET","path":"/readyz","status":503,"duration_ms":2501,"ts":"2026-12-05T15:04:29.092Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"38f38a4e-e15c-4168-9f1c-3d141446258f","method":"GET","path":"/readyz","status":503,"duration_ms":2501,"ts":"2026-12-05T15:04:36.622Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"c5a1ca59-25d2-45b3-834d-252c2e636a5b","method":"GET","path":"/readyz","status":503,"duration_ms":2500,"ts":"2026-12-05T15:04:49.150Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"9734a1b8-0e55-419c-b1c7-0e25c0adca6b","method":"GET","path":"/readyz","status":503,"duration_ms":2500,"ts":"2026-12-05T15:05:01.679Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"7c68081d-b815-4649-a4a9-8ee8c932e9bb","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:05:11.710Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"0395f16a-35f2-46d7-ba7e-3005dea82dae","method":"GET","path":"/healthz","status":200,"duration_ms":0,"ts":"2026-12-05T15:05:16.518Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"1df214c8-444c-4e23-99a6-f44eb928944f","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:05:16.525Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"7b298363-35e5-43bd-aff2-963fc088cbe1","method":"GET","path":"/healthz","status":200,"duration_ms":0,"ts":"2026-12-05T15:05:20.121Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"9a114bca-e9a9-4f3f-9a61-7ee1d89e320f","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:05:21.740Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"90284716-6665-431f-83f1-976ef831d01f","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:05:31.771Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"f7d97cba-d3ff-4814-af3b-2e449ef3bdad","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:05:41.800Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"2e7ba03d-e977-44a8-b6ff-154eca345820","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:05:51.831Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"541a9e1c-2fe3-44b9-bfad-757d4b81e1fc","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:06:01.861Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"25ae09fc-fdae-43a2-9a2c-eeee26fc0dd8","method":"GET","path":"/healthz","status":200,"duration_ms":0,"ts":"2026-12-05T15:06:03.154Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"60daef49-60de-490d-a525-d86d6968c061","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:06:03.161Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"0dc238fd-0e44-4d13-8b26-1908586716b3","method":"GET","path":"/healthz","status":200,"duration_ms":0,"ts":"2026-12-05T15:06:10.104Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"f938832f-ec22-48dc-aecd-21463049210a","method":"GET","path":"/readyz","status":503,"duration_ms":3,"ts":"2026-12-05T15:06:11.892Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"8509f566-2f81-48da-b405-7c453dfafba4","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:06:21.922Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"b311799f-35fe-4231-b4d9-868bfcbdf0a0","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:06:31.952Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"b347960b-fff1-4fd7-a0b1-78658b0cf8bf","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:06:41.982Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"2379e871-f6fd-45ec-8239-dc57acd3a332","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:06:52.012Z","level":"info","service":"webots-server","event":"http_request"}
+{"request_id":"47680986-5b35-442d-8266-2b0b00808c13","method":"GET","path":"/readyz","status":503,"duration_ms":2,"ts":"2026-12-05T15:07:02.043Z","level":"info","service":"webots-server","event":"http_request"}
+== swarm logs tail ==
+[2m2026-12-05T15:05:04.031298Z[0m [33m WARN[0m gateway binds a non-loopback address: the deployment Bearer token is the only authentication and TLS must be terminated by the trusted ingress in front of this process [3mbind[0m[2m=[0m0.0.0.0:8080
+[2m2026-12-05T15:05:04.031315Z[0m [32m INFO[0m rivet engine configuration [3mendpoint[0m[2m=[0mhttp://rivet-engine:6420 [3mnamespace[0m[2m=[0mwbnext-m6-swarm [3mpool[0m[2m=[0mwbnext-m6-swarm [3mengine_spawn[0m[2m=[0m"never"
+[2m2026-12-05T15:05:04.031763Z[0m [32m INFO[0m external rivet engine accepted a TCP probe [3mendpoint[0m[2m=[0mhttp://rivet-engine:6420
+[2m2026-12-05T15:05:04.031802Z[0m [32m INFO[0m opening the remote Peri session store [3mbind[0m[2m=[0m0.0.0.0:8080 [3mengine[0m[2m=[0mpostgres [3mmachine_id[0m[2m=[0m37fb5875-1cee-42bc-92e9-358af9ba159e
+[2m2026-12-05T15:05:04.050758Z[0m [32m INFO[0m opening the independent swarm state store [3mstate_store[0m[2m=[0mpostgres://postgres:5432/peri_swarm_state
+== acd logs tail ==
+{"time":"2026-12-05T15:06:32.394091004Z","level":"INFO","msg":"http","request_id":"6fde150750e08e79312a9308f8e0b453","method":"GET","path":"/readyz","status":200,"duration_ms":1}
+{"time":"2026-12-05T15:06:37.419873875Z","level":"INFO","msg":"http","request_id":"4fdbaa5d3d8887c52e0447f01fa64d22","method":"GET","path":"/readyz","status":200,"duration_ms":1}
+{"time":"2026-12-05T15:06:41.98273397Z","level":"INFO","msg":"http","request_id":"344746c1b2cfe04b13903bf67abbd49c","method":"GET","path":"/readyz","status":200,"duration_ms":1}
+{"time":"2026-12-05T15:06:42.444833945Z","level":"INFO","msg":"http","request_id":"7a5592ccd4b11e704418b9cfedd4c20c","method":"GET","path":"/readyz","status":200,"duration_ms":1}
+{"time":"2026-12-05T15:06:47.470551676Z","level":"INFO","msg":"http","request_id":"b5362228d38e15a80bb5ef27239c8ee2","method":"GET","path":"/readyz","status":200,"duration_ms":1}
+{"time":"2026-12-05T15:06:52.012563908Z","level":"INFO","msg":"http","request_id":"e3131ff05ded669db028f233020b920f","method":"GET","path":"/readyz","status":200,"duration_ms":1}
+{"time":"2026-12-05T15:06:52.495947631Z","level":"INFO","msg":"http","request_id":"9dccbaf66004e6e8a435093df8d6ec18","method":"GET","path":"/readyz","status":200,"duration_ms":1}
+{"time":"2026-12-05T15:06:57.522934465Z","level":"INFO","msg":"http","request_id":"e0be75a846b3a2941c6bc74f5365ed37","method":"GET","path":"/readyz","status":200,"duration_ms":2}
+{"time":"2026-12-05T15:07:02.042902163Z","level":"INFO","msg":"http","request_id":"5bee4fb8898d858ea621068565d33a65","method":"GET","path":"/readyz","status":200,"duration_ms":1}
+{"time":"2026-12-05T15:07:02.548324861Z","level":"INFO","msg":"http","request_id":"49fc1ebe75ce0c6041618c5ae63384e6","method":"GET","path":"/readyz","status":200,"duration_ms":1}

@@ -1,0 +1,13 @@
+== app image ==
+id=sha256:2e9c5ed5fcf7e267e0a301d2ef6daf6953906950dc9ff79eb8fd94379b09d28e created=2026-12-05T23:03:48.267336466+08:00 size=72138443
+== logto version label ==
+{"org.opencontainers.image.version":"1.46.0"}
+== acd image ==
+id=sha256:791657bbdb5d7428ad6c50604091a4a493927fc5190383bc0228e4d84e79f393
+== swarm ==
+id=sha256:ca31ac9b8ff2913fa2123d9814c1ae2a9e1b9711cbd53f63247569a9a0efacf4
+== postgres ==
+[docker.1panel.live/library/postgres:17-alpine postgres:17-alpine] id=sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+[postgres:16-alpine] id=sha256:0f421ecf8edbf380958c9eab4a17294993733674d4905144303d24339a6cb424
+== rivet pool ==
+{"nodes":[{"connected":true,"create_ts":1796483104078,"datacenter":"default","key":"8e28e516-bbbe-4726-a7dd-a520027db0a6","last_ping_ts":1796483209079,"namespace":"wbnext-m6-swarm","pool":"wbnext-m6-swarm","stopping":false,"version":0}],"pagination":{"cursor":null}}

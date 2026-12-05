@@ -1,0 +1,25 @@
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+---
+71cd4e4e1811bff3e8b2ae9e0238a9e21070f5e53ce77433107f3356e690ca1e  /etc/nginx/sites-available/webots-netbird-80
+73a525932c3ad56e05efa5c8476ee63fc497f056b238a2ffc8bf4d1f6287b226  /etc/nginx/sites-available/agent-network
+1cd18c7d84f29b85c869cdd3e43e08a841c2fdb78c8c70fa0e2bdcc04c2081e6  /etc/nginx/sites-available/weknora
+ce0901350a021608139b5639cf4ccd7717bef8c3a9e4f79031eb46386b67b03f  /etc/nginx/sites-available/default
+---
+subject=CN=webots.hpxing.com.cn
+issuer=C=US, O=Let's Encrypt, CN=YE1
+notBefore=Nov 11 09:18:47 2026 GMT
+notAfter=Feb  9 09:18:46 2027 GMT
+sha256 Fingerprint=B6:49:85:AE:09:2C:90:D6:4F:50:85:07:0F:C8:2C:28:30:80:C3:EA:62:35:52:0B:10:84:F4:9E:B8:82:58:B1
+---
+0.0.0.0:443
+0.0.0.0:80
+127.0.0.1:18080
+127.0.0.1:18081
+127.0.0.1:18082
+127.0.0.1:18083
+127.0.0.1:18084
+127.0.0.1:18090
+127.0.0.1:18109
+127.0.0.1:8792
+[::]:80
