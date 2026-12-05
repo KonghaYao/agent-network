@@ -123,7 +123,7 @@ services:
 
   # 占位：M1-08 动态身份补丁完成前不启动；只暴露回环诊断端口。
   acd:
-    image: ${ACD_IMAGE:-webots-next-acd:4bf57b8}
+    image: ${ACD_IMAGE:-webots-next-acd:4bf57b8-wb1}
     restart: unless-stopped
     profiles: ['acd']
     depends_on:

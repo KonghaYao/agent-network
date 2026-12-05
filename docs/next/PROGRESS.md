@@ -13,8 +13,11 @@
 | `c73142a` | M1-03/07：独立 `wbnext-m1` PostgreSQL 17 + Logto 1.46；OIDC discovery 200；数据卷重启保留 |
 | `2b7d829` | M1-02：`0001` 13 表/59 约束/31 索引 + 迁移 runner；已在 V2 库验证 |
 | `1b55854` | M1-03：Logto 管理员/M2M/WeBots API/组织/两 Agent app 的文档与无 secret bootstrap 脚本 |
+| `592c205` | M1-04/06：Logto Web app、BFF 登录/组织切换、最小 Web、app 容器、真实 `/readyz`；17 项 Playwright |
+| `aa869d8` | M1-05：Agent M2M JWT、两 Agent 身份投影、`/mcp` `network_me`、正负例与重启复验 |
+| `36e637f` | M1 进度与恢复点（后续持续更新） |
 
-## 工作区未提交（M1-04 / M1-05 / M1-06）
+## M1-04/05/06 已完成
 
 - Logto Traditional Web app `WeBots V2 Web`（id `53rpvjwigmbon1fczpmij`）、redirect/post-logout、`alwaysIssueRefreshToken`。
 - `default` tenant demo 用户 `webots_demo`（Owner）；管理员在 `admin` tenant，不能用于 end-user 登录。
@@ -23,17 +26,17 @@
 - app 镜像 `apps/server/Dockerfile`、Compose app profile、真实 `/readyz`。
 - M1-05：Agent A/B 本地身份投影脚本、Logto 资源 token 验证、`/mcp` modern-only 与 `network_me`；真实 token 正负例、容器重启复验。
 - 验证：typecheck、88 个单元测试、真实 Playwright 登录/回调/组织 token/退出、容器重启 session 恢复、真实 Logto MCP 正负例。
-- 详见 `docs/next/M1-04-bff.md`、`docs/next/M1-05-mcp.md`。**尚未提交。**
+- 详见 `docs/next/M1-04-bff.md`、`docs/next/M1-05-mcp.md`。
 
 ## 目标机运行态（独立）
 
-- Compose 项目：`wbnext-m1`；容器 `wbnext-m1-postgres-1`、`wbnext-m1-logto-1`、`wbnext-m1-app-1` healthy。
+- Compose 项目：`wbnext-m1`；容器 `wbnext-m1-postgres-1`、`wbnext-m1-logto-1`、`wbnext-m1-app-1` healthy；spike 另有 `wbnext-m1-acd-1`（18082 回环，healthy）。
 - 运行目录：`/opt/webots-next-runtime`（0700）；凭据文件 `logto-admin.env`、`logto-m2m.env`、`logto-agents.env`、`logto-web.env`、`logto-web-user.env`、`app-secrets.env`（0600 root），不进入仓库/报告/群。
 - Postgres：库 `webots`（schema `webots`）、`logto`、`acd`；角色 `webots_app`、`logto`、`acd`；无宿主端口。
 - Logto：`127.0.0.1:18081` OIDC，`127.0.0.1:18083` admin；issuer `http://127.0.0.1:18081/oidc`。
 - 端口：app `127.0.0.1:18090` 已运行；18080 被 WeKnora 占用；旧 8792 未动。
 - 构建上下文：`/opt/webots-next-runtime/repo`；镜像 `webots-next-app:dev`。
-- 镜像：Logto `ghcr.io/logto-io/logto:1.46.0`，Postgres `postgres:17-alpine`，ACD `webots-next-acd:4bf57b8`。
+- 镜像：Logto `ghcr.io/logto-io/logto:1.46.0`，Postgres `postgres:17-alpine`，ACD 动态身份补丁 `webots-next-acd:4bf57b8-wb1`。
 
 ## Logto 当前对象
 
@@ -53,7 +56,7 @@
 2. ~~**M1-05** Agent M2M JWT 验证、统一调用上下文、`/mcp` 的 `network_me`；错误 audience/org/撤权拒绝~~：工作区完成，未提交；撤销语义见 `docs/next/M1-05-mcp.md`。
 3. ~~**M1-06** 最小 Web 壳~~：工作区完成，未提交。
 4. ~~**M1-07 剩余** app 镜像/Dockerfile、app 容器、`/readyz` 真实探测~~：工作区完成；Nginx/外部域名/TLS 仍待定。
-5. **M1-08** ACD v2.0.1 动态身份补丁 spike（独立 ACD worktree、作者/撤权）。
+5. ~~**M1-08** ACD v2.0.1 动态身份补丁 spike~~：PASS；ACD worktree commit `6617079`、镜像 `webots-next-acd:4bf57b8-wb1`；详见 `docs/next/M1-08-acd.md`。
 6. **M1-09** M1 证据包（W01/W03/W04/W25/W26 部分）。
 
 ## 阻塞 / 需用户提供
