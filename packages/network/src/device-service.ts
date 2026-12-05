@@ -10,6 +10,10 @@ import type {
   OpenConnectionInput,
   PairingCodeView,
   PairingResult,
+  ProvisionedAgentDevice,
+  ProvisionAgentDeviceInput,
+  RevokeAgentDevicesInput,
+  RevokeAgentDevicesResult,
 } from './contracts.ts';
 import { loadDeviceBinding } from './access.ts';
 import { adjustInboxPendingCount, appendEvent, inboxStreamKey } from './events.ts';
@@ -188,6 +192,111 @@ export class DeviceService {
         binding: bindingView(binding),
       };
     });
+  }
+
+  /**
+   * Creates the device, active binding and initial connection for a claimed
+   * Agent inside the caller's transaction. This is intentionally not exposed
+   * over HTTP: only the claim use case may provision an Agent device without a
+   * human pairing code.
+   */
+  async provisionAgentDevice(
+    tx: DbExecutor,
+    input: ProvisionAgentDeviceInput,
+  ): Promise<ProvisionedAgentDevice> {
+    const devices = (await tx`
+      insert into devices (owner_user_id, name, platform)
+      values (${input.agentUserId}, ${input.name}, ${input.platform})
+      returning *
+    `) as unknown as DeviceRow[];
+    const device = devices[0];
+    if (!device) throw new Error('device insert failed');
+
+    const bindings = (await tx`
+      insert into device_bindings (
+        device_id, user_id, status, connection_generation
+      ) values (
+        ${device.id}, ${input.agentUserId}, 'active', 1
+      )
+      returning *
+    `) as unknown as BindingRow[];
+    const binding = bindings[0];
+    if (!binding) throw new Error('device binding insert failed');
+
+    const connections = (await tx`
+      insert into connections (
+        binding_id, device_id, user_id, generation
+      ) values (
+        ${binding.id}, ${device.id}, ${input.agentUserId}, 1
+      )
+      returning *
+    `) as unknown as ConnectionRow[];
+    const connection = connections[0];
+    if (!connection) throw new Error('connection insert failed');
+
+    await touchDevice(tx, device.id);
+
+    const view = (await this.#deviceViews(tx, input.agentUserId, [device]))[0];
+    if (!view) throw new Error('device view failed');
+    return {
+      device: view,
+      binding: bindingView(binding),
+      connection: connectionView(connection),
+    };
+  }
+
+  /**
+   * Revokes every active Agent device and connection. Used when a claim
+   * rotates the Agent subject: the old device must fail on its next request.
+   */
+  async revokeAgentDevices(
+    tx: DbExecutor,
+    input: RevokeAgentDevicesInput,
+  ): Promise<RevokeAgentDevicesResult> {
+    const connections = (await tx`
+      update connections
+      set closed_at = clock_timestamp(),
+          closed_reason = ${input.reason}
+      where user_id = ${input.agentUserId}
+        and closed_at is null
+      returning id
+    `) as unknown as { id: string }[];
+
+    const deviceBindings = (await tx`
+      update device_bindings
+      set status = 'revoked',
+          revoked_at = clock_timestamp(),
+          revoked_by = ${input.actorUserId}
+      where user_id = ${input.agentUserId}
+        and status = 'active'
+      returning id
+    `) as unknown as { id: string }[];
+
+    const devices = (await tx`
+      update devices
+      set status = 'revoked',
+          revoked_at = clock_timestamp(),
+          revoked_by = ${input.actorUserId}
+      where owner_user_id = ${input.agentUserId}
+        and status = 'active'
+      returning id
+    `) as unknown as { id: string }[];
+
+    for (const device of devices) {
+      await this.#releaseClaims(
+        tx,
+        input.agentUserId,
+        'device_revoked',
+        'device',
+        device.id,
+      );
+    }
+
+    return {
+      devices: devices.length,
+      deviceBindings: deviceBindings.length,
+      connections: connections.length,
+    };
   }
 
   async openConnection(

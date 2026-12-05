@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import {
+  DeviceNotClaimedError,
   FileStateStore,
   NetworkClient,
   type Delivery,
+  type Device,
 } from '@webots/sdk';
 import { loadWorkerConfig, type WorkerConfig } from './config.ts';
 import {
@@ -33,6 +35,7 @@ process.on('SIGTERM', () => {
 
 try {
   const token = await fetchWorkerToken(config);
+  await bootstrapAgentDevice(config, token.accessToken);
   const identity = await readIdentity(config, token.accessToken);
   log('worker_identity', {
     user_id: identity.userId,
@@ -62,6 +65,53 @@ try {
     message: error instanceof Error ? error.message : 'unknown error',
   });
   process.exitCode = 1;
+}
+
+async function bootstrapAgentDevice(config: WorkerConfig, token: string): Promise<void> {
+  const client = new NetworkClient({
+    baseUrl: config.baseUrl,
+    token,
+    deviceName: config.deviceName,
+    state: new FileStateStore(config.statePath),
+  });
+
+  if (config.claimCode !== null) {
+    let existing: Device | null = null;
+    try {
+      existing = await client.ensureDevice();
+    } catch (error) {
+      if (!(error instanceof DeviceNotClaimedError)) throw error;
+    }
+    if (existing !== null) {
+      // A one-time code stays in the deployment env after the first boot; use
+      // the persisted device on restarts instead of burning a new claim.
+      log('worker_claim_skipped', { device_id: existing.id });
+      return;
+    }
+
+    const claim = await client.claimAgent({
+      code: config.claimCode,
+      deviceName: config.deviceName,
+      platform: process.platform,
+    });
+    log('worker_claim_confirmed', {
+      agent_user_id: claim.agent.id,
+      device_id: claim.device.id,
+      connection_id: claim.connection.id,
+    });
+    if (config.mode === 'manual') {
+      // Manual mode drives deliveries over `/mcp/manual` and has no stream to
+      // keep alive; do not leave a claim-created connection open.
+      await client.closeConnection();
+    }
+    return;
+  }
+
+  if (config.mode === 'auto') {
+    // Fail before reading identity when a fresh host has neither a claim code
+    // nor a previously claimed device. The SDK never self-pairs.
+    await client.ensureDevice();
+  }
 }
 
 async function runAuto(

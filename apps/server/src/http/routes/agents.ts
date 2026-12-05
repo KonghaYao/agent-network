@@ -124,6 +124,30 @@ export function registerAgentRoutes(
     return c.json(result);
   });
 
+  app.post('/api/agents/:agentId/claim-codes', async (c) => {
+    const body = await readBody(c);
+    const result = await agents.createClaimCode(
+      principalOf(c),
+      c.req.param('agentId'),
+      {
+        requestId: requireString(body, 'requestId'),
+        ...(body.ttlSeconds === undefined
+          ? {}
+          : { ttlSeconds: body.ttlSeconds as number }),
+      },
+    );
+    return c.json(result, 201);
+  });
+
+  app.delete('/api/agents/:agentId/claim-codes/:claimCodeId', async (c) => {
+    const claimCode = await agents.revokeClaimCode(
+      principalOf(c),
+      c.req.param('agentId'),
+      c.req.param('claimCodeId'),
+    );
+    return c.json({ claimCode });
+  });
+
   app.post('/api/agents/:agentId/disable', async (c) => {
     const body = await readOptionalBody(c);
     const result = await agents.disableAgent(principalOf(c), c.req.param('agentId'), {

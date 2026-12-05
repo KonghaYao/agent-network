@@ -145,7 +145,9 @@ export function wwwAuthenticateChallenge(
   return `Bearer realm="webots", error="${outcome.challenge}"`;
 }
 
-export function verificationFailure(error: AgentTokenVerificationError): McpAuthOutcome {
+export function verificationFailure(
+  error: AgentTokenVerificationError,
+): Extract<McpAuthOutcome, { ok: false }> {
   if (error.category === 'unavailable') {
     return failure(
       new AppError('UNAVAILABLE', 'Identity provider is unavailable'),

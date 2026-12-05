@@ -41,6 +41,21 @@ export interface Pairing {
   readonly expiresAt: string;
 }
 
+export interface AgentClaimResult {
+  readonly agent: {
+    readonly id: string;
+    readonly displayName: string;
+    readonly organizationId: string;
+  };
+  readonly claimCode: {
+    readonly id: string;
+    readonly usedAt: string;
+  };
+  readonly device: Device;
+  readonly binding: DeviceBinding;
+  readonly connection: DeviceConnection;
+}
+
 export interface StreamEvent {
   readonly id: string;
   readonly streamKey: string;
@@ -141,5 +156,15 @@ export class NetworkTransportError extends Error {
         writable: true,
       });
     }
+  }
+}
+
+/** The host has no claimed device yet and must redeem an owner-issued code. */
+export class DeviceNotClaimedError extends Error {
+  constructor() {
+    super(
+      'Agent device is not claimed; call claimAgent() with an owner-issued claim code',
+    );
+    this.name = 'DeviceNotClaimedError';
   }
 }

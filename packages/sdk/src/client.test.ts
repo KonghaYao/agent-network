@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { NetworkClient } from './client.ts';
 import { MemoryStateStore, emptyState } from './state.ts';
-import type { StreamPage } from './types.ts';
+import { DeviceNotClaimedError, type Device, type StreamPage } from './types.ts';
 
 describe('NetworkClient inbox wakeups', () => {
   test('falls back to event.entityId for task_assignment deliveries without payload.deliveryId', async () => {
@@ -93,5 +93,116 @@ describe('NetworkClient inbox wakeups', () => {
     });
     expect(result.handled).toBe(2);
     expect(seen).toEqual(['delivery-entity-id', 'delivery-payload-id']);
+  });
+
+  test('claimAgent persists the claim device/connection and openConnection reuses it', async () => {
+    const calls: string[] = [];
+    const state = new MemoryStateStore();
+    const now = new Date().toISOString();
+    const device: Device = {
+      id: 'device-claim',
+      ownerUserId: 'user-1',
+      name: 'worker-a',
+      platform: 'linux',
+      status: 'active',
+      createdAt: now,
+      lastSeenAt: now,
+      revokedAt: null,
+      bindings: [
+        {
+          id: 'binding-claim',
+          deviceId: 'device-claim',
+          userId: 'user-1',
+          status: 'active',
+          connectionGeneration: '1',
+          boundAt: now,
+          revokedAt: null,
+        },
+      ],
+      activeConnectionCount: 1,
+      recentConnections: [],
+    };
+    const connection = {
+      id: 'connection-claim',
+      bindingId: 'binding-claim',
+      deviceId: 'device-claim',
+      userId: 'user-1',
+      generation: '1',
+      connectedAt: now,
+      lastHeartbeatAt: now,
+      closedAt: null,
+      closedReason: null,
+    };
+
+    const client = new NetworkClient({
+      baseUrl: 'http://app.test',
+      token: 'token-value',
+      deviceName: 'worker-a',
+      state,
+      fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input));
+        const method = init?.method ?? 'GET';
+        calls.push(`${method} ${url.pathname}`);
+        if (url.pathname === '/api/agent-claims/confirm') {
+          expect(JSON.parse(String(init?.body))).toEqual({
+            code: 'wbc_claim-code-000000000000',
+            deviceName: 'worker-a',
+            platform: 'linux',
+          });
+          return Response.json({
+            claim: {
+              agent: {
+                id: 'user-1',
+                displayName: 'Worker A',
+                organizationId: 'org-1',
+              },
+              claimCode: { id: 'code-1', usedAt: now },
+              device,
+              binding: device.bindings[0]!,
+              connection,
+            },
+          });
+        }
+        if (url.pathname === '/api/network/devices/device-claim') {
+          return Response.json({ device });
+        }
+        if (url.pathname === '/api/network/connections/connection-claim/heartbeat') {
+          return Response.json({ connection });
+        }
+        return new Response('not found', { status: 404 });
+      }) as unknown as typeof fetch,
+    });
+
+    const claim = await client.claimAgent({
+      code: 'wbc_claim-code-000000000000',
+      deviceName: 'worker-a',
+      platform: 'linux',
+    });
+    expect(claim.agent.id).toBe('user-1');
+    expect(await state.load()).toMatchObject({
+      deviceId: 'device-claim',
+      bindingId: 'binding-claim',
+      connectionId: 'connection-claim',
+    });
+
+    const opened = await client.openConnection();
+    expect(opened.id).toBe('connection-claim');
+    expect(calls).not.toContain('POST /api/network/devices/device-claim/connections');
+  });
+
+  test('ensureDevice never self-pairs and fails closed without a claim', async () => {
+    const calls: string[] = [];
+    const client = new NetworkClient({
+      baseUrl: 'http://app.test',
+      token: 'token-value',
+      state: new MemoryStateStore(),
+      fetchImpl: (async (input: RequestInfo | URL) => {
+        calls.push(String(input));
+        return new Response('not found', { status: 404 });
+      }) as unknown as typeof fetch,
+    });
+
+    await expect(client.ensureDevice()).rejects.toBeInstanceOf(DeviceNotClaimedError);
+    expect(calls).toEqual([]);
   });
 });

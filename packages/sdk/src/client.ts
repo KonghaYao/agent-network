@@ -1,4 +1,5 @@
 import type {
+  AgentClaimResult,
   Delivery,
   Device,
   DeviceConnection,
@@ -8,6 +9,7 @@ import type {
   StreamPage,
 } from './types.ts';
 import {
+  DeviceNotClaimedError,
   NetworkApiError,
   NetworkTransportError,
 } from './types.ts';
@@ -89,7 +91,7 @@ export class NetworkClient {
     return this.#connectionId;
   }
 
-  async ensureDevice(name = this.#deviceName): Promise<Device> {
+  async ensureDevice(): Promise<Device> {
     const state = await this.#loadState();
     if (state.deviceId !== null) {
       try {
@@ -106,16 +108,43 @@ export class NetworkClient {
       }
       state.deviceId = null;
       state.bindingId = null;
+      state.connectionId = null;
       await this.#saveState();
     }
 
-    const pairing = await this.createPairingCode(name);
-    const result = await this.confirmPairingCode(pairing.code);
-    state.deviceId = result.device.id;
-    state.bindingId = result.binding.id;
+    // Agent devices are provisioned by POST /api/agent-claims/confirm with an
+    // owner-issued code. The SDK never creates its own pairing code.
+    throw new DeviceNotClaimedError();
+  }
+
+  /**
+   * Redeems a one-time claim code with the Agent bearer token. The response
+   * contains the device, binding and initial connection created in the claim
+   * transaction; all three are persisted for reconnects.
+   */
+  async claimAgent(input: {
+    readonly code: string;
+    readonly deviceName?: string;
+    readonly platform?: string | null;
+  }): Promise<AgentClaimResult> {
+    const body = await this.request<{ claim: AgentClaimResult }>(
+      'POST',
+      '/api/agent-claims/confirm',
+      {
+        code: input.code,
+        deviceName: input.deviceName ?? this.#deviceName,
+        ...(input.platform === undefined ? {} : { platform: input.platform }),
+      },
+    );
+    const claim = body.claim;
+    const state = await this.#loadState();
+    state.deviceId = claim.device.id;
+    state.bindingId = claim.binding.id;
+    state.connectionId = claim.connection.id;
     await this.#saveState();
-    this.#deviceId = result.device.id;
-    return result.device;
+    this.#deviceId = claim.device.id;
+    this.#connectionId = claim.connection.id;
+    return claim;
   }
 
   async createPairingCode(deviceName = this.#deviceName): Promise<Pairing> {
@@ -158,6 +187,28 @@ export class NetworkClient {
 
   async openConnection(): Promise<DeviceConnection> {
     const device = await this.ensureDevice();
+    const state = await this.#loadState();
+
+    // A claim response already contains an open connection. Reuse it when the
+    // server still accepts heartbeats instead of leaving an orphan connection.
+    if (state.connectionId !== null) {
+      try {
+        const connection = await this.heartbeat(state.connectionId);
+        this.#deviceId = device.id;
+        this.#connectionId = connection.id;
+        return connection;
+      } catch (error) {
+        if (
+          !(error instanceof NetworkApiError) ||
+          (error.status !== 401 && error.status !== 404 && error.status !== 409)
+        ) {
+          throw error;
+        }
+        state.connectionId = null;
+        await this.#saveState();
+      }
+    }
+
     const body = await this.request<{ connection: DeviceConnection }>(
       'POST',
       `/api/network/devices/${encodeURIComponent(device.id)}/connections`,
@@ -165,6 +216,8 @@ export class NetworkClient {
     );
     this.#deviceId = device.id;
     this.#connectionId = body.connection.id;
+    state.connectionId = body.connection.id;
+    await this.#saveState();
     return body.connection;
   }
 
@@ -175,6 +228,11 @@ export class NetworkClient {
       `/api/network/connections/${encodeURIComponent(connectionId)}/close`,
     );
     if (this.#connectionId === connectionId) this.#connectionId = null;
+    const state = await this.#loadState();
+    if (state.connectionId === connectionId) {
+      state.connectionId = null;
+      await this.#saveState();
+    }
     return body.connection;
   }
 

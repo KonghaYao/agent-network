@@ -7,6 +7,7 @@ export interface ClientState {
   processedDeliveryIds: string[];
   deviceId: string | null;
   bindingId: string | null;
+  connectionId: string | null;
 }
 
 export interface StateStore {
@@ -23,6 +24,7 @@ export function emptyState(): ClientState {
     processedDeliveryIds: [],
     deviceId: null,
     bindingId: null,
+    connectionId: null,
   };
 }
 
@@ -91,6 +93,7 @@ function normalizeState(value: unknown): ClientState {
     processedDeliveryIds: stringArray(record.processedDeliveryIds),
     deviceId: typeof record.deviceId === 'string' ? record.deviceId : null,
     bindingId: typeof record.bindingId === 'string' ? record.bindingId : null,
+    connectionId: typeof record.connectionId === 'string' ? record.connectionId : null,
   };
 }
 
@@ -107,6 +110,7 @@ function clone(state: ClientState): ClientState {
     processedDeliveryIds: [...state.processedDeliveryIds],
     deviceId: state.deviceId,
     bindingId: state.bindingId,
+    connectionId: state.connectionId,
   };
 }
 

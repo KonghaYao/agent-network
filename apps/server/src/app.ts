@@ -1,5 +1,5 @@
 import { AppError, toErrorBody } from '@webots/contracts';
-import type { AgentsService } from '@webots/agents';
+import type { AgentClaimService, AgentsService } from '@webots/agents';
 import type { BoardService } from '@webots/board';
 import type { CoordinatorController } from '@webots/coordinator';
 import type { FileService } from '@webots/files';
@@ -13,6 +13,10 @@ import type { AuthService } from './auth/types.ts';
 import type { ServerConfig } from './config.ts';
 import { registerApiRoutes } from './http/routes/api.ts';
 import { registerAgentRoutes } from './http/routes/agents.ts';
+import {
+  registerAgentClaimRoutes,
+  registerUnavailableAgentClaimRoutes,
+} from './http/routes/agent-claims.ts';
 import { registerFileRoutes } from './http/routes/files.ts';
 import {
   registerAuthRoutes,
@@ -30,6 +34,7 @@ import { registerNetworkRoutes } from './http/routes/network.ts';
 import { registerProjectRoutes } from './http/routes/projects.ts';
 import { registerWebRoutes } from './http/routes/web.ts';
 import type { AppEnv } from './http/types.ts';
+import type { AgentClaimAuthenticator } from './mcp/claim-auth.ts';
 import type { McpAuthService } from './mcp/auth.ts';
 import type { McpService } from './mcp/service.ts';
 import type { ReadinessOptions } from './readiness.ts';
@@ -62,6 +67,13 @@ export interface CreateAppOptions {
   readonly files?: FileService | null;
   /** Agent administration use cases; omitted leaves `/api/agents/*` unregistered. */
   readonly agents?: AgentsService | null;
+  /** Agent self-claim: verified M2M bearer + one-time claim code. */
+  readonly agentClaims?:
+    | {
+        readonly authenticator: AgentClaimAuthenticator;
+        readonly service: AgentClaimService;
+      }
+    | null;
   /** `null` disables static Web serving (tests and API-only deployments). */
   readonly webDistDir?: string | null;
 }
@@ -152,6 +164,15 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
         logger,
       });
     }
+    if (options.agentClaims) {
+      registerAgentClaimRoutes(app, {
+        authenticator: options.agentClaims.authenticator,
+        claims: options.agentClaims.service,
+        logger,
+      });
+    } else {
+      registerUnavailableAgentClaimRoutes(app);
+    }
     if (options.network) {
       registerNetworkRoutes(app, {
         config: config.auth,
@@ -172,6 +193,7 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     }
   } else {
     registerUnavailableAuthRoutes(app);
+    registerUnavailableAgentClaimRoutes(app);
   }
 
   if (options.mcp) {

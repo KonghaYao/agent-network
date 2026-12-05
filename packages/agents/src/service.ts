@@ -19,15 +19,26 @@ import {
   type AgentStateResult,
   type AgentStatus,
   type AgentView,
+  type ClaimCodeStatus,
+  type ClaimCodeView,
   type ConfigureAgentInput,
   type ConfigureAgentResult,
   type CreateAgentInput,
   type CreateAgentResult,
+  type CreateClaimCodeInput,
+  type CreateClaimCodeResult,
   type DelegateManagerInput,
   type DelegateManagerResult,
   type ListAgentsInput,
   type RemoveManagerResult,
 } from './contracts.ts';
+import {
+  claimCodeView,
+  generateClaimCode,
+  hashClaimCode,
+  lockAgent,
+  normalizeClaimCodeTtl,
+} from './claim.ts';
 import {
   agentNotFound,
   dateString,
@@ -87,6 +98,18 @@ interface ManageAccess {
 
 interface AgentChangeRow {
   readonly id: string;
+}
+
+interface ClaimCodeRow {
+  readonly id: string;
+  readonly agent_user_id: string;
+  readonly created_by_user_id: string;
+  readonly status: ClaimCodeStatus;
+  readonly expires_at: Date | string;
+  readonly expired: boolean;
+  readonly used_at: Date | string | null;
+  readonly revoked_at: Date | string | null;
+  readonly created_at: Date | string;
 }
 
 interface ConfigurePlan {
@@ -508,6 +531,166 @@ export class AgentsService {
     return { removed: true, managerUserId };
   }
 
+  /**
+   * Issues one short-lived, single-use claim code. Existing active codes are
+   * revoked first so an Agent never has two redeemable codes. Only the SHA-256
+   * digest is stored; the plaintext is present in this response only.
+   */
+  async createClaimCode(
+    principal: ActorPrincipal,
+    agentIdInput: string,
+    input: CreateClaimCodeInput,
+  ): Promise<CreateClaimCodeResult> {
+    assertHuman(principal);
+    const agentId = parseUuid(agentIdInput, 'agentId');
+    const requestId = parseRequestId(input.requestId);
+    const ttlSeconds = normalizeClaimCodeTtl(input.ttlSeconds);
+    const code = generateClaimCode();
+    const codeHash = hashClaimCode(code);
+    const requestHash = hashIdempotencyInput({
+      organizationId: principal.organizationId,
+      agentId,
+      ttlSeconds,
+    });
+
+    return this.#db.begin(async (tx) => {
+      await lockAgent(tx, agentId);
+      const access = await this.#loadClaimManageAccess(tx, principal, agentId);
+      assertNotArchived(access.row);
+      assertRole(access.role, ['owner', 'manager'], 'issue claim codes for this Agent');
+      if (access.row.status !== 'active') {
+        throw new AppError(
+          'CONFLICT',
+          'Restore the Agent before issuing a claim code',
+        );
+      }
+
+      const existing = (await tx`
+        select request_hash
+        from agent_claim_codes
+        where created_by_user_id = ${principal.userId}
+          and request_key = ${requestId}
+        limit 1
+      `) as unknown as { request_hash: string }[];
+      if (existing[0] !== undefined) {
+        if (existing[0].request_hash !== requestHash) {
+          throw new AppError(
+            'CONFLICT',
+            'requestId was already used with different input',
+          );
+        }
+        throw new AppError(
+          'CONFLICT',
+          'Claim code was already issued for this requestId and cannot be shown again',
+        );
+      }
+
+      await tx`
+        update agent_claim_codes
+        set status = 'expired',
+            updated_at = clock_timestamp()
+        where agent_user_id = ${agentId}
+          and status = 'active'
+          and expires_at <= clock_timestamp()
+      `;
+      await tx`
+        update agent_claim_codes
+        set status = 'revoked',
+            revoked_at = clock_timestamp(),
+            updated_at = clock_timestamp()
+        where agent_user_id = ${agentId}
+          and status = 'active'
+      `;
+
+      const rows = (await tx`
+        insert into agent_claim_codes (
+          agent_user_id, code_hash, created_by_user_id, expires_at,
+          request_key, request_hash
+        ) values (
+          ${agentId}, ${codeHash}, ${principal.userId},
+          clock_timestamp() + (${ttlSeconds}::int * interval '1 second'),
+          ${requestId}, ${requestHash}
+        )
+        returning *
+      `) as unknown as ClaimCodeRow[];
+      const row = rows[0];
+      if (!row) throw new Error('claim code insert failed');
+
+      await this.#audit(tx, {
+        organizationId: principal.organizationId,
+        actorUserId: principal.userId,
+        action: 'agent.claim_code_create',
+        agentId,
+        metadata: {
+          claimCodeId: row.id,
+          expiresAt: dateString(row.expires_at),
+          ttlSeconds,
+        },
+      });
+
+      return { claimCode: claimCodeView(row), code };
+    });
+  }
+
+  async revokeClaimCode(
+    principal: ActorPrincipal,
+    agentIdInput: string,
+    claimCodeIdInput: string,
+  ): Promise<ClaimCodeView> {
+    assertHuman(principal);
+    const agentId = parseUuid(agentIdInput, 'agentId');
+    const claimCodeId = parseUuid(claimCodeIdInput, 'claimCodeId');
+
+    return this.#db.begin(async (tx) => {
+      await lockAgent(tx, agentId);
+      const access = await this.#loadClaimManageAccess(tx, principal, agentId);
+      assertNotArchived(access.row);
+      assertRole(access.role, ['owner', 'manager'], 'revoke claim codes for this Agent');
+
+      const rows = (await tx`
+        select *, (expires_at <= clock_timestamp()) as expired
+        from agent_claim_codes
+        where id = ${claimCodeId}
+          and agent_user_id = ${agentId}
+        for update
+      `) as unknown as ClaimCodeRow[];
+      const row = rows[0];
+      if (!row) throw new AppError('NOT_FOUND', 'Claim code not found');
+      if (row.status === 'used') {
+        throw new AppError('CONFLICT', 'Claim code was already used');
+      }
+      if (row.status === 'revoked') return claimCodeView(row);
+      if (row.status === 'expired' || row.expired) {
+        throw new AppError('CONFLICT', 'Claim code has expired');
+      }
+      if (row.status !== 'active') {
+        throw new AppError('CONFLICT', 'Claim code is not active');
+      }
+
+      const revoked = (await tx`
+        update agent_claim_codes
+        set status = 'revoked',
+            revoked_at = clock_timestamp(),
+            updated_at = clock_timestamp()
+        where id = ${claimCodeId}
+        returning *
+      `) as unknown as ClaimCodeRow[];
+
+      await this.#audit(tx, {
+        organizationId: principal.organizationId,
+        actorUserId: principal.userId,
+        action: 'agent.claim_code_revoke',
+        agentId,
+        metadata: {
+          claimCodeId,
+          expiresAt: dateString(row.expires_at),
+        },
+      });
+
+      return claimCodeView(revoked[0]!);
+    });
+  }
+
   async disableAgent(
     principal: ActorPrincipal,
     agentIdInput: string,
@@ -808,6 +991,32 @@ export class AgentsService {
       throw new AppError('FORBIDDEN', 'Agent management permission required');
     }
     return { row, role: relation.role };
+  }
+
+  /**
+   * Claim-code endpoints distinguish "Agent exists outside your organization"
+   * (403) from "no such Agent" (404). The task's claim contract requires 403
+   * for cross-organization attempts; other Agent administration paths keep the
+   * existing 404 anti-enumeration behavior.
+   */
+  async #loadClaimManageAccess(
+    tx: DbExecutor,
+    principal: ActorPrincipal,
+    agentId: string,
+  ): Promise<ManageAccess> {
+    try {
+      return await this.#loadManageAccess(tx, principal, agentId);
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'NOT_FOUND') {
+        const rows = (await tx`
+          select 1 from users where id = ${agentId} and kind = 'agent' limit 1
+        `) as unknown as { '?column?': number }[];
+        if (rows.length > 0) {
+          throw new AppError('FORBIDDEN', 'Agent management permission required');
+        }
+      }
+      throw error;
+    }
   }
 
   async #loadOwner(tx: DbExecutor, agentId: string): Promise<OwnerRow | null> {
@@ -1116,10 +1325,6 @@ function assertRole(
   if (!allowed.includes(role)) {
     throw new AppError('FORBIDDEN', `Only an Agent ${allowed.join('/')} can ${action}`);
   }
-}
-
-async function lockAgent(tx: DbExecutor, agentId: string): Promise<void> {
-  await tx`select pg_advisory_xact_lock(hashtext(${`agent:${agentId}`})::bigint)`;
 }
 
 function readAgentId(result: Readonly<Record<string, unknown>>): string {

@@ -74,6 +74,9 @@
         "@webots/db": "workspace:*",
         "@webots/project": "workspace:*",
       },
+      "devDependencies": {
+        "jose": "^6.1.0",
+      },
     },
     "packages/board": {
       "name": "@webots/board",

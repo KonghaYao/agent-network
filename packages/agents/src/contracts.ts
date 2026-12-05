@@ -1,8 +1,11 @@
+import type { DbExecutor } from '@webots/db';
+
 export type AgentStatus = 'active' | 'disabled' | 'archived';
 export type AgentManagementRole = 'owner' | 'manager';
 export type AgentMyRole = AgentManagementRole | 'self';
 export type AgentClaimStatus = 'claimed' | 'pending' | 'unclaimed';
 export type AgentListScope = 'all' | 'owner' | 'manager';
+export type ClaimCodeStatus = 'active' | 'used' | 'revoked' | 'expired';
 
 export interface AgentProfileView {
   readonly runtimeKind: string;
@@ -79,6 +82,130 @@ export interface DelegateManagerInput {
 
 export interface AgentReasonInput {
   readonly reason?: string | null;
+}
+
+export interface CreateClaimCodeInput {
+  readonly requestId: string;
+  readonly ttlSeconds?: number;
+}
+
+/**
+ * Owner/manager-facing claim code metadata. The plaintext code is returned
+ * once from create and never appears in this view.
+ */
+export interface ClaimCodeView {
+  readonly id: string;
+  readonly agentId: string;
+  readonly createdByUserId: string;
+  readonly status: ClaimCodeStatus;
+  readonly expiresAt: string;
+  readonly usedAt: string | null;
+  readonly revokedAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface CreateClaimCodeResult {
+  readonly claimCode: ClaimCodeView;
+  /** Returned exactly once; only the SHA-256 digest is stored. */
+  readonly code: string;
+}
+
+export interface ConfirmAgentClaimInput {
+  readonly code: string;
+  readonly deviceName: string;
+  readonly platform?: string | null;
+}
+
+/** The verified Logto M2M caller; no local user exists before this claim. */
+export interface AgentClaimIdentity {
+  readonly issuer: string;
+  readonly subject: string;
+  readonly organizationId: string;
+  readonly scopes: readonly string[];
+}
+
+export interface ClaimedAgentView {
+  readonly id: string;
+  readonly displayName: string;
+  readonly organizationId: string;
+}
+
+export interface ClaimedDeviceView {
+  readonly id: string;
+  readonly ownerUserId: string;
+  readonly name: string;
+  readonly platform: string | null;
+  readonly status: 'active' | 'revoked';
+  readonly createdAt: string;
+  readonly lastSeenAt: string | null;
+  readonly revokedAt: string | null;
+}
+
+export interface ClaimedDeviceBindingView {
+  readonly id: string;
+  readonly deviceId: string;
+  readonly userId: string;
+  readonly status: 'active' | 'revoked';
+  readonly connectionGeneration: string;
+  readonly boundAt: string;
+  readonly revokedAt: string | null;
+}
+
+export interface ClaimedConnectionView {
+  readonly id: string;
+  readonly bindingId: string;
+  readonly deviceId: string;
+  readonly userId: string;
+  readonly generation: string;
+  readonly connectedAt: string;
+  readonly lastHeartbeatAt: string;
+  readonly closedAt: string | null;
+  readonly closedReason: string | null;
+}
+
+export interface ConfirmAgentClaimResult {
+  readonly agent: ClaimedAgentView;
+  readonly claimCode: {
+    readonly id: string;
+    readonly usedAt: string;
+  };
+  readonly device: ClaimedDeviceView;
+  readonly binding: ClaimedDeviceBindingView;
+  readonly connection: ClaimedConnectionView;
+}
+
+export interface AgentDeviceRevocation {
+  readonly devices: number;
+  readonly deviceBindings: number;
+  readonly connections: number;
+}
+
+/**
+ * Transaction-scoped device operations implemented by the Network device
+ * service. The claim use case owns the surrounding transaction so binding,
+ * code consumption, device revocation and provisioning commit atomically.
+ */
+export interface AgentDevicePort {
+  provisionAgentDevice(
+    tx: DbExecutor,
+    input: {
+      readonly agentUserId: string;
+      readonly name: string;
+      readonly platform: string | null;
+    },
+  ): Promise<{
+    readonly device: ClaimedDeviceView;
+    readonly binding: ClaimedDeviceBindingView;
+    readonly connection: ClaimedConnectionView;
+  }>;
+  revokeAgentDevices(
+    tx: DbExecutor,
+    input: {
+      readonly agentUserId: string;
+      readonly actorUserId: string;
+      readonly reason: string;
+    },
+  ): Promise<AgentDeviceRevocation>;
 }
 
 export interface AgentRevocationSummary {

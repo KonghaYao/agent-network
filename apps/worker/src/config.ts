@@ -27,6 +27,8 @@ export interface WorkerConfig {
   readonly appSecret: string;
   readonly scopes: readonly string[];
   readonly deviceName: string;
+  /** One-time owner-issued code; required on a fresh Agent host. */
+  readonly claimCode: string | null;
   readonly statePath: string;
   readonly runsPath: string;
   readonly leaseSeconds: number;
@@ -82,6 +84,7 @@ export function loadWorkerConfig(
     scopes: parseScopes(env.WEBOTS_AGENT_SCOPES),
     deviceName:
       normalized(env.WEBOTS_WORKER_DEVICE_NAME) ?? `worker-${process.pid}`,
+    claimCode: normalized(env.WEBOTS_AGENT_CLAIM_CODE) ?? null,
     statePath:
       normalized(env.WEBOTS_WORKER_STATE_FILE) ?? '.webots-worker-state.json',
     runsPath:

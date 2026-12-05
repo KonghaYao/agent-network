@@ -265,6 +265,34 @@ export interface PairingResult {
   readonly binding: DeviceBindingView;
 }
 
+/**
+ * Transaction-scoped Agent provisioning. The claim use case owns the
+ * transaction so the new binding, device and connection commit together.
+ */
+export interface ProvisionAgentDeviceInput {
+  readonly agentUserId: string;
+  readonly name: string;
+  readonly platform: string | null;
+}
+
+export interface ProvisionedAgentDevice {
+  readonly device: DeviceView;
+  readonly binding: DeviceBindingView;
+  readonly connection: DeviceConnectionView;
+}
+
+export interface RevokeAgentDevicesInput {
+  readonly agentUserId: string;
+  readonly actorUserId: string;
+  readonly reason: string;
+}
+
+export interface RevokeAgentDevicesResult {
+  readonly devices: number;
+  readonly deviceBindings: number;
+  readonly connections: number;
+}
+
 export interface OpenConnectionInput {
   readonly bindingId?: string | null;
 }

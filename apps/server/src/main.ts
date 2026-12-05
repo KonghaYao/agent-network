@@ -1,5 +1,5 @@
 import { createAcdAdapter, type AcdAdapter } from '@webots/acd';
-import { createAgentsService } from '@webots/agents';
+import { createAgentClaimService, createAgentsService } from '@webots/agents';
 import { createBoardService } from '@webots/board';
 import {
   createCoordinatorController,
@@ -21,6 +21,7 @@ import { SessionStore } from './auth/store.ts';
 import { loadConfig } from './config.ts';
 import { AgentIdentityStore } from './mcp/agent-identity.ts';
 import { McpAuthenticator } from './mcp/auth.ts';
+import { AgentClaimAuthenticator } from './mcp/claim-auth.ts';
 import { CoordinatorMcpAuthenticator } from './mcp/coordinator-auth.ts';
 import { ManualMcpAuthenticator } from './mcp/manual-auth.ts';
 import { createMcpService, type McpService } from './mcp/service.ts';
@@ -173,6 +174,25 @@ if (config.mcp !== null && (mcp === null || manualMcp === null)) {
   logger.warn('mcp_configuration_incomplete');
 }
 
+const agentClaims =
+  config.mcp !== null &&
+  db !== undefined &&
+  network !== null &&
+  agents !== null &&
+  mcpDeveloperVerifier !== null
+    ? {
+        authenticator: new AgentClaimAuthenticator({
+          config: config.mcp,
+          verifier: mcpDeveloperVerifier,
+        }),
+        service: createAgentClaimService(db, network.devices),
+      }
+    : null;
+
+if (config.mcp !== null && agentClaims === null) {
+  logger.warn('agent_claim_configuration_incomplete');
+}
+
 interface CoordinatorRuntime {
   readonly service: CoordinatorService;
   readonly controller: CoordinatorController;
@@ -258,6 +278,7 @@ const app = createApp({
   board,
   files,
   agents,
+  ...(agentClaims === null ? {} : { agentClaims }),
   ...(Object.keys(probes).length === 0 ? {} : { readiness: { probes } }),
 });
 
@@ -278,6 +299,7 @@ logger.info('server_started', {
   coordinator_configured: coordinator !== null,
   network_configured: db !== undefined,
   agents_configured: agents !== null,
+  agent_claims_configured: agentClaims !== null,
   database_configured: db !== undefined,
 });
 

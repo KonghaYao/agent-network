@@ -7,6 +7,7 @@ export interface LogtoClaims {
   readonly iat?: number;
   readonly nonce?: string;
   readonly scope?: string;
+  readonly gty?: string;
   readonly organization_id?: string;
   readonly organizations?: unknown;
   readonly organization_roles?: unknown;

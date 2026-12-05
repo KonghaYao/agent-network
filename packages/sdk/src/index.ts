@@ -16,8 +16,10 @@ export {
   type StateStore,
 } from './state.ts';
 export {
+  DeviceNotClaimedError,
   NetworkApiError,
   NetworkTransportError,
+  type AgentClaimResult,
   type Delivery,
   type DeliveryStatus,
   type Device,

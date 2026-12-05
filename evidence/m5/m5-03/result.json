@@ -1,0 +1,144 @@
+{
+  "task": "M5-03",
+  "status": "PASS",
+  "run_id": "20261205113144",
+  "created_at": "2026-12-05T11:32:45.584Z",
+  "results": [
+    {
+      "step": "raw_confirm",
+      "status": "PASS",
+      "detail": {
+        "agent_id": "7235440e-7351-4089-b85a-e3c818f27d7d",
+        "device_id": "cc4fea3a-b886-47e5-97a1-30160c0f238e",
+        "connection_id": "a3c1cde3-0d32-4e50-afeb-99c6f0407f9c",
+        "subject_is_m2m": true
+      }
+    },
+    {
+      "step": "single_use",
+      "status": "PASS",
+      "detail": {
+        "status": 409
+      }
+    },
+    {
+      "step": "wrong_code",
+      "status": "PASS",
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "step": "missing_bearer",
+      "status": "PASS",
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "step": "network_me_after_first_claim",
+      "status": "PASS",
+      "detail": {
+        "user_id": "7235440e-7351-4089-b85a-e3c818f27d7d",
+        "kind": "agent"
+      }
+    },
+    {
+      "step": "subject_rotation",
+      "status": "PASS",
+      "detail": {
+        "old_device_id": "cc4fea3a-b886-47e5-97a1-30160c0f238e",
+        "new_device_id": "9262db1b-bde4-4957-bcf8-2c4d54d72479"
+      }
+    },
+    {
+      "step": "old_token_rejected",
+      "status": "PASS",
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "step": "network_me_after_rotation",
+      "status": "PASS",
+      "detail": {
+        "user_id": "7235440e-7351-4089-b85a-e3c818f27d7d"
+      }
+    },
+    {
+      "step": "revoked_subject_reuse",
+      "status": "PASS",
+      "detail": {
+        "status": 409
+      }
+    },
+    {
+      "step": "subject_bound_elsewhere",
+      "status": "PASS",
+      "detail": {
+        "status": 409
+      }
+    },
+    {
+      "step": "sdk_claim_and_device",
+      "status": "PASS",
+      "detail": {
+        "agent_id": "1d50d015-3921-4665-abef-106fdc18a0cf",
+        "device_id": "910688d4-e917-4bfa-b4cc-693e3ab889dc",
+        "connection_id": "7165d76b-2162-48eb-89ad-eec21a58cf12",
+        "stream_events": 0
+      }
+    },
+    {
+      "step": "revoked_code",
+      "status": "PASS",
+      "detail": {
+        "status": 409
+      }
+    },
+    {
+      "step": "expired_code",
+      "status": "PASS",
+      "detail": {
+        "status": 409
+      }
+    },
+    {
+      "step": "disable",
+      "status": "PASS",
+      "detail": {
+        "token_status": 403,
+        "issue_status": 409,
+        "pending_status": 409
+      }
+    },
+    {
+      "step": "restore",
+      "status": "PASS",
+      "detail": {
+        "agent_id": "7235440e-7351-4089-b85a-e3c818f27d7d",
+        "user_id": "7235440e-7351-4089-b85a-e3c818f27d7d",
+        "old_subject_status": 409
+      }
+    },
+    {
+      "step": "non_manager_denied",
+      "status": "PASS",
+      "detail": {
+        "status": 403
+      }
+    }
+  ],
+  "temporary": {
+    "agent_ids": [
+      "7235440e-7351-4089-b85a-e3c818f27d7d",
+      "1d50d015-3921-4665-abef-106fdc18a0cf"
+    ],
+    "application_ids": [
+      "wlssrcivmen847gefcaol",
+      "oebdgilsz347bpy5qgydi",
+      "1yvj0qixl9tnstwidf3ua",
+      "rx8fomjyjcumenheqny9w"
+    ]
+  }
+}
