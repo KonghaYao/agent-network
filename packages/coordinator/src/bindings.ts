@@ -180,6 +180,28 @@ export class BindingService {
     return loadBinding(this.#db, parseUuid(bindingIdInput, 'bindingId'));
   }
 
+  /**
+   * Read-only lookup for the requester. A revoked binding is returned when it
+   * is the newest row so the UI can explain what happened; `ensureBinding`
+   * still excludes revoked rows and creates a fresh binding on re-enable.
+   */
+  async findLatestBinding(
+    projectIdInput: string,
+    requestingUserIdInput: string,
+  ): Promise<CoordinatorBinding | null> {
+    const projectId = parseUuid(projectIdInput, 'projectId');
+    const requestingUserId = parseUuid(requestingUserIdInput, 'requestingUserId');
+    const rows = (await this.#db`
+      select * from coordinator_bindings
+      where project_id = ${projectId}
+        and requesting_user_id = ${requestingUserId}
+      order by (status <> 'revoked') desc, created_at desc, id desc
+      limit 1
+    `) as unknown as BindingRow[];
+    const row = rows[0];
+    return row === undefined ? null : bindingView(row);
+  }
+
   /** Persists the Swarm session identity only after the external create/reuse. */
   async markSessionActive(
     bindingIdInput: string,

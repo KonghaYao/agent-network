@@ -3,6 +3,7 @@ import { AppError, type ActorPrincipal } from '@webots/contracts';
 import type { Logger } from '@webots/kernel';
 import type { NetworkService } from '@webots/network';
 import { NETWORK_LIMITS } from '@webots/network';
+import type { ProjectService } from '@webots/project';
 import type { Context, Hono } from 'hono';
 import type { AppEnv } from '../types.ts';
 import type { CoordinatorController } from '@webots/coordinator';
@@ -11,6 +12,8 @@ export interface CoordinatorRouteOptions {
   /** Present only after the project route middleware has authenticated. */
   readonly network: NetworkService;
   readonly controller: CoordinatorController;
+  /** Authorizes project membership and supplies the Coordinator display name. */
+  readonly project: ProjectService;
   readonly logger: Logger;
 }
 
@@ -25,16 +28,49 @@ export function registerCoordinatorRoutes(
   app: Hono<AppEnv>,
   options: CoordinatorRouteOptions,
 ): void {
-  const { controller, network, logger } = options;
+  const { controller, network, project, logger } = options;
 
+  // A GET must not create an Agent, room or management row: the web shell uses
+  // this snapshot to decide whether to render the enable action.
   app.get('/api/projects/:projectId/coordinator', async (c) => {
     const principal = principalOf(c);
     requireScope(principal, 'network:read');
-    const binding = await controller.ensureBinding(
-      c.req.param('projectId'),
-      principal.userId,
+    const projectId = c.req.param('projectId');
+    const detail = await project.getProject(principal, projectId);
+    const binding = await controller.findBinding(projectId, principal.userId);
+    if (binding === null) {
+      return c.json({ binding: null, runs: [], watches: [], coordinator: null });
+    }
+    const member = detail.members.find(
+      (candidate) => candidate.userId === binding.coordinatorUserId,
     );
-    return c.json({ binding });
+    return c.json({
+      binding,
+      runs: await controller.listRuns(binding.id, 20),
+      watches: await controller.listWatches(binding.id),
+      coordinator: {
+        userId: binding.coordinatorUserId,
+        displayName: member?.displayName ?? null,
+        kind: 'agent',
+      },
+    });
+  });
+
+  // Explicit, idempotent enable. Agent principals and viewers without the
+  // write scope never reach binding creation.
+  app.post('/api/projects/:projectId/coordinator', async (c) => {
+    const principal = principalOf(c);
+    requireScope(principal, 'network:write');
+    if (principal.kind !== 'human') {
+      throw new AppError('INVALID_ARGUMENT', 'Only a human can request a coordinator binding');
+    }
+    const projectId = c.req.param('projectId');
+    await project.getProject(principal, projectId);
+    const result = await controller.ensureBindingResult(projectId, principal.userId);
+    return c.json(
+      { binding: result.binding, replayed: result.replayed },
+      result.replayed ? 200 : 201,
+    );
   });
 
   app.post('/api/projects/:projectId/coordinator/messages', async (c) => {
@@ -103,6 +139,7 @@ export function registerCoordinatorRoutes(
   app.get('/api/projects/:projectId/coordinator/runs/:runId', async (c) => {
     const principal = principalOf(c);
     requireScope(principal, 'network:read');
+    await project.getProject(principal, c.req.param('projectId'));
     const run = await controller.getRun(c.req.param('runId'));
     await requireOwnRun(controller, run.bindingId, c.req.param('projectId'), principal);
     return c.json({ run });
@@ -111,6 +148,7 @@ export function registerCoordinatorRoutes(
   app.post('/api/projects/:projectId/coordinator/runs/:runId/retry', async (c) => {
     const principal = principalOf(c);
     requireScope(principal, 'network:write');
+    await project.getProject(principal, c.req.param('projectId'));
     const previous = await controller.getRun(c.req.param('runId'));
     await requireOwnRun(controller, previous.bindingId, c.req.param('projectId'), principal);
     if (previous.status !== 'failed' && previous.status !== 'cancelled') {
@@ -143,6 +181,7 @@ export function registerCoordinatorRoutes(
   app.post('/api/projects/:projectId/coordinator/runs/:runId/cancel', async (c) => {
     const principal = principalOf(c);
     requireScope(principal, 'network:write');
+    await project.getProject(principal, c.req.param('projectId'));
     const run = await controller.getRun(c.req.param('runId'));
     await requireOwnRun(controller, run.bindingId, c.req.param('projectId'), principal);
     if (run.status === 'succeeded' || run.status === 'failed') {

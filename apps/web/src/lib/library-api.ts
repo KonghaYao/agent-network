@@ -229,6 +229,18 @@ export function readFile(
   );
 }
 
+/** Resolve a fixed delivery reference back to its file/version coordinates. */
+export function readFileRef(
+  projectId: string,
+  fileRefId: string,
+): Promise<FileReadResult> {
+  return request<FileReadResult>(
+    `/api/files/projects/${encodeURIComponent(projectId)}/refs/${encodeURIComponent(
+      fileRefId,
+    )}`,
+  );
+}
+
 export function writeFile(
   projectId: string,
   input: Omit<LibraryMutationInput, 'projectId'>,

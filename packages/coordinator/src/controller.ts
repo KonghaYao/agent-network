@@ -14,7 +14,9 @@ import {
   type CoordinatorBinding,
   type CoordinatorRun,
   type CoordinatorRunSourceKind,
+  type CoordinatorWatch,
   type CreateRunResult,
+  type EnsureBindingResult,
 } from './contracts.ts';
 import { COORDINATOR_INSTRUCTIONS, buildCoordinatorRunInput } from './prompt.ts';
 import { normalizeRunResult } from './result.ts';
@@ -137,8 +139,31 @@ export class CoordinatorController {
       .then((result) => result.binding);
   }
 
+  ensureBindingResult(
+    projectId: string,
+    requestingUserId: string,
+  ): Promise<EnsureBindingResult> {
+    return this.#coordinator.ensureBinding(projectId, requestingUserId);
+  }
+
   getBinding(bindingId: string): Promise<CoordinatorBinding> {
     return this.#coordinator.getBinding(bindingId);
+  }
+
+  /** Read-only binding lookup for the UI; never creates an Agent or room. */
+  findBinding(
+    projectId: string,
+    requestingUserId: string,
+  ): Promise<CoordinatorBinding | null> {
+    return this.#coordinator.bindings.findLatestBinding(projectId, requestingUserId);
+  }
+
+  listRuns(bindingId: string, limit = 20): Promise<readonly CoordinatorRun[]> {
+    return this.#coordinator.runs.listRuns(bindingId, limit);
+  }
+
+  listWatches(bindingId: string): Promise<readonly CoordinatorWatch[]> {
+    return this.#coordinator.watches.listWatches(bindingId);
   }
 
   findRunByRequestKey(

@@ -1,0 +1,26 @@
+== app healthz ==
+200
+== app readyz ==
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-05T10:31:40.803Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"ready"},{"name":"swarm","status":"ready"}]}
+== containers ==
+wbnext-m1-app-1	Up About a minute (healthy)	127.0.0.1:18090->18090/tcp
+wbnext-m1-swarm-nginx-1	Up 2 hours (healthy)	127.0.0.1:18084->80/tcp
+wbnext-m1-swarm-peri-swarm-1	Up 2 hours (healthy)	127.0.0.1:18109->8080/tcp
+wbnext-m1-swarm-postgres-1	Up 3 hours (healthy)	5432/tcp
+wbnext-m1-swarm-rivet-engine-1	Up 3 hours
+wbnext-m1-postgres-1	Up 5 hours (healthy)	5432/tcp
+wbnext-m1-acd-1	Up 3 hours (healthy)	127.0.0.1:18082->8090/tcp
+wbnext-m1-logto-1	Up 5 hours (healthy)	127.0.0.1:18081->3001/tcp, 127.0.0.1:18083->3002/tcp
+WeKnora-app	Up 3 days (healthy)	127.0.0.1:18080->8080/tcp
+WeKnora-frontend	Up 3 days	127.0.0.1:8090->80/tcp
+WeKnora-postgres	Up 3 days (healthy)	5432/tcp
+WeKnora-redis	Up 3 days	6379/tcp
+WeKnora-docreader	Up 3 days (healthy)	50051/tcp
+== old 8792 ==
+LISTEN 0      512        127.0.0.1:8792       0.0.0.0:*    users:(("bun",pid=235233,fd=12))
+active
+== old peri-swarm ==
+e8cfbfcd62f445db60c77f17860d5f56e758009a0e2d7fa3efcf838aa4965f2e 2026-11-30T10:26:55.814106078Z
+b543f03dedc8b6e2e2c9a2f1ec1feb6b6713eb442e0a85396d02045f9017649b 2026-12-05T08:33:13.928482479Z
+== app image ==
+sha256:7cf7905e3ab3621769d44afb4d897c983df2e57d4e69977762c78298d1ca9297 2026-12-05T10:29:42.913854842Z

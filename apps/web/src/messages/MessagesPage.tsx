@@ -387,6 +387,17 @@ export function MessagesPage({ me }: MessagesPageProps) {
     window.setTimeout(() => element.classList.remove('is-highlighted'), 1_200);
   }, []);
 
+  // Coordinator run links carry `?message=<id>` so a result reference opens
+  // the exact reply once its page is loaded. It is a one-shot focus.
+  const focusedMessageRef = useRef(false);
+  const focusMessageId = new URLSearchParams(window.location.search).get('message');
+  useEffect(() => {
+    if (focusMessageId === null || focusedMessageRef.current) return;
+    if (!messages.some((message) => message.id === focusMessageId)) return;
+    focusedMessageRef.current = true;
+    window.setTimeout(() => scrollToMessage(focusMessageId), 60);
+  }, [focusMessageId, messages, scrollToMessage]);
+
   const selectedRoom = useMemo(
     () => rooms.find((candidate) => candidate.id === roomId) ?? null,
     [rooms, roomId],

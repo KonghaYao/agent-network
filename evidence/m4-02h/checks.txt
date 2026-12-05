@@ -1,0 +1,17 @@
+== final typecheck ==
+$ tsc --noEmit -p tsconfig.json
+== final test ==
+
+ 142 pass
+ 108 skip
+ 0 fail
+ 621 expect() calls
+Ran 250 tests across 29 files. [1209.00ms]
+== final build:web ==
+computing gzip size...
+dist/index.html                   0.45 kB │ gzip:   0.29 kB
+dist/assets/index-BeeIjVG6.css   78.06 kB │ gzip:  13.72 kB
+dist/assets/index-BxwDZo6v.js   412.65 kB │ gzip: 122.09 kB
+✓ built in 312ms
+== git diff --check ==
+OK

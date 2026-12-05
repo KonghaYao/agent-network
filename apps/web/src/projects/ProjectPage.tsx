@@ -13,9 +13,9 @@ import {
 } from '../lib/project-api.ts';
 import { ActivityView } from './ActivityView.tsx';
 import { BoardView } from './BoardView.tsx';
+import { CoordinatorView } from './CoordinatorView.tsx';
 import { GroupsView } from './GroupsView.tsx';
 import { MembersView } from './MembersView.tsx';
-import { ProjectPlaceholder } from './ProjectPlaceholder.tsx';
 import { LibraryView } from '../library/LibraryView.tsx';
 import './projects.css';
 
@@ -191,10 +191,10 @@ export function ProjectPage({
             ) : section === 'groups' ? (
               <GroupsView project={state.detail} />
             ) : section === 'coordinator' ? (
-              <ProjectPlaceholder
-                eyebrow="Coordinator"
-                title="Coordinator 界面尚未开放"
-                description="项目已经具备固定入口，但本里程碑没有实现 Coordinator 会话、运行状态或派工界面。这里不会伪造功能按钮。"
+              <CoordinatorView
+                project={state.detail}
+                me={me}
+                onChanged={() => void load(true)}
               />
             ) : (
               <LibraryView project={state.detail} />

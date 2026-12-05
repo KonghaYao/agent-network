@@ -1,0 +1,322 @@
+{
+  "task": "M4-02h",
+  "date": "2026-12-05T10:31:13.655Z",
+  "environment": {
+    "base": "http://127.0.0.1:18090",
+    "project_id_prefix": "d6521f70",
+    "binding_id_prefix": "921d6c1d",
+    "direct_room_id_prefix": "c1e23134"
+  },
+  "run_ids": {
+    "main": "1b4f7124-884f-4a29-9cb5-f1104669a5fc",
+    "cancelled": "58cba545-7777-4fda-9847-548ddc708814",
+    "retry": "fdd4cef0-ad12-4436-b184-babf7e6e709b"
+  },
+  "checks": [
+    {
+      "name": "人类 A 使用真实 Logto 登录",
+      "ok": true
+    },
+    {
+      "name": "人类 B 使用真实 Logto 登录",
+      "ok": true
+    },
+    {
+      "name": "两个真实 Logto 人类 user_id 不同",
+      "ok": true
+    },
+    {
+      "name": "创建真实项目并加入人类 B",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "真实 Library 就绪",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "未启用页面说明每项目/每发起者唯一 Coordinator",
+      "ok": true
+    },
+    {
+      "name": "未启用页面只提供真实启用按钮",
+      "ok": true
+    },
+    {
+      "name": "未启用页面 1440 无横向溢出",
+      "ok": true
+    },
+    {
+      "name": "键盘 Enter 启用 Coordinator 并显示真实 Agent 名称",
+      "ok": true
+    },
+    {
+      "name": "启用后显示 active 绑定状态",
+      "ok": true
+    },
+    {
+      "name": "GET 快照返回真实 binding、direct room 与空运行历史",
+      "ok": true
+    },
+    {
+      "name": "启用后运行卡为空态",
+      "ok": true
+    },
+    {
+      "name": "真实模型运行经历活跃状态并最终 succeeded",
+      "ok": true,
+      "detail": "{\"text\":\"已完成\",\"seen\":[\"正在派发\",\"处理中\",\"已完成\"]}"
+    },
+    {
+      "name": "页面运行对应真实 run id",
+      "ok": true
+    },
+    {
+      "name": "运行结果包含 tool_calls 与真实模型 usage",
+      "ok": true
+    },
+    {
+      "name": "真实工具循环包含 network_me/task_list/task_create/network_send",
+      "ok": true,
+      "detail": "ToolSearch,network_me,task_list,task_create,network_send"
+    },
+    {
+      "name": "页面显示 Task 链接",
+      "ok": true,
+      "detail": "/tasks/03caa6d6-5264-484b-a77a-9921bcfb71fe"
+    },
+    {
+      "name": "Task 链接可打开且标题来自真实运行",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "页面显示消息链接",
+      "ok": true,
+      "detail": "/messages/c1e23134-79ee-4ed7-8ce2-07c5cf4e4895?message=6f9eca18-9ffc-4cd9-8664-573549f29402"
+    },
+    {
+      "name": "没有固定文件 ref 时显示真实空态且不造假链接",
+      "ok": true,
+      "detail": "links=0"
+    },
+    {
+      "name": "页面显示工具摘要",
+      "ok": true,
+      "detail": "ToolSearch,network_me,task_list,task_create,network_send"
+    },
+    {
+      "name": "页面不显示 capability token",
+      "ok": true
+    },
+    {
+      "name": "页面运行期间没有请求 MCP 端点",
+      "ok": true
+    },
+    {
+      "name": "运行终态为 succeeded 且有完成时间",
+      "ok": true
+    },
+    {
+      "name": "相同 request_key 重放返回同一 run 且不新建",
+      "ok": true
+    },
+    {
+      "name": "重放只增加一个运行",
+      "ok": true,
+      "detail": "1->2"
+    },
+    {
+      "name": "同一 binding 有活跃 run 时新请求返回 409",
+      "ok": true,
+      "detail": "status=409"
+    },
+    {
+      "name": "重放 run 可取消并到达终态",
+      "ok": true,
+      "detail": "cancelled"
+    },
+    {
+      "name": "取消前存在真实活跃 run",
+      "ok": true
+    },
+    {
+      "name": "页面取消运行并显示已取消",
+      "ok": true,
+      "detail": "已取消"
+    },
+    {
+      "name": "取消提示说明已提交的工具写入不回滚",
+      "ok": true
+    },
+    {
+      "name": "重试后页面切换到新的 run 卡",
+      "ok": true,
+      "detail": "fdd4cef0-ad12-4436-b184-babf7e6e709b"
+    },
+    {
+      "name": "失败/取消后重试可完成",
+      "ok": true,
+      "detail": "已完成"
+    },
+    {
+      "name": "重试创建关联旧 run 的新 run",
+      "ok": true
+    },
+    {
+      "name": "390 页面无横向溢出",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "390 单列布局",
+      "ok": true
+    },
+    {
+      "name": "390 运行卡位于聊天区上方",
+      "ok": true
+    },
+    {
+      "name": "项目 owner 可把人类 B 改为 viewer",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "viewer 看到只读说明",
+      "ok": true
+    },
+    {
+      "name": "viewer 不显示假启用按钮",
+      "ok": true
+    },
+    {
+      "name": "viewer 390 页面无横向溢出",
+      "ok": true
+    },
+    {
+      "name": "恢复人类 B 为 member",
+      "ok": true
+    },
+    {
+      "name": "角色恢复后重新出现启用按钮",
+      "ok": true
+    },
+    {
+      "name": "人类 B 启用自己独立的 Coordinator binding",
+      "ok": true
+    },
+    {
+      "name": "再次把已有 binding 的人类 B 改为 viewer",
+      "ok": true
+    },
+    {
+      "name": "已有 binding 降为 viewer 后显示只读提示",
+      "ok": true
+    },
+    {
+      "name": "已有 binding 降为 viewer 后发送框禁用",
+      "ok": true
+    },
+    {
+      "name": "已有 binding 降为 viewer 后不显示取消/重试按钮",
+      "ok": true
+    },
+    {
+      "name": "权限变化测试后恢复人类 B 为 member",
+      "ok": true
+    },
+    {
+      "name": "非项目成员看到明确 404 提示",
+      "ok": true
+    },
+    {
+      "name": "paused 绑定显示明确提示",
+      "ok": true
+    },
+    {
+      "name": "paused 时发送框禁用",
+      "ok": true
+    },
+    {
+      "name": "revoked 绑定显示明确提示",
+      "ok": true
+    },
+    {
+      "name": "revoked 页面显示重新启用按钮",
+      "ok": true
+    },
+    {
+      "name": "M1–M4 smoke /projects",
+      "ok": true,
+      "detail": "你的工作空间"
+    },
+    {
+      "name": "M1–M4 smoke /projects/d6521f70-b886-431e-99ae-5d852aa45986/board",
+      "ok": true,
+      "detail": "Board"
+    },
+    {
+      "name": "M1–M4 smoke /projects/d6521f70-b886-431e-99ae-5d852aa45986/library",
+      "ok": true,
+      "detail": "项目文件"
+    },
+    {
+      "name": "M1–M4 smoke /projects/d6521f70-b886-431e-99ae-5d852aa45986/groups",
+      "ok": true,
+      "detail": "项目群聊"
+    },
+    {
+      "name": "M1–M4 smoke /projects/d6521f70-b886-431e-99ae-5d852aa45986/activity",
+      "ok": true,
+      "detail": "Activity"
+    },
+    {
+      "name": "M1–M4 smoke /tasks",
+      "ok": true,
+      "detail": "我的任务"
+    },
+    {
+      "name": "M1–M4 smoke /messages",
+      "ok": true,
+      "detail": "选择一个会话"
+    },
+    {
+      "name": "M1–M4 smoke /projects/d6521f70-b886-431e-99ae-5d852aa45986/coordinator",
+      "ok": true,
+      "detail": "C\nCoordinator · WeBots Demo\n已撤销\n会话已连接\n\nAgent · 代表你 · 模型 deep"
+    },
+    {
+      "name": "浏览器侧没有 MCP 端点请求",
+      "ok": true
+    },
+    {
+      "name": "没有未预期的控制台错误",
+      "ok": true
+    },
+    {
+      "name": "没有页面运行时异常",
+      "ok": true
+    }
+  ],
+  "summaries": {
+    "total": 65,
+    "passed": 65
+  },
+  "screenshots": [
+    "01-coordinator-not-enabled-1440.png",
+    "02-coordinator-succeeded-1440.png",
+    "03-coordinator-cancelled-1440.png",
+    "04-coordinator-mobile-390.png",
+    "05-coordinator-viewer-390.png",
+    "08-coordinator-viewer-binding-390.png",
+    "06-coordinator-paused-1440.png",
+    "07-coordinator-revoked-1440.png"
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "mcp_requests": [],
+  "result": "PASS",
+  "failure": null,
+  "started_at": "2026-12-05T10:30:23.859Z"
+}

@@ -129,6 +129,7 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
         registerCoordinatorRoutes(app, {
           network: options.network,
           controller: options.coordinator,
+          project: projectRoutes.project,
           logger,
         });
       }
