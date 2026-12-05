@@ -20,6 +20,9 @@ function message(
     bodyFormat: 'markdown',
     replyToMessageId: null,
     tombstone: false,
+    pinned: false,
+    recalledAt: null,
+    recalledByUserId: null,
     createdAt: '2026-11-04T00:00:00.000Z',
     targets: [],
   };

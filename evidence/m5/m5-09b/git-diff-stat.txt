@@ -1,0 +1,10 @@
+ apps/server/src/http/routes/web.test.ts |   1 +
+ apps/server/src/http/routes/web.ts      |   3 +
+ apps/web/src/App.tsx                    |   6 +
+ apps/web/src/components/AppHeader.tsx   |   9 +-
+ apps/web/src/lib/network-api.ts         | 415 ++++++++++++++++++++++++++++++++
+ apps/web/src/lib/people.ts              |  25 +-
+ apps/web/src/messages/MessageList.tsx   |  70 +++++-
+ apps/web/src/messages/MessagesPage.tsx  | 277 ++++++++++++++++++++-
+ apps/web/src/messages/merge.test.ts     |   3 +
+ 9 files changed, 793 insertions(+), 16 deletions(-)

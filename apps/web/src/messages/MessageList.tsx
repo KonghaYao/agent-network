@@ -18,6 +18,8 @@ import {
 import { deliveryFor } from './merge.ts';
 import { SafeBody } from './SafeBody.tsx';
 
+const RECALL_WINDOW_MS = 120_000;
+
 interface MessageListProps {
   readonly room: NetworkRoomDetail;
   readonly currentUserId: string;
@@ -29,9 +31,13 @@ interface MessageListProps {
   readonly hasMoreOlder: boolean;
   readonly olderError: string | null;
   readonly unreadFromSeq: bigint | null;
+  readonly canModerate: boolean;
   readonly onRetry: () => void;
   readonly onLoadOlder: () => void;
   readonly onReply: (message: NetworkMessage) => void;
+  readonly onPin: (message: NetworkMessage) => void;
+  readonly onUnpin: (message: NetworkMessage) => void;
+  readonly onRecall: (message: NetworkMessage) => void;
   readonly onScrollToMessage: (messageId: string) => void;
   readonly bottomToken: number;
 }
@@ -47,9 +53,13 @@ export function MessageList({
   hasMoreOlder,
   olderError,
   unreadFromSeq,
+  canModerate,
   onRetry,
   onLoadOlder,
   onReply,
+  onPin,
+  onUnpin,
+  onRecall,
   onScrollToMessage,
   bottomToken,
 }: MessageListProps) {
@@ -73,6 +83,7 @@ export function MessageList({
     for (const member of room.members) map.set(member.userId, member);
     return map;
   }, [room.members]);
+  const now = Date.now();
 
   useLayoutEffect(() => {
     const element = containerRef.current;
@@ -183,6 +194,13 @@ export function MessageList({
             BigInt(previous.roomSeq) >= unreadFromSeq;
           const member = memberById.get(message.senderUserId);
           const senderKind: PersonKind = member?.kind ?? message.senderKind;
+          const canPinMessage = canModerate || room.kind === 'direct';
+          const createdAtMs = Date.parse(message.createdAt);
+          const withinRecallWindow =
+            Number.isFinite(createdAtMs) && now - createdAtMs <= RECALL_WINDOW_MS;
+          const canRecallMessage =
+            !message.tombstone &&
+            (canModerate || (own && withinRecallWindow));
           return (
             <div key={message.id}>
               {unread && !previousUnread ? (
@@ -240,14 +258,50 @@ export function MessageList({
                       {formatMessageTime(message.createdAt)}
                     </time>
                     {own ? <span className="message-kind">我</span> : null}
-                    <button
-                      type="button"
-                      className="message-action"
-                      onClick={() => onReply(message)}
-                      aria-label={`回复 ${message.senderDisplayName} 的消息`}
-                    >
-                      回复
-                    </button>
+                    {message.pinned ? (
+                      <span className="pinned-chip">已置顶</span>
+                    ) : null}
+                    {message.tombstone ? null : (
+                      <button
+                        type="button"
+                        className="message-action"
+                        onClick={() => onReply(message)}
+                        aria-label={`回复 ${message.senderDisplayName} 的消息`}
+                      >
+                        回复
+                      </button>
+                    )}
+                    {canPinMessage && !message.tombstone ? (
+                      message.pinned ? (
+                        <button
+                          type="button"
+                          className="message-action"
+                          data-testid={`message-unpin-${message.id}`}
+                          onClick={() => onUnpin(message)}
+                        >
+                          取消置顶
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="message-action"
+                          data-testid={`message-pin-${message.id}`}
+                          onClick={() => onPin(message)}
+                        >
+                          置顶
+                        </button>
+                      )
+                    ) : null}
+                    {canRecallMessage ? (
+                      <button
+                        type="button"
+                        className="message-action danger-text"
+                        data-testid={`message-recall-${message.id}`}
+                        onClick={() => onRecall(message)}
+                      >
+                        撤回
+                      </button>
+                    ) : null}
                   </div>
                 </div>
                 {own ? (

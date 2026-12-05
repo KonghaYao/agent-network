@@ -1,4 +1,4 @@
-import { getRoom, listRooms } from './network-api.ts';
+import { getRoom, listContacts, listRooms } from './network-api.ts';
 
 export interface KnownPerson {
   readonly userId: string;
@@ -12,19 +12,30 @@ let inflight: Promise<readonly KnownPerson[]> | null = null;
 
 /**
  * There is no organization-wide user directory API. Member pickers therefore
- * reuse the people the current user already shares rooms with; manual User ID
- * entry stays available for anyone else.
+ * reuse the people the current user already shares rooms with plus explicit
+ * contacts; manual User ID entry stays available for anyone else.
  */
 export function loadKnownPeople(): Promise<readonly KnownPerson[]> {
   if (cached !== null) return Promise.resolve(cached);
   if (inflight !== null) return inflight;
   inflight = (async () => {
     try {
-      const rooms = await listRooms(12);
+      const [rooms, contacts] = await Promise.all([
+        listRooms(12),
+        listContacts().catch(() => []),
+      ]);
       const details = await Promise.allSettled(
         rooms.slice(0, 12).map((room) => getRoom(room.id)),
       );
       const seen = new Map<string, KnownPerson>();
+      for (const contact of contacts) {
+        seen.set(contact.userId, {
+          userId: contact.userId,
+          displayName: contact.displayName,
+          kind: contact.kind,
+          roomTitle: null,
+        });
+      }
       for (const result of details) {
         if (result.status !== 'fulfilled') continue;
         const room = result.value;
@@ -47,6 +58,12 @@ export function loadKnownPeople(): Promise<readonly KnownPerson[]> {
     }
   })();
   return inflight;
+}
+
+/** Contact/room changes invalidate the picker cache used by governance dialogs. */
+export function invalidateKnownPeople(): void {
+  cached = null;
+  inflight = null;
 }
 
 export function recentProjectsKey(userId: string): string {

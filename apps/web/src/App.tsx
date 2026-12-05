@@ -6,6 +6,7 @@ import {
   authErrorFromLocation,
 } from './components/EntryScreens.tsx';
 import { ApiError, fetchMe, type MeResponse } from './lib/api.ts';
+import { ContactsPage } from './contacts/ContactsPage.tsx';
 import { MessagesPage } from './messages/MessagesPage.tsx';
 import { ProjectPage, type ProjectSection } from './projects/ProjectPage.tsx';
 import { ProjectsPage } from './projects/ProjectsPage.tsx';
@@ -35,6 +36,7 @@ type Route =
   | { readonly kind: 'tasks' }
   | { readonly kind: 'task'; readonly taskId: string }
   | { readonly kind: 'messages' }
+  | { readonly kind: 'contacts' }
   | { readonly kind: 'settings'; readonly section: SettingsSection }
   | { readonly kind: 'agent'; readonly agentId: string }
   | { readonly kind: 'notFound' };
@@ -97,6 +99,7 @@ export function App() {
   }
 
   if (route.kind === 'messages') return <MessagesPage me={view.me} />;
+  if (route.kind === 'contacts') return <ContactsPage me={view.me} />;
   if (route.kind === 'tasks') return <MyTasksPage me={view.me} />;
   if (route.kind === 'task') return <TaskDetailPage me={view.me} taskId={route.taskId} />;
   if (route.kind === 'settings') {
@@ -124,6 +127,9 @@ export function parseRoute(pathname: string): Route {
   const parts = pathname.split('/').filter((part) => part !== '');
   if (parts.length === 0) return { kind: 'projects' };
   if (parts[0] === 'messages') return { kind: 'messages' };
+  if (parts[0] === 'contacts') {
+    return parts.length === 1 ? { kind: 'contacts' } : { kind: 'notFound' };
+  }
   if (parts[0] === 'tasks') {
     if (parts.length === 1) return { kind: 'tasks' };
     if (parts.length === 2 && parts[1] !== undefined) {

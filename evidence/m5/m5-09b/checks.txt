@@ -1,0 +1,37 @@
+M5-09b checks
+==============
+
+RUN  bun run typecheck
+RES  PASS (evidence: typecheck.txt)
+
+RUN  bun run test
+RES  161 pass / 198 skip / 0 fail (evidence: test.txt)
+
+RUN  bun run build:web
+RES  PASS (evidence: build-web.txt)
+
+RUN  Playwright real-stack acceptance on app 127.0.0.1:18090
+ENV  real Logto humans A/B, real Logto Agents A/B, PostgreSQL webots_m5_settings
+RES  74/74 assertions PASS (evidence: result.json, screenshots/)
+     contacts: request decline/cancel/accept, search, message, report, block 403, unblock
+     invitations: invite, Agent accept, invite cancel, join request approve
+     governance: member 403, remove, rejoin boundary, project-room target invalid
+     pins/recall: keyboard pin, list/unpin, moderator recall, author recall, 409
+     transfer/leave/dissolve: role checks and 404 after exit/dissolve
+     layouts: 1440x900 and 390x844 no horizontal overflow
+     smoke: projects, board, coordinator, settings, messages, contacts
+
+RUN  docker build --build-arg WEB_BUILD_ID=m5-09b -f apps/server/Dockerfile
+RES  webots-next-app:m5-09b built (evidence: app-image.txt)
+
+RUN  restart app on 127.0.0.1:18090
+RES  /healthz 200, /readyz 200, postgres/logto ready (evidence: healthz.json, readyz.json)
+     /contacts shell 200; unauthenticated /api/network/contacts 401
+
+RUN  git diff --check
+RES  PASS (evidence: git-diff-check.txt)
+
+NOT RUN / NOT CLAIMED
+- M5-10 attachments/room workspace, M5-11 virtual list, PWA changes, legacy cleanup
+- No commit, push, deploy, docker compose down, or volume deletion
+- Old 8792 service, old database and old ports untouched

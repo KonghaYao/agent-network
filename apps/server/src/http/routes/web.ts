@@ -29,6 +29,9 @@ export function registerWebRoutes(app: Hono<AppEnv>, webDistDir: string): void {
   // `/api/network/*`, so the HTML never discloses room existence.
   shellRoute(app, webDistDir, '/messages');
   shellRoute(app, webDistDir, '/messages/*');
+  // Contacts is a static shell too; the social graph and blocks stay behind
+  // `/api/network/*` authorization.
+  shellRoute(app, webDistDir, '/contacts');
   // Project and task shells are also static. Membership and task permissions
   // stay in `/api/projects/*` and `/api/tasks/*`; the HTML never confirms
   // whether a project or task exists.

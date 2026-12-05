@@ -1,23 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader.tsx';
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import type { MeResponse } from '../lib/api.ts';
 import {
   getRoom,
   listInbox,
   listMessages,
+  listPins,
   listRooms,
   listSentDeliveries,
   markRoomRead,
+  pinMessage,
+  recallMessage,
   sendMessage,
+  unpinMessage,
   type InboxCategory,
   type InboxPage,
   type MessagePage,
   type NetworkDelivery,
   type NetworkMessage,
   type NetworkRoomDetail,
+  type NetworkRoomPin,
   type NetworkRoomSummary,
   type SendMessageInput,
 } from '../lib/network-api.ts';
+import { governanceError } from '../lib/network-errors.ts';
+import { roleLabel } from '../lib/board-rules.ts';
 import { Composer } from './Composer.tsx';
 import {
   errorMessage,
@@ -28,11 +36,14 @@ import {
 } from './format.ts';
 import { InboxPanel } from './InboxPanel.tsx';
 import { MessageList } from './MessageList.tsx';
+import { PinnedBar, PinnedMessagesDialog } from './PinnedMessages.tsx';
+import { RoomGovernancePanel } from './RoomGovernancePanel.tsx';
 import { hasActiveDeliveries, lastSeq, mergeDeliveries, mergeMessages } from './merge.ts';
 import { RoomList } from './RoomList.tsx';
 import './messages.css';
 import './messages-chat.css';
 import './messages-overlays.css';
+import './messages-governance.css';
 
 const PAGE_SIZE = 30;
 const NEWER_PAGE_SIZE = 50;
@@ -56,7 +67,18 @@ export function MessagesPage({ me }: MessagesPageProps) {
   const [messages, setMessages] = useState<readonly NetworkMessage[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(roomId !== null);
   const [messagesError, setMessagesError] = useState<string | null>(null);
+  const [membershipGeneration, setMembershipGeneration] = useState<string | null>(null);
   const [deliveries, setDeliveries] = useState<readonly NetworkDelivery[]>([]);
+  const [pins, setPins] = useState<readonly NetworkRoomPin[]>([]);
+  const [pinsOpen, setPinsOpen] = useState(false);
+  const [pinsError, setPinsError] = useState<string | null>(null);
+  const [pinnedBusyId, setPinnedBusyId] = useState<string | null>(null);
+  const [governanceOpen, setGovernanceOpen] = useState(false);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [recallTarget, setRecallTarget] = useState<NetworkMessage | null>(null);
+  const [recallBusy, setRecallBusy] = useState(false);
+  const [recallError, setRecallError] = useState<string | null>(null);
 
   const [olderCursor, setOlderCursor] = useState<string | null>(null);
   const [olderHasMore, setOlderHasMore] = useState(false);
@@ -153,6 +175,12 @@ export function MessagesPage({ me }: MessagesPageProps) {
       setMessagesError(null);
       setMessages([]);
       setDeliveries([]);
+      setMembershipGeneration(null);
+      setPins([]);
+      setPinsError(null);
+      setPinsOpen(false);
+      setActionNotice(null);
+      setActionError(null);
       setOlderCursor(null);
       setOlderHasMore(false);
       setOlderError(null);
@@ -168,6 +196,17 @@ export function MessagesPage({ me }: MessagesPageProps) {
         if (request !== loadSeq.current) return;
         setRoom(detail);
         applyPage(page);
+        setMembershipGeneration(page.membershipGeneration);
+        void listPins(targetRoomId)
+          .then((rows) => {
+            if (request === loadSeq.current) {
+              setPins(rows);
+              setPinsError(null);
+            }
+          })
+          .catch((error: unknown) => {
+            if (request === loadSeq.current) setPinsError(governanceError(error));
+          });
         const boundary = unreadBoundarySeq(detail);
         const hasUnreadFromOthers =
           boundary !== null &&
@@ -213,6 +252,12 @@ export function MessagesPage({ me }: MessagesPageProps) {
       setMessagesLoading(false);
       setMessagesError(null);
       setDeliveries([]);
+      setMembershipGeneration(null);
+      setPins([]);
+      setPinsError(null);
+      setPinsOpen(false);
+      setActionNotice(null);
+      setActionError(null);
       setUnreadFromSeq(null);
       setOlderCursor(null);
       setOlderHasMore(false);
@@ -251,6 +296,7 @@ export function MessagesPage({ me }: MessagesPageProps) {
         limit: NEWER_PAGE_SIZE,
       });
       newestWatermark = page.watermark;
+      setMembershipGeneration(page.membershipGeneration);
       if (page.messages.length === 0) break;
       const known = new Set(messagesRef.current.map((message) => message.id));
       added += page.messages.filter((message) => !known.has(message.id)).length;
@@ -279,6 +325,7 @@ export function MessagesPage({ me }: MessagesPageProps) {
     let timer: number | undefined;
     let backoff = 2_000;
     let lastDeliveryPoll = 0;
+    let lastPinsPoll = 0;
 
     const run = async () => {
       if (cancelled) return;
@@ -293,6 +340,14 @@ export function MessagesPage({ me }: MessagesPageProps) {
             const next = await listSentDeliveries(roomId, 200);
             if (!cancelled) setDeliveries((current) => mergeDeliveries(current, next));
             lastDeliveryPoll = now;
+          }
+          if (now - lastPinsPoll > 15_000) {
+            const nextPins = await listPins(roomId).catch(() => null);
+            if (!cancelled && nextPins !== null) {
+              setPins(nextPins);
+              setPinsError(null);
+            }
+            lastPinsPoll = now;
           }
         } catch {
           if (cancelled) return;
@@ -328,6 +383,12 @@ export function MessagesPage({ me }: MessagesPageProps) {
   }, [syncNotice]);
 
   useEffect(() => {
+    if (actionNotice === null) return;
+    const timer = window.setTimeout(() => setActionNotice(null), 4_000);
+    return () => window.clearTimeout(timer);
+  }, [actionNotice]);
+
+  useEffect(() => {
     if (!inboxOpen) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void loadInbox(inboxCategory);
@@ -338,12 +399,15 @@ export function MessagesPage({ me }: MessagesPageProps) {
   const handleSend = useCallback(
     async (input: Omit<SendMessageInput, 'senderMembershipGeneration'>) => {
       if (room === null) throw new Error('room is not loaded');
+      if (membershipGeneration === null) {
+        throw new Error('room membership generation is not loaded');
+      }
       setSending(true);
       setSendError(null);
       try {
         const result = await sendMessage(room.id, {
           ...input,
-          senderMembershipGeneration: room.membershipGeneration,
+          senderMembershipGeneration: membershipGeneration,
         });
         setMessages((current) => mergeMessages(current, [result.message]));
         setDeliveries((current) => mergeDeliveries(current, result.deliveries));
@@ -361,10 +425,11 @@ export function MessagesPage({ me }: MessagesPageProps) {
         setSending(false);
       }
     },
-    [room, loadRooms, refreshPendingCount],
+    [room, membershipGeneration, loadRooms, refreshPendingCount],
   );
 
   const openInbox = useCallback(() => {
+    setGovernanceOpen(false);
     setInboxOpen(true);
     void loadInbox(inboxCategory);
   }, [inboxCategory, loadInbox]);
@@ -402,6 +467,10 @@ export function MessagesPage({ me }: MessagesPageProps) {
     () => rooms.find((candidate) => candidate.id === roomId) ?? null,
     [rooms, roomId],
   );
+  const myRole =
+    room === null
+      ? null
+      : (room.members.find((member) => member.userId === currentUserId)?.role ?? null);
   const roomTitle =
     room === null
       ? selectedRoom === null
@@ -416,10 +485,128 @@ export function MessagesPage({ me }: MessagesPageProps) {
       : room.kind === 'group'
         ? `${String(room.memberCount)} 位成员 · ${String(
             room.members.filter((member) => member.kind === 'agent').length,
-          )} 个 Agent`
+          )} 个 Agent${myRole === null ? '' : ` · 我是${roleLabel(myRole)}`}`
         : room.directPeer === null
           ? '私聊'
           : `${kindLabel(room.directPeer.kind)} 私聊`;
+
+  const canModerate =
+    room !== null &&
+    room.kind === 'group' &&
+    (myRole === 'owner' || myRole === 'admin');
+  const canPin = room !== null && (room.kind === 'direct' || canModerate);
+
+  const refreshPins = useCallback(async () => {
+    if (roomId === null) return;
+    try {
+      const next = await listPins(roomId);
+      setPins(next);
+      setPinsError(null);
+    } catch (error) {
+      setPinsError(governanceError(error));
+    }
+  }, [roomId]);
+
+  const jumpToPin = useCallback(
+    async (pin: NetworkRoomPin) => {
+      setPinsOpen(false);
+      if (document.getElementById(`message-${pin.message.id}`) !== null) {
+        scrollToMessage(pin.message.id);
+        return;
+      }
+      if (roomId === null) return;
+      try {
+        const around = await listMessages(roomId, {
+          beforeSeq: (BigInt(pin.message.roomSeq) + 1n).toString(),
+          limit: 25,
+        });
+        setMessages((current) => mergeMessages(current, around.messages));
+        window.setTimeout(() => scrollToMessage(pin.message.id), 80);
+      } catch (error) {
+        setActionError(errorMessage(error));
+      }
+    },
+    [roomId, scrollToMessage],
+  );
+
+  const handlePin = useCallback(
+    async (message: NetworkMessage) => {
+      if (room === null) return;
+      setPinnedBusyId(message.id);
+      setActionError(null);
+      try {
+        const result = await pinMessage(message.id);
+        setPins((current) => [
+          result.pin,
+          ...current.filter((pin) => pin.messageId !== message.id),
+        ]);
+        setMessages((current) =>
+          current.map((row) => (row.id === message.id ? { ...row, pinned: true } : row)),
+        );
+        setActionNotice('消息已置顶。');
+      } catch (error) {
+        setActionError(governanceError(error));
+      } finally {
+        setPinnedBusyId(null);
+      }
+    },
+    [room],
+  );
+
+  const handleUnpin = useCallback(
+    async (messageId: string) => {
+      setPinnedBusyId(messageId);
+      setActionError(null);
+      try {
+        await unpinMessage(messageId);
+        setPins((current) => current.filter((pin) => pin.messageId !== messageId));
+        setMessages((current) =>
+          current.map((row) => (row.id === messageId ? { ...row, pinned: false } : row)),
+        );
+        setActionNotice('已取消置顶。');
+      } catch (error) {
+        setActionError(governanceError(error));
+      } finally {
+        setPinnedBusyId(null);
+      }
+    },
+    [],
+  );
+
+  const requestRecall = useCallback((message: NetworkMessage) => {
+    setRecallError(null);
+    setRecallTarget(message);
+  }, []);
+
+  const confirmRecall = useCallback(async () => {
+    if (recallTarget === null) return;
+    setRecallBusy(true);
+    setRecallError(null);
+    try {
+      const updated = await recallMessage(recallTarget.id);
+      setMessages((current) =>
+        current.map((row) => (row.id === updated.id ? updated : row)),
+      );
+      setPins((current) => current.filter((pin) => pin.messageId !== updated.id));
+      setRecallTarget(null);
+      setActionNotice('消息已撤回，正文不可再读取。');
+      await refreshPins();
+    } catch (error) {
+      setRecallError(governanceError(error));
+    } finally {
+      setRecallBusy(false);
+    }
+  }, [recallTarget, refreshPins]);
+
+  const handleRoomChanged = useCallback(
+    (next: NetworkRoomDetail) => {
+      setRoom(next);
+      void refreshPins();
+      // Membership changes invalidate the per-member generation used by send.
+      void syncNewer().catch(() => undefined);
+    },
+    [refreshPins, syncNewer],
+  );
 
   const openRoom = useCallback((targetRoomId: string) => {
     window.location.href = `/messages/${encodeURIComponent(targetRoomId)}`;
@@ -518,6 +705,21 @@ export function MessagesPage({ me }: MessagesPageProps) {
                   >
                     ↻
                   </button>
+                  {room.kind === 'group' ? (
+                    <button
+                      type="button"
+                      className="inbox-button compact"
+                      onClick={() => {
+                        setInboxOpen(false);
+                        setGovernanceOpen(true);
+                      }}
+                      aria-label="群管理"
+                      title="群管理"
+                      data-testid="open-group-governance"
+                    >
+                      ⚙
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="inbox-button compact"
@@ -539,6 +741,26 @@ export function MessagesPage({ me }: MessagesPageProps) {
                   {syncNotice}
                 </div>
               )}
+              {actionNotice === null ? null : (
+                <div className="sync-banner" role="status">
+                  {actionNotice}
+                </div>
+              )}
+              {actionError === null ? null : (
+                <div className="connection-banner" role="alert">
+                  {actionError}
+                </div>
+              )}
+
+              <PinnedBar
+                pins={pins}
+                canPin={canPin}
+                busy={pinnedBusyId !== null}
+                error={pinsError}
+                onOpen={() => setPinsOpen(true)}
+                onJump={(pin) => void jumpToPin(pin)}
+                onUnpin={(pin) => void handleUnpin(pin.messageId)}
+              />
 
               <MessageList
                 room={room}
@@ -551,9 +773,13 @@ export function MessagesPage({ me }: MessagesPageProps) {
                 hasMoreOlder={olderHasMore}
                 olderError={olderError}
                 unreadFromSeq={unreadFromSeq}
+                canModerate={canModerate}
                 onRetry={() => void loadRoom(room.id)}
                 onLoadOlder={() => void loadOlder()}
                 onReply={setReplyTo}
+                onPin={(message) => void handlePin(message)}
+                onUnpin={(message) => void handleUnpin(message.id)}
+                onRecall={requestRecall}
                 onScrollToMessage={scrollToMessage}
                 bottomToken={bottomToken}
               />
@@ -573,6 +799,51 @@ export function MessagesPage({ me }: MessagesPageProps) {
           ) : null}
         </section>
       </main>
+
+      {pinsOpen ? (
+        <PinnedMessagesDialog
+          pins={pins}
+          canPin={canPin}
+          busyId={pinnedBusyId}
+          error={pinsError}
+          onClose={() => setPinsOpen(false)}
+          onJump={(pin) => void jumpToPin(pin)}
+          onUnpin={(pin) => void handleUnpin(pin.messageId)}
+        />
+      ) : null}
+
+      {governanceOpen && room !== null && room.kind === 'group' ? (
+        <RoomGovernancePanel
+          room={room}
+          currentUserId={currentUserId}
+          onClose={() => setGovernanceOpen(false)}
+          onRoomChanged={handleRoomChanged}
+          onExited={() => {
+            setGovernanceOpen(false);
+            window.location.href = '/messages';
+          }}
+        />
+      ) : null}
+
+      {recallTarget === null ? null : (
+        <ConfirmDialog
+          title="撤回消息"
+          eyebrow="Message"
+          description={
+            <p>
+              撤回后正文会立即清空，所有成员只能看到“消息已撤回”。
+              引用该消息的回复也会失去正文。此操作不可撤销。
+            </p>
+          }
+          confirmLabel="确认撤回"
+          busy={recallBusy}
+          error={recallError}
+          onClose={() => {
+            if (!recallBusy) setRecallTarget(null);
+          }}
+          onConfirm={() => void confirmRecall()}
+        />
+      )}
 
       {inboxOpen ? (
         <InboxPanel

@@ -68,6 +68,9 @@ export interface NetworkMessage {
   readonly bodyFormat: 'markdown' | 'text';
   readonly replyToMessageId: string | null;
   readonly tombstone: boolean;
+  readonly pinned: boolean;
+  readonly recalledAt: string | null;
+  readonly recalledByUserId: string | null;
   readonly createdAt: string;
   readonly targets: readonly MessageTargetView[];
 }
@@ -150,6 +153,122 @@ export interface SendMessageResult {
   readonly replayed: boolean;
 }
 
+export type ContactRequestStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';
+
+export interface NetworkContact {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly kind: PersonKind;
+  /** Contact search hits do not include the link timestamp. */
+  readonly linkedAt?: string | null;
+}
+
+export interface NetworkContactRequest {
+  readonly id: string;
+  readonly requesterUserId: string;
+  readonly requesterDisplayName: string;
+  readonly recipientUserId: string;
+  readonly recipientDisplayName: string;
+  readonly message: string | null;
+  readonly status: ContactRequestStatus;
+  readonly createdAt: string;
+  readonly respondedAt: string | null;
+}
+
+export interface NetworkBlock {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly kind: PersonKind;
+  readonly reason: string | null;
+  readonly createdAt: string;
+}
+
+export interface NetworkReport {
+  readonly id: string;
+  readonly targetUserId: string;
+  readonly roomId: string | null;
+  readonly messageId: string | null;
+  readonly reason: string;
+  readonly createdAt: string;
+}
+
+export type RoomInvitationStatus =
+  | 'pending'
+  | 'accepted'
+  | 'declined'
+  | 'cancelled'
+  | 'expired';
+
+export interface NetworkRoomInvitation {
+  readonly id: string;
+  readonly roomId: string;
+  readonly roomTitle: string | null;
+  readonly inviterUserId: string;
+  readonly inviterDisplayName: string;
+  readonly inviteeUserId: string;
+  readonly inviteeDisplayName: string;
+  readonly role: 'admin' | 'member';
+  readonly status: RoomInvitationStatus;
+  readonly createdAt: string;
+  readonly expiresAt: string | null;
+  readonly respondedAt: string | null;
+}
+
+export type RoomJoinRequestStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled'
+  | 'expired';
+
+export interface NetworkJoinRequest {
+  readonly id: string;
+  readonly roomId: string;
+  readonly userId: string;
+  readonly displayName: string;
+  readonly message: string | null;
+  readonly status: RoomJoinRequestStatus;
+  readonly createdAt: string;
+  readonly respondedAt: string | null;
+  readonly respondedByUserId: string | null;
+}
+
+export interface NetworkRoomPin {
+  readonly roomId: string;
+  readonly messageId: string;
+  readonly pinnedByUserId: string;
+  readonly pinnedByDisplayName: string;
+  readonly createdAt: string;
+  readonly message: NetworkMessage;
+}
+
+export interface PinResult {
+  readonly pin: NetworkRoomPin;
+  readonly replayed: boolean;
+}
+
+export interface LeaveRoomResult {
+  readonly roomId: string;
+  readonly left: true;
+  readonly transferredToUserId: string | null;
+  readonly replayed: boolean;
+}
+
+export interface DissolveRoomResult {
+  readonly roomId: string;
+  readonly dissolved: true;
+  readonly memberUserIds: readonly string[];
+  readonly replayed: boolean;
+}
+
+export interface TransferRoomOwnershipResult {
+  readonly room: NetworkRoomDetail;
+  readonly previousOwnerUserId: string;
+  readonly newOwnerUserId: string;
+  readonly replayed: boolean;
+}
+
+
 function csrfHeaders(): Record<string, string> {
   const csrf = readCsrfToken();
   if (csrf === null) throw new ApiError(403, 'FORBIDDEN', '缺少 CSRF 令牌，请刷新页面');
@@ -196,6 +315,302 @@ export async function sendMessage(
       body: JSON.stringify(input),
     },
   );
+}
+
+export async function createDirectRoom(peerUserId: string): Promise<NetworkRoomDetail> {
+  const body = await request<{ room: NetworkRoomDetail }>('/api/network/rooms/direct', {
+    method: 'POST',
+    headers: csrfHeaders(),
+    body: JSON.stringify({ peerUserId }),
+  });
+  return body.room;
+}
+
+export async function listContacts(): Promise<readonly NetworkContact[]> {
+  const body = await request<{ contacts: NetworkContact[] }>('/api/network/contacts');
+  return body.contacts;
+}
+
+export async function searchContacts(
+  query: string,
+): Promise<readonly NetworkContact[]> {
+  const params = new URLSearchParams({ query });
+  const body = await request<{ contacts: NetworkContact[] }>(
+    `/api/network/contacts/search?${params.toString()}`,
+  );
+  return body.contacts;
+}
+
+export async function sendContactRequest(
+  targetUserId: string,
+  message: string | null = null,
+): Promise<NetworkContactRequest> {
+  const body = await request<{ request: NetworkContactRequest }>(
+    '/api/network/contact-requests',
+    {
+      method: 'POST',
+      headers: csrfHeaders(),
+      body: JSON.stringify({ targetUserId, message }),
+    },
+  );
+  return body.request;
+}
+
+export async function listContactRequests(
+  direction: 'incoming' | 'outgoing',
+  status: ContactRequestStatus = 'pending',
+): Promise<readonly NetworkContactRequest[]> {
+  const params = new URLSearchParams({ direction, status });
+  const body = await request<{ requests: NetworkContactRequest[] }>(
+    `/api/network/contact-requests?${params.toString()}`,
+  );
+  return body.requests;
+}
+
+export async function respondContactRequest(
+  requestId: string,
+  action: 'accept' | 'decline' | 'cancel',
+): Promise<NetworkContactRequest> {
+  const body = await request<{ request: NetworkContactRequest }>(
+    `/api/network/contact-requests/${encodeURIComponent(requestId)}/${action}`,
+    { method: 'POST', headers: csrfHeaders() },
+  );
+  return body.request;
+}
+
+export async function removeContact(userId: string): Promise<boolean> {
+  const body = await request<{ removed: boolean }>(
+    `/api/network/contacts/${encodeURIComponent(userId)}`,
+    { method: 'DELETE', headers: csrfHeaders() },
+  );
+  return body.removed;
+}
+
+export async function listBlocks(): Promise<readonly NetworkBlock[]> {
+  const body = await request<{ blocks: NetworkBlock[] }>('/api/network/blocks');
+  return body.blocks;
+}
+
+export async function blockUser(
+  userId: string,
+  reason: string | null = null,
+): Promise<NetworkBlock> {
+  const body = await request<{ block: NetworkBlock }>('/api/network/blocks', {
+    method: 'POST',
+    headers: csrfHeaders(),
+    body: JSON.stringify({ userId, reason }),
+  });
+  return body.block;
+}
+
+export async function unblockUser(userId: string): Promise<boolean> {
+  const body = await request<{ removed: boolean }>(
+    `/api/network/blocks/${encodeURIComponent(userId)}`,
+    { method: 'DELETE', headers: csrfHeaders() },
+  );
+  return body.removed;
+}
+
+export async function reportUser(input: {
+  readonly targetUserId: string;
+  readonly reason: string;
+  readonly roomId?: string | null;
+  readonly messageId?: string | null;
+}): Promise<NetworkReport> {
+  const body = await request<{ report: NetworkReport }>('/api/network/reports', {
+    method: 'POST',
+    headers: csrfHeaders(),
+    body: JSON.stringify(input),
+  });
+  return body.report;
+}
+
+export async function listMyInvitations(
+  status: RoomInvitationStatus = 'pending',
+): Promise<readonly NetworkRoomInvitation[]> {
+  const params = new URLSearchParams({ status });
+  const body = await request<{ invitations: NetworkRoomInvitation[] }>(
+    `/api/network/invitations?${params.toString()}`,
+  );
+  return body.invitations;
+}
+
+export async function respondInvitation(
+  invitationId: string,
+  action: 'accept' | 'decline',
+): Promise<NetworkRoomInvitation | NetworkRoomDetail> {
+  const path = `/api/network/invitations/${encodeURIComponent(invitationId)}/${action}`;
+  if (action === 'accept') {
+    const body = await request<{ room: NetworkRoomDetail }>(path, {
+      method: 'POST',
+      headers: csrfHeaders(),
+    });
+    return body.room;
+  }
+  const body = await request<{ invitation: NetworkRoomInvitation }>(path, {
+    method: 'POST',
+    headers: csrfHeaders(),
+  });
+  return body.invitation;
+}
+
+export async function listRoomInvitations(
+  roomId: string,
+  status: RoomInvitationStatus = 'pending',
+): Promise<readonly NetworkRoomInvitation[]> {
+  const params = new URLSearchParams({ status });
+  const body = await request<{ invitations: NetworkRoomInvitation[] }>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/invitations?${params.toString()}`,
+  );
+  return body.invitations;
+}
+
+export async function inviteRoomMember(
+  roomId: string,
+  inviteeUserId: string,
+  role: 'admin' | 'member' = 'member',
+): Promise<NetworkRoomInvitation> {
+  const body = await request<{ invitation: NetworkRoomInvitation }>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/invitations`,
+    {
+      method: 'POST',
+      headers: csrfHeaders(),
+      body: JSON.stringify({ inviteeUserId, role }),
+    },
+  );
+  return body.invitation;
+}
+
+export async function cancelRoomInvitation(
+  invitationId: string,
+): Promise<NetworkRoomInvitation> {
+  const body = await request<{ invitation: NetworkRoomInvitation }>(
+    `/api/network/invitations/${encodeURIComponent(invitationId)}/cancel`,
+    { method: 'POST', headers: csrfHeaders() },
+  );
+  return body.invitation;
+}
+
+export async function listJoinRequests(
+  roomId: string,
+  status: RoomJoinRequestStatus = 'pending',
+): Promise<readonly NetworkJoinRequest[]> {
+  const params = new URLSearchParams({ status });
+  const body = await request<{ requests: NetworkJoinRequest[] }>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/join-requests?${params.toString()}`,
+  );
+  return body.requests;
+}
+
+export async function approveJoinRequest(
+  roomId: string,
+  requestId: string,
+): Promise<NetworkRoomMember> {
+  const body = await request<{ member: NetworkRoomMember }>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/join-requests/${encodeURIComponent(requestId)}/approve`,
+    { method: 'POST', headers: csrfHeaders() },
+  );
+  return body.member;
+}
+
+export async function rejectJoinRequest(
+  roomId: string,
+  requestId: string,
+): Promise<NetworkJoinRequest> {
+  const body = await request<{ request: NetworkJoinRequest }>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/join-requests/${encodeURIComponent(requestId)}/reject`,
+    { method: 'POST', headers: csrfHeaders() },
+  );
+  return body.request;
+}
+
+export async function setRoomMemberRole(
+  roomId: string,
+  userId: string,
+  role: 'admin' | 'member',
+): Promise<NetworkRoomMember> {
+  const body = await request<{ member: NetworkRoomMember }>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/members/${encodeURIComponent(userId)}`,
+    {
+      method: 'PATCH',
+      headers: csrfHeaders(),
+      body: JSON.stringify({ role }),
+    },
+  );
+  return body.member;
+}
+
+export async function removeRoomMember(roomId: string, userId: string): Promise<void> {
+  await request<{ ok: boolean }>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/members/${encodeURIComponent(userId)}`,
+    { method: 'DELETE', headers: csrfHeaders() },
+  );
+}
+
+export async function transferRoomOwnership(
+  roomId: string,
+  targetUserId: string,
+): Promise<TransferRoomOwnershipResult> {
+  return request<TransferRoomOwnershipResult>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/transfer`,
+    {
+      method: 'POST',
+      headers: csrfHeaders(),
+      body: JSON.stringify({ targetUserId }),
+    },
+  );
+}
+
+export async function leaveRoom(roomId: string): Promise<LeaveRoomResult> {
+  return request<LeaveRoomResult>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/leave`,
+    { method: 'POST', headers: csrfHeaders() },
+  );
+}
+
+export async function dissolveRoom(roomId: string): Promise<DissolveRoomResult> {
+  return request<DissolveRoomResult>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/dissolve`,
+    { method: 'POST', headers: csrfHeaders() },
+  );
+}
+
+export async function listPins(roomId: string): Promise<readonly NetworkRoomPin[]> {
+  const body = await request<{ pins: NetworkRoomPin[] }>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/pins`,
+  );
+  return body.pins;
+}
+
+export async function pinMessage(messageId: string): Promise<PinResult> {
+  return request<PinResult>(`/api/network/messages/${encodeURIComponent(messageId)}/pin`, {
+    method: 'POST',
+    headers: csrfHeaders(),
+  });
+}
+
+export async function unpinMessage(
+  messageId: string,
+): Promise<{ roomId: string; messageId: string; unpinned: boolean }> {
+  return request<{ roomId: string; messageId: string; unpinned: boolean }>(
+    `/api/network/messages/${encodeURIComponent(messageId)}/pin`,
+    { method: 'DELETE', headers: csrfHeaders() },
+  );
+}
+
+export async function recallMessage(
+  messageId: string,
+  reason: string | null = null,
+): Promise<NetworkMessage> {
+  const body = await request<{ message: NetworkMessage }>(
+    `/api/network/messages/${encodeURIComponent(messageId)}/recall`,
+    {
+      method: 'POST',
+      headers: csrfHeaders(),
+      body: JSON.stringify({ reason }),
+    },
+  );
+  return body.message;
 }
 
 export async function markRoomRead(

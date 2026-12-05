@@ -1,0 +1,1 @@
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-05T13:19:40.914Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"not_configured"},{"name":"swarm","status":"not_configured"}]}

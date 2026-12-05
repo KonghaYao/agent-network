@@ -1,0 +1,361 @@
+{
+  "milestone": "M5-09b",
+  "status": "PASS",
+  "scope": "contacts, group invitations/join requests, member governance, pins and recall UI",
+  "startedAt": "2026-12-05T13:19:31.005Z",
+  "finishedAt": "2026-12-05T13:19:37.708Z",
+  "baseUrl": "http://127.0.0.1:18090",
+  "runId": "20261205131931",
+  "passed": 74,
+  "failed": 0,
+  "total": 74,
+  "failure": null,
+  "checks": [
+    {
+      "name": "18090 /healthz 就绪",
+      "ok": true
+    },
+    {
+      "name": "18090 /readyz 就绪",
+      "ok": true
+    },
+    {
+      "name": "两个真实 Logto 人类会话可用",
+      "ok": true
+    },
+    {
+      "name": "两个人类是不同身份",
+      "ok": true,
+      "detail": "1733afb9-9443-449e-beb8-e2f35807c544/534360d5-51fd-4c39-9e7a-091192e5d182"
+    },
+    {
+      "name": "两个真实 Agent 身份可用",
+      "ok": true
+    },
+    {
+      "name": "联系人页加载真实数据",
+      "ok": true
+    },
+    {
+      "name": "联系人初始空态可用",
+      "ok": true
+    },
+    {
+      "name": "联系人请求已创建",
+      "ok": true
+    },
+    {
+      "name": "拒绝后 A 的联系人列表不含 B",
+      "ok": true
+    },
+    {
+      "name": "取消后 B 不再收到请求",
+      "ok": true
+    },
+    {
+      "name": "接受后 A 的联系人列表出现 B",
+      "ok": true
+    },
+    {
+      "name": "联系人搜索走真实 /contacts/search",
+      "ok": true
+    },
+    {
+      "name": "联系人可打开私聊",
+      "ok": true
+    },
+    {
+      "name": "私聊不显示群治理入口",
+      "ok": true
+    },
+    {
+      "name": "举报最小表单提交成功",
+      "ok": true
+    },
+    {
+      "name": "Agent A 收到联系人请求",
+      "ok": true
+    },
+    {
+      "name": "Agent A 接受联系人请求",
+      "ok": true
+    },
+    {
+      "name": "Agent B 收到联系人请求",
+      "ok": true
+    },
+    {
+      "name": "Agent B 接受联系人请求",
+      "ok": true
+    },
+    {
+      "name": "联系人列表展示两个 Agent",
+      "ok": true
+    },
+    {
+      "name": "拉黑后私聊发送返回 403",
+      "ok": true,
+      "detail": "403"
+    },
+    {
+      "name": "解除拉黑后列表移除该行",
+      "ok": true
+    },
+    {
+      "name": "群聊创建成功",
+      "ok": true
+    },
+    {
+      "name": "群聊头部显示群治理入口",
+      "ok": true
+    },
+    {
+      "name": "群主看到成员/邀请/加入申请三个分区",
+      "ok": true
+    },
+    {
+      "name": "群邀请写入待处理列表",
+      "ok": true
+    },
+    {
+      "name": "Agent A 通过真实 Bearer 接受群邀请",
+      "ok": true
+    },
+    {
+      "name": "成员列表显示 Agent A 且标记 Agent",
+      "ok": true
+    },
+    {
+      "name": "Agent B 的邀请可取消",
+      "ok": true
+    },
+    {
+      "name": "取消邀请后待处理为 0",
+      "ok": true
+    },
+    {
+      "name": "Agent B 提交加入申请",
+      "ok": true
+    },
+    {
+      "name": "批准后 Agent B 出现在成员列表",
+      "ok": true
+    },
+    {
+      "name": "普通成员看不到邀请分区",
+      "ok": true
+    },
+    {
+      "name": "普通成员看不到加入申请分区",
+      "ok": true
+    },
+    {
+      "name": "普通成员看不到解散按钮",
+      "ok": true
+    },
+    {
+      "name": "普通成员看不到转让按钮",
+      "ok": true
+    },
+    {
+      "name": "普通成员仍可离开群聊",
+      "ok": true
+    },
+    {
+      "name": "普通成员邀请成员返回 403",
+      "ok": true,
+      "detail": "403"
+    },
+    {
+      "name": "普通成员解散群聊返回 403",
+      "ok": true,
+      "detail": "403"
+    },
+    {
+      "name": "项目群创建成功",
+      "ok": true
+    },
+    {
+      "name": "项目群非项目成员邀请被拒绝且无邀请记录",
+      "ok": true
+    },
+    {
+      "name": "置顶条展示消息内容",
+      "ok": true
+    },
+    {
+      "name": "服务端置顶列表包含该消息",
+      "ok": true
+    },
+    {
+      "name": "置顶条可跳转到消息",
+      "ok": true
+    },
+    {
+      "name": "取消置顶后服务端列表为空",
+      "ok": true
+    },
+    {
+      "name": "撤回后正文从页面消失",
+      "ok": true
+    },
+    {
+      "name": "撤回后显示 tombstone",
+      "ok": true
+    },
+    {
+      "name": "撤回后服务端正文为空且 tombstone=true",
+      "ok": true
+    },
+    {
+      "name": "置顶已撤回消息返回 409",
+      "ok": true,
+      "detail": "409"
+    },
+    {
+      "name": "成员发送消息成功",
+      "ok": true
+    },
+    {
+      "name": "作者在窗口内可撤回自己的消息",
+      "ok": true
+    },
+    {
+      "name": "移除成员后该 Agent 访问房间返回 404",
+      "ok": true
+    },
+    {
+      "name": "重新入群获得新的可读历史边界",
+      "ok": true
+    },
+    {
+      "name": "重新入群的 Agent 读不到入群前消息",
+      "ok": true
+    },
+    {
+      "name": "群主可在 UI 将成员设为管理员",
+      "ok": true
+    },
+    {
+      "name": "390 群聊页无横向溢出",
+      "ok": true,
+      "detail": "390/390"
+    },
+    {
+      "name": "390 群治理侧栏无横向溢出",
+      "ok": true,
+      "detail": "390/390"
+    },
+    {
+      "name": "390 联系人页无横向溢出",
+      "ok": true,
+      "detail": "390/390"
+    },
+    {
+      "name": "转让后 A 在成员列表中是管理员",
+      "ok": true
+    },
+    {
+      "name": "转让后 B 在成员列表中是所有者",
+      "ok": true
+    },
+    {
+      "name": "新群主看到解散按钮",
+      "ok": true
+    },
+    {
+      "name": "离开后 A 访问房间返回 404",
+      "ok": true,
+      "detail": "404"
+    },
+    {
+      "name": "A 离开后不再出现在成员列表",
+      "ok": true
+    },
+    {
+      "name": "解散确认包含不可恢复提示",
+      "ok": true
+    },
+    {
+      "name": "解散后成员访问房间返回 404",
+      "ok": true,
+      "detail": "404"
+    },
+    {
+      "name": "解散后 Agent 访问房间返回 404",
+      "ok": true,
+      "detail": "404"
+    },
+    {
+      "name": "项目页 smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "Board smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "Coordinator smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "设置页 smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "消息页 smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "联系人页 smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "未捕获页面运行时异常",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "未捕获未预期控制台错误",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "screenshots": [
+    "01-contacts-1440.png",
+    "02-group-governance-1440.png",
+    "03-project-group-error-1440.png",
+    "04-pinned-1440.png",
+    "05-recalled-1440.png",
+    "06-group-390.png",
+    "07-governance-390.png",
+    "08-contacts-390.png"
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+    "Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "pageErrors": [],
+  "constraints": {
+    "oldService8792": "untouched",
+    "databaseDeleted": false,
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  },
+  "notDone": [
+    "attachments / room workspace",
+    "virtual message list",
+    "PWA changes",
+    "legacy cleanup",
+    "M5-10..M5-14"
+  ]
+}

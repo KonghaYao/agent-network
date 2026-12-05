@@ -1,0 +1,6 @@
+image: webots-next-app:m5-09b
+image_id: sha256:26d0f803059daed315336ba77718dcdb0dc37c25b818f07a7aa87e9a76b3ddfd
+container: wbnext-m509-app
+container_id: 814b1c84bb9f4bda38a437a6269d130e78997a13aee017d17a23482be1a44d0f
+status: running
+ports: {"18090/tcp":[{"HostIp":"127.0.0.1","HostPort":"18090"}]}
