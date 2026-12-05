@@ -8,7 +8,7 @@
 - 不发布 PostgreSQL 宿主端口；容器内 `postgres:5432`。
 - Logto 只绑定 `127.0.0.1:18081`（浏览器）与 `127.0.0.1:18083`（admin）。
 - app 只绑定 `127.0.0.1:18090`，默认不随 `up -d` 启动，使用 `--profile app`。
-- `acd`、`swarm` 仍是 profiles 占位。
+- `acd` profile 仍是占位；Swarm 使用独立项目 `wbnext-m1-swarm`（`deploy/next/swarm/`）。
 - 真实密码/secret 只存在于目标机运行目录的 0600 文件，不进入仓库。
 - 不执行 `docker compose down -v`；不修改旧服务、旧库、旧域名、旧 Nginx。
 
@@ -49,9 +49,7 @@ LOGTO_DEFAULT_ORGANIZATION_ID=mbprd6p0bkvy
 ACD_IMAGE=webots-next-acd:4bf57b8
 ACD_DIAG_PORT=18082
 ACD_URL=
-SWARM_IMAGE=peri-swarm:local
-SWARM_DIAG_PORT=18084
-SWARM_URL=
+SWARM_URL=http://127.0.0.1:18084
 EOF
 chmod 0600 /opt/webots-next-runtime/.env
 
@@ -85,7 +83,7 @@ curl -fsS http://127.0.0.1:18090/healthz
 curl -fsS http://127.0.0.1:18090/readyz
 ```
 
-`/readyz` 真实探测 PostgreSQL 与 Logto discovery；`acd`/`swarm` 未配置时不阻塞。
+`/readyz` 真实探测 PostgreSQL 与 Logto discovery；`acd` 未配置时不阻塞。Swarm 由独立项目提供，不在本项目内启动。
 app 容器通过 `LOGTO_INTERNAL_BASE_URL=http://logto:3001` 访问 Logto，浏览器仍使用
 公开 issuer `http://127.0.0.1:18081/oidc`。
 
@@ -225,7 +223,7 @@ docker run --rm --network wbnext-m1_backend \
 - Nginx vhost / TLS：`v2.<host>` 域名与证书尚未提供，本轮不新增或修改任何 Nginx。
 - HTTP 回环下 Cookie 未设置 Secure；接入 TLS 后设置 `APP_ORIGIN=https://...`、
   `COOKIE_SECURE=1` 并同步 Logto redirect URI。
-- `acd`、`swarm` profiles 未启动；Agent M2M 已在 M1-05 接入，Network/Board/Files 业务仍待后续里程碑。
+- `acd` profile 未启动；Swarm 是独立项目 `wbnext-m1-swarm`（见 `deploy/next/swarm/`），不再在本项目内保留占位服务。Agent M2M 已在 M1-05 接入，Network/Board/Files 业务仍待后续里程碑。
 
 ## 重启与数据保留
 
@@ -246,7 +244,16 @@ curl -fsS http://127.0.0.1:18090/readyz
 | 18081 | Logto OIDC / 登录 | 127.0.0.1 |
 | 18083 | Logto Admin Console | 127.0.0.1 |
 | 18082 | ACD 诊断（占位） | 127.0.0.1 |
-| 18084 | Swarm 诊断（占位） | 127.0.0.1 |
+| 18084 | Swarm nginx（独立项目 `wbnext-m1-swarm`） | 127.0.0.1 |
 | 18090 | app / BFF / Web | 127.0.0.1 |
 
 18080 属于 WeKnora，8792 属于旧 WeBots，均不使用。
+
+## 独立 Swarm（M4-01）
+
+`deploy/next/swarm/` 是单独的项目 `wbnext-m1-swarm`：PostgreSQL 16（`peri_session` +
+`peri_swarm_state`）、Rivet 3.1.1、`peri-swarm:local` 与 nginx。入口只绑定
+`127.0.0.1:18084`，副本端口在 `18100-18199` 内由 Docker 分配，Postgres/Rivet 不发布
+宿主端口。运行目录是 `/opt/webots-next-runtime/swarm/`（`swarm.env`、`settings.json`
+均 0600）。启动、检查和旧栈保护命令见 `deploy/next/swarm/README.md` 与
+`docs/next/M4-01-swarm.md`。

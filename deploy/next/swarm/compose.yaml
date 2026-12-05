@@ -1,0 +1,157 @@
+# WeBots V2 · M4-01 独立 Peri-Swarm 栈
+#
+# 隔离边界：
+# - Compose 项目名 wbnext-m1-swarm，独立网络与四个命名卷。
+# - PostgreSQL 16 不发布宿主端口；peri_session 与 peri_swarm_state 两个库。
+# - Rivet engine/init 使用独立 token、pool 与 namespace，不复用旧 engine。
+# - peri-swarm 使用独立 API key、machine-id 卷与 workspace 卷。
+# - nginx 只绑定 127.0.0.1:18084；副本直连端口范围 18100-18199。
+# - 真实密码/模型配置只在目标机 /opt/webots-next-runtime/swarm（0700/0600），
+#   不进入仓库、镜像、日志或报告。
+#
+# 常用命令（在运行目录执行）：
+#   docker compose --project-name wbnext-m1-swarm --env-file swarm.env \
+#     -f /opt/webots-next-runtime/repo/deploy/next/swarm/compose.yaml config --quiet
+#   docker compose ... up -d --wait
+#   docker compose ... ps
+#
+# 禁止对旧 peri-swarm 项目执行 down/restart；禁止 down -v 本栈。
+
+name: ${COMPOSE_PROJECT_NAME:-wbnext-m1-swarm}
+
+services:
+  postgres:
+    image: ${SWARM_POSTGRES_IMAGE:-postgres:16-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: peri
+      # 只使用 URL 安全字符（openssl rand -hex），因为会拼进两个 DSN。
+      POSTGRES_PASSWORD: ${SWARM_POSTGRES_PASSWORD:?set SWARM_POSTGRES_PASSWORD}
+      POSTGRES_DB: peri_session
+    volumes:
+      - swarm-postgres-data:/var/lib/postgresql/data
+      - ./init/postgres/10-create-state-db.sql:/docker-entrypoint-initdb.d/10-create-state-db.sql:ro
+    healthcheck:
+      # 两个库都能连上才算健康，避免网关抢在状态库创建前启动。
+      test:
+        - CMD-SHELL
+        - >-
+          psql -U peri -d peri_session -c 'select 1' >/dev/null &&
+          psql -U peri -d peri_swarm_state -c 'select 1' >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    networks:
+      - swarm-backend
+
+  rivet-engine:
+    image: ${SWARM_RIVET_IMAGE:-rivetdev/engine:latest}
+    restart: unless-stopped
+    environment:
+      RIVET__AUTH__ADMIN_TOKEN: ${SWARM_RIVET_ADMIN_TOKEN:?set SWARM_RIVET_ADMIN_TOKEN}
+      RIVET__STORAGE__LOG_DIRECTORY: /var/lib/rivet/log
+      RIVET__OBJECT_STORAGE__PRIMARY__FILE_SYSTEM__PATH: /var/lib/rivet/objects
+    volumes:
+      - ./config/rivet/rivet.json:/etc/rivet/config.json:ro
+      - swarm-rivet-log:/var/lib/rivet/log
+      - swarm-rivet-objects:/var/lib/rivet/objects
+    networks:
+      - swarm-backend
+
+  rivet-init:
+    image: ${SWARM_RIVET_INIT_IMAGE:-python:3.12-slim}
+    restart: 'no'
+    entrypoint: ['python3', '/opt/rivet-init.py']
+    environment:
+      RIVET_ENGINE_URL: http://rivet-engine:6420
+      RIVET_ADMIN_TOKEN: ${SWARM_RIVET_ADMIN_TOKEN:?set SWARM_RIVET_ADMIN_TOKEN}
+      # 必须与 peri-swarm 的 PERI_SWARM_RIVET_POOL / NAMESPACE 一致。
+      RIVET_POOL: ${SWARM_RIVET_POOL:-wbnext-m1-swarm}
+      RIVET_NAMESPACE: ${SWARM_RIVET_NAMESPACE:-wbnext-m1-swarm}
+    volumes:
+      - ./init/rivet-init.py:/opt/rivet-init.py:ro
+    depends_on:
+      rivet-engine:
+        condition: service_started
+    networks:
+      - swarm-backend
+
+  peri-swarm:
+    image: ${SWARM_IMAGE:-peri-swarm:local}
+    restart: unless-stopped
+    environment:
+      HOME: /var/lib/peri-swarm
+      # 客户端 Bearer；每个 /v1 请求都要带。与旧栈不同。
+      PERI_SWARM_API_KEY: ${SWARM_API_KEY:?set SWARM_API_KEY}
+      PERI_SWARM_BIND: 0.0.0.0:8080
+      PERI_SWARM_BIND_ALLOW_NON_LOOPBACK: '1'
+      PERI_SWARM_SESSION_STORE: postgresql://peri:${SWARM_POSTGRES_PASSWORD:?set SWARM_POSTGRES_PASSWORD}@postgres:5432/peri_session
+      PERI_SWARM_STATE_STORE: postgresql://peri:${SWARM_POSTGRES_PASSWORD:?set SWARM_POSTGRES_PASSWORD}@postgres:5432/peri_swarm_state
+      PERI_SWARM_STORE_ENGINE: postgres
+      PERI_SWARM_RIVET_ENDPOINT: http://rivet-engine:6420
+      # 这个变量的值是“变量名”：网关按名字去环境里取 token。
+      PERI_SWARM_RIVET_TOKEN_ENV: PERI_SWARM_RIVET_TOKEN
+      PERI_SWARM_RIVET_TOKEN: ${SWARM_RIVET_ADMIN_TOKEN:?set SWARM_RIVET_ADMIN_TOKEN}
+      PERI_SWARM_RIVET_NAMESPACE: ${SWARM_RIVET_NAMESPACE:-wbnext-m1-swarm}
+      PERI_SWARM_RIVET_POOL: ${SWARM_RIVET_POOL:-wbnext-m1-swarm}
+      PERI_SWARM_RIVET_ENGINE_SPAWN: never
+      RIVETKIT_ENGINE_AUTO_DOWNLOAD: '0'
+      PERI_SWARM_WORKSPACE_ROOT: /var/lib/peri-swarm/workspace
+    expose:
+      - '8080'
+    ports:
+      # Docker 从范围里分配一个宿主端口；正常流量只走 nginx。
+      - '127.0.0.1:${SWARM_REPLICA_PORT_RANGE:-18100-18199}:8080'
+    deploy:
+      replicas: 1
+    volumes:
+      # 独立 machine-id、settings 副本与会话工作目录。
+      - swarm-peri-data:/var/lib/peri-swarm
+      # 由运行目录提供，0600 且属主 10001:10001；缺失时启动失败。
+      - ${SWARM_SETTINGS_FILE:-/opt/webots-next-runtime/swarm/settings.json}:/run/secrets/swarm_settings:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rivet-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8080/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    networks:
+      - swarm-backend
+
+  nginx:
+    image: ${SWARM_NGINX_IMAGE:-nginx:alpine}
+    restart: unless-stopped
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      # 只发布宿主回环；TLS 与统一鉴权交给更外层入口。
+      - '127.0.0.1:${SWARM_ENTRY_PORT:-18084}:80'
+    depends_on:
+      peri-swarm:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1/healthz || exit 1']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    networks:
+      - swarm-backend
+
+networks:
+  swarm-backend:
+
+volumes:
+  swarm-postgres-data:
+  swarm-rivet-log:
+  swarm-rivet-objects:
+  swarm-peri-data:

@@ -1,0 +1,86 @@
+{
+  "restart_1": {
+    "method": "docker compose up -d --force-recreate --no-deps peri-swarm",
+    "machine_id_before": "c8aad027-9719-4ce8-8ce7-b3e43bac05b9",
+    "machine_id_after": "c8aad027-9719-4ce8-8ce7-b3e43bac05b9"
+  },
+  "restart_2": {
+    "method": "docker compose restart (all services, volumes retained)",
+    "machine_id_after": "c8aad027-9719-4ce8-8ce7-b3e43bac05b9"
+  },
+  "isolation": {
+    "old_machine_id": "e00bf9ae-192c-4c6d-aaf9-45983513ea3e",
+    "new_machine_id": "c8aad027-9719-4ce8-8ce7-b3e43bac05b9",
+    "old_volumes": [
+      "peri-swarm_peri-swarm-data",
+      "peri-swarm_postgres-data",
+      "peri-swarm_rivet-log",
+      "peri-swarm_rivet-objects"
+    ],
+    "new_volumes": [
+      "wbnext-m1-swarm_swarm-peri-data",
+      "wbnext-m1-swarm_swarm-postgres-data",
+      "wbnext-m1-swarm_swarm-rivet-log",
+      "wbnext-m1-swarm_swarm-rivet-objects"
+    ],
+    "old_stack_started_at": [
+      "2026-11-30T10:03:35.495692968Z",
+      "2026-11-30T10:26:55.814106078Z",
+      "2026-11-30T10:03:18.15315218Z",
+      "2026-11-30T10:03:04.617011674Z",
+      "2026-11-30T10:26:55.234688775Z"
+    ]
+  },
+  "sessions": {
+    "agent-m401-real-f3c5f9ff577a": {
+      "root_session_id": "01a24534-9102-79f2-853b-97fa06ffa15d",
+      "status_before": "idle",
+      "status_after_restart": "idle",
+      "turns_before": [
+        "completed"
+      ],
+      "turns_after": [
+        "completed"
+      ],
+      "item_count_before": 2,
+      "item_count_after": 2,
+      "subagent_threads_before": 0,
+      "subagent_threads_after": 0,
+      "subagent_ids_same": true,
+      "subagent_results_same": true,
+      "assistant_text_same": true,
+      "restored_after_force_recreate": true,
+      "no_duplicate_dispatch": null,
+      "subagent_results": []
+    },
+    "agent-m401-mt-2528b3e3b10b": {
+      "root_session_id": "01a24534-a1c8-7e53-bcb5-c5c2781e4acf",
+      "status_before": "idle",
+      "status_after_restart": "idle",
+      "turns_before": [
+        "completed"
+      ],
+      "turns_after": [
+        "completed"
+      ],
+      "item_count_before": 14,
+      "item_count_after": 14,
+      "subagent_threads_before": 2,
+      "subagent_threads_after": 2,
+      "subagent_ids_same": true,
+      "subagent_results_same": true,
+      "assistant_text_same": true,
+      "restored_after_force_recreate": true,
+      "no_duplicate_dispatch": true,
+      "subagent_results": [
+        "B=899; steps=29×31=29×30+29=870+29=899",
+        "A=391; steps=17×20+17×3=340+51=391"
+      ]
+    }
+  },
+  "restart_3": {
+    "method": "force-recreate peri-swarm after settings trimmed to config only",
+    "sessions_still_identical": true,
+    "verified_by": "verify-after-settings-trim.json"
+  }
+}

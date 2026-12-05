@@ -1,0 +1,202 @@
+{
+  "stage": "multitask",
+  "base": "http://127.0.0.1:18084",
+  "multitask": {
+    "logical_id": "agent-m401-mt-2528b3e3b10b",
+    "create_http": 201,
+    "create": {
+      "id": "agent-m401-mt-2528b3e3b10b",
+      "object": "agent.session",
+      "logicalId": "agent-m401-mt-2528b3e3b10b",
+      "rootSessionId": "01a24534-a1c8-7e53-bcb5-c5c2781e4acf",
+      "cwd": "/var/lib/peri-swarm/workspace",
+      "state": "idle",
+      "status": "idle",
+      "turn": {
+        "requestId": null,
+        "startedAt": null
+      },
+      "lastItemSeq": 20,
+      "created_at": 1796457406,
+      "last_active_at": 1796457411,
+      "agent": {
+        "model": "deepseek-v4-flash",
+        "instructions": null
+      },
+      "environment": {
+        "type": "none"
+      },
+      "sandbox": null,
+      "required_actions": [],
+      "vault_ids": [],
+      "usage": {
+        "input_tokens": 14238,
+        "output_tokens": 1269,
+        "cache_read_tokens": 59392,
+        "cache_creation_tokens": 0,
+        "total_tokens": 74899,
+        "turns": 1,
+        "calls": 6,
+        "context_used": 15398,
+        "context_size": 1000000,
+        "model": "deepseek-v4-flash"
+      },
+      "error": null,
+      "metadata": {
+        "probe": "m4-01"
+      },
+      "prompt_cache_options": null,
+      "created": true
+    },
+    "sse_disconnect": null,
+    "final": {
+      "http": 200,
+      "session": {
+        "id": "agent-m401-mt-2528b3e3b10b",
+        "object": "agent.session",
+        "logicalId": "agent-m401-mt-2528b3e3b10b",
+        "rootSessionId": "01a24534-a1c8-7e53-bcb5-c5c2781e4acf",
+        "cwd": "/var/lib/peri-swarm/workspace",
+        "state": "idle",
+        "status": "idle",
+        "turn": {
+          "requestId": null,
+          "startedAt": null
+        },
+        "lastItemSeq": 20,
+        "created_at": 1796457406,
+        "last_active_at": 1796457411,
+        "agent": {
+          "model": "deepseek-v4-flash",
+          "instructions": null
+        },
+        "environment": {
+          "type": "none"
+        },
+        "sandbox": null,
+        "required_actions": [],
+        "vault_ids": [],
+        "usage": {
+          "input_tokens": 14238,
+          "output_tokens": 1269,
+          "cache_read_tokens": 59392,
+          "cache_creation_tokens": 0,
+          "total_tokens": 74899,
+          "turns": 1,
+          "calls": 6,
+          "context_used": 15398,
+          "context_size": 1000000,
+          "model": "deepseek-v4-flash"
+        },
+        "error": null,
+        "metadata": {
+          "probe": "m4-01"
+        },
+        "prompt_cache_options": null
+      }
+    },
+    "turns": {
+      "http": 200,
+      "payload": {
+        "object": "list",
+        "data": [
+          {
+            "id": "turn_01a24534-a1ec-7471-b956-ae8e58615cff",
+            "object": "agent.session.turn",
+            "agent_id": "root",
+            "session_id": "agent-m401-mt-2528b3e3b10b",
+            "status": "completed",
+            "created_at": 1796457406,
+            "started_at": 1796457406,
+            "completed_at": 1796457411,
+            "subagent_id": null,
+            "error": null,
+            "usage": {
+              "input_tokens": 14238,
+              "output_tokens": 1269,
+              "cache_read_tokens": 59392,
+              "cache_creation_tokens": 0,
+              "total_tokens": 74899,
+              "context_used": 15398,
+              "context_size": 1000000,
+              "model": "deepseek-v4-flash",
+              "request_id": "95555d93-b433-43d0-8541-6e764762c101",
+              "calls": 6
+            }
+          }
+        ],
+        "has_more": false,
+        "hasMore": false,
+        "nextCursor": null
+      }
+    },
+    "items": {
+      "count": 14,
+      "types": [
+        "function_call",
+        "function_call_output",
+        "message",
+        "reasoning"
+      ],
+      "function_calls": [
+        {
+          "name": "Agent",
+          "call_id": "call_01_2HoSNjHNyVLjrvAc5YZn3238",
+          "arguments": {
+            "description": "Task B: 29*31 (goal-beta)",
+            "fork": true,
+            "prompt": "Task B (scope goal-beta). Compute 29*31. Do not perform any unrelated work. Return exactly one line in the form: B=<value>; steps=<multiplication>. Keep it to that single line."
+          }
+        },
+        {
+          "name": "Agent",
+          "call_id": "call_00_XRAhygY1rtho9WAlcL331116",
+          "arguments": {
+            "description": "Task A: 17*23 (goal-alpha)",
+            "fork": true,
+            "prompt": "Task A (scope goal-alpha). Compute 17*23. Do not perform any unrelated work. Return exactly one line in the form: A=<value>; steps=<multiplication>. Keep it to that single line."
+          }
+        },
+        {
+          "name": "Agent",
+          "call_id": "call_00_XRAhygY1rtho9WAlcL331116",
+          "arguments": null
+        }
+      ],
+      "assistant_text": "A=391; steps=17×20+17×3=340+51=391\nB=899; steps=29×31=29×30+29=870+29=899\nTask A 已完成（A=391），仍在等待 Task B 的完成通知。\n两个后台子代理已同时启动（Task A 处理 goal-alpha，Task B 处理 goal-beta），正在等待两者完成通知。\n我会同时启动两个后台 fork 子代理，分别处理 scope goal-alpha 与 goal-beta。"
+    },
+    "subagents": {
+      "http": 200,
+      "payload": {
+        "object": "list",
+        "data": [
+          {
+            "id": "01a24534-a8ae-79d1-a2c7-17f4160eec88",
+            "object": "agent.session.subagent",
+            "session_id": "agent-m401-mt-2528b3e3b10b",
+            "parent_agent_id": "root",
+            "name": "fork",
+            "instructions": null,
+            "opened_at": 1796457408,
+            "closed_at": 1796457410,
+            "status": "closed"
+          },
+          {
+            "id": "01a24534-a8ae-79d1-a2c7-17c9f84f985c",
+            "object": "agent.session.subagent",
+            "session_id": "agent-m401-mt-2528b3e3b10b",
+            "parent_agent_id": "root",
+            "name": "fork",
+            "instructions": null,
+            "opened_at": 1796457408,
+            "closed_at": 1796457410,
+            "status": "closed"
+          }
+        ],
+        "has_more": false,
+        "hasMore": false,
+        "nextCursor": null
+      }
+    }
+  }
+}

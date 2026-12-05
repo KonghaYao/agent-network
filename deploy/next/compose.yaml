@@ -147,15 +147,9 @@ services:
     networks:
       - backend
 
-  # 占位：M2+ 才引入独立 swarm-pg/rivet；本服务默认不随 M1 启动。
-  swarm:
-    image: ${SWARM_IMAGE:-peri-swarm:local}
-    restart: unless-stopped
-    profiles: ['swarm']
-    ports:
-      - '127.0.0.1:${SWARM_DIAG_PORT:-18084}:8080'
-    networks:
-      - backend
+  # Swarm 使用独立 Compose 项目 wbnext-m1-swarm；不在本文件内定义，
+  # 避免与 18084 的回环入口和独立 PostgreSQL/Rivet 卷冲突。
+  # 见 deploy/next/swarm/compose.yaml。
 
 networks:
   backend:

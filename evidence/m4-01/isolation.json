@@ -1,0 +1,159 @@
+{
+  "old_stack": [
+    {
+      "name": "peri-swarm-nginx-1",
+      "id": "25538c0e2ee4",
+      "image": "nginx:alpine",
+      "project": "peri-swarm",
+      "created": "2026-11-30T10:03:04.578692781Z",
+      "started_at": "2026-11-30T10:03:35.495692968Z",
+      "status": "running",
+      "health": null,
+      "ports": [
+        "127.0.0.1:8080->80/tcp"
+      ]
+    },
+    {
+      "name": "peri-swarm-peri-swarm-1",
+      "id": "e8cfbfcd62f4",
+      "image": "peri-swarm:local",
+      "project": "peri-swarm",
+      "created": "2026-11-30T10:26:55.058433449Z",
+      "started_at": "2026-11-30T10:26:55.814106078Z",
+      "status": "running",
+      "health": "healthy",
+      "ports": [
+        "127.0.0.1:8112->8080/tcp"
+      ]
+    },
+    {
+      "name": "peri-swarm-postgres-1",
+      "id": "7591041c1392",
+      "image": "postgres:16-alpine",
+      "project": "peri-swarm",
+      "created": "2026-11-30T10:03:04.492431777Z",
+      "started_at": "2026-11-30T10:03:18.15315218Z",
+      "status": "running",
+      "health": "healthy",
+      "ports": [
+        "127.0.0.1:5432->5432/tcp"
+      ]
+    },
+    {
+      "name": "peri-swarm-rivet-engine-1",
+      "id": "d601b5bf185d",
+      "image": "rivetdev/engine:latest",
+      "project": "peri-swarm",
+      "created": "2026-11-30T10:03:04.492324058Z",
+      "started_at": "2026-11-30T10:03:04.617011674Z",
+      "status": "running",
+      "health": null,
+      "ports": []
+    },
+    {
+      "name": "peri-swarm-rivet-init-1",
+      "id": "e4e32b9aa241",
+      "image": "python:3.12-slim",
+      "project": "peri-swarm",
+      "created": "2026-11-30T10:03:04.526933253Z",
+      "started_at": "2026-11-30T10:26:55.234688775Z",
+      "status": "exited",
+      "health": null,
+      "ports": []
+    }
+  ],
+  "new_stack": [
+    {
+      "name": "wbnext-m1-swarm-nginx-1",
+      "id": "683acc4a0c19",
+      "image": "nginx:alpine",
+      "project": "wbnext-m1-swarm",
+      "created": "2026-12-05T07:52:47.608151146Z",
+      "started_at": "2026-12-05T07:58:47.388363541Z",
+      "status": "running",
+      "health": "healthy",
+      "ports": [
+        "127.0.0.1:18084->80/tcp"
+      ]
+    },
+    {
+      "name": "wbnext-m1-swarm-peri-swarm-1",
+      "id": "acd0522cbe14",
+      "image": "peri-swarm:local",
+      "project": "wbnext-m1-swarm",
+      "created": "2026-12-05T08:05:43.892561344Z",
+      "started_at": "2026-12-05T08:05:44.070390796Z",
+      "status": "running",
+      "health": "healthy",
+      "ports": [
+        "127.0.0.1:18106->8080/tcp"
+      ]
+    },
+    {
+      "name": "wbnext-m1-swarm-postgres-1",
+      "id": "c5bc21dfeaa7",
+      "image": "postgres:16-alpine",
+      "project": "wbnext-m1-swarm",
+      "created": "2026-12-05T07:52:47.515038504Z",
+      "started_at": "2026-12-05T07:58:47.354297959Z",
+      "status": "running",
+      "health": "healthy",
+      "ports": []
+    },
+    {
+      "name": "wbnext-m1-swarm-rivet-engine-1",
+      "id": "d93d2cdb04fe",
+      "image": "rivetdev/engine:latest",
+      "project": "wbnext-m1-swarm",
+      "created": "2026-12-05T07:52:47.514729571Z",
+      "started_at": "2026-12-05T07:58:48.284312761Z",
+      "status": "running",
+      "health": null,
+      "ports": []
+    },
+    {
+      "name": "wbnext-m1-swarm-rivet-init-1",
+      "id": "2be83ce975ba",
+      "image": "python:3.12-slim",
+      "project": "wbnext-m1-swarm",
+      "created": "2026-12-05T07:55:50.126324348Z",
+      "started_at": "2026-12-05T07:58:47.17638957Z",
+      "status": "exited",
+      "health": null,
+      "ports": []
+    }
+  ],
+  "old_volumes": [
+    "peri-swarm_peri-swarm-data",
+    "peri-swarm_postgres-data",
+    "peri-swarm_rivet-log",
+    "peri-swarm_rivet-objects"
+  ],
+  "new_volumes": [
+    "wbnext-m1-swarm_swarm-peri-data",
+    "wbnext-m1-swarm_swarm-postgres-data",
+    "wbnext-m1-swarm_swarm-rivet-log",
+    "wbnext-m1-swarm_swarm-rivet-objects"
+  ],
+  "old_networks": [
+    "peri-swarm_default"
+  ],
+  "new_networks": [
+    "wbnext-m1-swarm_swarm-backend"
+  ],
+  "old_machine_id": "e00bf9ae-192c-4c6d-aaf9-45983513ea3e",
+  "new_machine_id": "c8aad027-9719-4ce8-8ce7-b3e43bac05b9",
+  "new_databases": [
+    "peri_session",
+    "peri_swarm_state"
+  ],
+  "new_state_tables": [
+    "swarm_bindings",
+    "swarm_inputs",
+    "swarm_items",
+    "swarm_meta",
+    "swarm_sessions",
+    "swarm_turns"
+  ],
+  "host_listeners": "State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             \nLISTEN 0      4096       127.0.0.1:5432       0.0.0.0:*    users:((\"docker-proxy\",pid=839213,fd=7))                                                                                                                                                                                                                                                                                                                                                                                                                                                           \nLISTEN 0      4096       127.0.0.1:40031      0.0.0.0:*    users:((\"containerd\",pid=834678,fd=14))                                                                                                                                                                                                                                                                                                                                                                                                                                                            \nLISTEN 0      4096       127.0.0.1:8090       0.0.0.0:*    users:((\"docker-proxy\",pid=2285670,fd=7))                                                                                                                                                                                                                                                                                                                                                                                                                                                          \nLISTEN 0      4096       127.0.0.1:8080       0.0.0.0:*    users:((\"docker-proxy\",pid=839973,fd=7))                                                                                                                                                                                                                                                                                                                                                                                                                                                           \nLISTEN 0      4096       127.0.0.1:8112       0.0.0.0:*    users:((\"docker-proxy\",pid=858350,fd=7))                                                                                                                                                                                                                                                                                                                                                                                                                                                           \nLISTEN 0      4096       127.0.0.1:18106      0.0.0.0:*    users:((\"docker-proxy\",pid=2359018,fd=7))                                                                                                                                                                                                                                                                                                                                                                                                                                                          \nLISTEN 0      4096       127.0.0.1:18090      0.0.0.0:*    users:((\"docker-proxy\",pid=2303908,fd=7))                                                                                                                                                                                                                                                                                                                                                                                                                                                          \nLISTEN 0      4096       127.0.0.1:18084      0.0.0.0:*    users:((\"docker-proxy\",pid=2338918,fd=7))                                                                                                                                                                                                                                                                                                                                                                                                                                                          \nLISTEN 0      4096       127.0.0.1:18080      0.0.0.0:*    users:((\"docker-proxy\",pid=2286658,fd=7))                                                                                                                                                                                                                                                                                                                                                                                                                                                          \nLISTEN 0      4096       127.0.0.1:18081      0.0.0.0:*    users:((\"docker-proxy\",pid=2066437,fd=7))                                                                                                                                                                                                                                                                                                                                                                                                                                                          \nLISTEN 0      4096       127.0.0.1:18082      0.0.0.0:*    users:((\"docker-proxy\",pid=2304826,fd=7))                                                                                                                                                                                                                                                                                                                                                                                                                                                          \nLISTEN 0      4096       127.0.0.1:18083      0.0.0.0:*    users:((\"docker-proxy\",pid=2066454,fd=7))                                                                                                                                                                                                                                                                                                                                                                                                                                                          \nLISTEN 0      4096   127.0.0.53%lo:53         0.0.0.0:*    users:((\"systemd-resolve\",pid=4027929,fd=18))                                                                                                                                                                                                                                                                                                                                                                                                                                                      \nLISTEN 0      4096         0.0.0.0:22         0.0.0.0:*    users:((\"sshd\",pid=4027922,fd=3),(\"systemd\",pid=1,fd=347))                                                                                                                                                                                                                                                                                                                                                                                                                                         \nLISTEN 0      511          0.0.0.0:80         0.0.0.0:*    users:((\"nginx\",pid=4028090,fd=13),(\"nginx\",pid=4028089,fd=13),(\"nginx\",pid=4028088,fd=13),(\"nginx\",pid=4028087,fd=13),(\"nginx\",pid=4028086,fd=13),(\"nginx\",pid=4028085,fd=13),(\"nginx\",pid=4028084,fd=13),(\"nginx\",pid=4028083,fd=13),(\"nginx\",pid=4028082,fd=13),(\"nginx\",pid=4028080,fd=13),(\"nginx\",pid=4028078,fd=13),(\"nginx\",pid=4028077,fd=13),(\"nginx\",pid=4028076,fd=13),(\"nginx\",pid=4028075,fd=13),(\"nginx\",pid=4028074,fd=13),(\"nginx\",pid=4028073,fd=13),(\"nginx\",pid=4028072,fd=13))\nLISTEN 0      511          0.0.0.0:443        0.0.0.0:*    users:((\"nginx\",pid=4028090,fd=14),(\"nginx\",pid=4028089,fd=14),(\"nginx\",pid=4028088,fd=14),(\"nginx\",pid=4028087,fd=14),(\"nginx\",pid=4028086,fd=14),(\"nginx\",pid=4028085,fd=14),(\"nginx\",pid=4028084,fd=14),(\"nginx\",pid=4028083,fd=14),(\"nginx\",pid=4028082,fd=14),(\"nginx\",pid=4028080,fd=14),(\"nginx\",pid=4028078,fd=14),(\"nginx\",pid=4028077,fd=14),(\"nginx\",pid=4028076,fd=14),(\"nginx\",pid=4028075,fd=14),(\"nginx\",pid=4028074,fd=14),(\"nginx\",pid=4028073,fd=14),(\"nginx\",pid=4028072,fd=14))\nLISTEN 0      512        127.0.0.1:8792       0.0.0.0:*    users:((\"bun\",pid=235233,fd=12))                                                                                                                                                                                                                                                                                                                                                                                                                                                                   \nLISTEN 0      4096      127.0.0.54:53         0.0.0.0:*    users:((\"systemd-resolve\",pid=4027929,fd=20))                                                                                                                                                                                                                                                                                                                                                                                                                                                      \nLISTEN 0      4096            [::]:22            [::]:*    users:((\"sshd\",pid=4027922,fd=4),(\"systemd\",pid=1,fd=348))                                                                                                                                                                                                                                                                                                                                                                                                                                         \nLISTEN 0      511             [::]:80            [::]:*    users:((\"nginx\",pid=4028090,fd=15),(\"nginx\",pid=4028089,fd=15),(\"nginx\",pid=4028088,fd=15),(\"nginx\",pid=4028087,fd=15),(\"nginx\",pid=4028086,fd=15),(\"nginx\",pid=4028085,fd=15),(\"nginx\",pid=4028084,fd=15),(\"nginx\",pid=4028083,fd=15),(\"nginx\",pid=4028082,fd=15),(\"nginx\",pid=4028080,fd=15),(\"nginx\",pid=4028078,fd=15),(\"nginx\",pid=4028077,fd=15),(\"nginx\",pid=4028076,fd=15),(\"nginx\",pid=4028075,fd=15),(\"nginx\",pid=4028074,fd=15),(\"nginx\",pid=4028073,fd=15),(\"nginx\",pid=4028072,fd=15))"
+}

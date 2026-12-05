@@ -1,0 +1,20 @@
+{
+  "logical_id": "agent-m401-mt-2528b3e3b10b",
+  "sse": {
+    "http": 200,
+    "content_type": "text/event-stream",
+    "bytes_before_close": 64,
+    "first_bytes_hex": "6576656e743a206974656d0a646174613a207b226964223a226974696d5f3031",
+    "closed_by_client": true,
+    "elapsed_ms": 9
+  },
+  "after_disconnect": {
+    "session_status": "idle",
+    "last_item_seq": 20,
+    "turn_statuses": [
+      "completed"
+    ],
+    "item_count": 14,
+    "assistant_text": "A=391; steps=17×20+17×3=340+51=391\nB=899; steps=29×31=29×30+29=870+29=899\nTask A 已完成（A=391），仍在等待 Task B 的完成通知。\n两个后台子代理已同时启动（Task A 处理 goal-alpha，Task B 处理 goal-beta），正在等待两者完成通知。\n我会同时启动两个后台 fork 子代理，分别处理 scope goal-alpha 与 goal-beta。"
+  }
+}

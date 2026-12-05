@@ -1,0 +1,283 @@
+{
+  "agent-m401-real-f3c5f9ff577a": {
+    "logical_id": "agent-m401-real-f3c5f9ff577a",
+    "http": {
+      "session": 200,
+      "turns": 200,
+      "items": 200,
+      "subagents": 200
+    },
+    "session": {
+      "id": "agent-m401-real-f3c5f9ff577a",
+      "rootSessionId": "01a24534-9102-79f2-853b-97fa06ffa15d",
+      "state": "idle",
+      "status": "idle",
+      "cwd": "/var/lib/peri-swarm/workspace",
+      "lastItemSeq": 2,
+      "created_at": 1796457402,
+      "last_active_at": 1796457403,
+      "agent": {
+        "model": "deepseek-v4-flash",
+        "instructions": null
+      },
+      "environment": {
+        "type": "none"
+      },
+      "usage": {
+        "input_tokens": 6295,
+        "output_tokens": 18,
+        "cache_read_tokens": 7552,
+        "cache_creation_tokens": 0,
+        "total_tokens": 13865,
+        "turns": 1,
+        "calls": 1,
+        "context_used": 13847,
+        "context_size": 1000000,
+        "model": "deepseek-v4-flash"
+      },
+      "error": null
+    },
+    "turns": [
+      {
+        "id": "turn_01a24534-9129-7931-8b13-96de0c1c7bd9",
+        "status": "completed",
+        "created_at": 1796457402,
+        "started_at": 1796457402,
+        "completed_at": 1796457403,
+        "subagent_id": null,
+        "error": null,
+        "usage": {
+          "input_tokens": 6295,
+          "output_tokens": 18,
+          "cache_read_tokens": 7552,
+          "cache_creation_tokens": 0,
+          "total_tokens": 13865,
+          "context_used": 13847,
+          "context_size": 1000000,
+          "model": "deepseek-v4-flash",
+          "request_id": "c56412e6-2e5d-4be6-9be6-e39ed732dd22",
+          "calls": 1
+        }
+      }
+    ],
+    "items": {
+      "data_count": 2,
+      "raw_count": 2,
+      "assistant_text": "{\"probe\":\"m4-01\",\"sum\":95,\"word\":\"ready\"}",
+      "function_calls": [],
+      "raw_agent_tool_calls": [],
+      "receipts": []
+    },
+    "subagents": [],
+    "subagent_results": [],
+    "duplicate_check": {
+      "distinct_agent_call_ids": [],
+      "agent_function_call_items": 0,
+      "raw_agent_tool_call_rows": 0,
+      "subagent_threads": 0,
+      "subagent_thread_ids": [],
+      "subagent_stopped_receipts": 0,
+      "no_duplicate_dispatch": false,
+      "duplicate_projection_note": "The item projection may repeat the same call_id across an in-progress and a completed function_call frame; this is not a second dispatch. Threads and subagent_stopped receipts are the dispatch authority."
+    }
+  },
+  "agent-m401-mt-2528b3e3b10b": {
+    "logical_id": "agent-m401-mt-2528b3e3b10b",
+    "http": {
+      "session": 200,
+      "turns": 200,
+      "items": 200,
+      "subagents": 200
+    },
+    "session": {
+      "id": "agent-m401-mt-2528b3e3b10b",
+      "rootSessionId": "01a24534-a1c8-7e53-bcb5-c5c2781e4acf",
+      "state": "idle",
+      "status": "idle",
+      "cwd": "/var/lib/peri-swarm/workspace",
+      "lastItemSeq": 20,
+      "created_at": 1796457406,
+      "last_active_at": 1796457411,
+      "agent": {
+        "model": "deepseek-v4-flash",
+        "instructions": null
+      },
+      "environment": {
+        "type": "none"
+      },
+      "usage": {
+        "input_tokens": 14238,
+        "output_tokens": 1269,
+        "cache_read_tokens": 59392,
+        "cache_creation_tokens": 0,
+        "total_tokens": 74899,
+        "turns": 1,
+        "calls": 6,
+        "context_used": 15398,
+        "context_size": 1000000,
+        "model": "deepseek-v4-flash"
+      },
+      "error": null
+    },
+    "turns": [
+      {
+        "id": "turn_01a24534-a1ec-7471-b956-ae8e58615cff",
+        "status": "completed",
+        "created_at": 1796457406,
+        "started_at": 1796457406,
+        "completed_at": 1796457411,
+        "subagent_id": null,
+        "error": null,
+        "usage": {
+          "input_tokens": 14238,
+          "output_tokens": 1269,
+          "cache_read_tokens": 59392,
+          "cache_creation_tokens": 0,
+          "total_tokens": 74899,
+          "context_used": 15398,
+          "context_size": 1000000,
+          "model": "deepseek-v4-flash",
+          "request_id": "95555d93-b433-43d0-8541-6e764762c101",
+          "calls": 6
+        }
+      }
+    ],
+    "items": {
+      "data_count": 14,
+      "raw_count": 20,
+      "assistant_text": "A=391; steps=17×20+17×3=340+51=391\nB=899; steps=29×31=29×30+29=870+29=899\nTask A 已完成（A=391），仍在等待 Task B 的完成通知。\n两个后台子代理已同时启动（Task A 处理 goal-alpha，Task B 处理 goal-beta），正在等待两者完成通知。\n我会同时启动两个后台 fork 子代理，分别处理 scope goal-alpha 与 goal-beta。",
+      "function_calls": [
+        {
+          "type": "function_call",
+          "id": "itim_01a24534-a8ea-78e0-b74f-b3e78dfc4f41",
+          "seq": null,
+          "turn_id": "turn_01a24534-a1ec-7471-b956-ae8e58615cff",
+          "call_id": "call_01_2HoSNjHNyVLjrvAc5YZn3238",
+          "name": "Agent",
+          "status": "completed",
+          "arguments": {
+            "description": "Task B: 29*31 (goal-beta)",
+            "fork": true,
+            "prompt": "Task B (scope goal-beta). Compute 29*31. Do not perform any unrelated work. Return exactly one line in the form: B=<value>; steps=<multiplication>. Keep it to that single line."
+          }
+        },
+        {
+          "type": "function_call",
+          "id": "itim_01a24534-a8ea-78e0-b74f-b3d180c3ce05",
+          "seq": null,
+          "turn_id": "turn_01a24534-a1ec-7471-b956-ae8e58615cff",
+          "call_id": "call_00_XRAhygY1rtho9WAlcL331116",
+          "name": "Agent",
+          "status": "completed",
+          "arguments": {
+            "description": "Task A: 17*23 (goal-alpha)",
+            "fork": true,
+            "prompt": "Task A (scope goal-alpha). Compute 17*23. Do not perform any unrelated work. Return exactly one line in the form: A=<value>; steps=<multiplication>. Keep it to that single line."
+          }
+        },
+        {
+          "type": "function_call",
+          "id": "itim_01a24534-a6bc-7060-b68c-145c09a299de",
+          "seq": null,
+          "turn_id": "turn_01a24534-a1ec-7471-b956-ae8e58615cff",
+          "call_id": "call_00_XRAhygY1rtho9WAlcL331116",
+          "name": "Agent",
+          "status": "completed",
+          "arguments": null
+        }
+      ],
+      "raw_agent_tool_calls": [
+        {
+          "kind": "tool_call",
+          "seq": 4,
+          "id": "itim_01a24534-a8ea-78e0-b74f-b3e78dfc4f41",
+          "tool_call_id": "call_01_2HoSNjHNyVLjrvAc5YZn3238",
+          "title": "Agent",
+          "status": "in_progress",
+          "has_input": true,
+          "description": "Task B: 29*31 (goal-beta)"
+        },
+        {
+          "kind": "tool_call",
+          "seq": 3,
+          "id": "itim_01a24534-a8ea-78e0-b74f-b3d180c3ce05",
+          "tool_call_id": "call_00_XRAhygY1rtho9WAlcL331116",
+          "title": "Agent",
+          "status": "in_progress",
+          "has_input": true,
+          "description": "Task A: 17*23 (goal-alpha)"
+        },
+        {
+          "kind": "tool_call",
+          "seq": 2,
+          "id": "itim_01a24534-a6bc-7060-b68c-145c09a299de",
+          "tool_call_id": "call_00_XRAhygY1rtho9WAlcL331116",
+          "title": "Agent",
+          "status": "in_progress",
+          "has_input": false,
+          "description": null
+        }
+      ],
+      "receipts": [
+        {
+          "kind": "receipt",
+          "seq": 8,
+          "id": "itim_01a24534-b005-7860-947b-6216bb383154",
+          "event": "subagent_stopped",
+          "instance_id": "01a24534-a8ae-79d1-a2c7-17f4160eec88",
+          "agent_name": "fork",
+          "result": "B=899; steps=29×31=29×30+29=870+29=899",
+          "is_error": false
+        },
+        {
+          "kind": "receipt",
+          "seq": 7,
+          "id": "itim_01a24534-ae71-7cf1-9929-3edd77cd9fa1",
+          "event": "subagent_stopped",
+          "instance_id": "01a24534-a8ae-79d1-a2c7-17c9f84f985c",
+          "agent_name": "fork",
+          "result": "A=391; steps=17×20+17×3=340+51=391",
+          "is_error": false
+        }
+      ]
+    },
+    "subagents": [
+      {
+        "id": "01a24534-a8ae-79d1-a2c7-17f4160eec88",
+        "parent_agent_id": "root",
+        "name": "fork",
+        "status": "closed",
+        "opened_at": 1796457408,
+        "closed_at": 1796457410
+      },
+      {
+        "id": "01a24534-a8ae-79d1-a2c7-17c9f84f985c",
+        "parent_agent_id": "root",
+        "name": "fork",
+        "status": "closed",
+        "opened_at": 1796457408,
+        "closed_at": 1796457410
+      }
+    ],
+    "subagent_results": [
+      "B=899; steps=29×31=29×30+29=870+29=899",
+      "A=391; steps=17×20+17×3=340+51=391"
+    ],
+    "duplicate_check": {
+      "distinct_agent_call_ids": [
+        "call_00_XRAhygY1rtho9WAlcL331116",
+        "call_01_2HoSNjHNyVLjrvAc5YZn3238"
+      ],
+      "agent_function_call_items": 3,
+      "raw_agent_tool_call_rows": 3,
+      "subagent_threads": 2,
+      "subagent_thread_ids": [
+        "01a24534-a8ae-79d1-a2c7-17c9f84f985c",
+        "01a24534-a8ae-79d1-a2c7-17f4160eec88"
+      ],
+      "subagent_stopped_receipts": 2,
+      "no_duplicate_dispatch": true,
+      "duplicate_projection_note": "The item projection may repeat the same call_id across an in-progress and a completed function_call frame; this is not a second dispatch. Threads and subagent_stopped receipts are the dispatch authority."
+    }
+  }
+}

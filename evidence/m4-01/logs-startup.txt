@@ -1,0 +1,21 @@
+=== services ===
+postgres
+rivet-engine
+rivet-init
+peri-swarm
+nginx
+=== gateway lifecycle ===
+2026-12-05T08:05:44.156952Z  INFO opening the remote Peri session store bind=0.0.0.0:8080 engine=postgres machine_id=c8aad027-9719-4ce8-8ce7-b3e43bac05b9
+2026-12-05T08:05:44.175803Z  INFO opening the independent swarm state store state_store=postgres://postgres:5432/peri_swarm_state
+2026-12-05T08:05:50.263222Z  INFO swarm actor restored a read-only session view logical_id="agent-m401-real-f3c5f9ff577a" root_session_id=01a24534-9102-79f2-853b-97fa06ffa15d last_item_seq=2 state=Idle
+2026-12-05T08:05:50.286859Z  INFO swarm actor restored a read-only session view logical_id="agent-m401-mt-2528b3e3b10b" root_session_id=01a24534-a1c8-7e53-bcb5-c5c2781e4acf last_item_seq=20 state=Idle
+=== rivet-init ===
+rivet-init: engine healthy at http://rivet-engine:6420
+rivet-init: namespace 'wbnext-m1-swarm' already present (HTTP 409)
+rivet-init: pool 'wbnext-m1-swarm' ready (namespace 'wbnext-m1-swarm', HTTP 200)
+=== nginx ===
+127.0.0.1 - - [05/Dec/2026:08:09:24 +0000] "GET /healthz HTTP/1.1" 200 15 "-" "Wget" "-"
+127.0.0.1 - - [05/Dec/2026:08:09:34 +0000] "GET /healthz HTTP/1.1" 200 15 "-" "Wget" "-"
+127.0.0.1 - - [05/Dec/2026:08:09:44 +0000] "GET /healthz HTTP/1.1" 200 15 "-" "Wget" "-"
+127.0.0.1 - - [05/Dec/2026:08:09:54 +0000] "GET /healthz HTTP/1.1" 200 15 "-" "Wget" "-"
+127.0.0.1 - - [05/Dec/2026:08:10:04 +0000] "GET /healthz HTTP/1.1" 200 15 "-" "Wget" "-"

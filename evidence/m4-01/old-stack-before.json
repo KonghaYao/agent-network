@@ -1,0 +1,49 @@
+{
+  "captured_at": "2026-12-05T07:52Z",
+  "note": "Read-only baseline captured before the M4-01 stack was created. These IDs and StartedAt values are compared with evidence/m4-01/isolation.json after deployment.",
+  "project": "peri-swarm",
+  "containers": [
+    {
+      "name": "peri-swarm-nginx-1",
+      "id": "25538c0e2ee4",
+      "image": "nginx:alpine",
+      "started_at": "2026-11-30T10:03:35.495692968Z",
+      "ports": ["127.0.0.1:8080->80/tcp"]
+    },
+    {
+      "name": "peri-swarm-peri-swarm-1",
+      "id": "e8cfbfcd62f4",
+      "image": "peri-swarm:local",
+      "started_at": "2026-11-30T10:26:55.814106078Z",
+      "ports": ["127.0.0.1:8112->8080/tcp"]
+    },
+    {
+      "name": "peri-swarm-postgres-1",
+      "id": "7591041c1392",
+      "image": "postgres:16-alpine",
+      "started_at": "2026-11-30T10:03:18.15315218Z",
+      "ports": ["127.0.0.1:5432->5432/tcp"]
+    },
+    {
+      "name": "peri-swarm-rivet-engine-1",
+      "id": "d601b5bf185d",
+      "image": "rivetdev/engine:latest",
+      "started_at": "2026-11-30T10:03:04.617011674Z",
+      "ports": []
+    },
+    {
+      "name": "peri-swarm-rivet-init-1",
+      "id": "e4e32b9aa241",
+      "image": "python:3.12-slim",
+      "started_at": "2026-11-30T10:26:55.234688775Z",
+      "status": "Exited (0)"
+    }
+  ],
+  "volumes": [
+    "peri-swarm_peri-swarm-data",
+    "peri-swarm_postgres-data",
+    "peri-swarm_rivet-log",
+    "peri-swarm_rivet-objects"
+  ],
+  "machine_id": "e00bf9ae-192c-4c6d-aaf9-45983513ea3e"
+}

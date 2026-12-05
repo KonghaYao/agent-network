@@ -1,0 +1,25 @@
+=== date ===
+2026-12-05T08:10:19Z
+=== healthz ===
+HTTP/1.1 200 OK
+Server: nginx/1.31.10
+Date: Sat, 05 Dec 2026 08:10:19 GMT
+Content-Type: application/json
+Content-Length: 15
+Connection: keep-alive
+
+{"status":"ok"}
+=== ps ===
+NAME                             IMAGE                    COMMAND                  SERVICE        CREATED          STATUS                      PORTS
+wbnext-m1-swarm-nginx-1          nginx:alpine             "/docker-entrypoint.…"   nginx          17 minutes ago   Up 11 minutes (healthy)     127.0.0.1:18084->80/tcp
+wbnext-m1-swarm-peri-swarm-1     peri-swarm:local         "/usr/bin/tini -- /u…"   peri-swarm     4 minutes ago    Up 4 minutes (healthy)      127.0.0.1:18106->8080/tcp
+wbnext-m1-swarm-postgres-1       postgres:16-alpine       "docker-entrypoint.s…"   postgres       17 minutes ago   Up 11 minutes (healthy)     5432/tcp
+wbnext-m1-swarm-rivet-engine-1   rivetdev/engine:latest   "/usr/bin/rivet-engi…"   rivet-engine   17 minutes ago   Up 11 minutes
+wbnext-m1-swarm-rivet-init-1     python:3.12-slim         "python3 /opt/rivet-…"   rivet-init     41 seconds ago   Exited (0) 40 seconds ago
+=== inspect health ===
+wbnext-m1-swarm-postgres-1	running	healthy
+wbnext-m1-swarm-rivet-engine-1	running	n/a
+wbnext-m1-swarm-peri-swarm-1	running	healthy
+wbnext-m1-swarm-nginx-1	running	healthy
+=== rivet pool ===
+{"nodes":[{"connected":true,"create_ts":1796457944202,"datacenter":"default","key":"825170be-9dd2-4243-ad5e-49f329ea4649","last_ping_ts":1796458214204,"namespace":"wbnext-m1-swarm","pool":"wbnext-m1-swarm","stopping":false,"version":0}],"pagination":{"cursor":null}}

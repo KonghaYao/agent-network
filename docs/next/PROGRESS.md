@@ -39,6 +39,13 @@
 - 构建上下文：`/opt/webots-next-runtime/repo`；镜像 `webots-next-app:dev`。
 - 镜像：Logto `ghcr.io/logto-io/logto:1.46.0`，Postgres `postgres:17-alpine`，ACD 动态身份补丁 `webots-next-acd:4bf57b8-wb1`。
 
+## M4-01 独立 Swarm 运行态（新，与 M1 栈分离）
+
+- Compose 项目 `wbnext-m1-swarm`；容器 `wbnext-m1-swarm-{postgres,rivet-engine,rivet-init,peri-swarm,nginx}-1`。nginx `127.0.0.1:18084`，网关副本仅在 `127.0.0.1:18100-18199` 内由 Docker 分配；Postgres/Rivet 无宿主端口。
+- 运行目录 `/opt/webots-next-runtime/swarm`（0700）；`swarm.env` 与 `settings.json` 均 0600（settings 属主 10001:10001），不进入仓库/报告。
+- Postgres 16：`peri_session` + `peri_swarm_state`（6 张 `swarm_*` 表）；Rivet 3.1.1：pool/namespace `wbnext-m1-swarm`；machine-id `c8aad027-9719-4ce8-8ce7-b3e43bac05b9`（旧栈为 `e00bf9ae-…`）。
+- 新卷 `wbnext-m1-swarm_swarm-*`；旧 `peri-swarm_*`、旧 8080/8112/5432、旧容器 ID/StartedAt/卷均未变。
+
 ## Logto 当前对象
 
 详见 `docs/next/M1-logto-bootstrap.md`。摘要：
@@ -109,12 +116,27 @@
 - 验证：typecheck 通过；`bun run test` 108 pass/65 skip/0 fail；`build:web` 通过；app `/healthz`、`/readyz` 200；ACD 健康；旧 8792 systemd active 未动；`git diff --check` 通过。
 - 明确未做：Coordinator、Swarm、PWA、10k 文件压测、文件删除/复制/实时协同。未提交、未推送、未部署旧服务，未 `down -v`。
 
-## 下一步（M2 剩余 / M3）
+## M4-01 · 独立 Peri-Swarm 栈与真实 Multitask（工作区，未提交）
 
-1. 补 M2 的跨身份/双设备并发与真实 Logto 登录下的 10k 复验；若验收要求全页 DOM <300，另行做虚拟列表/保留窗口。
-2. M3 Project/Board/ACD：项目创建/邀请、项目群、Board 两层/五状态/依赖/改派、ACD 真实 Library、版本/搜索/编辑/历史/交付、My Tasks；对应 W12–W17 与 W18 部分。
-3. 统一授权继续覆盖任务/文件与组织/项目/群角色；补验 W03/W04/W18。
-4. 让 Agent 可再次派活并保留 Coordinator 运行卡，补验 W26。
+- 状态：**PASS（本任务范围；含已记录限制）**；详见 `docs/next/M4-01-swarm.md`。
+- 栈：`deploy/next/swarm/` 独立 Compose 项目 `wbnext-m1-swarm`；Postgres 16 两库、Rivet 3.1.1、`peri-swarm:local`（revision `57826e18…`）、nginx；新卷/新网络/新 API key/Rivet token/机器 ID；入口 `127.0.0.1:18084`，副本 `18100-18199`。settings 仅复制 `config`（providers/profiles），省略旧 `mcpServers.emdash`。
+- Rivet bootstrap：`init/rivet-init.py` 先幂等 `POST /namespaces {name}` 再 `PUT /pools/{pool}`；临时 probe namespace 验证新建路径，主 namespace 复跑返回 409 后继续 `pool ready`。
+- 真实模型：`deepseek-v4-flash`，session `agent-m401-real-f3c5f9ff577a`，turn completed，输出 `{"probe":"m4-01","sum":95,"word":"ready"}`；usage input 6295/output 18。settings 收敛后再次调用 session `agent-m401-real-ebd161b858f3`，输出 `{"probe":"m4-01","sum":95,"word":"ok"}`。
+- 两项并行：session `agent-m401-mt-2528b3e3b10b`，2 个不同 `Agent` call id、2 条子线程均 closed，结果 `A=391` / `B=899`；按 distinct call id + 子线程 + `subagent_stopped` receipt 判定无重复派发（items 投影可能重复同一 call id 的进行中/完成帧）。
+- 断流：SSE 读 64 字节后客户端关闭；随后 session/turns/items 查询仍返回 idle/completed/14 items。
+- 恢复：`force-recreate peri-swarm`、全栈 `docker compose restart`、以及 settings 收敛后再次 `force-recreate` 后，root ID、状态、item 数、子线程与结果保持；machine-id 不变；冷读出现 actor read-only restore。
+- 隔离：旧 `peri-swarm` 容器 ID/StartedAt/8080/8112/5432/卷/`default` namespace/machine-id 均未变；未写旧库、未 stop/down 旧栈。
+- 验证：`bun run typecheck` 通过；`bun run test` 108 pass/65 skip/0 fail；两侧 `config --quiet` 通过；`git diff --check` 通过；`/healthz` 200，容器健康，Rivet node `connected: true`。
+- 限制：`agent.model` 不解析 `sonnet` alias，需用实际模型 ID；`environment.type=none` 关闭 builtin workspace MCP（无 Bash/Read/Write、无技能目录、`multitask` SKILL.md 未加载，本次用核心 `Agent` 并行 fork 复现派发语义）；`Agent.cwd` 不支持逐子线程重绑；无 peri-sandbox，未做文件型 Worker。证据：`evidence/m4-01/`。
+- 未提交、未推送、未部署旧服务；未 `down -v`。
+
+## 下一步（M2 剩余 / M3 / M4）
+
+1. **M4-02**：在现有 `wbnext-m1-swarm` 上接入 Coordinator 适配器与绑定（每发起者/项目唯一、并发幂等），保存实际模型 ID，使用持久 session/root/turn 与事件游标；先决定是否需要 peri-sandbox/workspace MCP 以支持文件型 Worker 和 Multitask 技能面。
+2. 补 M2 的跨身份/双设备并发与真实 Logto 登录下的 10k 复验；若验收要求全页 DOM <300，另行做虚拟列表/保留窗口。
+3. M3 Project/Board/ACD：项目创建/邀请、项目群、Board 两层/五状态/依赖/改派、ACD 真实 Library、版本/搜索/编辑/历史/交付、My Tasks；对应 W12–W17 与 W18 部分。
+4. 统一授权继续覆盖任务/文件与组织/项目/群角色；补验 W03/W04/W18。
+5. 让 Agent 可再次派活并保留 Coordinator 运行卡，补验 W26。
 
 ## 阻塞 / 需用户提供
 
@@ -122,7 +144,8 @@
 - 第二组织/邀请流程未接入；当前组织切换 UI 显示单组织说明，非成员组织返回 403（M2 实现）。
 - 第二台设备/另一台机器的访问方式（W07/W27）。
 - ACD 动态身份补丁的最终确认；ACD 16 MiB 原始文件上限是否接受。
-- Peri-Swarm 独立实例是否复用现有模型 provider 凭据（secret 挂载，不进仓库/群）。
+- ~~Peri-Swarm 独立实例是否复用现有模型 provider 凭据~~：M4-01 已按受控复制验证（secret mount，不进仓库/群）；实际模型 ID `deepseek-v4-flash`，`sonnet` alias 不被 Swarm 解析。
+- M4-02 需决定是否部署 peri-sandbox/workspace MCP；否则无文件型 Worker、无 `multitask` 技能面与逐子任务 cwd。
 - API resource indicator 占位；域名确定后可能需重建 resource。
 
 ## 保护边界

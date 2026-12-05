@@ -1,0 +1,257 @@
+{
+  "task": "M4-01",
+  "status": "PASS",
+  "date": "2026-12-05",
+  "scope": "independent Peri-Swarm stack, real model, two parallel Agent/Multitask subagents, disconnect query, restart recovery; no Coordinator/Board/Web UI/Worker",
+  "stack": {
+    "project": "wbnext-m1-swarm",
+    "entry": "127.0.0.1:18084",
+    "replica_host_port": "18106 (latest; Docker-assigned within 18100-18199; observed 18105 earlier)",
+    "postgres": {
+      "databases": [
+        "peri_session",
+        "peri_swarm_state"
+      ],
+      "state_tables": [
+        "swarm_bindings",
+        "swarm_inputs",
+        "swarm_items",
+        "swarm_meta",
+        "swarm_sessions",
+        "swarm_turns"
+      ],
+      "host_port": null
+    },
+    "rivet": {
+      "version": "3.1.1",
+      "pool": "wbnext-m1-swarm",
+      "namespace": "wbnext-m1-swarm",
+      "pool_node_connected": true,
+      "namespace_creation_verified": true,
+      "existing_namespace_idempotent": "POST /namespaces returned 409; pool ready",
+      "residual_probe_namespaces": [
+        "wbnext-m1-swarm-probe",
+        "wbnext-m1-swarm-probe2",
+        "wbnext-m1-swarm-probe3"
+      ],
+      "residual_probe_note": "No pools or sessions; created only to verify namespace bootstrap."
+    },
+    "volumes": [
+      "wbnext-m1-swarm_swarm-peri-data",
+      "wbnext-m1-swarm_swarm-postgres-data",
+      "wbnext-m1-swarm_swarm-rivet-log",
+      "wbnext-m1-swarm_swarm-rivet-objects"
+    ],
+    "network": [
+      "wbnext-m1-swarm_swarm-backend"
+    ],
+    "machine_id": "c8aad027-9719-4ce8-8ce7-b3e43bac05b9",
+    "images": {
+      "peri-swarm": "peri-swarm:local (ca31ac9b8ff2, revision 57826e18f6ed2fe97fb0cdbcff4fc6cf67719873)",
+      "postgres": "postgres:16-alpine (0f421ecf8edb)",
+      "rivet": "rivetdev/engine:latest (35991bab05b8, Rivet 3.1.1)",
+      "rivet_init": "python:3.12-slim (8c2e8c324641)",
+      "nginx": "nginx:alpine (c3ac91f4f4e5, nginx 1.31.10)"
+    }
+  },
+  "real_model_call": {
+    "logical_id": "agent-m401-real-f3c5f9ff577a",
+    "root_session_id": "01a24534-9102-79f2-853b-97fa06ffa15d",
+    "turn_id": "turn_01a24534-9129-7931-8b13-96de0c1c7bd9",
+    "model": "deepseek-v4-flash",
+    "session_status": "idle",
+    "turn_status": "completed",
+    "usage": {
+      "input_tokens": 6295,
+      "output_tokens": 18,
+      "cache_read_tokens": 7552,
+      "cache_creation_tokens": 0,
+      "total_tokens": 13865,
+      "context_used": 13847,
+      "context_size": 1000000,
+      "model": "deepseek-v4-flash",
+      "request_id": "c56412e6-2e5d-4be6-9be6-e39ed732dd22",
+      "calls": 1
+    },
+    "output": "{\"probe\":\"m4-01\",\"sum\":95,\"word\":\"ready\"}"
+  },
+  "multitask": {
+    "logical_id": "agent-m401-mt-2528b3e3b10b",
+    "root_session_id": "01a24534-a1c8-7e53-bcb5-c5c2781e4acf",
+    "turn_id": "turn_01a24534-a1ec-7471-b956-ae8e58615cff",
+    "session_status": "idle",
+    "turn_status": "completed",
+    "usage": {
+      "input_tokens": 14238,
+      "output_tokens": 1269,
+      "cache_read_tokens": 59392,
+      "cache_creation_tokens": 0,
+      "total_tokens": 74899,
+      "context_used": 15398,
+      "context_size": 1000000,
+      "model": "deepseek-v4-flash",
+      "request_id": "95555d93-b433-43d0-8541-6e764762c101",
+      "calls": 6
+    },
+    "agent_call_ids": [
+      "call_00_XRAhygY1rtho9WAlcL331116",
+      "call_01_2HoSNjHNyVLjrvAc5YZn3238"
+    ],
+    "subagents": [
+      {
+        "id": "01a24534-a8ae-79d1-a2c7-17f4160eec88",
+        "parent_agent_id": "root",
+        "name": "fork",
+        "status": "closed",
+        "opened_at": 1796457408,
+        "closed_at": 1796457410
+      },
+      {
+        "id": "01a24534-a8ae-79d1-a2c7-17c9f84f985c",
+        "parent_agent_id": "root",
+        "name": "fork",
+        "status": "closed",
+        "opened_at": 1796457408,
+        "closed_at": 1796457410
+      }
+    ],
+    "subagent_results": [
+      "B=899; steps=29×31=29×30+29=870+29=899",
+      "A=391; steps=17×20+17×3=340+51=391"
+    ],
+    "no_duplicate_dispatch": true,
+    "duplicate_projection_note": "The item projection may repeat the same call_id across an in-progress and a completed function_call frame; this is not a second dispatch. Threads and subagent_stopped receipts are the dispatch authority.",
+    "assistant_text": "A=391; steps=17×20+17×3=340+51=391\nB=899; steps=29×31=29×30+29=870+29=899\nTask A 已完成（A=391），仍在等待 Task B 的完成通知。\n两个后台子代理已同时启动（Task A 处理 goal-alpha，Task B 处理 goal-beta），正在等待两者完成通知。\n我会同时启动两个后台 fork 子代理，分别处理 scope goal-alpha 与 goal-beta。"
+  },
+  "disconnect": {
+    "sse_bytes_before_close": 64,
+    "sse_content_type": "text/event-stream",
+    "after_query": "idle, lastItemSeq=20, turn=completed, 14 items"
+  },
+  "recovery": {
+    "restart_1": {
+      "method": "docker compose up -d --force-recreate --no-deps peri-swarm",
+      "machine_id_before": "c8aad027-9719-4ce8-8ce7-b3e43bac05b9",
+      "machine_id_after": "c8aad027-9719-4ce8-8ce7-b3e43bac05b9"
+    },
+    "restart_2": {
+      "method": "docker compose restart (all services, volumes retained)",
+      "machine_id_after": "c8aad027-9719-4ce8-8ce7-b3e43bac05b9"
+    },
+    "isolation": {
+      "old_machine_id": "e00bf9ae-192c-4c6d-aaf9-45983513ea3e",
+      "new_machine_id": "c8aad027-9719-4ce8-8ce7-b3e43bac05b9",
+      "old_volumes": [
+        "peri-swarm_peri-swarm-data",
+        "peri-swarm_postgres-data",
+        "peri-swarm_rivet-log",
+        "peri-swarm_rivet-objects"
+      ],
+      "new_volumes": [
+        "wbnext-m1-swarm_swarm-peri-data",
+        "wbnext-m1-swarm_swarm-postgres-data",
+        "wbnext-m1-swarm_swarm-rivet-log",
+        "wbnext-m1-swarm_swarm-rivet-objects"
+      ],
+      "old_stack_started_at": [
+        "2026-11-30T10:03:35.495692968Z",
+        "2026-11-30T10:26:55.814106078Z",
+        "2026-11-30T10:03:18.15315218Z",
+        "2026-11-30T10:03:04.617011674Z",
+        "2026-11-30T10:26:55.234688775Z"
+      ]
+    },
+    "sessions": {
+      "agent-m401-real-f3c5f9ff577a": {
+        "root_session_id": "01a24534-9102-79f2-853b-97fa06ffa15d",
+        "status_before": "idle",
+        "status_after_restart": "idle",
+        "turns_before": [
+          "completed"
+        ],
+        "turns_after": [
+          "completed"
+        ],
+        "item_count_before": 2,
+        "item_count_after": 2,
+        "subagent_threads_before": 0,
+        "subagent_threads_after": 0,
+        "subagent_ids_same": true,
+        "subagent_results_same": true,
+        "assistant_text_same": true,
+        "restored_after_force_recreate": true,
+        "no_duplicate_dispatch": null,
+        "subagent_results": []
+      },
+      "agent-m401-mt-2528b3e3b10b": {
+        "root_session_id": "01a24534-a1c8-7e53-bcb5-c5c2781e4acf",
+        "status_before": "idle",
+        "status_after_restart": "idle",
+        "turns_before": [
+          "completed"
+        ],
+        "turns_after": [
+          "completed"
+        ],
+        "item_count_before": 14,
+        "item_count_after": 14,
+        "subagent_threads_before": 2,
+        "subagent_threads_after": 2,
+        "subagent_ids_same": true,
+        "subagent_results_same": true,
+        "assistant_text_same": true,
+        "restored_after_force_recreate": true,
+        "no_duplicate_dispatch": true,
+        "subagent_results": [
+          "B=899; steps=29×31=29×30+29=870+29=899",
+          "A=391; steps=17×20+17×3=340+51=391"
+        ]
+      }
+    },
+    "restart_3": {
+      "method": "force-recreate peri-swarm after trimming settings to config only",
+      "sessions_still_readable": true,
+      "verified_by": "verify-after-settings-trim.json"
+    }
+  },
+  "old_stack": {
+    "project": "peri-swarm",
+    "machine_id": "e00bf9ae-192c-4c6d-aaf9-45983513ea3e",
+    "containers_unchanged": true,
+    "volumes": [
+      "peri-swarm_peri-swarm-data",
+      "peri-swarm_postgres-data",
+      "peri-swarm_rivet-log",
+      "peri-swarm_rivet-objects"
+    ],
+    "ports": [
+      "8080",
+      "8112",
+      "5432"
+    ],
+    "started_at_unchanged": true
+  },
+  "limitations": [
+    "agent.model does not resolve the sonnet alias; use deepseek-v4-flash or omit",
+    "environment.type=none closes builtin workspace MCP: no Bash/Read/Write, no skill catalog, multitask SKILL.md not loaded",
+    "Agent.cwd must equal parent cwd; two subagents share /var/lib/peri-swarm/workspace (distinct goals/threads, not distinct filesystem cwd)",
+    "no peri-sandbox in this stack, so no file-writing Worker acceptance",
+    "Rivet fresh engine needs namespace creation; rivet-init.py now creates it",
+    "loopback + Bearer only; no TLS/public ingress"
+  ],
+  "boundary": {
+    "committed": false,
+    "pushed": false,
+    "old_service_deployed": false,
+    "old_data_modified": false,
+    "down_v": false
+  },
+  "settings": "only config (providers/profiles); old mcpServers.emdash omitted",
+  "real_model_call_after_settings_trim": {
+    "logical_id": "agent-m401-real-ebd161b858f3",
+    "turn_id": "turn_01a24541-6e8e-7582-938c-25a4ff4aee9c",
+    "session_status": "idle",
+    "turn_status": "completed",
+    "output": "{\"probe\":\"m4-01\",\"sum\":95,\"word\":\"ok\"}"
+  }
+}
