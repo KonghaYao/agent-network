@@ -9,6 +9,12 @@ import { ApiError, fetchMe, type MeResponse } from './lib/api.ts';
 import { MessagesPage } from './messages/MessagesPage.tsx';
 import { ProjectPage, type ProjectSection } from './projects/ProjectPage.tsx';
 import { ProjectsPage } from './projects/ProjectsPage.tsx';
+import { AgentDetailPage } from './settings/agents/AgentDetailPage.tsx';
+import { AgentsPage } from './settings/agents/AgentsPage.tsx';
+import { DevicesPage } from './settings/devices/DevicesPage.tsx';
+import { OrganizationPage } from './settings/OrganizationPage.tsx';
+import type { SettingsSection } from './settings/SettingsShell.tsx';
+import { SettingsOverviewPage } from './settings/SettingsOverviewPage.tsx';
 import { MyTasksPage } from './tasks/MyTasksPage.tsx';
 import { TaskDetailPage } from './tasks/TaskDetailPage.tsx';
 
@@ -28,6 +34,8 @@ type Route =
   | { readonly kind: 'tasks' }
   | { readonly kind: 'task'; readonly taskId: string }
   | { readonly kind: 'messages' }
+  | { readonly kind: 'settings'; readonly section: SettingsSection }
+  | { readonly kind: 'agent'; readonly agentId: string }
   | { readonly kind: 'notFound' };
 
 const SECTIONS: readonly ProjectSection[] = [
@@ -86,6 +94,15 @@ export function App() {
   if (route.kind === 'messages') return <MessagesPage me={view.me} />;
   if (route.kind === 'tasks') return <MyTasksPage me={view.me} />;
   if (route.kind === 'task') return <TaskDetailPage me={view.me} taskId={route.taskId} />;
+  if (route.kind === 'settings') {
+    if (route.section === 'agents') return <AgentsPage me={view.me} />;
+    if (route.section === 'devices') return <DevicesPage me={view.me} />;
+    if (route.section === 'organization') return <OrganizationPage me={view.me} />;
+    return <SettingsOverviewPage me={view.me} />;
+  }
+  if (route.kind === 'agent') {
+    return <AgentDetailPage me={view.me} agentId={route.agentId} />;
+  }
   if (route.kind === 'project') {
     return (
       <ProjectPage
@@ -120,11 +137,25 @@ export function parseRoute(pathname: string): Route {
     }
     return { kind: 'notFound' };
   }
+  if (parts[0] === 'settings') {
+    if (parts.length === 1) return { kind: 'settings', section: 'overview' };
+    if (parts.length === 2 && parts[1] !== undefined && isSettingsSection(parts[1])) {
+      return { kind: 'settings', section: parts[1] };
+    }
+    if (parts.length === 3 && parts[1] === 'agents' && parts[2] !== undefined) {
+      return { kind: 'agent', agentId: decode(parts[2]) };
+    }
+    return { kind: 'notFound' };
+  }
   return { kind: 'notFound' };
 }
 
 function isSection(value: string): value is ProjectSection {
   return (SECTIONS as readonly string[]).includes(value);
+}
+
+function isSettingsSection(value: string): value is SettingsSection {
+  return ['overview', 'agents', 'devices', 'organization'].includes(value);
 }
 
 function decode(value: string): string {

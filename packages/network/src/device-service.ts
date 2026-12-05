@@ -378,25 +378,44 @@ export class DeviceService {
     principal: NetworkPrincipal,
     deviceIdInput: string,
   ): Promise<DeviceView> {
+    return this.revokeDeviceForUser(principal.userId, deviceIdInput, {
+      actorUserId: principal.userId,
+      reason: 'device_revoked',
+    });
+  }
+
+  /**
+   * Owner-facing revocation used through Agent management. Authorization is
+   * enforced by the Agent route before calling; this method only proves the
+   * device belongs to the expected Agent so a manager cannot revoke a human
+   * device by guessing its id.
+   */
+  async revokeDeviceForUser(
+    ownerUserIdInput: string,
+    deviceIdInput: string,
+    input: { readonly actorUserId: string; readonly reason: string },
+  ): Promise<DeviceView> {
+    const ownerUserId = parseUuid(ownerUserIdInput, 'ownerUserId');
     const deviceId = parseUuid(deviceIdInput, 'deviceId');
+    const actorUserId = parseUuid(input.actorUserId, 'actorUserId');
 
     return this.#db.begin(async (tx) => {
       const rows = (await tx`
         select * from devices
-        where id = ${deviceId} and owner_user_id = ${principal.userId}
+        where id = ${deviceId} and owner_user_id = ${ownerUserId}
         for update
       `) as unknown as DeviceRow[];
       const device = rows[0];
       if (!device) throw new AppError('NOT_FOUND', 'Device not found');
       if (device.status === 'revoked') {
-        return (await this.#deviceViews(tx, principal.userId, [device]))[0]!;
+        return (await this.#deviceViews(tx, ownerUserId, [device]))[0]!;
       }
 
       const revoked = (await tx`
         update devices
         set status = 'revoked',
             revoked_at = clock_timestamp(),
-            revoked_by = ${principal.userId}
+            revoked_by = ${actorUserId}
         where id = ${deviceId}
         returning *
       `) as unknown as DeviceRow[];
@@ -405,13 +424,13 @@ export class DeviceService {
         update device_bindings
         set status = 'revoked',
             revoked_at = clock_timestamp(),
-            revoked_by = ${principal.userId}
+            revoked_by = ${actorUserId}
         where device_id = ${deviceId} and status = 'active'
       `;
 
       await tx`
         update connections
-        set closed_at = clock_timestamp(), closed_reason = 'device_revoked'
+        set closed_at = clock_timestamp(), closed_reason = ${input.reason}
         where device_id = ${deviceId} and closed_at is null
       `;
 
@@ -419,34 +438,43 @@ export class DeviceService {
       // over. The attempt number is kept, so a late write is STALE_ATTEMPT.
       await this.#releaseClaims(
         tx,
-        principal.userId,
+        ownerUserId,
         'device_revoked',
         'device',
         deviceId,
       );
 
       await appendEvent(tx, {
-        streamKey: inboxStreamKey(principal.userId),
+        streamKey: inboxStreamKey(ownerUserId),
         type: 'device.revoked',
-        actorUserId: principal.userId,
+        actorUserId,
         entityType: 'device',
         entityId: deviceId,
         payload: { deviceId },
       });
 
-      return (await this.#deviceViews(tx, principal.userId, [revoked[0]!]))[0]!;
+      return (await this.#deviceViews(tx, ownerUserId, [revoked[0]!]))[0]!;
     });
   }
 
   async listDevices(principal: NetworkPrincipal): Promise<DeviceView[]> {
+    return this.listDevicesForUser(principal.userId);
+  }
+
+  /**
+   * Read-only inventory for an Agent owner/manager. The caller must have
+   * already resolved the management role; no identity data is included.
+   */
+  async listDevicesForUser(userIdInput: string): Promise<DeviceView[]> {
+    const userId = parseUuid(userIdInput, 'userId');
     return this.#db.begin(async (tx) => {
       const devices = (await tx`
         select * from devices
-        where owner_user_id = ${principal.userId}
+        where owner_user_id = ${userId}
         order by coalesce(last_seen_at, created_at) desc, created_at desc
         limit ${NETWORK_LIMITS.deviceListMax}
       `) as unknown as DeviceRow[];
-      return this.#deviceViews(tx, principal.userId, devices);
+      return this.#deviceViews(tx, userId, devices);
     });
   }
 

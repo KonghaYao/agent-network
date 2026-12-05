@@ -1,6 +1,6 @@
 import type { MeResponse } from '../lib/api.ts';
 
-export type AppSection = 'projects' | 'tasks' | 'messages';
+export type AppSection = 'projects' | 'tasks' | 'messages' | 'settings';
 
 interface AppHeaderProps {
   readonly me: MeResponse;
@@ -50,6 +50,13 @@ export function AppHeader({ me, current }: AppHeaderProps) {
             aria-current={current === 'messages' ? 'page' : undefined}
           >
             消息
+          </a>
+          <a
+            href="/settings"
+            aria-current={current === 'settings' ? 'page' : undefined}
+            data-testid="nav-settings"
+          >
+            设置
           </a>
         </nav>
         <div className="user-area">

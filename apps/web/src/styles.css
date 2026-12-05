@@ -730,3 +730,29 @@ a {
     padding: 22px 18px;
   }
 }
+
+@media (max-width: 760px) {
+  .topbar-inner {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .app-nav {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .app-nav a {
+    flex: 0 0 auto;
+    padding: 7px 11px;
+  }
+
+  .user-area {
+    margin-left: auto;
+  }
+}

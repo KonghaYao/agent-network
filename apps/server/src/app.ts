@@ -161,6 +161,7 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
         auth: options.auth,
         agentAuthenticator: options.mcp?.authenticator ?? null,
         agents: options.agents,
+        devices: options.network?.devices ?? null,
         logger,
       });
     }

@@ -14,6 +14,10 @@ export function registerWebRoutes(app: Hono<AppEnv>, webDistDir: string): void {
   for (const path of ['/projects', '/projects/*', '/tasks', '/tasks/*']) {
     app.get(path, serveStatic({ root: webDistDir, path: 'index.html' }));
   }
+  // Settings is a static shell; Agent/device authorization stays in the JSON
+  // APIs, so the HTML never confirms whether an Agent exists.
+  app.get('/settings', serveStatic({ root: webDistDir, path: 'index.html' }));
+  app.get('/settings/*', serveStatic({ root: webDistDir, path: 'index.html' }));
   app.get('/assets/*', serveStatic({ root: webDistDir }));
   app.get('/favicon.svg', serveStatic({ root: webDistDir }));
   app.get('/favicon.ico', serveStatic({ root: webDistDir }));

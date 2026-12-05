@@ -36,7 +36,9 @@ import {
   type CreateClaimCodeResult,
   type DelegateManagerInput,
   type DelegateManagerResult,
+  type IncomingAgentTransferView,
   type ListAgentsInput,
+  type OrganizationPersonView,
   type RemoveManagerResult,
 } from './contracts.ts';
 import {
@@ -1525,6 +1527,121 @@ export class AgentsService {
       transfer: await this.#loadTransferView(this.#db, outcome.transferId),
       replayed: outcome.replayed,
     };
+  }
+
+  /**
+   * Metadata only. Plaintext codes are never recoverable after issuance, so
+   * this powers the owner/manager list that can revoke an active code.
+   */
+  async listClaimCodes(
+    principal: ActorPrincipal,
+    agentIdInput: string,
+  ): Promise<readonly ClaimCodeView[]> {
+    assertHuman(principal);
+    const agentId = parseUuid(agentIdInput, 'agentId');
+
+    return this.#db.begin(async (tx) => {
+      await lockAgent(tx, agentId);
+      const access = await this.#loadManageAccess(tx, principal, agentId);
+      assertRole(access.role, ['owner', 'manager'], 'read claim codes for this Agent');
+
+      await tx`
+        update agent_claim_codes
+        set status = 'expired',
+            updated_at = clock_timestamp()
+        where agent_user_id = ${agentId}
+          and status = 'active'
+          and expires_at <= clock_timestamp()
+      `;
+
+      const rows = (await tx`
+        select * from agent_claim_codes
+        where agent_user_id = ${agentId}
+        order by created_at desc, id
+        limit 50
+      `) as unknown as ClaimCodeRow[];
+      return rows.map(claimCodeView);
+    });
+  }
+
+  /** Active human members of the caller's organization, for manager/transfer pickers. */
+  async listOrganizationPeople(
+    principal: ActorPrincipal,
+  ): Promise<readonly OrganizationPersonView[]> {
+    assertHuman(principal);
+    const rows = (await this.#db`
+      select u.id, u.display_name, u.avatar_url
+      from users u
+      join organization_members om
+        on om.user_id = u.id
+       and om.organization_id = ${principal.organizationId}
+       and om.status = 'active'
+      join organizations o
+        on o.id = om.organization_id
+       and o.status = 'active'
+      where u.kind = 'human'
+        and u.status = 'active'
+      order by u.display_name, u.id
+      limit ${LIST_LIMIT}
+    `) as unknown as {
+      id: string;
+      display_name: string;
+      avatar_url: string | null;
+    }[];
+    return rows.map((row) => ({
+      userId: row.id,
+      displayName: row.display_name,
+      avatarUrl: row.avatar_url,
+    }));
+  }
+
+  /**
+   * Pending transfers addressed to the caller. The target is not a manager
+   * yet, so this is the only way to discover and accept the transfer.
+   */
+  async listIncomingTransfers(
+    principal: ActorPrincipal,
+  ): Promise<readonly IncomingAgentTransferView[]> {
+    assertHuman(principal);
+
+    return this.#db.begin(async (tx) => {
+      await tx`
+        update agent_transfer_requests
+        set status = 'expired',
+            resolved_at = clock_timestamp(),
+            updated_at = clock_timestamp()
+        where to_owner_user_id = ${principal.userId}
+          and status = 'pending'
+          and expires_at <= clock_timestamp()
+      `;
+
+      const rows = (await tx`
+        select
+          t.*,
+          fu.display_name as from_owner_display_name,
+          tu.display_name as to_owner_display_name,
+          au.display_name as agent_display_name
+        from agent_transfer_requests t
+        join users fu on fu.id = t.from_owner_user_id
+        join users tu on tu.id = t.to_owner_user_id
+        join users au on au.id = t.agent_user_id
+        join organization_members om
+          on om.user_id = t.agent_user_id
+         and om.organization_id = ${principal.organizationId}
+         and om.status = 'active'
+        join organizations o
+          on o.id = om.organization_id
+         and o.status = 'active'
+        where t.to_owner_user_id = ${principal.userId}
+          and t.status = 'pending'
+        order by t.requested_at, t.id
+        limit ${TRANSFER_LIST_LIMIT}
+      `) as unknown as (TransferViewRow & { agent_display_name: string })[];
+      return rows.map((row) => ({
+        transfer: transferView(row),
+        agentDisplayName: row.agent_display_name,
+      }));
+    });
   }
 
   async listAgentAudit(

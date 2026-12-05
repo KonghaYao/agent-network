@@ -310,6 +310,23 @@ export interface AgentAuditEntry {
   readonly createdAt: string;
 }
 
+/**
+ * A pending ownership transfer addressed to the current human. The target is
+ * not an owner/manager yet, so it cannot read the Agent detail before
+ * accepting; this projection carries the only Agent information it needs.
+ */
+export interface IncomingAgentTransferView {
+  readonly transfer: AgentTransferView;
+  readonly agentDisplayName: string;
+}
+
+/** Active human organization members usable as manager/transfer targets. */
+export interface OrganizationPersonView {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly avatarUrl: string | null;
+}
+
 export const EMPTY_REVOCATION: AgentRevocationSummary = {
   identityBindings: 0,
   devices: 0,

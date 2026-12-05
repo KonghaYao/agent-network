@@ -1,0 +1,42 @@
+# M5-05/06/07 checks
+date: 2026-12-05T12:14:47Z
+
+## bun run typecheck
+$ tsc --noEmit -p tsconfig.json
+exit=0
+
+## bun run test
+
+ 155 pass
+ 174 skip
+ 0 fail
+ 681 expect() calls
+Ran 329 tests across 35 files. [1195.00ms]
+
+## bun run build:web
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.45 kB │ gzip:   0.29 kB
+dist/assets/index-C33MZ4k3.css   93.98 kB │ gzip:  16.03 kB
+dist/assets/index-DoYYGHA0.js   488.90 kB │ gzip: 139.59 kB
+✓ built in 351ms
+
+## agents integration (real PostgreSQL)
+
+ 41 pass
+ 0 fail
+ 422 expect() calls
+Ran 41 tests across 3 files. [3.60s]
+
+## network integration (real PostgreSQL)
+
+ 32 pass
+ 0 fail
+ 217 expect() calls
+Ran 32 tests across 2 files. [4.50s]
+
+## git diff --check
+exit=0
+
+## app image
+sha256:2bd94e4bc1de7d3d55e7529a6dd98e529b53ed4a3fe16ef148cee7434aaeaa87 2026-12-05T20:14:00.765858854+08:00

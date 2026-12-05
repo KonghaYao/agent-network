@@ -1,0 +1,462 @@
+{
+  "milestone": "M5-05/06/07",
+  "startedAt": "2026-12-05T12:14:07.775Z",
+  "finishedAt": "2026-12-05T12:14:35.905Z",
+  "baseUrl": "http://127.0.0.1:18090",
+  "passed": 99,
+  "failed": 0,
+  "total": 99,
+  "failure": null,
+  "agentIdPrefix": "59916516",
+  "projectIdPrefix": "823a306e",
+  "checks": [
+    {
+      "name": "B 使用真实 Logto 登录",
+      "ok": true
+    },
+    {
+      "name": "B 属于真实组织 Member",
+      "ok": true
+    },
+    {
+      "name": "A 使用真实 Logto 登录",
+      "ok": true
+    },
+    {
+      "name": "A 属于真实组织 Owner",
+      "ok": true
+    },
+    {
+      "name": "A 有真实组织 scopes",
+      "ok": true
+    },
+    {
+      "name": "设置壳有 Agents/设备/组织导航",
+      "ok": true
+    },
+    {
+      "name": "概览读取真实 /healthz 与 /readyz",
+      "ok": true
+    },
+    {
+      "name": "概览显示真实组织名",
+      "ok": true
+    },
+    {
+      "name": "初始 Agent 列表为空态",
+      "ok": true
+    },
+    {
+      "name": "UI 创建 Agent 并进入详情",
+      "ok": true
+    },
+    {
+      "name": "新 Agent Owner 是当前人类",
+      "ok": true
+    },
+    {
+      "name": "新 Agent 未认领且活跃",
+      "ok": true
+    },
+    {
+      "name": "非 owner/manager 读取 Agent 返回 403",
+      "ok": true
+    },
+    {
+      "name": "非 owner/manager 读取 Agent 设备返回 403",
+      "ok": true
+    },
+    {
+      "name": "非 owner/manager 详情显示权限错误",
+      "ok": true
+    },
+    {
+      "name": "非 owner/manager 列表不泄露 Agent",
+      "ok": true
+    },
+    {
+      "name": "UI 配置名称/描述并回读",
+      "ok": true
+    },
+    {
+      "name": "Owner 行没有移除按钮",
+      "ok": true
+    },
+    {
+      "name": "Owner 可以移除新增 Manager",
+      "ok": true
+    },
+    {
+      "name": "Manager 可以读取详情",
+      "ok": true
+    },
+    {
+      "name": "Manager 隐藏 Owner 归档动作",
+      "ok": true
+    },
+    {
+      "name": "Manager 隐藏 Owner 恢复动作",
+      "ok": true
+    },
+    {
+      "name": "Manager 看不到发起移交按钮",
+      "ok": true
+    },
+    {
+      "name": "Manager 可以修改配置和发认领码",
+      "ok": true
+    },
+    {
+      "name": "Manager 不能移除其他 Manager",
+      "ok": true
+    },
+    {
+      "name": "Manager 可以读取 Agent 设备",
+      "ok": true
+    },
+    {
+      "name": "移除 Manager 后详情返回 403 错误页",
+      "ok": true
+    },
+    {
+      "name": "移除 Manager 后设备接口 403",
+      "ok": true
+    },
+    {
+      "name": "认领码明文只在生成响应显示",
+      "ok": true
+    },
+    {
+      "name": "刷新后不回显认领码明文",
+      "ok": true
+    },
+    {
+      "name": "认领码列表只返回元数据",
+      "ok": true
+    },
+    {
+      "name": "真实 Agent M2M 认领成功",
+      "ok": true
+    },
+    {
+      "name": "认领后 Agent token 可访问 API",
+      "ok": true
+    },
+    {
+      "name": "设备数回读为 1",
+      "ok": true
+    },
+    {
+      "name": "Agent 设备出现在详情",
+      "ok": true
+    },
+    {
+      "name": "认领码列表显示已使用",
+      "ok": true
+    },
+    {
+      "name": "撤销已使用认领码返回 409",
+      "ok": true
+    },
+    {
+      "name": "手动撤销 Agent 设备显示已撤销",
+      "ok": true
+    },
+    {
+      "name": "手动撤销设备后概览设备数为 0",
+      "ok": true
+    },
+    {
+      "name": "撤销设备不撤销仍有效的身份绑定",
+      "ok": true
+    },
+    {
+      "name": "第二个未绑定 M2M subject 可认领",
+      "ok": true
+    },
+    {
+      "name": "重新认领后设备数回到 1",
+      "ok": true
+    },
+    {
+      "name": "重新认领会轮换旧 M2M subject",
+      "ok": true
+    },
+    {
+      "name": "暂停/恢复后状态回到运行中",
+      "ok": true
+    },
+    {
+      "name": "禁用显示撤销数量",
+      "ok": true
+    },
+    {
+      "name": "禁用后旧 Agent token 失效",
+      "ok": true
+    },
+    {
+      "name": "禁用后设备显示已撤销",
+      "ok": true
+    },
+    {
+      "name": "恢复后 Agent 回到未认领",
+      "ok": true
+    },
+    {
+      "name": "恢复后第三个 M2M subject 可重新认领",
+      "ok": true
+    },
+    {
+      "name": "第三次认领后设备数回到 1",
+      "ok": true
+    },
+    {
+      "name": "活动认领码可以手动撤销",
+      "ok": true
+    },
+    {
+      "name": "转移前活动认领码已生成",
+      "ok": true
+    },
+    {
+      "name": "关闭后页面无认领码明文",
+      "ok": true
+    },
+    {
+      "name": "人类配对码只在生成时返回明文",
+      "ok": true
+    },
+    {
+      "name": "第二浏览器上下文完成真实配对",
+      "ok": true
+    },
+    {
+      "name": "配对后人类设备列表出现新设备",
+      "ok": true
+    },
+    {
+      "name": "配对码一次性使用返回 409",
+      "ok": true
+    },
+    {
+      "name": "第二浏览器上下文建立真实连接",
+      "ok": true
+    },
+    {
+      "name": "人类设备显示最近活动",
+      "ok": true
+    },
+    {
+      "name": "B 看不到 A 的人类设备",
+      "ok": true
+    },
+    {
+      "name": "人类设备撤销后状态为 revoked",
+      "ok": true
+    },
+    {
+      "name": "设备页按 Agent 筛选并展示一致的数量",
+      "ok": true
+    },
+    {
+      "name": "设备页展示与详情相同的 Agent 设备",
+      "ok": true
+    },
+    {
+      "name": "发起移交后显示待接受",
+      "ok": true
+    },
+    {
+      "name": "Owner 可以取消待接受移交",
+      "ok": true
+    },
+    {
+      "name": "目标人类看到待确认移交",
+      "ok": true
+    },
+    {
+      "name": "目标人类可以拒绝移交",
+      "ok": true
+    },
+    {
+      "name": "旧 Owner 看到移交被拒绝",
+      "ok": true
+    },
+    {
+      "name": "接受后 B 成为 Owner",
+      "ok": true
+    },
+    {
+      "name": "移交后 B 看到未认领",
+      "ok": true
+    },
+    {
+      "name": "移交后旧设备已撤销",
+      "ok": true
+    },
+    {
+      "name": "移交后旧活动认领码已撤销",
+      "ok": true
+    },
+    {
+      "name": "移交后旧 Owner 详情 403",
+      "ok": true
+    },
+    {
+      "name": "移交后旧 Owner 列表不再显示 Agent",
+      "ok": true
+    },
+    {
+      "name": "移交后旧 Agent token 失效",
+      "ok": true
+    },
+    {
+      "name": "新 Owner 可以生成新认领码",
+      "ok": true
+    },
+    {
+      "name": "旧认领码明文不会在 B 页面出现",
+      "ok": true
+    },
+    {
+      "name": "随机 Agent ID 显示 404 空态",
+      "ok": true
+    },
+    {
+      "name": "随机 Agent ID API 返回 404",
+      "ok": true
+    },
+    {
+      "name": "B 迁移后列表包含新 Agent",
+      "ok": true
+    },
+    {
+      "name": "断网显示离线提示",
+      "ok": true
+    },
+    {
+      "name": "ErrorBoundary 捕获真实渲染异常",
+      "ok": true
+    },
+    {
+      "name": "组织页显示真实组织名",
+      "ok": true
+    },
+    {
+      "name": "组织页显示 Owner 角色与 scopes",
+      "ok": true
+    },
+    {
+      "name": "组织页没有编辑入口",
+      "ok": true
+    },
+    {
+      "name": "项目创建 smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "项目 Board smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "Coordinator smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "Messages smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "390 Agents 列表无横向溢出",
+      "ok": true,
+      "detail": "overflow=0"
+    },
+    {
+      "name": "390 Agent 详情无横向溢出",
+      "ok": true,
+      "detail": "overflow=0"
+    },
+    {
+      "name": "390 设备页无横向溢出",
+      "ok": true,
+      "detail": "overflow=0"
+    },
+    {
+      "name": "归档前存在活动认领码",
+      "ok": true
+    },
+    {
+      "name": "归档后隐藏生命周期写操作",
+      "ok": true
+    },
+    {
+      "name": "归档后配置输入只读",
+      "ok": true
+    },
+    {
+      "name": "归档后不能生成认领码",
+      "ok": true
+    },
+    {
+      "name": "归档撤销活动认领码",
+      "ok": true
+    },
+    {
+      "name": "无未预期浏览器控制台错误",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "无未预期页面运行时异常",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "screenshots": [
+    "01-settings-overview-1440.png",
+    "02-agents-empty-1440.png",
+    "03-agent-manager-1440.png",
+    "04-claim-code-visible-1440.png",
+    "05-agent-claimed-1440.png",
+    "06-agent-device-revoked-1440.png",
+    "07-agent-paused-1440.png",
+    "08-agent-disabled-1440.png",
+    "08-pairing-code-visible-1440.png",
+    "09-human-devices-activity-1440.png",
+    "10-agent-devices-page-1440.png",
+    "11-transfer-confirm-1440.png",
+    "12-incoming-transfer-1440.png",
+    "13-agent-new-owner-1440.png",
+    "14-offline-1440.png",
+    "15-error-boundary-1440.png",
+    "16-organization-1440.png",
+    "17-agents-390.png",
+    "18-agent-detail-390.png",
+    "19-devices-390.png",
+    "20-archive-confirm-1440.png",
+    "21-agent-archived-1440.png"
+  ],
+  "consoleErrors": [
+    "B:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "A:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "B:Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "B:Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "B:Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "B:Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "B:Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "A:Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "A2:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "A:Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "A:Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "A:Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "B:Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "B:Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "A:Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "pageErrors": [],
+  "notes": [
+    "Real Logto human login (two humans) and real Agent M2M claim tokens.",
+    "Screenshots blur one-time claim/pairing plaintext.",
+    "No token, client secret, claim code or pairing code is stored in this result."
+  ]
+}

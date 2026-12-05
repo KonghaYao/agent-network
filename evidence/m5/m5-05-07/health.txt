@@ -1,0 +1,22 @@
+# M5-05/06/07 runtime health
+date: 2026-12-05T12:15:01Z
+
+## /healthz
+{"status":"ok","service":"webots-server","version":"0.1.0","uptime_seconds":59}
+
+## /readyz
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-05T12:15:01.929Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"not_configured"},{"name":"swarm","status":"not_configured"}]}
+
+## containers
+wbnext-m505-app	Up 59 seconds	127.0.0.1:18090->18090/tcp
+wbnext-m504-logto	Up 29 minutes	127.0.0.1:18081->3001/tcp, 127.0.0.1:18083->3002/tcp
+webots_m303a_pg	Up 6 hours	127.0.0.1:55432->5432/tcp
+
+## app image / container
+image=webots-next-app:m5-05-final id=dea5f9c23112097dcfa540dbcbe0b0e9f67df48d724785926a0626e6840bfc38
+
+## old port 8792
+(no command was issued to change any service on 8792)
+
+## no compose down/volume deletion
+wbnext-m505-app started with docker run; no down -v, no volume deletion, migrations 0001-0008 unchanged

@@ -1,6 +1,7 @@
 import { AppError } from '@webots/contracts';
 import type { AgentsService, ConfigureAgentInput, CreateAgentInput } from '@webots/agents';
 import type { Logger } from '@webots/kernel';
+import type { DeviceService } from '@webots/network';
 import type { Context, Hono } from 'hono';
 import type { AuthConfig } from '../../config.ts';
 import type { AuthService } from '../../auth/types.ts';
@@ -13,6 +14,8 @@ export interface AgentRouteOptions {
   readonly auth: AuthService;
   readonly agentAuthenticator: McpAuthService | null;
   readonly agents: AgentsService;
+  /** Device inventory is optional so a database-less composition still boots. */
+  readonly devices: DeviceService | null;
   readonly logger: Logger;
 }
 
@@ -25,7 +28,23 @@ export function registerAgentRoutes(
   app: Hono<AppEnv>,
   options: AgentRouteOptions,
 ): void {
-  const { config, auth, agentAuthenticator, agents, logger } = options;
+  const { config, auth, agentAuthenticator, agents, devices, logger } = options;
+
+  async function assertAgentDeviceAccess(c: Context<AppEnv>) {
+    const principal = principalOf(c);
+    const agentId = c.req.param('agentId');
+    if (agentId === undefined) {
+      throw new AppError('INVALID_ARGUMENT', 'agentId is required');
+    }
+    const agent = await agents.getAgent(principal, agentId);
+    if (
+      principal.kind !== 'human' ||
+      (agent.myRole !== 'owner' && agent.myRole !== 'manager')
+    ) {
+      throw new AppError('FORBIDDEN', 'Agent owner or manager permission required');
+    }
+    return agent;
+  }
 
   for (const path of ['/api/agents', '/api/agents/*']) {
     app.use(path, async (c, next) => {
@@ -55,6 +74,17 @@ export function registerAgentRoutes(
       includeArchived,
     });
     return c.json({ agents: list });
+  });
+
+  // Specific literal routes must precede `/api/agents/:agentId`.
+  app.get('/api/agents/people', async (c) => {
+    const people = await agents.listOrganizationPeople(principalOf(c));
+    return c.json({ people });
+  });
+
+  app.get('/api/agents/transfers/incoming', async (c) => {
+    const transfers = await agents.listIncomingTransfers(principalOf(c));
+    return c.json({ transfers });
   });
 
   app.post('/api/agents', async (c) => {
@@ -139,6 +169,14 @@ export function registerAgentRoutes(
     return c.json(result, 201);
   });
 
+  app.get('/api/agents/:agentId/claim-codes', async (c) => {
+    const claimCodes = await agents.listClaimCodes(
+      principalOf(c),
+      c.req.param('agentId'),
+    );
+    return c.json({ claimCodes });
+  });
+
   app.delete('/api/agents/:agentId/claim-codes/:claimCodeId', async (c) => {
     const claimCode = await agents.revokeClaimCode(
       principalOf(c),
@@ -147,6 +185,30 @@ export function registerAgentRoutes(
     );
     return c.json({ claimCode });
   });
+
+  if (devices !== null) {
+    app.get('/api/agents/:agentId/devices', async (c) => {
+      const agent = await assertAgentDeviceAccess(c);
+      const list = await devices.listDevicesForUser(agent.id);
+      return c.json({ devices: list });
+    });
+
+    app.delete('/api/agents/:agentId/devices/:deviceId', async (c) => {
+      const agent = await assertAgentDeviceAccess(c);
+      if (agent.status === 'archived') {
+        throw new AppError('CONFLICT', 'Archived Agents are read-only');
+      }
+      const device = await devices.revokeDeviceForUser(
+        agent.id,
+        c.req.param('deviceId'),
+        {
+          actorUserId: principalOf(c).userId,
+          reason: 'revoked_by_agent_manager',
+        },
+      );
+      return c.json({ device });
+    });
+  }
 
   app.get('/api/agents/:agentId/transfer-requests', async (c) => {
     const status = c.req.query('status');

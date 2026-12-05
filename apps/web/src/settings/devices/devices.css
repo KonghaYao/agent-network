@@ -1,0 +1,171 @@
+/* Device inventory, pairing and activity styles. */
+
+.device-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.device-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  min-width: 0;
+}
+
+.device-card-main {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.device-card-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.device-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  border: 1px solid var(--border);
+}
+
+.device-active {
+  color: #15803d;
+  background: color-mix(in srgb, #15803d 12%, var(--surface));
+  border-color: color-mix(in srgb, #15803d 28%, transparent);
+}
+
+.device-revoked {
+  color: var(--muted);
+}
+
+.device-live {
+  font-size: 0.72rem;
+  color: #1d4ed8;
+}
+
+.device-meta {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 14px;
+  font-size: 0.8rem;
+}
+
+.device-meta > div {
+  display: grid;
+  grid-template-columns: 5.6em minmax(0, 1fr);
+  gap: 4px;
+}
+
+.device-meta dt {
+  color: var(--muted);
+}
+
+.device-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.device-activity {
+  border-top: 1px dashed var(--border);
+  padding-top: 8px;
+}
+
+.device-activity h4 {
+  margin: 0 0 5px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.device-activity ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 0.78rem;
+}
+
+.device-activity li {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.device-card-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pairing-confirm {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.pairing-confirm .filter-search {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 300px;
+}
+
+.device-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+}
+
+
+@media (max-width: 760px) {
+  .device-card {
+    flex-direction: column;
+  }
+
+  .device-card-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .device-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pairing-confirm {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pairing-confirm .filter-search {
+    flex: 0 0 auto;
+    width: 100%;
+    display: grid;
+  }
+
+  .pairing-confirm button {
+    width: 100%;
+  }
+}

@@ -1,4 +1,5 @@
 export * from './contracts.ts';
+export { DeviceService } from './device-service.ts';
 export * from './service.ts';
 export { NETWORK_LIMITS } from './limits.ts';
 export {

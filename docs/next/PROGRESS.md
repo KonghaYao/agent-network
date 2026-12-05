@@ -151,6 +151,16 @@
 - 回归：`typecheck` PASS；`bun run test` 142 pass/113 skip/0 fail；目标机隔离 PG Files 10、Project 6、Board 15、Network 32、Coordinator 14、Representative 15、Task tools 5（97 pass/0 fail）；app/ACD `/healthz`、`/readyz` 200；`git diff --check` PASS。
 - 未提交、未推送、未部署旧服务；旧 8792 systemd active、旧库未动；未 `down -v`；未改 `0001–0007`。
 
+## M5-05/06/07 · 设置壳、Agent 生命周期与设备管理 UI（工作区，未提交）
+
+- 状态：**PASS（本任务范围）**；详见 `docs/next/M5-05-07-settings-agents-devices.md`、`evidence/m5/m5-05-07/`。
+- 路由：`/settings` 概览/健康/身份；`/settings/agents` 与 `:id` 配置、Manager、认领码、暂停/恢复、禁用/恢复、归档、移交取消/拒绝/接受、审计与 Agent 设备；`/settings/devices` 人类配对/活动/撤销与 Agent 设备选择/撤销；`/settings/organization` 只读组织/角色/scopes。
+- 最小后端补齐：`GET /api/agents/people`、`GET /api/agents/transfers/incoming`、`GET /api/agents/:id/claim-codes`、`GET/DELETE /api/agents/:id/devices`；`DeviceService.listDevicesForUser`/`revokeDeviceForUser` 只经 Agent 域鉴权后使用；无新迁移，未改 `0001–0008`。
+- 真实栈：app 18090、Logto 1.46（18081/18083）、PostgreSQL 17 `webots_m5_settings`；真实人类 A（Owner）/B（Member）与三个真实 Agent M2M 认领主体；ACD/Swarm 在本 UI 栈为 `not_configured`。
+- 验收：Playwright **99/99 PASS**，22 张 1440/390 截图；0 未预期 console/page error。覆盖一次性认领码/配对码、三次真实 M2M 认领、手动设备撤销、禁用撤销设备与身份、暂停/恢复、恢复、移交取消/拒绝/接受、归档只读、403/404/409、离线、真实渲染异常 ErrorBoundary、390 无横向溢出、项目/Board/Coordinator/Messages smoke。
+- 验证：`typecheck` PASS；`bun run test` 155 pass/174 skip/0 fail；agents 真实 PG 41 pass、network 真实 PG 32 pass；`build:web` PASS；app `/healthz`、`/readyz` 200；`git diff --check` PASS。
+- 未提交、未推送、未部署；旧服务/旧库/旧端口 8792 未动；未 `down -v`；未改旧迁移；未实现 PWA/社交/附件/虚拟列表/旧清理；未调用 MCP/capability token。
+
 ## 下一步（M2 剩余 / M3 / M4）
 
 1. **M4-02b**：`0007_coordinator.sql` 三表/唯一键/状态机、binding 并发幂等、本地能力 token mint/verify；M4-02a 已确认 per-session MCP header 与 app↔swarm 网络可用。随后 M4-02c 代表权限交集、M4-02d Task 5 工具、M4-02e run/controller/watch。注意工具名前缀与 `allowed_tools` 非授权边界。
