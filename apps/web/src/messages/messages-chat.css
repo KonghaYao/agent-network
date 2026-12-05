@@ -15,6 +15,116 @@
   padding: 16px clamp(12px, 2.4vw, 30px) 24px;
 }
 
+/*
+ * Windowed timeline: only the visible slice is mounted. `.timeline-body`
+ * reserves the full measured height and the window is translated to the first
+ * mounted row, so removing/adding mounted rows never changes the scrollbar.
+ */
+.timeline-body {
+  position: relative;
+  width: 100%;
+}
+
+.timeline-window {
+  position: absolute;
+  inset: 0 0 auto 0;
+  will-change: transform;
+}
+
+.timeline-item {
+  display: flow-root;
+}
+
+.message-search {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px clamp(12px, 2.4vw, 22px);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  max-height: min(46vh, 420px);
+  overflow-y: auto;
+}
+
+.message-search-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.message-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.83rem;
+}
+
+.message-search-input:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  outline-offset: 1px;
+}
+
+.message-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.message-search-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.message-search-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message-search-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.message-search-hit:hover,
+.message-search-hit:focus-visible {
+  border-color: var(--border);
+  background: var(--surface-muted);
+}
+
+.message-search-hit-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.75rem;
+}
+
+.message-search-hit-body {
+  color: var(--muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
 .load-older,
 .history-start {
   display: flex;

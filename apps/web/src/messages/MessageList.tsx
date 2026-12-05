@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import type {
   NetworkDelivery,
   NetworkMessage,
@@ -18,6 +18,7 @@ import {
 import { deliveryFor } from './merge.ts';
 import { MessageAttachments } from './MessageAttachments.tsx';
 import { SafeBody } from './SafeBody.tsx';
+import { useVirtualTimeline, type TimelineJumpTarget } from './useVirtualTimeline.ts';
 
 const RECALL_WINDOW_MS = 120_000;
 
@@ -41,6 +42,7 @@ interface MessageListProps {
   readonly onRecall: (message: NetworkMessage) => void;
   readonly onScrollToMessage: (messageId: string) => void;
   readonly bottomToken: number;
+  readonly jumpTarget: TimelineJumpTarget | null;
 }
 
 export function MessageList({
@@ -63,16 +65,8 @@ export function MessageList({
   onRecall,
   onScrollToMessage,
   bottomToken,
+  jumpTarget,
 }: MessageListProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const previousRef = useRef<{
-    firstId: string | undefined;
-    lastId: string | undefined;
-    height: number;
-    top: number;
-  } | null>(null);
-  const previousRoomRef = useRef<string | null>(null);
-
   const messageById = useMemo(() => {
     const map = new Map<string, NetworkMessage>();
     for (const message of messages) map.set(message.id, message);
@@ -85,43 +79,20 @@ export function MessageList({
     return map;
   }, [room.members]);
   const now = Date.now();
-
-  useLayoutEffect(() => {
-    const element = containerRef.current;
-    if (element === null) return;
-    if (previousRoomRef.current !== room.id) {
-      previousRoomRef.current = room.id;
-      element.scrollTop = element.scrollHeight;
-      previousRef.current = capture(element, messages);
-      return;
-    }
-    const previous = previousRef.current;
-    if (previous === null || previous.firstId === undefined) {
-      element.scrollTop = element.scrollHeight;
-    } else {
-      const firstId = messages[0]?.id;
-      const lastId = messages[messages.length - 1]?.id;
-      const prepended =
-        firstId !== undefined &&
-        firstId !== previous.firstId &&
-        lastId === previous.lastId;
-      if (prepended) {
-        element.scrollTop =
-          previous.top + (element.scrollHeight - previous.height);
-      } else if (lastId !== undefined && lastId !== previous.lastId) {
-        const wasNearBottom =
-          previous.height - previous.top - element.clientHeight < 140;
-        if (wasNearBottom) element.scrollTop = element.scrollHeight;
-      }
-    }
-    previousRef.current = capture(element, messages);
-  }, [messages, room.id, loading]);
-
-  useEffect(() => {
-    if (bottomToken === 0) return;
-    const element = containerRef.current;
-    if (element !== null) element.scrollTop = element.scrollHeight;
-  }, [bottomToken]);
+  const timeline = useVirtualTimeline({
+    messages,
+    roomId: room.id,
+    isGroup: room.kind === 'group',
+    hasMoreOlder,
+    loadingOlder,
+    onLoadOlder,
+    bottomToken,
+    jumpTarget,
+  });
+  const visibleMessages = messages.slice(
+    timeline.startIndex,
+    timeline.endIndex,
+  );
 
   if (loading) {
     return (
@@ -148,27 +119,46 @@ export function MessageList({
   }
 
   return (
-    <div className="message-scroll" ref={containerRef} data-testid="message-scroll">
+    <div
+      className="message-scroll"
+      ref={timeline.containerRef}
+      data-testid="message-scroll"
+      data-timeline-mode="virtual"
+      data-loaded-messages={String(messages.length)}
+      data-loaded-first-seq={messages[0]?.roomSeq ?? ''}
+      data-loaded-last-seq={messages[messages.length - 1]?.roomSeq ?? ''}
+      data-jump-target={jumpTarget?.messageId ?? ''}
+      data-highlighted-id={timeline.highlightedId ?? ''}
+      data-rendered-messages={String(
+        timeline.endIndex - timeline.startIndex,
+      )}
+      data-window-start={String(timeline.startIndex)}
+      data-window-end={String(timeline.endIndex)}
+      data-total-height={String(Math.round(timeline.totalHeight))}
+      onScroll={timeline.onScroll}
+    >
       <div className="message-stack">
-        {hasMoreOlder ? (
-          <div className="load-older">
-            <button
-              type="button"
-              className="secondary small"
-              onClick={onLoadOlder}
-              disabled={loadingOlder}
-            >
-              {loadingOlder ? '正在加载更早消息…' : '加载更早消息'}
-            </button>
-            {olderError === null ? null : (
-              <p className="inline-error" role="alert">
-                {olderError}
-              </p>
-            )}
-          </div>
-        ) : (
-          <p className="history-start">已到达可读历史起点</p>
-        )}
+        <div className="timeline-head">
+          {hasMoreOlder ? (
+            <div className="load-older">
+              <button
+                type="button"
+                className="secondary small"
+                onClick={onLoadOlder}
+                disabled={loadingOlder}
+              >
+                {loadingOlder ? '正在加载更早消息…' : '加载更早消息'}
+              </button>
+              {olderError === null ? null : (
+                <p className="inline-error" role="alert">
+                  {olderError}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="history-start">已到达可读历史起点</p>
+          )}
+        </div>
 
         {messages.length === 0 ? (
           <div className="empty-messages">
@@ -178,44 +168,65 @@ export function MessageList({
             <p className="state-title">还没有消息</p>
             <p className="muted">发一条消息开始这段会话。</p>
           </div>
-        ) : null}
-
-        {messages.map((message, index) => {
-          const own = message.senderUserId === currentUserId;
-          const previous = messages[index - 1];
-          const showSender =
-            room.kind === 'group' &&
-            !own &&
-            (previous === undefined || previous.senderUserId !== message.senderUserId);
-          const unread =
-            unreadFromSeq !== null && BigInt(message.roomSeq) >= unreadFromSeq;
-          const previousUnread =
-            unreadFromSeq !== null &&
-            previous !== undefined &&
-            BigInt(previous.roomSeq) >= unreadFromSeq;
-          const member = memberById.get(message.senderUserId);
-          const senderKind: PersonKind = member?.kind ?? message.senderKind;
-          const canPinMessage = canModerate || room.kind === 'direct';
-          const createdAtMs = Date.parse(message.createdAt);
-          const withinRecallWindow =
-            Number.isFinite(createdAtMs) && now - createdAtMs <= RECALL_WINDOW_MS;
-          const canRecallMessage =
-            !message.tombstone &&
-            (canModerate || (own && withinRecallWindow));
-          return (
-            <div key={message.id}>
-              {unread && !previousUnread ? (
-                <div className="unread-divider" role="separator">
-                  <span>以下为新消息</span>
-                </div>
-              ) : null}
-              <article
-                className={`message-row ${own ? 'is-own' : 'is-other'}`}
-                id={`message-${message.id}`}
-                aria-label={`${message.senderDisplayName} 在 ${formatFullTime(
-                  message.createdAt,
-                )} 的消息`}
-              >
+        ) : (
+          <div
+            className="timeline-body"
+            ref={timeline.viewportRef}
+            style={{ height: `${String(timeline.totalHeight)}px` }}
+            data-testid="timeline-body"
+          >
+            <div
+              className="timeline-window"
+              style={{ transform: `translateY(${String(timeline.topSpacer)}px)` }}
+            >
+              {visibleMessages.map((message, offset) => {
+                const index = timeline.startIndex + offset;
+                const own = message.senderUserId === currentUserId;
+                const previous = messages[index - 1];
+                const showSender =
+                  room.kind === 'group' &&
+                  !own &&
+                  (previous === undefined ||
+                    previous.senderUserId !== message.senderUserId);
+                const unread =
+                  unreadFromSeq !== null && BigInt(message.roomSeq) >= unreadFromSeq;
+                const previousUnread =
+                  unreadFromSeq !== null &&
+                  previous !== undefined &&
+                  BigInt(previous.roomSeq) >= unreadFromSeq;
+                const member = memberById.get(message.senderUserId);
+                const senderKind: PersonKind = member?.kind ?? message.senderKind;
+                const canPinMessage = canModerate || room.kind === 'direct';
+                const createdAtMs = Date.parse(message.createdAt);
+                const withinRecallWindow =
+                  Number.isFinite(createdAtMs) &&
+                  now - createdAtMs <= RECALL_WINDOW_MS;
+                const canRecallMessage =
+                  !message.tombstone &&
+                  (canModerate || (own && withinRecallWindow));
+                return (
+                  <div
+                    key={message.id}
+                    className="timeline-item"
+                    data-timeline-message-id={message.id}
+                    ref={timeline.refFor(message.id)}
+                  >
+                    {unread && !previousUnread ? (
+                      <div className="unread-divider" role="separator">
+                        <span>以下为新消息</span>
+                      </div>
+                    ) : null}
+                    <article
+                      className={`message-row ${own ? 'is-own' : 'is-other'}${
+                        timeline.highlightedId === message.id
+                          ? ' is-highlighted'
+                          : ''
+                      }`}
+                      id={`message-${message.id}`}
+                      aria-label={`${message.senderDisplayName} 在 ${formatFullTime(
+                        message.createdAt,
+                      )} 的消息`}
+                    >
                 {own ? null : (
                   <UserAvatar
                     name={message.senderDisplayName}
@@ -321,9 +332,12 @@ export function MessageList({
                   />
                 ) : null}
               </article>
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
+          </div>
+        )}
         <div className="message-bottom-anchor" aria-hidden="true" />
       </div>
     </div>
@@ -423,21 +437,4 @@ function MessageTargets({
       ) : null}
     </div>
   );
-}
-
-function capture(
-  element: HTMLDivElement,
-  messages: readonly NetworkMessage[],
-): {
-  firstId: string | undefined;
-  lastId: string | undefined;
-  height: number;
-  top: number;
-} {
-  return {
-    firstId: messages[0]?.id,
-    lastId: messages[messages.length - 1]?.id,
-    height: element.scrollHeight,
-    top: element.scrollTop,
-  };
 }

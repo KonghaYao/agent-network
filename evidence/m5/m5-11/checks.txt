@@ -1,0 +1,46 @@
+M5-11 PASS 45/45
+PASS 10k 数据集房间可访问
+PASS 创建回归房间
+PASS 回归房间包含回复/附件/派活/撤回/置顶/Markdown/长文
+PASS 数据集为 10,000 条且 head 覆盖基线
+PASS 时间线运行在 virtual 模式
+PASS 首屏只加载最近 30 条
+PASS 首屏挂载消息节点 <300
+PASS 首屏全页 DOM 受控 <1500
+PASS 首屏没有一次性拉取 10k
+PASS 首屏无横向溢出（1440）
+PASS 首条消息渲染耗时 <3s
+PASS 首屏 seq 连续且落在最新一段
+PASS 10k 数据集含长文/附件/回复/置顶/撤回混合
+PASS 首屏 spacer 几何闭合（误差 <12px）
+PASS 滚动到顶部逐步加载 older
+PASS 加载 older 后挂载节点仍 <300
+PASS older 分页连续且无重复 ID
+PASS older 后 spacer 几何闭合
+PASS 滚动到中段窗口移动且节点受控
+PASS 中段无横向溢出
+PASS 加载 older 保持滚动锚点（漂移 <2px）
+PASS 置顶跳转按需加载到历史消息
+PASS 置顶跳转目标居中且高亮
+PASS 搜索能扫描到 4k+ 条历史并命中唯一锚点
+PASS 搜索耗时 <5s
+PASS 搜索定位到目标并居中高亮
+PASS 搜索定位后挂载节点仍 <300
+PASS 切换到小房间后重新加载且窗口重置
+PASS 回归房间保留引用/附件/撤回/置顶/派活回执
+PASS 回归房间渲染 Markdown/长文并显示 Agent kind
+PASS Composer 真实发送并出现在底部
+PASS 切回 10k 会话重置为最近 30 条
+PASS ?message= 焦点链接定位 Agent 消息并显示 kind
+PASS 新消息追加但不抢滚动（锚点漂移 <2px）
+PASS 断流期间服务端写入 1
+PASS 断流期间服务端写入 2
+PASS 断流期间服务端写入 3
+PASS 重连补读恰好 3 条且不重复
+PASS 重连后挂载节点仍受控
+PASS 390 首屏仍只加载最近 30 条且节点受控
+PASS 390 无横向溢出
+PASS 390 只显示聊天单栏
+PASS 重新打开会话显示未读分隔
+PASS 页面无未捕获异常
+PASS 页面无控制台错误

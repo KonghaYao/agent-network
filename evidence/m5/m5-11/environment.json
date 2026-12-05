@@ -1,0 +1,37 @@
+{
+  "task": "M5-11 windowed message timeline",
+  "status": "PASS",
+  "date": "2026-11-04",
+  "repository": "/Users/konghayao/code/ai/webots-next",
+  "branch": "rewrite/webots-next",
+  "baseCommit": "e8aceab",
+  "app": {
+    "base": "http://127.0.0.1:18090",
+    "container": "wbnext-m511-app",
+    "image": "webots-next-app:m5-11"
+  },
+  "database": {
+    "name": "webots_m5_settings",
+    "kind": "isolated test database",
+    "host": "127.0.0.1:55432"
+  },
+  "dependencies": {
+    "postgres": "17",
+    "logto": "local test tenant",
+    "acd": "local 18082"
+  },
+  "dataset": {
+    "roomId": "72d873ea-adb4-413d-aa41-bcdb926fbd06",
+    "roomTitle": "M5-11 10k 20261205141815",
+    "messages": 10000,
+    "seedHeadSeq": "10000",
+    "baselineHeadSeq": "10000",
+    "seedMs": 29220
+  },
+  "oldService": "8792 untouched; no deploy, no commit, no push",
+  "runId": "20261205141846",
+  "checks": {
+    "passed": 45,
+    "total": 45
+  }
+}

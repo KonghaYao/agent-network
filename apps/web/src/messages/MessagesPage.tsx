@@ -26,6 +26,7 @@ import {
 } from '../lib/network-api.ts';
 import { governanceError } from '../lib/network-errors.ts';
 import { roleLabel } from '../lib/board-rules.ts';
+import { ChatHeaderActions } from './ChatHeaderActions.tsx';
 import { Composer } from './Composer.tsx';
 import {
   errorMessage,
@@ -36,10 +37,13 @@ import {
 } from './format.ts';
 import { InboxPanel } from './InboxPanel.tsx';
 import { MessageList } from './MessageList.tsx';
+import { MessageSearch } from './MessageSearch.tsx';
 import { PinnedBar, PinnedMessagesDialog } from './PinnedMessages.tsx';
 import { RoomGovernancePanel } from './RoomGovernancePanel.tsx';
 import { hasActiveDeliveries, lastSeq, mergeDeliveries, mergeMessages } from './merge.ts';
 import { RoomList } from './RoomList.tsx';
+import { useMessageSearch } from './useMessageSearch.ts';
+import type { TimelineJumpTarget } from './useVirtualTimeline.ts';
 import './messages.css';
 import './messages-chat.css';
 import './messages-overlays.css';
@@ -48,6 +52,8 @@ import './messages-attachments.css';
 
 const PAGE_SIZE = 30;
 const NEWER_PAGE_SIZE = 50;
+const HISTORY_PAGE_SIZE = 200;
+const HISTORY_JUMP_LIMIT = 80;
 
 interface MessagesPageProps {
   readonly me: MeResponse;
@@ -81,10 +87,12 @@ export function MessagesPage({ me }: MessagesPageProps) {
   const [recallBusy, setRecallBusy] = useState(false);
   const [recallError, setRecallError] = useState<string | null>(null);
 
-  const [olderCursor, setOlderCursor] = useState<string | null>(null);
   const [olderHasMore, setOlderHasMore] = useState(false);
   const [olderLoading, setOlderLoading] = useState(false);
   const [olderError, setOlderError] = useState<string | null>(null);
+  const [jumpTarget, setJumpTarget] = useState<TimelineJumpTarget | null>(null);
+  const jumpNonce = useRef(0);
+  const [jumpNotice, setJumpNotice] = useState<string | null>(null);
 
   const [unreadFromSeq, setUnreadFromSeq] = useState<bigint | null>(null);
   const [replyTo, setReplyTo] = useState<NetworkMessage | null>(null);
@@ -106,6 +114,9 @@ export function MessagesPage({ me }: MessagesPageProps) {
   const inboxRequestSeq = useRef(0);
   const loadSeq = useRef(0);
   const roomIdRef = useRef<string | null>(roomId);
+  const olderCursorRef = useRef<string | null>(null);
+  const olderHasMoreRef = useRef(false);
+  const olderLoadingRef = useRef(false);
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -182,9 +193,12 @@ export function MessagesPage({ me }: MessagesPageProps) {
       setPinsOpen(false);
       setActionNotice(null);
       setActionError(null);
-      setOlderCursor(null);
+      olderCursorRef.current = null;
       setOlderHasMore(false);
+      olderHasMoreRef.current = false;
       setOlderError(null);
+      setJumpTarget(null);
+      setJumpNotice(null);
       setUnreadFromSeq(null);
       setReplyTo(null);
       setSendError(null);
@@ -239,8 +253,10 @@ export function MessagesPage({ me }: MessagesPageProps) {
 
   function applyPage(page: MessagePage): void {
     setMessages(page.messages);
-    setOlderCursor(page.nextCursor);
+    messagesRef.current = page.messages;
+    olderCursorRef.current = page.nextCursor;
     setOlderHasMore(page.hasMore);
+    olderHasMoreRef.current = page.hasMore;
   }
 
   useEffect(() => {
@@ -260,31 +276,113 @@ export function MessagesPage({ me }: MessagesPageProps) {
       setActionNotice(null);
       setActionError(null);
       setUnreadFromSeq(null);
-      setOlderCursor(null);
+      olderCursorRef.current = null;
       setOlderHasMore(false);
+      olderHasMoreRef.current = false;
+      setJumpTarget(null);
+      setJumpNotice(null);
       return;
     }
     void loadRoom(roomId);
   }, [roomId, loadRoom]);
 
-  const loadOlder = useCallback(async () => {
-    if (roomId === null || olderCursor === null || olderLoading) return;
-    setOlderLoading(true);
-    setOlderError(null);
-    try {
-      const page = await listMessages(roomId, {
-        beforeSeq: olderCursor,
-        limit: PAGE_SIZE,
-      });
-      setMessages((current) => mergeMessages(current, page.messages));
-      setOlderCursor(page.nextCursor);
-      setOlderHasMore(page.hasMore);
-    } catch (error) {
-      setOlderError(errorMessage(error));
-    } finally {
-      setOlderLoading(false);
-    }
-  }, [roomId, olderCursor, olderLoading]);
+  /**
+   * All older-page loads share one cursor. Waiting for an in-flight page keeps
+   * jump/search scans contiguous from the currently loaded head backwards, so
+   * the virtual list never has a gap in the middle of history.
+   */
+  const loadOlderPage = useCallback(
+    async (limit: number): Promise<MessagePage | null> => {
+      if (roomId === null) return null;
+      const generation = loadSeq.current;
+      while (olderLoadingRef.current) {
+        await new Promise((resolve) => window.setTimeout(resolve, 25));
+        if (generation !== loadSeq.current) return null;
+      }
+      const cursor = olderCursorRef.current;
+      if (cursor === null) return null;
+      olderLoadingRef.current = true;
+      setOlderLoading(true);
+      setOlderError(null);
+      try {
+        const page = await listMessages(roomId, { beforeSeq: cursor, limit });
+        if (
+          generation !== loadSeq.current ||
+          roomIdRef.current !== roomId
+        ) {
+          return null;
+        }
+        setMessages((current) => mergeMessages(current, page.messages));
+        messagesRef.current = mergeMessages(
+          messagesRef.current,
+          page.messages,
+        );
+        olderCursorRef.current = page.nextCursor;
+        olderHasMoreRef.current = page.hasMore;
+            setOlderHasMore(page.hasMore);
+        return page;
+      } catch (error) {
+        if (generation === loadSeq.current) {
+          setOlderError(errorMessage(error));
+        }
+        return null;
+      } finally {
+        olderLoadingRef.current = false;
+        if (generation === loadSeq.current) setOlderLoading(false);
+      }
+    },
+    [roomId],
+  );
+
+  const loadOlder = useCallback(() => {
+    void loadOlderPage(PAGE_SIZE);
+  }, [loadOlderPage]);
+
+  const ensureMessageLoaded = useCallback(
+    async (matches: (message: NetworkMessage) => boolean): Promise<boolean> => {
+      if (messagesRef.current.some(matches)) return true;
+      for (let pageIndex = 0; pageIndex < HISTORY_JUMP_LIMIT; pageIndex += 1) {
+        if (!olderHasMoreRef.current) break;
+        const page = await loadOlderPage(HISTORY_PAGE_SIZE);
+        if (page === null) break;
+        if (page.messages.some(matches)) return true;
+        if (!page.hasMore) break;
+      }
+      return messagesRef.current.some(matches);
+    },
+    [loadOlderPage],
+  );
+
+  const requestJump = useCallback((messageId: string) => {
+    jumpNonce.current += 1;
+    setJumpTarget({ messageId, nonce: jumpNonce.current });
+  }, []);
+
+  const jumpToMessage = useCallback(
+    async (target: { readonly messageId: string; readonly roomSeq?: string }) => {
+      const predicate = (message: NetworkMessage): boolean =>
+        message.id === target.messageId;
+      if (!messagesRef.current.some(predicate)) {
+        setJumpNotice('正在按需加载历史消息…');
+        const found = await ensureMessageLoaded(predicate);
+        if (roomIdRef.current !== roomId) return;
+        setJumpNotice(null);
+        if (!found) {
+          setActionError('没有找到这条消息，可能已超出可读历史。');
+          return;
+        }
+      }
+      requestJump(target.messageId);
+    },
+    [ensureMessageLoaded, requestJump, roomId],
+  );
+
+  const messageSearch = useMessageSearch({
+    roomId,
+    messagesRef,
+    loadOlderPage,
+    onJump: (messageId) => void jumpToMessage({ messageId }),
+  });
 
   const syncNewer = useCallback(async (): Promise<number> => {
     if (roomId === null) return 0;
@@ -390,6 +488,12 @@ export function MessagesPage({ me }: MessagesPageProps) {
   }, [actionNotice]);
 
   useEffect(() => {
+    if (jumpNotice === null) return;
+    const timer = window.setTimeout(() => setJumpNotice(null), 4_000);
+    return () => window.clearTimeout(timer);
+  }, [jumpNotice]);
+
+  useEffect(() => {
     if (!inboxOpen) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void loadInbox(inboxCategory);
@@ -445,24 +549,17 @@ export function MessagesPage({ me }: MessagesPageProps) {
     [loadInbox],
   );
 
-  const scrollToMessage = useCallback((messageId: string) => {
-    const element = document.getElementById(`message-${messageId}`);
-    if (element === null) return;
-    element.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    element.classList.add('is-highlighted');
-    window.setTimeout(() => element.classList.remove('is-highlighted'), 1_200);
-  }, []);
-
   // Coordinator run links carry `?message=<id>` so a result reference opens
-  // the exact reply once its page is loaded. It is a one-shot focus.
+  // the exact reply, loading older pages when the target is outside the first
+  // page. It is a one-shot focus.
   const focusedMessageRef = useRef(false);
   const focusMessageId = new URLSearchParams(window.location.search).get('message');
   useEffect(() => {
     if (focusMessageId === null || focusedMessageRef.current) return;
-    if (!messages.some((message) => message.id === focusMessageId)) return;
+    if (room === null || messagesLoading) return;
     focusedMessageRef.current = true;
-    window.setTimeout(() => scrollToMessage(focusMessageId), 60);
-  }, [focusMessageId, messages, scrollToMessage]);
+    void jumpToMessage({ messageId: focusMessageId });
+  }, [focusMessageId, room, messagesLoading, jumpToMessage]);
 
   const selectedRoom = useMemo(
     () => rooms.find((candidate) => candidate.id === roomId) ?? null,
@@ -509,25 +606,14 @@ export function MessagesPage({ me }: MessagesPageProps) {
   }, [roomId]);
 
   const jumpToPin = useCallback(
-    async (pin: NetworkRoomPin) => {
+    (pin: NetworkRoomPin) => {
       setPinsOpen(false);
-      if (document.getElementById(`message-${pin.message.id}`) !== null) {
-        scrollToMessage(pin.message.id);
-        return;
-      }
-      if (roomId === null) return;
-      try {
-        const around = await listMessages(roomId, {
-          beforeSeq: (BigInt(pin.message.roomSeq) + 1n).toString(),
-          limit: 25,
-        });
-        setMessages((current) => mergeMessages(current, around.messages));
-        window.setTimeout(() => scrollToMessage(pin.message.id), 80);
-      } catch (error) {
-        setActionError(errorMessage(error));
-      }
+      void jumpToMessage({
+        messageId: pin.message.id,
+        roomSeq: pin.message.roomSeq,
+      });
     },
-    [roomId, scrollToMessage],
+    [jumpToMessage],
   );
 
   const handlePin = useCallback(
@@ -687,50 +773,33 @@ export function MessagesPage({ me }: MessagesPageProps) {
                   </div>
                   <p className="chat-subtitle">{roomSubtitle}</p>
                 </div>
-                <div className="chat-head-actions">
-                  <span
-                    className={`connection-pill ${connection}`}
-                    data-testid="connection-status"
-                    aria-live="polite"
-                  >
-                    {connection === 'online' ? '已连接' : '连接中断，正在补读'}
-                  </span>
-                  <button
-                    type="button"
-                    className="inbox-button compact"
-                    onClick={() =>
-                      void syncNewer().catch(() => setConnection('reconnecting'))
-                    }
-                    aria-label="加载新消息"
-                    title="加载新消息"
-                  >
-                    ↻
-                  </button>
-                  {room.kind === 'group' ? (
-                    <button
-                      type="button"
-                      className="inbox-button compact"
-                      onClick={() => {
-                        setInboxOpen(false);
-                        setGovernanceOpen(true);
-                      }}
-                      aria-label="群管理"
-                      title="群管理"
-                      data-testid="open-group-governance"
-                    >
-                      ⚙
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="inbox-button compact"
-                    onClick={openInbox}
-                    aria-label="打开收件箱"
-                  >
-                    ◎
-                  </button>
-                </div>
+                <ChatHeaderActions
+                  connection={connection}
+                  searchOpen={messageSearch.open}
+                  isGroup={room.kind === 'group'}
+                  onToggleSearch={() =>
+                    messageSearch.setOpen(!messageSearch.open)
+                  }
+                  onSync={() =>
+                    void syncNewer().catch(() =>
+                      setConnection('reconnecting'),
+                    )
+                  }
+                  onOpenGovernance={() => {
+                    setInboxOpen(false);
+                    setGovernanceOpen(true);
+                  }}
+                  onOpenInbox={openInbox}
+                />
               </header>
+
+              <MessageSearch
+                open={messageSearch.open}
+                state={messageSearch.state}
+                onSearch={(query) => void messageSearch.submit(query)}
+                onJump={messageSearch.jump}
+                onClose={messageSearch.close}
+              />
 
               {connection === 'reconnecting' ? (
                 <div className="connection-banner" role="status">
@@ -740,6 +809,11 @@ export function MessagesPage({ me }: MessagesPageProps) {
               {syncNotice === null ? null : (
                 <div className="sync-banner" role="status">
                   {syncNotice}
+                </div>
+              )}
+              {jumpNotice === null ? null : (
+                <div className="sync-banner" role="status">
+                  {jumpNotice}
                 </div>
               )}
               {actionNotice === null ? null : (
@@ -781,8 +855,11 @@ export function MessagesPage({ me }: MessagesPageProps) {
                 onPin={(message) => void handlePin(message)}
                 onUnpin={(message) => void handleUnpin(message.id)}
                 onRecall={requestRecall}
-                onScrollToMessage={scrollToMessage}
+                onScrollToMessage={(messageId) =>
+                  void jumpToMessage({ messageId })
+                }
                 bottomToken={bottomToken}
+                jumpTarget={jumpTarget}
               />
 
               <Composer

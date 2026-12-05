@@ -1,0 +1,927 @@
+{
+  "runId": "20261205141846",
+  "startedAt": "2026-12-05T14:18:46.276Z",
+  "finishedAt": "2026-12-05T14:19:03.673Z",
+  "ok": true,
+  "dataset": {
+    "roomId": "72d873ea-adb4-413d-aa41-bcdb926fbd06",
+    "roomTitle": "M5-11 10k 20261205141815",
+    "total": 10000,
+    "expectedHeadSeq": "10000",
+    "baselineHead": "10000",
+    "uniqueSearch": {
+      "index": 4242,
+      "messageId": "8ae1dca7-f227-456a-a7f3-329b2dfdb270",
+      "roomSeq": "4235",
+      "token": "M5-11-UNIQUE-SEARCH-20261205141815"
+    },
+    "agentFeature": {
+      "messageId": "0c95bd46-217f-4d60-848d-2d23b20b997b",
+      "roomSeq": "9971",
+      "name": "M5-09b Agent A mxaffnmi"
+    },
+    "pinned": [
+      {
+        "messageId": "cd7bf203-892f-49ee-8af9-4f672ed72978",
+        "roomSeq": "1003"
+      },
+      {
+        "messageId": "ad4a0eb5-cb91-4b5c-b43a-e4f86019efad",
+        "roomSeq": "2520"
+      },
+      {
+        "messageId": "9029b47b-3d2f-4aee-a231-1c044de4f777",
+        "roomSeq": "5016"
+      },
+      {
+        "messageId": "7314f0ad-836f-441d-8139-4e142678398a",
+        "roomSeq": "7773"
+      },
+      {
+        "messageId": "ae770ccc-fd90-4564-a969-6144aef512a7",
+        "roomSeq": "9993"
+      }
+    ],
+    "recalled": [
+      {
+        "messageId": "f5f3d2d4-b8bf-4fd6-a025-4a28abd0c7bd",
+        "roomSeq": "498"
+      },
+      {
+        "messageId": "d82ff1a5-822a-422b-83ee-f7452999df1a",
+        "roomSeq": "4003"
+      },
+      {
+        "messageId": "d7d2b0a1-5b63-4383-a542-0e838b2e9f63",
+        "roomSeq": "9000"
+      },
+      {
+        "messageId": "9ec3821d-c1bf-4fe3-9a1e-67f6a4b52359",
+        "roomSeq": "9999"
+      }
+    ],
+    "timings": {
+      "sendMs": 29220,
+      "humanMessages": 9980,
+      "agentMessages": 20,
+      "batchP95Ms": 83,
+      "batchMaxMs": 164
+    }
+  },
+  "checks": [
+    {
+      "name": "10k 数据集房间可访问",
+      "ok": true
+    },
+    {
+      "name": "创建回归房间",
+      "ok": true
+    },
+    {
+      "name": "回归房间包含回复/附件/派活/撤回/置顶/Markdown/长文",
+      "ok": true,
+      "detail": {
+        "reply": 200,
+        "deliveries": 1,
+        "markdown": 200,
+        "long": 200
+      }
+    },
+    {
+      "name": "数据集为 10,000 条且 head 覆盖基线",
+      "ok": true,
+      "detail": {
+        "baselineHead": "10000",
+        "datasetHead": "10000"
+      }
+    },
+    {
+      "name": "时间线运行在 virtual 模式",
+      "ok": true
+    },
+    {
+      "name": "首屏只加载最近 30 条",
+      "ok": true,
+      "detail": 30
+    },
+    {
+      "name": "首屏挂载消息节点 <300",
+      "ok": true,
+      "detail": {
+        "rows": 14,
+        "rendered": 14
+      }
+    },
+    {
+      "name": "首屏全页 DOM 受控 <1500",
+      "ok": true,
+      "detail": 808
+    },
+    {
+      "name": "首屏没有一次性拉取 10k",
+      "ok": true,
+      "detail": [
+        {
+          "limit": "30",
+          "beforeSeq": null,
+          "afterSeq": null,
+          "at": 1796480327535
+        },
+        {
+          "limit": "30",
+          "beforeSeq": "9971",
+          "afterSeq": null,
+          "at": 1796480328395
+        },
+        {
+          "limit": "30",
+          "beforeSeq": "9941",
+          "afterSeq": null,
+          "at": 1796480328571
+        },
+        {
+          "limit": "30",
+          "beforeSeq": "9911",
+          "afterSeq": null,
+          "at": 1796480328737
+        },
+        {
+          "limit": "30",
+          "beforeSeq": "9881",
+          "afterSeq": null,
+          "at": 1796480328910
+        },
+        {
+          "limit": "30",
+          "beforeSeq": "9851",
+          "afterSeq": null,
+          "at": 1796480329091
+        },
+        {
+          "limit": "30",
+          "beforeSeq": "9821",
+          "afterSeq": null,
+          "at": 1796480329274
+        },
+        {
+          "limit": "30",
+          "beforeSeq": "9791",
+          "afterSeq": null,
+          "at": 1796480330125
+        },
+        {
+          "limit": "50",
+          "beforeSeq": null,
+          "afterSeq": "10000",
+          "at": 1796480330555
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "9761",
+          "afterSeq": null,
+          "at": 1796480330882
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "9561",
+          "afterSeq": null,
+          "at": 1796480330896
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "9361",
+          "afterSeq": null,
+          "at": 1796480330904
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "9161",
+          "afterSeq": null,
+          "at": 1796480330910
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "8961",
+          "afterSeq": null,
+          "at": 1796480330923
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "8761",
+          "afterSeq": null,
+          "at": 1796480330930
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "8561",
+          "afterSeq": null,
+          "at": 1796480330938
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "8361",
+          "afterSeq": null,
+          "at": 1796480330946
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "8161",
+          "afterSeq": null,
+          "at": 1796480330955
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "7961",
+          "afterSeq": null,
+          "at": 1796480330962
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "7761",
+          "afterSeq": null,
+          "at": 1796480330970
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "7561",
+          "afterSeq": null,
+          "at": 1796480330977
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "7361",
+          "afterSeq": null,
+          "at": 1796480330987
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "7161",
+          "afterSeq": null,
+          "at": 1796480330994
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "6961",
+          "afterSeq": null,
+          "at": 1796480331003
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "6761",
+          "afterSeq": null,
+          "at": 1796480331014
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "6561",
+          "afterSeq": null,
+          "at": 1796480331024
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "6361",
+          "afterSeq": null,
+          "at": 1796480331037
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "6161",
+          "afterSeq": null,
+          "at": 1796480331044
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "5961",
+          "afterSeq": null,
+          "at": 1796480331053
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "5761",
+          "afterSeq": null,
+          "at": 1796480331060
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "5561",
+          "afterSeq": null,
+          "at": 1796480331070
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "5361",
+          "afterSeq": null,
+          "at": 1796480331078
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "5161",
+          "afterSeq": null,
+          "at": 1796480331087
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "4961",
+          "afterSeq": null,
+          "at": 1796480331094
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "4761",
+          "afterSeq": null,
+          "at": 1796480331104
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "4561",
+          "afterSeq": null,
+          "at": 1796480331114
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "4361",
+          "afterSeq": null,
+          "at": 1796480331123
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "4161",
+          "afterSeq": null,
+          "at": 1796480331130
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "3961",
+          "afterSeq": null,
+          "at": 1796480331141
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "3761",
+          "afterSeq": null,
+          "at": 1796480331153
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "3561",
+          "afterSeq": null,
+          "at": 1796480331160
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "3361",
+          "afterSeq": null,
+          "at": 1796480331170
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "3161",
+          "afterSeq": null,
+          "at": 1796480331177
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "2961",
+          "afterSeq": null,
+          "at": 1796480331187
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "2761",
+          "afterSeq": null,
+          "at": 1796480331198
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "2561",
+          "afterSeq": null,
+          "at": 1796480331208
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "2361",
+          "afterSeq": null,
+          "at": 1796480331217
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "2161",
+          "afterSeq": null,
+          "at": 1796480331226
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "1961",
+          "afterSeq": null,
+          "at": 1796480331241
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "1761",
+          "afterSeq": null,
+          "at": 1796480331253
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "1561",
+          "afterSeq": null,
+          "at": 1796480331261
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "1361",
+          "afterSeq": null,
+          "at": 1796480331272
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "1161",
+          "afterSeq": null,
+          "at": 1796480331280
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "961",
+          "afterSeq": null,
+          "at": 1796480331927
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "761",
+          "afterSeq": null,
+          "at": 1796480331932
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "561",
+          "afterSeq": null,
+          "at": 1796480331942
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "361",
+          "afterSeq": null,
+          "at": 1796480331958
+        },
+        {
+          "limit": "200",
+          "beforeSeq": "161",
+          "afterSeq": null,
+          "at": 1796480331966
+        },
+        {
+          "limit": "50",
+          "beforeSeq": null,
+          "afterSeq": "10000",
+          "at": 1796480332580
+        },
+        {
+          "limit": "30",
+          "beforeSeq": null,
+          "afterSeq": null,
+          "at": 1796480334475
+        },
+        {
+          "limit": "30",
+          "beforeSeq": null,
+          "afterSeq": null,
+          "at": 1796480335239
+        },
+        {
+          "limit": "50",
+          "beforeSeq": null,
+          "afterSeq": "10000",
+          "at": 1796480338255
+        },
+        {
+          "limit": "50",
+          "beforeSeq": null,
+          "afterSeq": "10001",
+          "at": 1796480340281
+        },
+        {
+          "limit": "50",
+          "beforeSeq": null,
+          "afterSeq": "10001",
+          "at": 1796480340352
+        },
+        {
+          "limit": "50",
+          "beforeSeq": null,
+          "afterSeq": "10001",
+          "at": 1796480340353
+        },
+        {
+          "limit": "30",
+          "beforeSeq": null,
+          "afterSeq": null,
+          "at": 1796480341164
+        },
+        {
+          "limit": "30",
+          "beforeSeq": null,
+          "afterSeq": null,
+          "at": 1796480342041
+        }
+      ]
+    },
+    {
+      "name": "首屏无横向溢出（1440）",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "首条消息渲染耗时 <3s",
+      "ok": true,
+      "detail": {
+        "firstRenderMs": 780
+      }
+    },
+    {
+      "name": "首屏 seq 连续且落在最新一段",
+      "ok": true,
+      "detail": {
+        "first": "9971",
+        "last": "10000",
+        "baselineHead": "10000",
+        "loaded": 30
+      }
+    },
+    {
+      "name": "10k 数据集含长文/附件/回复/置顶/撤回混合",
+      "ok": true,
+      "detail": {
+        "long": 39,
+        "attachments": 20,
+        "replies": 100,
+        "pinned": 5,
+        "recalled": 4
+      }
+    },
+    {
+      "name": "首屏 spacer 几何闭合（误差 <12px）",
+      "ok": true,
+      "detail": 0.078125
+    },
+    {
+      "name": "滚动到顶部逐步加载 older",
+      "ok": true,
+      "detail": 210
+    },
+    {
+      "name": "加载 older 后挂载节点仍 <300",
+      "ok": true,
+      "detail": {
+        "rows": 22,
+        "rendered": 22
+      }
+    },
+    {
+      "name": "older 分页连续且无重复 ID",
+      "ok": true,
+      "detail": {
+        "first": "9791",
+        "last": "10000",
+        "unique": true
+      }
+    },
+    {
+      "name": "older 后 spacer 几何闭合",
+      "ok": true,
+      "detail": 6.46875
+    },
+    {
+      "name": "滚动到中段窗口移动且节点受控",
+      "ok": true,
+      "detail": {
+        "start": 112,
+        "rows": 23
+      }
+    },
+    {
+      "name": "中段无横向溢出",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "加载 older 保持滚动锚点（漂移 <2px）",
+      "ok": true,
+      "detail": {
+        "delta": 0,
+        "loaded": 240
+      }
+    },
+    {
+      "name": "置顶跳转按需加载到历史消息",
+      "ok": true,
+      "detail": {
+        "loaded": 9040,
+        "first": "961",
+        "target": "1003"
+      }
+    },
+    {
+      "name": "置顶跳转目标居中且高亮",
+      "ok": true,
+      "detail": {
+        "pinDelta": {
+          "delta": -0.8828125,
+          "top": 350.015625,
+          "height": 243.890625,
+          "visible": true
+        },
+        "highlightedId": "message-cd7bf203-892f-49ee-8af9-4f672ed72978"
+      }
+    },
+    {
+      "name": "搜索能扫描到 4k+ 条历史并命中唯一锚点",
+      "ok": true,
+      "detail": {
+        "scanned": 10000,
+        "searchText": "找到 1 条（扫描 10000 条，已到历史起点）\n\nWeBots 甲\n2026/12/05 22:18\nseq 4235\n历史搜索锚点 M5-11-UNIQUE-SEARCH-20261205141815 检索消息 #4242"
+      }
+    },
+    {
+      "name": "搜索耗时 <5s",
+      "ok": true,
+      "detail": 126
+    },
+    {
+      "name": "搜索定位到目标并居中高亮",
+      "ok": true,
+      "detail": {
+        "highlightedId": "message-8ae1dca7-f227-456a-a7f3-329b2dfdb270",
+        "searchDelta": {
+          "delta": 0.28125,
+          "top": 440.421875,
+          "height": 65.40625,
+          "visible": true
+        }
+      }
+    },
+    {
+      "name": "搜索定位后挂载节点仍 <300",
+      "ok": true,
+      "detail": {
+        "rows": 23,
+        "rendered": 23
+      }
+    },
+    {
+      "name": "切换到小房间后重新加载且窗口重置",
+      "ok": true,
+      "detail": {
+        "loaded": 6,
+        "rows": 6
+      }
+    },
+    {
+      "name": "回归房间保留引用/附件/撤回/置顶/派活回执",
+      "ok": true,
+      "detail": {
+        "replyQuotes": 1,
+        "attachmentCards": 1,
+        "tombstones": 1,
+        "pinnedChips": 1,
+        "deliveryChips": 1
+      }
+    },
+    {
+      "name": "回归房间渲染 Markdown/长文并显示 Agent kind",
+      "ok": true,
+      "detail": {
+        "markdownBlocks": 2,
+        "tallestRow": 1200.53125,
+        "deliveryText": "M5-09b Agent A mxaffnmi · Agent待处理"
+      }
+    },
+    {
+      "name": "Composer 真实发送并出现在底部",
+      "ok": true,
+      "detail": {
+        "loaded": 7
+      }
+    },
+    {
+      "name": "切回 10k 会话重置为最近 30 条",
+      "ok": true,
+      "detail": {
+        "loaded": 30,
+        "previouslyLoaded": 10000
+      }
+    },
+    {
+      "name": "?message= 焦点链接定位 Agent 消息并显示 kind",
+      "ok": true,
+      "detail": {
+        "highlightedId": "message-0c95bd46-217f-4d60-848d-2d23b20b997b",
+        "agentChips": 13,
+        "loaded": 30
+      }
+    },
+    {
+      "name": "新消息追加但不抢滚动（锚点漂移 <2px）",
+      "ok": true,
+      "detail": {
+        "delta": 0,
+        "scrollTopDelta": 0,
+        "loadedDelta": 1,
+        "lastSeq": 10001
+      }
+    },
+    {
+      "name": "断流期间服务端写入 1",
+      "ok": true
+    },
+    {
+      "name": "断流期间服务端写入 2",
+      "ok": true
+    },
+    {
+      "name": "断流期间服务端写入 3",
+      "ok": true
+    },
+    {
+      "name": "重连补读恰好 3 条且不重复",
+      "ok": true,
+      "detail": {
+        "beforeLoaded": 31,
+        "afterLoaded": 34,
+        "lastSeq": "10004",
+        "notice": "已补读 3 条新消息"
+      }
+    },
+    {
+      "name": "重连后挂载节点仍受控",
+      "ok": true,
+      "detail": {
+        "rows": 14,
+        "rendered": 14,
+        "overflowX": 0
+      }
+    },
+    {
+      "name": "390 首屏仍只加载最近 30 条且节点受控",
+      "ok": true,
+      "detail": {
+        "loaded": 30,
+        "rows": 15,
+        "domNodes": 812
+      }
+    },
+    {
+      "name": "390 无横向溢出",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "390 只显示聊天单栏",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "重新打开会话显示未读分隔",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "name": "页面无未捕获异常",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "页面无控制台错误",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "metrics": {
+    "firstRenderMs": 780,
+    "firstScreen": {
+      "mode": "virtual",
+      "loaded": 30,
+      "rendered": 14,
+      "start": 16,
+      "end": 30,
+      "loadedFirstSeq": "9971",
+      "loadedLastSeq": "10000",
+      "rows": 14,
+      "domNodes": 808,
+      "bodyHeight": 4832,
+      "sumItems": 2854,
+      "topSpacer": 1978,
+      "bottomSpacer": -0.078125,
+      "geometryGap": 0.078125,
+      "scrollTop": 4358,
+      "scrollHeight": 4924,
+      "clientHeight": 566,
+      "scrollerTop": 189.84375,
+      "overflowX": 0,
+      "uniqueDomIds": true,
+      "firstRowId": "message-eb8a700c-5080-4788-b23c-3863dfbeb758",
+      "lastRowId": "message-bf8d7214-3279-4894-b6aa-9e24c3e72a65",
+      "highlightedId": null,
+      "attachmentCards": 1,
+      "replyQuotes": 1,
+      "tombstones": 1,
+      "pinnedChips": 1,
+      "agentChips": 4,
+      "markdownBlocks": 2,
+      "unreadDividers": 0,
+      "deliveryChips": 0,
+      "composer": true
+    },
+    "dataset": {
+      "total": 10000,
+      "seedHeadSeq": "10000",
+      "baselineHead": "10000",
+      "seedMs": 29220
+    },
+    "topLoad": {
+      "ms": 1066,
+      "loaded": 210,
+      "rendered": 22
+    },
+    "prependAnchor": {
+      "delta": 0,
+      "loaded": 240
+    },
+    "pinJump": {
+      "targetSeq": "1003",
+      "loaded": 9040,
+      "centerDelta": -0.8828125
+    },
+    "search": {
+      "ms": 126,
+      "scanned": 10000,
+      "loaded": 10000,
+      "centerDelta": 0.28125
+    },
+    "newMessage": {
+      "delta": 0,
+      "scrollTopDelta": 0,
+      "loadedDelta": 1,
+      "lastSeq": 10001
+    },
+    "reconnect": {
+      "beforeLoaded": 31,
+      "afterLoaded": 34,
+      "lastSeq": "10004",
+      "notice": "已补读 3 条新消息"
+    },
+    "mobile390": {
+      "mode": "virtual",
+      "loaded": 30,
+      "rendered": 15,
+      "start": 15,
+      "end": 30,
+      "loadedFirstSeq": "9975",
+      "loadedLastSeq": "10004",
+      "rows": 15,
+      "domNodes": 812,
+      "bodyHeight": 5919,
+      "sumItems": 4039,
+      "topSpacer": 1880,
+      "bottomSpacer": 0.234375,
+      "geometryGap": -0.234375,
+      "scrollTop": 4145,
+      "scrollHeight": 6001,
+      "clientHeight": 479,
+      "scrollerTop": 224.84375,
+      "overflowX": 0,
+      "uniqueDomIds": true,
+      "firstRowId": "message-6cd9c82d-29d3-4838-9ea5-57cc0f623bef",
+      "lastRowId": "message-fce0e43c-5a39-41b9-806c-78f5675d2752",
+      "highlightedId": null,
+      "attachmentCards": 1,
+      "replyQuotes": 1,
+      "tombstones": 1,
+      "pinnedChips": 1,
+      "agentChips": 1,
+      "markdownBlocks": 2,
+      "unreadDividers": 0,
+      "deliveryChips": 0,
+      "composer": true
+    }
+  },
+  "screenshots": [
+    "m5-11-01-first-screen-1440.png",
+    "m5-11-02-top-loaded-1440.png",
+    "m5-11-03-middle-anchor-1440.png",
+    "m5-11-04-pin-jump-1440.png",
+    "m5-11-05-search-results-1440.png",
+    "m5-11-06-search-jump-1440.png",
+    "m5-11-07-regression-features-1440.png",
+    "m5-11-07b-agent-focus-1440.png",
+    "m5-11-08-reconnect-1440.png",
+    "m5-11-09-mobile-390.png",
+    "m5-11-10-unread-divider-1440.png"
+  ],
+  "failure": null,
+  "consoleErrors": [
+    "A:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "B:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "A:Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+  ],
+  "pageErrors": []
+}
