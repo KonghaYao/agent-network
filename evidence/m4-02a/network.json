@@ -1,0 +1,128 @@
+{
+  "network": {
+    "exists": true,
+    "id": "a98a2adc6d43d56177d58d09e0a19420be44b44b12a168621ac36ac21b604607",
+    "driver": "bridge",
+    "internal": false,
+    "containers": {
+      "wbnext-m1-swarm-peri-swarm-1": {
+        "aliases": [
+          "peri-swarm",
+          "swarm",
+          "wbnext-m1-swarm-peri-swarm-1"
+        ],
+        "ip": "172.22.0.3/16"
+      },
+      "wbnext-m1-app-1": {
+        "aliases": [
+          "app",
+          "wbnext-m1-app-1"
+        ],
+        "ip": "172.22.0.2/16"
+      },
+      "wbnext-m1-swarm-nginx-1": {
+        "aliases": [
+          "nginx",
+          "swarm-nginx",
+          "wbnext-m1-swarm-nginx-1"
+        ],
+        "ip": "172.22.0.4/16"
+      }
+    }
+  },
+  "app_networks": {
+    "wbnext-m1_backend": [
+      "app",
+      "wbnext-m1-app-1"
+    ],
+    "wbnext-next-shared": [
+      "app",
+      "wbnext-m1-app-1"
+    ]
+  },
+  "swarm_networks": {
+    "wbnext-m1-swarm_swarm-backend": [
+      "peri-swarm",
+      "wbnext-m1-swarm-peri-swarm-1"
+    ],
+    "wbnext-next-shared": [
+      "peri-swarm",
+      "swarm",
+      "wbnext-m1-swarm-peri-swarm-1"
+    ]
+  },
+  "nginx_networks": {
+    "wbnext-m1-swarm_swarm-backend": [
+      "nginx",
+      "wbnext-m1-swarm-nginx-1"
+    ],
+    "wbnext-next-shared": [
+      "nginx",
+      "swarm-nginx",
+      "wbnext-m1-swarm-nginx-1"
+    ]
+  },
+  "old_stack_networks": {
+    "peri-swarm-peri-swarm-1": {
+      "peri-swarm_default": [
+        "peri-swarm",
+        "peri-swarm-peri-swarm-1"
+      ]
+    },
+    "peri-swarm-nginx-1": {
+      "peri-swarm_default": [
+        "nginx",
+        "peri-swarm-nginx-1"
+      ]
+    },
+    "peri-swarm-postgres-1": {
+      "peri-swarm_default": [
+        "peri-swarm-postgres-1",
+        "postgres"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "container": "wbnext-m1-app-1",
+      "url": "http://swarm:8080/healthz",
+      "status": "ok",
+      "body": "{\"status\":\"ok\"}"
+    },
+    {
+      "container": "wbnext-m1-app-1",
+      "url": "http://swarm-nginx/healthz",
+      "status": "ok",
+      "body": "{\"status\":\"ok\"}"
+    },
+    {
+      "container": "wbnext-m1-swarm-peri-swarm-1",
+      "url": "http://app:18090/healthz",
+      "status": "ok",
+      "body": "{\"status\":\"ok\",\"service\":\"webots-server\",\"version\":\"0.1.0\",\"uptime_seconds\":316}"
+    },
+    {
+      "container": "wbnext-m1-swarm-nginx-1",
+      "url": "http://app:18090/healthz",
+      "status": "ok",
+      "body": "{\"status\":\"ok\",\"service\":\"webots-server\",\"version\":\"0.1.0\",\"uptime_seconds\":316}"
+    }
+  ],
+  "host": [
+    {
+      "url": "http://127.0.0.1:18090/healthz",
+      "status": 200,
+      "body": "{\"status\":\"ok\",\"service\":\"webots-server\",\"version\":\"0.1.0\",\"uptime_seconds\":316}"
+    },
+    {
+      "url": "http://127.0.0.1:18090/readyz",
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"service\":\"webots-server\",\"version\":\"0.1.0\",\"checked_at\":\"2026-12-05T08:36:13.749Z\",\"checks\":[{\"name\":\"postgres\",\"status\":\"ready\"},{\"name\":\"logto\",\"status\":\"ready\"},{\"name\":\"acd\",\"status\":\"ready\"},{\"name\":\"swarm\",\"status\":\"ready\"}]}"
+    },
+    {
+      "url": "http://127.0.0.1:18084/healthz",
+      "status": 200,
+      "body": "{\"status\":\"ok\"}"
+    }
+  ]
+}

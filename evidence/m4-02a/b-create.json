@@ -1,0 +1,122 @@
+{
+  "stage": "create",
+  "agent": {
+    "label": "b",
+    "name": "WeBots V2 Agent B",
+    "app_id": "6hfmdditv80yikntexo3h",
+    "token_length": 696,
+    "token_sha256_8": "71a3465e",
+    "claims": {
+      "sub": "6hfmdditv80yikntexo3h",
+      "aud": "https://v2.net.peri-code.dev/api",
+      "organization_id": "mbprd6p0bkvy",
+      "scope": "network:read network:write task:read task:write file:read file:write",
+      "exp": 1796463262
+    }
+  },
+  "swarm_base": "http://127.0.0.1:18084",
+  "mcp_url": "http://app:18090/mcp",
+  "model": "deepseek-v4-flash",
+  "direct_identity": {
+    "http": 200,
+    "is_error": false,
+    "user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+    "error": null
+  },
+  "direct_url": "http://127.0.0.1:18090/mcp",
+  "session_payload": {
+    "logicalId": "m4-02a-b-75c720666801",
+    "cwd": "/var/lib/peri-swarm/workspace",
+    "environment": {
+      "type": "none"
+    },
+    "metadata": {
+      "probe": "m4-02a",
+      "agent": "b"
+    },
+    "input": "Connectivity probe. Call network_me once and report its user_id with nonce.",
+    "agent": {
+      "model": "deepseek-v4-flash",
+      "instructions": "[REDACTED]",
+      "tools": [
+        {
+          "type": "mcp",
+          "server_label": "webots_v2",
+          "transport": {
+            "type": "http",
+            "server_url": "http://app:18090/mcp",
+            "headers": [
+              {
+                "name": "Authorization",
+                "value": "[REDACTED]"
+              }
+            ]
+          },
+          "allowed_tools": [
+            "network_me"
+          ],
+          "require_approval": "never"
+        }
+      ]
+    }
+  },
+  "nonce": "0df8aaee3c45",
+  "create_http": 201,
+  "create_error": null,
+  "session": {
+    "http": 200,
+    "logical_id": "m4-02a-b-75c720666801",
+    "root_session_id": "01a24557-0c30-7a20-9919-eac29e53b191",
+    "status": "idle",
+    "state": "idle",
+    "last_item_seq": 15,
+    "usage_calls": 4,
+    "error": null,
+    "required_actions": []
+  },
+  "root_session_stable": null,
+  "turn": {
+    "turn_id": "turn_01a24557-0c58-7b41-977c-0bf10dca543e",
+    "item_count": 15,
+    "function_call_names": [
+      "ToolInvoke",
+      "ToolSearch",
+      "mcp__webots_v2__network_me"
+    ],
+    "function_calls": [
+      {
+        "name": "mcp__webots_v2__network_me",
+        "call_id": "call_00_7aXgHP4PJOVM0xa6Y9tI2238",
+        "arguments": {},
+        "status": "completed",
+        "output_user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+        "output_error": null,
+        "output_excerpt": "{\"user_id\":\"84ebf2e2-eada-42fb-9305-b84e004737f7\",\"kind\":\"agent\",\"name\":\"WeBots V2 Agent B\",\"organization\":{\"id\":\"mbprd6p0bkvy\",\"name\":\"WeBots V2 Demo\"},\"roles\":[\"Agent\"],\"scopes\":[\"network:read\",\"network:write\",\"task:read\",\"task:write\",\"file:read\",\"file:write\"],\"agent_profile\":{\"runtime_kind\":\"logto_m2m\",\"runtime_ref\":\"6hfmdditv80yikntexo3h\"},\"agent_session\":null,\"device\":null}"
+      }
+    ],
+    "assistant_text": "{\"probe\":\"m4-02a\",\"nonce\":\"0df8aaee3c45\",\"user_id\":\"84ebf2e2-eada-42fb-9305-b84e004737f7\"}"
+  },
+  "checks": {
+    "model_function_call": true,
+    "tool_name_network_me": true,
+    "assistant_nonce": true,
+    "assistant_user_id": true,
+    "tool_user_id_matches_direct": true,
+    "tool_user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+    "direct_user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7"
+  },
+  "app_log": {
+    "container": "wbnext-m1-app-1",
+    "since": "2026-12-05T08:34:17Z",
+    "token_in_log": false,
+    "mcp_requests": 6,
+    "mcp_200": 4,
+    "auth_denied": 0
+  },
+  "swarm_log": {
+    "container": "wbnext-m1-swarm-peri-swarm-1",
+    "since": "2026-12-05T08:34:17Z",
+    "token_in_log": false
+  },
+  "ok": true
+}

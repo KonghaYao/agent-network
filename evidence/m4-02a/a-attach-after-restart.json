@@ -1,0 +1,132 @@
+{
+  "stage": "attach",
+  "agent": {
+    "label": "a",
+    "name": "WeBots V2 Agent A",
+    "app_id": "h2rw9p9pkhdl2drh8zduh",
+    "token_length": 696,
+    "token_sha256_8": "63218360",
+    "claims": {
+      "sub": "h2rw9p9pkhdl2drh8zduh",
+      "aud": "https://v2.net.peri-code.dev/api",
+      "organization_id": "mbprd6p0bkvy",
+      "scope": "network:read network:write task:read task:write file:read file:write",
+      "exp": 1796463218
+    }
+  },
+  "swarm_base": "http://127.0.0.1:18084",
+  "mcp_url": "http://app:18090/mcp",
+  "model": "deepseek-v4-flash",
+  "direct_identity": {
+    "http": 200,
+    "is_error": false,
+    "user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+    "error": null
+  },
+  "direct_url": "http://127.0.0.1:18090/mcp",
+  "session_payload": {
+    "logicalId": "m4-02a-a-31c23cb221be",
+    "cwd": "/var/lib/peri-swarm/workspace",
+    "environment": {
+      "type": "none"
+    },
+    "metadata": {
+      "probe": "m4-02a",
+      "agent": "a"
+    },
+    "input": "Connectivity probe. Call network_me once and report its user_id with nonce.",
+    "agent": {
+      "model": "deepseek-v4-flash",
+      "instructions": "[REDACTED]",
+      "tools": [
+        {
+          "type": "mcp",
+          "server_label": "webots_v2",
+          "transport": {
+            "type": "http",
+            "server_url": "http://app:18090/mcp",
+            "headers": [
+              {
+                "name": "Authorization",
+                "value": "[REDACTED]"
+              }
+            ]
+          },
+          "allowed_tools": [
+            "network_me"
+          ],
+          "require_approval": "never"
+        }
+      ]
+    }
+  },
+  "nonce": "21fea16c482b",
+  "attach_http": 200,
+  "before_attach": {
+    "root_session_id": "01a24555-a645-7fc3-b298-e08b8eb3dbef",
+    "last_item_seq": 14
+  },
+  "event_http": 202,
+  "event_receipt": {
+    "inputId": "01a24556-b500-7c42-a0a7-306dd38a2e03",
+    "accepted": true,
+    "disposition": "inserted",
+    "mode": "turn",
+    "lastItemSeq": 15
+  },
+  "session": {
+    "http": 200,
+    "logical_id": "m4-02a-a-31c23cb221be",
+    "root_session_id": "01a24555-a645-7fc3-b298-e08b8eb3dbef",
+    "status": "idle",
+    "state": "idle",
+    "last_item_seq": 20,
+    "usage_calls": 6,
+    "error": null,
+    "required_actions": []
+  },
+  "root_session_stable": true,
+  "turn": {
+    "turn_id": "turn_input_01a24556-b500-7c42-a0a7-306dd38a2e03",
+    "item_count": 6,
+    "function_call_names": [
+      "ToolInvoke",
+      "mcp__webots_v2__network_me"
+    ],
+    "function_calls": [
+      {
+        "name": "mcp__webots_v2__network_me",
+        "call_id": "call_00_p4Y3KSndC9cP6RuvaOHt0659",
+        "arguments": {},
+        "status": "completed",
+        "output_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+        "output_error": null,
+        "output_excerpt": "{\"user_id\":\"e8232878-b287-4594-9dbe-fe5fabe45b1b\",\"kind\":\"agent\",\"name\":\"WeBots V2 Agent A\",\"organization\":{\"id\":\"mbprd6p0bkvy\",\"name\":\"WeBots V2 Demo\"},\"roles\":[\"Agent\"],\"scopes\":[\"network:read\",\"network:write\",\"task:read\",\"task:write\",\"file:read\",\"file:write\"],\"agent_profile\":{\"runtime_kind\":\"logto_m2m\",\"runtime_ref\":\"h2rw9p9pkhdl2drh8zduh\"},\"agent_session\":null,\"device\":null}"
+      }
+    ],
+    "assistant_text": "{\"probe\":\"m4-02a\",\"nonce\":\"21fea16c482b\",\"user_id\":\"e8232878-b287-4594-9dbe-fe5fabe45b1b\"}"
+  },
+  "checks": {
+    "model_function_call": true,
+    "tool_name_network_me": true,
+    "assistant_nonce": true,
+    "assistant_user_id": true,
+    "tool_user_id_matches_direct": true,
+    "tool_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+    "direct_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b"
+  },
+  "app_log": {
+    "container": "wbnext-m1-app-1",
+    "since": "2026-12-05T08:33:33Z",
+    "token_in_log": false,
+    "mcp_requests": 6,
+    "mcp_200": 4,
+    "auth_denied": 0
+  },
+  "swarm_log": {
+    "container": "wbnext-m1-swarm-peri-swarm-1",
+    "since": "2026-12-05T08:33:33Z",
+    "token_in_log": false
+  },
+  "ok": true
+}

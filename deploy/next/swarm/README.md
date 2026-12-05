@@ -16,6 +16,8 @@
   settings 副本 + workspace）和独立模型配置挂载。
 - nginx 只发布 `127.0.0.1:18084`；副本直连端口范围 `18100-18199`。
 - 旧 `peri-swarm` 的 `8080`/`8112`/`5432`、旧卷、旧数据库与旧 settings 均不引用。
+- 与 `wbnext-m1` app 只通过 external network `wbnext-next-shared` 互通；旧栈不加入。
+  `peri-swarm` 在该网络别名为 `swarm`（`8080`），nginx 为 `swarm-nginx`（`80`）。
 
 ## 目标机运行目录
 
@@ -61,10 +63,16 @@ dc() {
 }
 
 dc config --quiet
+# 与 wbnext-m1 共享的 external network；创建一次，旧栈不加入。
+docker network inspect wbnext-next-shared >/dev/null 2>&1 || \
+  docker network create --driver bridge wbnext-next-shared
 dc up -d --wait
 dc ps
 
 curl -fsS http://127.0.0.1:18084/healthz
+# app → Swarm 与 Swarm → app 的双向自检
+docker exec wbnext-m1-app-1 wget -qO- http://swarm:8080/healthz
+docker exec wbnext-m1-swarm-peri-swarm-1 curl -fsS http://app:18090/healthz
 ```
 
 容器内检查：

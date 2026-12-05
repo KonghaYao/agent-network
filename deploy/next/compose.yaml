@@ -109,7 +109,7 @@ services:
       ACD_SIGNING_PRIVATE_KEY_FILE: /run/secrets/acd-signing-key.pem
       ACD_TIMEOUT_MS: ${ACD_TIMEOUT_MS:-5000}
       ACD_TOKEN_TTL_SECONDS: ${ACD_TOKEN_TTL_SECONDS:-45}
-      SWARM_URL: ${SWARM_URL:-}
+      SWARM_URL: ${SWARM_URL:-http://swarm:8080}
     volumes:
       - ${ACD_SIGNING_KEY_FILE:-/opt/webots-next-runtime/acd-signing-key.pem}:/run/secrets/acd-signing-key.pem:ro
     extra_hosts:
@@ -127,7 +127,11 @@ services:
     ports:
       - '127.0.0.1:${WEBOTS_APP_PORT:-18090}:18090'
     networks:
-      - backend
+      backend:
+      # Shared with wbnext-m1-swarm only; alias `app` is how Swarm reaches /mcp.
+      next-shared:
+        aliases:
+          - app
 
   # 占位：M1-08 动态身份补丁完成前不启动；只暴露回环诊断端口。
   acd:
@@ -153,6 +157,11 @@ services:
 
 networks:
   backend:
+  # External bridge shared with the independent wbnext-m1-swarm project.
+  # It never joins the old peri-swarm stack; create it before `up`.
+  next-shared:
+    external: true
+    name: ${NEXT_SHARED_NETWORK:-wbnext-next-shared}
 
 volumes:
   postgres-data:

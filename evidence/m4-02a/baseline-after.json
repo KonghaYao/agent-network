@@ -1,0 +1,575 @@
+{
+  "projects": {
+    "old": [
+      {
+        "name": "peri-swarm-nginx-1",
+        "id": "25538c0e2ee41978f46674ba25274596c7e6b62dd43a63309787ad6f07367de7",
+        "image": "nginx:alpine",
+        "image_id": "sha256:c3ac91f4f4e59656b9bc962e658ee89222949a211948fde92f1d1c24ff4ff8fe",
+        "project": "peri-swarm",
+        "service": "nginx",
+        "config_hash": "9fb233051a43a963977cca4d6ff8571f545577a8acdd3bbe52c9148a9b81e9b6",
+        "created": "2026-11-30T10:03:04.578692781Z",
+        "started_at": "2026-11-30T10:03:35.495692968Z",
+        "status": "running",
+        "health": null,
+        "ports": [
+          {
+            "private": "80/tcp",
+            "host_ip": "127.0.0.1",
+            "host_port": "8080"
+          }
+        ],
+        "networks": {
+          "peri-swarm_default": {
+            "aliases": [
+              "peri-swarm-nginx-1",
+              "nginx"
+            ],
+            "ip": "172.18.0.5"
+          }
+        },
+        "volumes": []
+      },
+      {
+        "name": "peri-swarm-peri-swarm-1",
+        "id": "e8cfbfcd62f445db60c77f17860d5f56e758009a0e2d7fa3efcf838aa4965f2e",
+        "image": "peri-swarm:local",
+        "image_id": "sha256:ca31ac9b8ff2913fa2123d9814c1ae2a9e1b9711cbd53f63247569a9a0efacf4",
+        "project": "peri-swarm",
+        "service": "peri-swarm",
+        "config_hash": "a4dcdae4c0759c99cc5a2ae61bead1917f2eb4e0ef5d1794b19ba82342112e44",
+        "created": "2026-11-30T10:26:55.058433449Z",
+        "started_at": "2026-11-30T10:26:55.814106078Z",
+        "status": "running",
+        "health": "healthy",
+        "ports": [
+          {
+            "private": "8080/tcp",
+            "host_ip": "127.0.0.1",
+            "host_port": "8112"
+          }
+        ],
+        "networks": {
+          "peri-swarm_default": {
+            "aliases": [
+              "peri-swarm-peri-swarm-1",
+              "peri-swarm"
+            ],
+            "ip": "172.18.0.4"
+          }
+        },
+        "volumes": [
+          {
+            "name": "peri-swarm_peri-swarm-data",
+            "destination": "/var/lib/peri-swarm"
+          }
+        ]
+      },
+      {
+        "name": "peri-swarm-postgres-1",
+        "id": "7591041c1392d757648d89577378bfbb96a809c35c7f0a2b204c5a36089aeaae",
+        "image": "postgres:16-alpine",
+        "image_id": "sha256:0f421ecf8edbf380958c9eab4a17294993733674d4905144303d24339a6cb424",
+        "project": "peri-swarm",
+        "service": "postgres",
+        "config_hash": "dc144253c2e82cda19df4532e1f0cf048729e92c0a7c4ff1a14cc723f28a8aed",
+        "created": "2026-11-30T10:03:04.492431777Z",
+        "started_at": "2026-11-30T10:03:18.15315218Z",
+        "status": "running",
+        "health": "healthy",
+        "ports": [
+          {
+            "private": "5432/tcp",
+            "host_ip": "127.0.0.1",
+            "host_port": "5432"
+          }
+        ],
+        "networks": {
+          "peri-swarm_default": {
+            "aliases": [
+              "peri-swarm-postgres-1",
+              "postgres"
+            ],
+            "ip": "172.18.0.2"
+          }
+        },
+        "volumes": [
+          {
+            "name": "peri-swarm_postgres-data",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "name": "peri-swarm-rivet-engine-1",
+        "id": "d601b5bf185dcc07ac17a0d891d4d5c5e76466afb98970ab9a20e4692ad02f1c",
+        "image": "rivetdev/engine:latest",
+        "image_id": "sha256:35991bab05b8f04cf9312ea2c30be37dc89b581e55198791d2efa4b39a076241",
+        "project": "peri-swarm",
+        "service": "rivet-engine",
+        "config_hash": "d76a60be037879daf4876811a784057086215578223c200d7ea0a96ad2fd0b91",
+        "created": "2026-11-30T10:03:04.492324058Z",
+        "started_at": "2026-11-30T10:03:04.617011674Z",
+        "status": "running",
+        "health": null,
+        "ports": [],
+        "networks": {
+          "peri-swarm_default": {
+            "aliases": [
+              "peri-swarm-rivet-engine-1",
+              "rivet-engine"
+            ],
+            "ip": "172.18.0.3"
+          }
+        },
+        "volumes": [
+          {
+            "name": "peri-swarm_rivet-log",
+            "destination": "/var/lib/rivet/log"
+          },
+          {
+            "name": "peri-swarm_rivet-objects",
+            "destination": "/var/lib/rivet/objects"
+          }
+        ]
+      },
+      {
+        "name": "peri-swarm-rivet-init-1",
+        "id": "e4e32b9aa241c4fb0fcced457ec5886f2e744444dff9b91ff276ffee44b21acb",
+        "image": "python:3.12-slim",
+        "image_id": "sha256:8c2e8c324641b4e5f5717816d34d1d2667f5762f459e0817ad6ead5b0cbb6a65",
+        "project": "peri-swarm",
+        "service": "rivet-init",
+        "config_hash": "01961ea1d8643377ca52d3fe212b30bb002fc1fbf9783bd9d222ee1135180497",
+        "created": "2026-11-30T10:03:04.526933253Z",
+        "started_at": "2026-11-30T10:26:55.234688775Z",
+        "status": "exited",
+        "health": null,
+        "ports": [],
+        "networks": {
+          "peri-swarm_default": {
+            "aliases": [
+              "peri-swarm-rivet-init-1",
+              "rivet-init"
+            ],
+            "ip": ""
+          }
+        },
+        "volumes": []
+      }
+    ],
+    "app": [
+      {
+        "name": "wbnext-m1-acd-1",
+        "id": "ab4e839d6184a73c7f589226de68c30b42bfdae0cb8cf84ac9a42e20db8cdb6c",
+        "image": "webots-next-acd:4bf57b8-wb1",
+        "image_id": "sha256:791657bbdb5d7428ad6c50604091a4a493927fc5190383bc0228e4d84e79f393",
+        "project": "wbnext-m1",
+        "service": "acd",
+        "config_hash": "98b482625eb621524f5a17e19c215a2c432d22a9b5a150e37540380c68ea9418",
+        "created": "2026-12-05T01:53:05.109432175Z",
+        "started_at": "2026-12-05T07:45:42.140504206Z",
+        "status": "running",
+        "health": "healthy",
+        "ports": [
+          {
+            "private": "8090/tcp",
+            "host_ip": "127.0.0.1",
+            "host_port": "18082"
+          }
+        ],
+        "networks": {
+          "wbnext-m1_backend": {
+            "aliases": [
+              "wbnext-m1-acd-1",
+              "acd"
+            ],
+            "ip": "172.20.0.5"
+          }
+        },
+        "volumes": [
+          {
+            "name": "wbnext-m1_acd-blobs",
+            "destination": "/data/blobs"
+          }
+        ]
+      },
+      {
+        "name": "wbnext-m1-app-1",
+        "id": "bf78791ab5d604e2d9a79072b28aeacbb0ef1081faf6eee46dd518862d0a0ac7",
+        "image": "webots-next-app:dev",
+        "image_id": "sha256:25b3f45a66e7731217e8fbccc68c540ea8322300d45919661a9728a7a9514c68",
+        "project": "wbnext-m1",
+        "service": "app",
+        "config_hash": "9536499e85767e593375a3fbceb5e60e7b723779a2db9476500e77974d4495b2",
+        "created": "2026-12-05T08:30:56.892051114Z",
+        "started_at": "2026-12-05T08:30:57.317508089Z",
+        "status": "running",
+        "health": "healthy",
+        "ports": [
+          {
+            "private": "18090/tcp",
+            "host_ip": "127.0.0.1",
+            "host_port": "18090"
+          }
+        ],
+        "networks": {
+          "wbnext-m1_backend": {
+            "aliases": [
+              "wbnext-m1-app-1",
+              "app"
+            ],
+            "ip": "172.20.0.4"
+          },
+          "wbnext-next-shared": {
+            "aliases": [
+              "wbnext-m1-app-1",
+              "app",
+              "app"
+            ],
+            "ip": "172.22.0.2"
+          }
+        },
+        "volumes": []
+      },
+      {
+        "name": "wbnext-m1-logto-1",
+        "id": "b5ee6ef84cf4ef0facc9eee586ecb876dda472af78e805097586b798b48cfadd",
+        "image": "ghcr.io/logto-io/logto:1.46.0",
+        "image_id": "sha256:d5e208ce705cbcf7c79ddba421216eb65413d0b0531aa658fb22a4ba659be983",
+        "project": "wbnext-m1",
+        "service": "logto",
+        "config_hash": "0e3a446ad0994371d8f6b69c43c657251464cc33fc6d353ced1a6b52d25ff62f",
+        "created": "2026-12-04T11:13:05.167648155Z",
+        "started_at": "2026-12-05T05:47:36.24433004Z",
+        "status": "running",
+        "health": "healthy",
+        "ports": [
+          {
+            "private": "3001/tcp",
+            "host_ip": "127.0.0.1",
+            "host_port": "18081"
+          },
+          {
+            "private": "3002/tcp",
+            "host_ip": "127.0.0.1",
+            "host_port": "18083"
+          }
+        ],
+        "networks": {
+          "wbnext-m1_backend": {
+            "aliases": [
+              "wbnext-m1-logto-1",
+              "logto"
+            ],
+            "ip": "172.20.0.2"
+          }
+        },
+        "volumes": []
+      },
+      {
+        "name": "wbnext-m1-postgres-1",
+        "id": "d456b57eee83c91885d6a8fe7b8e738e861b92e179d0b2ef49ed12a26c9cd32f",
+        "image": "postgres:17-alpine",
+        "image_id": "sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73",
+        "project": "wbnext-m1",
+        "service": "postgres",
+        "config_hash": "4530d875b834fe6b84c33a47062dd1f5eaf59db774c9cab0d48b1b427e3067a0",
+        "created": "2026-12-05T05:47:35.955538057Z",
+        "started_at": "2026-12-05T05:47:36.434409028Z",
+        "status": "running",
+        "health": "healthy",
+        "ports": [],
+        "networks": {
+          "wbnext-m1_backend": {
+            "aliases": [
+              "wbnext-m1-postgres-1",
+              "postgres"
+            ],
+            "ip": "172.20.0.3"
+          }
+        },
+        "volumes": [
+          {
+            "name": "wbnext-m1_postgres-data",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      }
+    ],
+    "swarm": [
+      {
+        "name": "wbnext-m1-swarm-nginx-1",
+        "id": "cce09c5a51fc88c8cf2a3b64b4f9bacfcdd604fa9065123fcd94df8d05193f0b",
+        "image": "nginx:alpine",
+        "image_id": "sha256:c3ac91f4f4e59656b9bc962e658ee89222949a211948fde92f1d1c24ff4ff8fe",
+        "project": "wbnext-m1-swarm",
+        "service": "nginx",
+        "config_hash": "9737aa7d65ceff0af37c5a5329e7fa11fb278d09a416eaae4efed25c89d4f171",
+        "created": "2026-12-05T08:29:26.322808007Z",
+        "started_at": "2026-12-05T08:29:32.147454456Z",
+        "status": "running",
+        "health": "healthy",
+        "ports": [
+          {
+            "private": "80/tcp",
+            "host_ip": "127.0.0.1",
+            "host_port": "18084"
+          }
+        ],
+        "networks": {
+          "wbnext-m1-swarm_swarm-backend": {
+            "aliases": [
+              "wbnext-m1-swarm-nginx-1",
+              "nginx"
+            ],
+            "ip": "172.21.0.5"
+          },
+          "wbnext-next-shared": {
+            "aliases": [
+              "wbnext-m1-swarm-nginx-1",
+              "nginx",
+              "swarm-nginx"
+            ],
+            "ip": "172.22.0.4"
+          }
+        },
+        "volumes": []
+      },
+      {
+        "name": "wbnext-m1-swarm-peri-swarm-1",
+        "id": "b543f03dedc8b6e2e2c9a2f1ec1feb6b6713eb442e0a85396d02045f9017649b",
+        "image": "peri-swarm:local",
+        "image_id": "sha256:ca31ac9b8ff2913fa2123d9814c1ae2a9e1b9711cbd53f63247569a9a0efacf4",
+        "project": "wbnext-m1-swarm",
+        "service": "peri-swarm",
+        "config_hash": "69b061bc814d770774b8ff5df8521c8d22af85b0d8e79eb56ab959c621b2f5f7",
+        "created": "2026-12-05T08:29:26.140788298Z",
+        "started_at": "2026-12-05T08:33:13.928482479Z",
+        "status": "running",
+        "health": "healthy",
+        "ports": [
+          {
+            "private": "8080/tcp",
+            "host_ip": "127.0.0.1",
+            "host_port": "18109"
+          }
+        ],
+        "networks": {
+          "wbnext-m1-swarm_swarm-backend": {
+            "aliases": [
+              "wbnext-m1-swarm-peri-swarm-1",
+              "peri-swarm"
+            ],
+            "ip": "172.21.0.3"
+          },
+          "wbnext-next-shared": {
+            "aliases": [
+              "wbnext-m1-swarm-peri-swarm-1",
+              "peri-swarm",
+              "swarm"
+            ],
+            "ip": "172.22.0.3"
+          }
+        },
+        "volumes": [
+          {
+            "name": "wbnext-m1-swarm_swarm-peri-data",
+            "destination": "/var/lib/peri-swarm"
+          }
+        ]
+      },
+      {
+        "name": "wbnext-m1-swarm-postgres-1",
+        "id": "c5bc21dfeaa77ae68c46a4bc7429de39ee6c0e722d21400d401d4d83fc6644ee",
+        "image": "postgres:16-alpine",
+        "image_id": "sha256:0f421ecf8edbf380958c9eab4a17294993733674d4905144303d24339a6cb424",
+        "project": "wbnext-m1-swarm",
+        "service": "postgres",
+        "config_hash": "8e7b3625506b9481d64252d2442158b970ff8d87e46f5842603aeed562ced088",
+        "created": "2026-12-05T07:52:47.515038504Z",
+        "started_at": "2026-12-05T07:58:47.354297959Z",
+        "status": "running",
+        "health": "healthy",
+        "ports": [],
+        "networks": {
+          "wbnext-m1-swarm_swarm-backend": {
+            "aliases": [
+              "wbnext-m1-swarm-postgres-1",
+              "postgres"
+            ],
+            "ip": "172.21.0.4"
+          }
+        },
+        "volumes": [
+          {
+            "name": "wbnext-m1-swarm_swarm-postgres-data",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "name": "wbnext-m1-swarm-rivet-engine-1",
+        "id": "d93d2cdb04fefb6f965556f1e88e8ed850bb6d62946e31167bbe1b7fade2dcac",
+        "image": "rivetdev/engine:latest",
+        "image_id": "sha256:35991bab05b8f04cf9312ea2c30be37dc89b581e55198791d2efa4b39a076241",
+        "project": "wbnext-m1-swarm",
+        "service": "rivet-engine",
+        "config_hash": "445ef633d2f42c5f19ff193336fd6fe93e5c5f5313f4a9ffda0704940676e738",
+        "created": "2026-12-05T07:52:47.514729571Z",
+        "started_at": "2026-12-05T07:58:48.284312761Z",
+        "status": "running",
+        "health": null,
+        "ports": [],
+        "networks": {
+          "wbnext-m1-swarm_swarm-backend": {
+            "aliases": [
+              "wbnext-m1-swarm-rivet-engine-1",
+              "rivet-engine"
+            ],
+            "ip": "172.21.0.2"
+          }
+        },
+        "volumes": [
+          {
+            "name": "wbnext-m1-swarm_swarm-rivet-objects",
+            "destination": "/var/lib/rivet/objects"
+          },
+          {
+            "name": "wbnext-m1-swarm_swarm-rivet-log",
+            "destination": "/var/lib/rivet/log"
+          }
+        ]
+      },
+      {
+        "name": "wbnext-m1-swarm-rivet-init-1",
+        "id": "6c6b9e261742124eae47d8f3c5f37e089cc4dc3e766a9ba706f79c3f223a7621",
+        "image": "python:3.12-slim",
+        "image_id": "sha256:8c2e8c324641b4e5f5717816d34d1d2667f5762f459e0817ad6ead5b0cbb6a65",
+        "project": "wbnext-m1-swarm",
+        "service": "rivet-init",
+        "config_hash": "7aa3132ac16e5fc13522854c98dffaa6a680a87fe5431aade64e617fd8b5b097",
+        "created": "2026-12-05T08:09:38.130407725Z",
+        "started_at": "2026-12-05T08:09:38.186318683Z",
+        "status": "exited",
+        "health": null,
+        "ports": [],
+        "networks": {
+          "wbnext-m1-swarm_swarm-backend": {
+            "aliases": [
+              "wbnext-m1-swarm-rivet-init-1",
+              "rivet-init"
+            ],
+            "ip": ""
+          }
+        },
+        "volumes": []
+      }
+    ]
+  },
+  "networks": [
+    {
+      "name": "bridge",
+      "id": "9525d58c6343ec2fc9f406ded811040eae16b84064aede6d5a884003d37682be",
+      "driver": "bridge",
+      "internal": false,
+      "containers": []
+    },
+    {
+      "name": "host",
+      "id": "1a5bef3ecf6cc4913c4332beb4c04e7dc93e2087f473f2ff883b125f531697c9",
+      "driver": "host",
+      "internal": false,
+      "containers": []
+    },
+    {
+      "name": "none",
+      "id": "c06af00adc78c9e9dbbc78be9c1c37f675368595e9ba8dd38fe4a6f078b8a76b",
+      "driver": "null",
+      "internal": false,
+      "containers": []
+    },
+    {
+      "name": "peri-swarm_default",
+      "id": "4b21b4a8de7656291921c4622d2f0462edccf8dc8a9498994ad87f8d8deba990",
+      "driver": "bridge",
+      "internal": false,
+      "containers": [
+        "peri-swarm-nginx-1",
+        "peri-swarm-peri-swarm-1",
+        "peri-swarm-postgres-1",
+        "peri-swarm-rivet-engine-1"
+      ]
+    },
+    {
+      "name": "wbnext-m1-swarm_swarm-backend",
+      "id": "86064ed41868134e52f1bdfea93df66a338dce431b961c2be6f27eca46cf033b",
+      "driver": "bridge",
+      "internal": false,
+      "containers": [
+        "wbnext-m1-swarm-nginx-1",
+        "wbnext-m1-swarm-peri-swarm-1",
+        "wbnext-m1-swarm-postgres-1",
+        "wbnext-m1-swarm-rivet-engine-1"
+      ]
+    },
+    {
+      "name": "wbnext-m1_backend",
+      "id": "5c0c872cf45508261d6c93e0f05f878c319e353f0d21fa5c9ab52b479b78c965",
+      "driver": "bridge",
+      "internal": false,
+      "containers": [
+        "wbnext-m1-acd-1",
+        "wbnext-m1-app-1",
+        "wbnext-m1-logto-1",
+        "wbnext-m1-postgres-1"
+      ]
+    },
+    {
+      "name": "wbnext-next-shared",
+      "id": "a98a2adc6d43d56177d58d09e0a19420be44b44b12a168621ac36ac21b604607",
+      "driver": "bridge",
+      "internal": false,
+      "containers": [
+        "wbnext-m1-app-1",
+        "wbnext-m1-swarm-nginx-1",
+        "wbnext-m1-swarm-peri-swarm-1"
+      ]
+    },
+    {
+      "name": "weknora_WeKnora-network",
+      "id": "e943463efa0fde1a34df85c791cc77d1f82404b47dbe0794ff57262e9eb5ccf8",
+      "driver": "bridge",
+      "internal": false,
+      "containers": [
+        "WeKnora-app",
+        "WeKnora-docreader",
+        "WeKnora-frontend",
+        "WeKnora-postgres",
+        "WeKnora-redis"
+      ]
+    }
+  ],
+  "machine_id": {
+    "old": "e00bf9ae-192c-4c6d-aaf9-45983513ea3e",
+    "new": "c8aad027-9719-4ce8-8ce7-b3e43bac05b9"
+  },
+  "health": [
+    {
+      "url": "http://127.0.0.1:18090/healthz",
+      "status": 200,
+      "body": "{\"status\":\"ok\",\"service\":\"webots-server\",\"version\":\"0.1.0\",\"uptime_seconds\":215}"
+    },
+    {
+      "url": "http://127.0.0.1:18090/readyz",
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"service\":\"webots-server\",\"version\":\"0.1.0\",\"checked_at\":\"2026-12-05T08:34:33.389Z\",\"checks\":[{\"name\":\"postgres\",\"status\":\"ready\"},{\"name\":\"logto\",\"status\":\"ready\"},{\"name\":\"acd\",\"status\":\"ready\"},{\"name\":\"swarm\",\"status\":\"ready\"}]}"
+    },
+    {
+      "url": "http://127.0.0.1:18084/healthz",
+      "status": 200,
+      "body": "{\"status\":\"ok\"}"
+    }
+  ]
+}

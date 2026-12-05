@@ -1,0 +1,10 @@
+{
+  "top_level_keys": [
+    "config"
+  ],
+  "has_mcpServers": false,
+  "mcpServers_empty": true,
+  "mode": "600",
+  "uid": 10001,
+  "gid": 10001
+}

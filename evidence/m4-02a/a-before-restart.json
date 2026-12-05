@@ -1,0 +1,86 @@
+{
+  "stage": "report",
+  "agent": {
+    "label": "a",
+    "name": "WeBots V2 Agent A",
+    "app_id": "h2rw9p9pkhdl2drh8zduh",
+    "token_length": 696,
+    "token_sha256_8": "1c336e87",
+    "claims": {
+      "sub": "h2rw9p9pkhdl2drh8zduh",
+      "aud": "https://v2.net.peri-code.dev/api",
+      "organization_id": "mbprd6p0bkvy",
+      "scope": "network:read network:write task:read task:write file:read file:write",
+      "exp": 1796463188
+    }
+  },
+  "swarm_base": "http://127.0.0.1:18084",
+  "mcp_url": "http://app:18090/mcp",
+  "model": "deepseek-v4-flash",
+  "direct_identity": {
+    "http": 200,
+    "is_error": false,
+    "user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+    "error": null
+  },
+  "direct_url": "http://127.0.0.1:18090/mcp",
+  "session_payload": null,
+  "nonce": null,
+  "report_http": 200,
+  "session": {
+    "http": 200,
+    "logical_id": "m4-02a-a-31c23cb221be",
+    "root_session_id": "01a24555-a645-7fc3-b298-e08b8eb3dbef",
+    "status": "idle",
+    "state": "idle",
+    "last_item_seq": 14,
+    "usage_calls": 4,
+    "error": null,
+    "required_actions": []
+  },
+  "root_session_stable": null,
+  "turn": {
+    "turn_id": "turn_01a24555-a66c-7320-aa86-dd2a6e06950e",
+    "item_count": 14,
+    "function_call_names": [
+      "ToolInvoke",
+      "ToolSearch",
+      "mcp__webots_v2__network_me"
+    ],
+    "function_calls": [
+      {
+        "name": "mcp__webots_v2__network_me",
+        "call_id": "call_00_UpBYzdVJCqRlpIoqhFgZ5370",
+        "arguments": {},
+        "status": "completed",
+        "output_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+        "output_error": null,
+        "output_excerpt": "{\"user_id\":\"e8232878-b287-4594-9dbe-fe5fabe45b1b\",\"kind\":\"agent\",\"name\":\"WeBots V2 Agent A\",\"organization\":{\"id\":\"mbprd6p0bkvy\",\"name\":\"WeBots V2 Demo\"},\"roles\":[\"Agent\"],\"scopes\":[\"network:read\",\"network:write\",\"task:read\",\"task:write\",\"file:read\",\"file:write\"],\"agent_profile\":{\"runtime_kind\":\"logto_m2m\",\"runtime_ref\":\"h2rw9p9pkhdl2drh8zduh\"},\"agent_session\":null,\"device\":null}"
+      }
+    ],
+    "assistant_text": "{\"probe\":\"m4-02a\",\"nonce\":\"1c7b06516654\",\"user_id\":\"e8232878-b287-4594-9dbe-fe5fabe45b1b\"}"
+  },
+  "checks": {
+    "model_function_call": true,
+    "tool_name_network_me": true,
+    "assistant_nonce": true,
+    "assistant_user_id": true,
+    "tool_user_id_matches_direct": true,
+    "tool_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+    "direct_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b"
+  },
+  "app_log": {
+    "container": "wbnext-m1-app-1",
+    "since": "2026-12-05T08:33:03Z",
+    "token_in_log": false,
+    "mcp_requests": 1,
+    "mcp_200": 1,
+    "auth_denied": 0
+  },
+  "swarm_log": {
+    "container": "wbnext-m1-swarm-peri-swarm-1",
+    "since": "2026-12-05T08:33:03Z",
+    "token_in_log": false
+  },
+  "ok": true
+}

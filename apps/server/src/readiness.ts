@@ -80,6 +80,25 @@ export function acdProbe(check: () => Promise<boolean>): DependencyProbe {
   };
 }
 
+/** Swarm exposes an unauthenticated `/healthz`; never send credentials from readiness. */
+export function swarmProbe(
+  baseUrl: string,
+  fetchImpl: (input: string | URL | Request, init?: RequestInit) => Promise<Response> = fetch,
+): DependencyProbe {
+  return async () => {
+    try {
+      const url = new URL('/healthz', baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
+      const response = await withTimeout(fetchImpl(url), 2500);
+      await response.body?.cancel();
+      return response.ok
+        ? { status: 'ready' }
+        : { status: 'unreachable', detail: 'swarm_unhealthy' };
+    } catch {
+      return { status: 'unreachable', detail: 'swarm_unreachable' };
+    }
+  };
+}
+
 export async function checkReadiness(
   config: ServerConfig,
   options: ReadinessOptions = {},

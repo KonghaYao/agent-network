@@ -9,6 +9,8 @@
 - Logto 只绑定 `127.0.0.1:18081`（浏览器）与 `127.0.0.1:18083`（admin）。
 - app 只绑定 `127.0.0.1:18090`，默认不随 `up -d` 启动，使用 `--profile app`。
 - `acd` profile 仍是占位；Swarm 使用独立项目 `wbnext-m1-swarm`（`deploy/next/swarm/`）。
+- app 与 `wbnext-m1-swarm` 仅通过 external network `wbnext-next-shared` 互通；旧
+  `peri-swarm` 不加入该网络。
 - 真实密码/secret 只存在于目标机运行目录的 0600 文件，不进入仓库。
 - 不执行 `docker compose down -v`；不修改旧服务、旧库、旧域名、旧 Nginx。
 
@@ -49,7 +51,8 @@ LOGTO_DEFAULT_ORGANIZATION_ID=mbprd6p0bkvy
 ACD_IMAGE=webots-next-acd:4bf57b8
 ACD_DIAG_PORT=18082
 ACD_URL=
-SWARM_URL=http://127.0.0.1:18084
+SWARM_URL=http://swarm:8080
+NEXT_SHARED_NETWORK=wbnext-next-shared
 EOF
 chmod 0600 /opt/webots-next-runtime/.env
 
@@ -73,6 +76,9 @@ dc() {
 }
 
 dc config --quiet
+# M4-02a：app ↔ 独立 Swarm 的共享网络；只需创建一次，旧栈不加入。
+docker network inspect wbnext-next-shared >/dev/null 2>&1 || \
+  docker network create --driver bridge wbnext-next-shared
 dc up -d --wait postgres logto
 dc --profile app build app
 dc --profile app up -d app
@@ -257,3 +263,26 @@ curl -fsS http://127.0.0.1:18090/readyz
 宿主端口。运行目录是 `/opt/webots-next-runtime/swarm/`（`swarm.env`、`settings.json`
 均 0600）。启动、检查和旧栈保护命令见 `deploy/next/swarm/README.md` 与
 `docs/next/M4-01-swarm.md`。
+
+## app ↔ Swarm 共享网络（M4-02a）
+
+`wbnext-next-shared` 是独立 external bridge，只连接 `wbnext-m1` 的 `app` 与
+`wbnext-m1-swarm` 的 `peri-swarm`/`nginx`；旧 `peri-swarm` 不在其中。
+
+| 方向 | 地址 | 网络别名 |
+|---|---|---|
+| app → Swarm（`SWARM_URL`） | `http://swarm:8080` | `peri-swarm` 上的 `swarm` |
+| app → Swarm nginx | `http://swarm-nginx:80` | `nginx` 上的 `swarm-nginx` |
+| Swarm → app MCP | `http://app:18090/mcp` | `app` 上的 `app` |
+
+容器内自检：
+
+```bash
+docker exec wbnext-m1-app-1 wget -qO- http://swarm:8080/healthz
+docker exec wbnext-m1-swarm-peri-swarm-1 curl -fsS http://app:18090/healthz
+curl -fsS http://127.0.0.1:18090/readyz   # swarm 检查应为 ready
+```
+
+app 的 `/readyz` 对 `SWARM_URL` 发起不带凭据的 `/healthz` 探针；真实业务调用仍使用
+Swarm API key，不能依赖健康检查代替认证。配置 `SWARM_URL` 后 Swarm 是 `/readyz` 的
+硬依赖，Swarm 不可达时 app 会被标记为 not ready。

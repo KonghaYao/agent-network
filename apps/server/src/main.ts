@@ -18,6 +18,7 @@ import {
   acdProbe,
   logtoProbe,
   postgresProbe,
+  swarmProbe,
   type ReadinessOptions,
 } from './readiness.ts';
 
@@ -131,6 +132,9 @@ if (logto !== undefined) {
 }
 if (acd !== null) {
   probes.acd = acdProbe(() => acd.ready());
+}
+if (config.dependencies.swarmUrl !== undefined) {
+  probes.swarm = swarmProbe(config.dependencies.swarmUrl);
 }
 
 const app = createApp({

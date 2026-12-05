@@ -125,7 +125,11 @@ services:
       - no-new-privileges:true
     stop_grace_period: 30s
     networks:
-      - swarm-backend
+      swarm-backend:
+      # Shared with wbnext-m1 app; `swarm` is the direct gateway alias (8080).
+      next-shared:
+        aliases:
+          - swarm
 
   nginx:
     image: ${SWARM_NGINX_IMAGE:-nginx:alpine}
@@ -145,10 +149,17 @@ services:
       retries: 12
       start_period: 10s
     networks:
-      - swarm-backend
+      swarm-backend:
+      next-shared:
+        aliases:
+          - swarm-nginx
 
 networks:
   swarm-backend:
+  # External bridge shared with the app project; never joined by the old stack.
+  next-shared:
+    external: true
+    name: ${NEXT_SHARED_NETWORK:-wbnext-next-shared}
 
 volumes:
   swarm-postgres-data:

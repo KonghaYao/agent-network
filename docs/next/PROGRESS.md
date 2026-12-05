@@ -130,9 +130,20 @@
 - 限制：`agent.model` 不解析 `sonnet` alias，需用实际模型 ID；`environment.type=none` 关闭 builtin workspace MCP（无 Bash/Read/Write、无技能目录、`multitask` SKILL.md 未加载，本次用核心 `Agent` 并行 fork 复现派发语义）；`Agent.cwd` 不支持逐子线程重绑；无 peri-sandbox，未做文件型 Worker。证据：`evidence/m4-01/`。
 - 未提交、未推送、未部署旧服务；未 `down -v`。
 
+## M4-02a · per-session MCP spike 与 app ↔ Swarm 网络（工作区，未提交）
+
+- 状态：**PASS（本任务范围；限制见文档）**；详见 `docs/next/M4-02a-spike.md`、`evidence/m4-02a/`。
+- 网络：新建 external bridge `wbnext-next-shared`，只连接 `wbnext-m1-app-1`（别名 `app`）、`wbnext-m1-swarm-peri-swarm-1`（`swarm`，8080）、`wbnext-m1-swarm-nginx-1`（`swarm-nginx`，80）；旧 `peri-swarm` 未加入。`SWARM_URL=http://swarm:8080`；新增无凭据 `swarmProbe`，`/readyz` 的 swarm 为 ready。app→swarm 与 swarm→app `/healthz` 均 200。
+- Spike：真实 Swarm session `m4-02a-a-31c23cb221be`（root `01a24555-a645-7fc3-b298-e08b8eb3dbef`）带 `agent.tools` MCP `http://app:18090/mcp` + `Authorization` header；真实模型经 `ToolSearch`/`ToolInvoke` 调用 `mcp__webots_v2__network_me`（call `call_00_UpBYzdVJCqRlpIoqhFgZ5370`），返回 A `user_id=e8232878-…`；app 日志 5×200、0 认证拒绝、无 token。
+- 重启：`restart peri-swarm` 后同容器/同 machine-id，同 session 追加 input（202）再次调用 `network_me`，root 不变（14→20 items），A `user_id` 不变；无需 `sessions.update`。
+- 隔离：Agent B session `m4-02a-b-75c720666801`（root `01a24557-…`）返回 B `user_id=84ebf2e2-…`，与 A 不同 session/root/身份。
+- 观察：工具名为 `mcp__<server_label>__<tool>`；`allowed_tools` 未裁剪感知到的 server 工具列表，不能当授权；`resources/list` 等能力发现请求返回 404 但工具调用正常；Logto token TTL/轮换未覆盖。
+- 验证：`bun run typecheck` PASS；`bun run test` 111 pass/65 skip/0 fail；两侧 `docker compose config --quiet` 通过；`git diff --check` 通过；`/healthz`、`/readyz`、Swarm `/healthz` 均 200。
+- 未提交、未推送、未部署旧服务；未 `down -v`。
+
 ## 下一步（M2 剩余 / M3 / M4）
 
-1. **M4-02**：在现有 `wbnext-m1-swarm` 上接入 Coordinator 适配器与绑定（每发起者/项目唯一、并发幂等），保存实际模型 ID，使用持久 session/root/turn 与事件游标；先决定是否需要 peri-sandbox/workspace MCP 以支持文件型 Worker 和 Multitask 技能面。
+1. **M4-02b**：`0007_coordinator.sql` 三表/唯一键/状态机、binding 并发幂等、本地能力 token mint/verify；M4-02a 已确认 per-session MCP header 与 app↔swarm 网络可用。随后 M4-02c 代表权限交集、M4-02d Task 5 工具、M4-02e run/controller/watch。注意工具名前缀与 `allowed_tools` 非授权边界。
 2. 补 M2 的跨身份/双设备并发与真实 Logto 登录下的 10k 复验；若验收要求全页 DOM <300，另行做虚拟列表/保留窗口。
 3. M3 Project/Board/ACD：项目创建/邀请、项目群、Board 两层/五状态/依赖/改派、ACD 真实 Library、版本/搜索/编辑/历史/交付、My Tasks；对应 W12–W17 与 W18 部分。
 4. 统一授权继续覆盖任务/文件与组织/项目/群角色；补验 W03/W04/W18。
