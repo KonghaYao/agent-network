@@ -19,6 +19,7 @@ describe('error contract', () => {
       'DELIVERY_STATE_INVALID',
       'RESET_REQUIRED',
       'STALE_REVISION',
+      'AGENT_UNAVAILABLE',
     ]);
   });
 
@@ -39,6 +40,7 @@ describe('error contract', () => {
       DELIVERY_STATE_INVALID: 409,
       RESET_REQUIRED: 409,
       STALE_REVISION: 409,
+      AGENT_UNAVAILABLE: 409,
     });
   });
 

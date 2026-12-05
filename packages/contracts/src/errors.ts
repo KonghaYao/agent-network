@@ -18,6 +18,7 @@ export const ERROR_CODES = [
   'DELIVERY_STATE_INVALID',
   'RESET_REQUIRED',
   'STALE_REVISION',
+  'AGENT_UNAVAILABLE',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -38,6 +39,7 @@ export const ERROR_HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   DELIVERY_STATE_INVALID: 409,
   RESET_REQUIRED: 409,
   STALE_REVISION: 409,
+  AGENT_UNAVAILABLE: 409,
 };
 
 export interface ErrorDetail {

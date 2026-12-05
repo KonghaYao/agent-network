@@ -1,0 +1,75 @@
+{
+  "task": "M5-04",
+  "status": "PASS (service/API/lifecycle scope)",
+  "date": "2026-11-04",
+  "scope": [
+    "owner-initiated two-sided ownership transfer with target accept/reject",
+    "owner cancel and lazy expiry",
+    "same-transaction owner swap, old management/identity/device/connection/claim code revocation, open Delivery cancellation",
+    "new owner must issue a new claim code and bind a new Logto M2M subject",
+    "pause/resume and disabled/archived cross-checks; task_assignment returns AGENT_UNAVAILABLE while paused",
+    "HTTP /api/agents/:id/transfer-requests and pause/resume routes"
+  ],
+  "not_in_scope": [
+    "Agent/device/settings UI",
+    "PWA",
+    "social/contacts",
+    "attachments",
+    "legacy cleanup",
+    "old service/database/port changes",
+    "commit/push/deploy/notification"
+  ],
+  "api": [
+    "GET /api/agents/:agentId/transfer-requests?status=pending|accepted|rejected|cancelled|expired",
+    "POST /api/agents/:agentId/transfer-requests",
+    "POST /api/agents/:agentId/transfer-requests/:transferId/accept",
+    "POST /api/agents/:agentId/transfer-requests/:transferId/reject",
+    "POST /api/agents/:agentId/transfer-requests/:transferId/cancel",
+    "POST /api/agents/:agentId/pause",
+    "POST /api/agents/:agentId/resume"
+  ],
+  "semantics": {
+    "pending_uniqueness": "0008 agent_transfer_requests_pending_agent_key; create locks the Agent before insert",
+    "idempotency": "requestId keyed by operator/operation; same payload replays the same transfer, different payload returns 409",
+    "expiry": "lazy transition pending -> expired on read/create/respond; expired accept returns 409",
+    "acceptance": "one transaction revokes all active managements, inserts the target owner, revokes identity_bindings/devices/device_bindings/connections/claim codes, cancels every pending/claimed Delivery, and writes audit",
+    "deliveries": "message and task_assignment Deliveries become cancelled; pending rows decrement inbox_state; claimed attempts become cancelled; inbox delivery.cancelled events are emitted",
+    "old_access": "old owner HTTP 403, old M2M subject resolve=revoked_binding and HTTP 403, old device connection 401",
+    "new_claim": "old subject cannot be reused; a new owner-issued code plus a new subject provisions a new device/connection",
+    "history": "the Agent users row and message author column are never changed",
+    "lifecycle": "paused cannot initiate or accept; disable/archive cancel pending transfers; concurrent accept/disable leaves exactly one successful transition",
+    "audit": "agent.transfer_request/accept/reject/cancel and agent.disable/archive carry actor and before/after owner, revocation counts and cancelled Delivery counts; no token, claim code or subject"
+  },
+  "real_postgres": {
+    "engine": "PostgreSQL 17.11",
+    "database": "webots_agents_test",
+    "command": "TEST_DATABASE_URL=postgres://.../webots_agents_test bun test packages/agents/src",
+    "pass": 41,
+    "fail": 0,
+    "transfer_tests": 10,
+    "network_regression": {
+      "database": "webots_network_test",
+      "pass": 32,
+      "fail": 0
+    }
+  },
+  "app": {
+    "image": "webots-next-app:m5-04",
+    "build": "docker build -f apps/server/Dockerfile -t webots-next-app:m5-04 . (PASS)",
+    "runtime": "container wbnext-m504-app on 127.0.0.1:18090 with PostgreSQL 17.11 and Logto 1.46.0",
+    "healthz": "200 {\"status\":\"ok\"}",
+    "readyz": "200 {\"status\":\"ready\",\"postgres\":\"ready\",\"logto\":\"ready\"}",
+    "http_smoke": "owner create 201, target accept 200, old owner GET 403, new owner GET 200 (Smoke Target, owner)"
+  },
+  "checks": {
+    "typecheck": "PASS",
+    "bun_run_test": "147 pass / 174 skip / 0 fail (no TEST_DATABASE_URL)",
+    "bun_run_test_agents_db": "188 pass / 127 skip / 0 fail",
+    "git_diff_check": "PASS (including untracked transfer files)"
+  },
+  "limits": [
+    "Logto is real but the integration tests use seeded web sessions; no browser OIDC login flow was exercised",
+    "The running container uses a disposable webots_m504_app database in the local test PostgreSQL container, not a production stack",
+    "No old service, old database or port 8792 was touched"
+  ]
+}

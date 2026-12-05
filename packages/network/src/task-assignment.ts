@@ -49,6 +49,21 @@ export async function createTaskAssignmentForTask(
   tx: DbExecutor,
   input: CreateTaskAssignmentInput,
 ): Promise<void> {
+  const availability = (await tx`
+    select u.status, ap.suspended_at
+    from users u
+    left join agent_profiles ap on ap.user_id = u.id
+    where u.id = ${input.assigneeUserId}
+    limit 1
+  `) as unknown as { status: string; suspended_at: Date | string | null }[];
+  const assignee = availability[0];
+  if (!assignee || assignee.status !== 'active' || assignee.suspended_at !== null) {
+    throw new AppError(
+      'AGENT_UNAVAILABLE',
+      'Assignee is paused, disabled or archived and cannot receive new assignments',
+    );
+  }
+
   const projects = (await tx`
     select p.membership_generation
     from projects p

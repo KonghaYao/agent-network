@@ -9,6 +9,7 @@ import {
 import {
   EMPTY_REVOCATION,
   type AgentAuditEntry,
+  type AgentAvailabilityResult,
   type AgentClaimStatus,
   type AgentListScope,
   type AgentManagementRole,
@@ -18,6 +19,10 @@ import {
   type AgentRevocationSummary,
   type AgentStateResult,
   type AgentStatus,
+  type AgentTransferDecisionInput,
+  type AgentTransferResult,
+  type AgentTransferStatus,
+  type AgentTransferView,
   type AgentView,
   type ClaimCodeStatus,
   type ClaimCodeView,
@@ -25,6 +30,8 @@ import {
   type ConfigureAgentResult,
   type CreateAgentInput,
   type CreateAgentResult,
+  type CreateAgentTransferInput,
+  type CreateAgentTransferResult,
   type CreateClaimCodeInput,
   type CreateClaimCodeResult,
   type DelegateManagerInput,
@@ -53,6 +60,18 @@ import {
   parseRequestId,
   parseUuid,
 } from './sql.ts';
+import {
+  cancelOpenDeliveries,
+  isUniqueViolation,
+  normalizeTransferTtl,
+  transferView,
+  TRANSFER_ACCEPT_OPERATION,
+  TRANSFER_CANCEL_OPERATION,
+  TRANSFER_CREATE_OPERATION,
+  TRANSFER_REJECT_OPERATION,
+  type TransferRow,
+  type TransferViewRow,
+} from './transfer.ts';
 
 const CREATE_OPERATION = 'agent.create';
 const CONFIGURE_OPERATION = 'agent.configure';
@@ -60,6 +79,7 @@ const DELEGATE_OPERATION = 'agent.delegate';
 const DEFAULT_RUNTIME_KIND = 'logto_m2m';
 const LIST_LIMIT = 100;
 const AUDIT_LIMIT = 50;
+const TRANSFER_LIST_LIMIT = 100;
 
 interface AgentRow {
   readonly id: string;
@@ -70,6 +90,8 @@ interface AgentRow {
   readonly updated_at: Date | string;
   readonly disabled_at: Date | string | null;
   readonly archived_at: Date | string | null;
+  readonly suspended_at: Date | string | null;
+  readonly suspended_reason: string | null;
   readonly runtime_kind: string | null;
   readonly runtime_ref: string | null;
   readonly capabilities: Record<string, unknown> | null;
@@ -94,6 +116,16 @@ interface ManagerRow extends OwnerRow {}
 interface ManageAccess {
   readonly row: AgentRow;
   readonly role: AgentManagementRole;
+}
+
+interface TransferOutcome {
+  readonly transferId: string;
+  readonly replayed: boolean;
+  readonly expired?: boolean;
+}
+
+interface TargetHumanRow {
+  readonly id: string;
 }
 
 interface AgentChangeRow {
@@ -699,14 +731,26 @@ export class AgentsService {
     assertHuman(principal);
     const agentId = parseUuid(agentIdInput, 'agentId');
     const reason = normalizeReason(input.reason);
+    // Snapshot the owner before taking the Agent lock. A concurrent transfer
+    // acceptance changes the owner while holding the same lock; rejecting that
+    // interleaving leaves exactly one of accept/disable as the winner.
+    const ownerBefore = await this.#ownerIdOutsideTransaction(agentId);
 
     return this.#db.begin(async (tx) => {
       await lockAgent(tx, agentId);
       const access = await this.#loadManageAccess(tx, principal, agentId);
       assertNotArchived(access.row);
       assertRole(access.role, ['owner', 'manager'], 'disable this Agent');
+      await this.#assertOwnerStable(tx, agentId, ownerBefore);
 
       if (access.row.status === 'disabled') {
+        await this.#cancelPendingTransfers(
+          tx,
+          principal.organizationId,
+          agentId,
+          principal.userId,
+          'agent_disabled',
+        );
         return {
           agent: await this.#toView(tx, access.row, access.role, false),
           changed: false,
@@ -715,6 +759,13 @@ export class AgentsService {
         };
       }
 
+      const cancelledTransferIds = await this.#cancelPendingTransfers(
+        tx,
+        principal.organizationId,
+        agentId,
+        principal.userId,
+        'agent_disabled',
+      );
       const revoked = await this.#revokeAgentAccess(
         tx,
         agentId,
@@ -728,6 +779,14 @@ export class AgentsService {
             updated_at = now()
         where id = ${agentId}
       `;
+      await tx`
+        update agent_profiles
+        set suspended_at = null,
+            suspended_reason = null,
+            updated_at = now()
+        where user_id = ${agentId}
+          and (suspended_at is not null or suspended_reason is not null)
+      `;
       await this.#audit(tx, {
         organizationId: principal.organizationId,
         actorUserId: principal.userId,
@@ -738,6 +797,7 @@ export class AgentsService {
           before: { status: access.row.status },
           after: { status: 'disabled' },
           revoked,
+          cancelledTransferIds,
         },
       });
 
@@ -822,6 +882,7 @@ export class AgentsService {
     assertHuman(principal);
     const agentId = parseUuid(agentIdInput, 'agentId');
     const reason = normalizeReason(input.reason);
+    const ownerBefore = await this.#ownerIdOutsideTransaction(agentId);
 
     return this.#db.begin(async (tx) => {
       await lockAgent(tx, agentId);
@@ -830,7 +891,15 @@ export class AgentsService {
         throw new AppError('CONFLICT', 'Agent is already archived');
       }
       assertRole(access.role, ['owner'], 'archive this Agent');
+      await this.#assertOwnerStable(tx, agentId, ownerBefore);
 
+      const cancelledTransferIds = await this.#cancelPendingTransfers(
+        tx,
+        principal.organizationId,
+        agentId,
+        principal.userId,
+        'agent_archived',
+      );
       const revoked = await this.#revokeAgentAccess(
         tx,
         agentId,
@@ -847,6 +916,8 @@ export class AgentsService {
       await tx`
         update agent_profiles
         set archived_at = coalesce(archived_at, now()),
+            suspended_at = null,
+            suspended_reason = null,
             updated_at = now()
         where user_id = ${agentId}
       `;
@@ -860,6 +931,7 @@ export class AgentsService {
           before: { status: access.row.status },
           after: { status: 'archived' },
           revoked,
+          cancelledTransferIds,
         },
       });
 
@@ -872,6 +944,587 @@ export class AgentsService {
         requiresClaim: updated.has_binding === false,
       };
     });
+  }
+
+  async pauseAgent(
+    principal: ActorPrincipal,
+    agentIdInput: string,
+    input: AgentReasonInput = {},
+  ): Promise<AgentAvailabilityResult> {
+    assertHuman(principal);
+    const agentId = parseUuid(agentIdInput, 'agentId');
+    const reason = normalizeReason(input.reason);
+
+    return this.#db.begin(async (tx) => {
+      await lockAgent(tx, agentId);
+      const access = await this.#loadManageAccess(tx, principal, agentId);
+      assertNotArchived(access.row);
+      assertRole(access.role, ['owner', 'manager'], 'pause this Agent');
+      if (access.row.status !== 'active') {
+        throw new AppError('CONFLICT', 'Only an active Agent can be paused');
+      }
+
+      if (access.row.suspended_at !== null) {
+        return {
+          agent: await this.#toView(tx, access.row, access.role, false),
+          changed: false,
+        };
+      }
+
+      await tx`
+        insert into agent_profiles (user_id, suspended_at, suspended_reason)
+        values (${agentId}, clock_timestamp(), ${reason})
+        on conflict (user_id) do update
+        set suspended_at = excluded.suspended_at,
+            suspended_reason = excluded.suspended_reason,
+            updated_at = now()
+      `;
+      await this.#audit(tx, {
+        organizationId: principal.organizationId,
+        actorUserId: principal.userId,
+        action: 'agent.pause',
+        agentId,
+        metadata: {
+          reason,
+          before: { suspendedAt: null },
+          after: { suspendedAt: new Date().toISOString() },
+        },
+      });
+
+      const updated = await this.#loadAgentRow(tx, principal.organizationId, agentId);
+      if (updated === null) throw agentNotFound();
+      return {
+        agent: await this.#toView(tx, updated, access.role, false),
+        changed: true,
+      };
+    });
+  }
+
+  async resumeAgent(
+    principal: ActorPrincipal,
+    agentIdInput: string,
+  ): Promise<AgentAvailabilityResult> {
+    assertHuman(principal);
+    const agentId = parseUuid(agentIdInput, 'agentId');
+
+    return this.#db.begin(async (tx) => {
+      await lockAgent(tx, agentId);
+      const access = await this.#loadManageAccess(tx, principal, agentId);
+      assertNotArchived(access.row);
+      assertRole(access.role, ['owner', 'manager'], 'resume this Agent');
+      if (access.row.status !== 'active') {
+        throw new AppError('CONFLICT', 'Restore the disabled Agent before resuming it');
+      }
+      if (access.row.suspended_at === null) {
+        return {
+          agent: await this.#toView(tx, access.row, access.role, false),
+          changed: false,
+        };
+      }
+
+      await tx`
+        update agent_profiles
+        set suspended_at = null,
+            suspended_reason = null,
+            updated_at = now()
+        where user_id = ${agentId}
+      `;
+      await this.#audit(tx, {
+        organizationId: principal.organizationId,
+        actorUserId: principal.userId,
+        action: 'agent.resume',
+        agentId,
+        metadata: {
+          before: { suspendedAt: dateString(access.row.suspended_at) },
+          after: { suspendedAt: null },
+        },
+      });
+
+      const updated = await this.#loadAgentRow(tx, principal.organizationId, agentId);
+      if (updated === null) throw agentNotFound();
+      return {
+        agent: await this.#toView(tx, updated, access.role, false),
+        changed: true,
+      };
+    });
+  }
+
+  /**
+   * Current owner proposes a handover. The owner's confirmation is recorded at
+   * proposal time; the target owner must explicitly accept. Exactly one
+   * pending request per Agent is enforced by the 0008 partial unique index and
+   * the Agent advisory lock.
+   */
+  async createTransferRequest(
+    principal: ActorPrincipal,
+    agentIdInput: string,
+    input: CreateAgentTransferInput,
+  ): Promise<CreateAgentTransferResult> {
+    assertHuman(principal);
+    const agentId = parseUuid(agentIdInput, 'agentId');
+    const toOwnerUserId = parseUuid(input.toOwnerUserId, 'toOwnerUserId');
+    const requestId = parseRequestId(input.requestId);
+    const ttlSeconds = normalizeTransferTtl(input.ttlSeconds);
+    const requestHash = hashIdempotencyInput({
+      organizationId: principal.organizationId,
+      agentId,
+      toOwnerUserId,
+      ttlSeconds,
+    });
+    const key = {
+      organizationId: principal.organizationId,
+      userId: principal.userId,
+      operation: TRANSFER_CREATE_OPERATION,
+      requestId,
+      requestHash,
+    };
+
+    const outcome = await this.#db.begin(async (tx) => {
+      await lockAgent(tx, agentId);
+      const access = await this.#loadManageAccess(tx, principal, agentId);
+      assertNotArchived(access.row);
+      assertRole(access.role, ['owner'], 'transfer this Agent');
+      assertTransferAvailable(access.row);
+
+      const claim = await claimIdempotency(tx, key);
+      if (claim.replay !== null) {
+        return { transferId: readTransferId(claim.replay), replayed: true };
+      }
+
+      if (toOwnerUserId === principal.userId) {
+        throw new AppError('CONFLICT', 'An Agent cannot be transferred to its current owner');
+      }
+      const target = await this.#loadActiveHumanMember(
+        tx,
+        principal.organizationId,
+        toOwnerUserId,
+      );
+      if (target === null) {
+        throw new AppError(
+          'FORBIDDEN',
+          'Target owner must be an active human member of this organization',
+        );
+      }
+
+      await this.#expireTransferRows(tx, agentId);
+      const pending = (await tx`
+        select id from agent_transfer_requests
+        where agent_user_id = ${agentId} and status = 'pending'
+        limit 1
+      `) as unknown as { id: string }[];
+      if (pending.length > 0) {
+        throw new AppError('CONFLICT', 'This Agent already has a pending ownership transfer');
+      }
+
+      let rows: { id: string; expires_at: Date | string }[] = [];
+      try {
+        rows = (await tx`
+          insert into agent_transfer_requests (
+            agent_user_id, from_owner_user_id, to_owner_user_id,
+            requested_by_user_id, from_confirmed_at, expires_at,
+            request_key, request_hash
+          ) values (
+            ${agentId}, ${principal.userId}, ${toOwnerUserId},
+            ${principal.userId}, clock_timestamp(),
+            clock_timestamp() + (${ttlSeconds}::int * interval '1 second'),
+            ${requestId}, ${requestHash}
+          )
+          returning id, expires_at
+        `) as unknown as { id: string; expires_at: Date | string }[];
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError('CONFLICT', 'This Agent already has a pending ownership transfer');
+        }
+        throw error;
+      }
+      const transfer = rows[0];
+      if (!transfer) throw new Error('transfer insert failed');
+
+      await this.#audit(tx, {
+        organizationId: principal.organizationId,
+        actorUserId: principal.userId,
+        action: 'agent.transfer_request',
+        agentId,
+        metadata: {
+          requestId,
+          transferId: transfer.id,
+          toOwnerUserId,
+          expiresAt: dateString(transfer.expires_at),
+          before: { ownerUserId: principal.userId },
+          after: { ownerUserId: principal.userId, pendingTransferTo: toOwnerUserId },
+        },
+      });
+      await completeIdempotency(tx, key, { transferId: transfer.id });
+      return { transferId: transfer.id, replayed: false };
+    });
+
+    return {
+      transfer: await this.#loadTransferView(this.#db, outcome.transferId),
+      replayed: outcome.replayed,
+    };
+  }
+
+  async listTransferRequests(
+    principal: ActorPrincipal,
+    agentIdInput: string,
+    statusInput?: AgentTransferStatus,
+  ): Promise<readonly AgentTransferView[]> {
+    assertHuman(principal);
+    const agentId = parseUuid(agentIdInput, 'agentId');
+    const status = normalizeTransferStatus(statusInput);
+
+    return this.#db.begin(async (tx) => {
+      const agent = await this.#loadAgentRow(tx, principal.organizationId, agentId);
+      if (agent === null) throw agentNotFound();
+      await this.#expireTransferRows(tx, agentId);
+
+      const management = (await tx`
+        select 1 from agent_managements
+        where agent_user_id = ${agentId}
+          and manager_user_id = ${principal.userId}
+          and status = 'active'
+        limit 1
+      `) as unknown as { '?column?': number }[];
+      const isManager = management.length > 0;
+      if (!isManager) {
+        const party = (await tx`
+          select 1 from agent_transfer_requests
+          where agent_user_id = ${agentId}
+            and (
+              from_owner_user_id = ${principal.userId}
+              or to_owner_user_id = ${principal.userId}
+              or requested_by_user_id = ${principal.userId}
+            )
+          limit 1
+        `) as unknown as { '?column?': number }[];
+        if (party.length === 0) {
+          throw new AppError('FORBIDDEN', 'Agent management permission required');
+        }
+      }
+
+      const statusFilter = status ?? null;
+      const rows = (await tx`
+        select
+          t.*,
+          fu.display_name as from_owner_display_name,
+          tu.display_name as to_owner_display_name
+        from agent_transfer_requests t
+        join users fu on fu.id = t.from_owner_user_id
+        join users tu on tu.id = t.to_owner_user_id
+        where t.agent_user_id = ${agentId}
+          and (${isManager}
+            or t.from_owner_user_id = ${principal.userId}
+            or t.to_owner_user_id = ${principal.userId}
+            or t.requested_by_user_id = ${principal.userId})
+          and (${statusFilter}::text is null or t.status = ${statusFilter})
+        order by t.requested_at desc, t.id
+        limit ${TRANSFER_LIST_LIMIT}
+      `) as unknown as TransferViewRow[];
+      return rows.map(transferView);
+    });
+  }
+
+  /**
+   * Target owner accepts. One transaction swaps the owner, revokes every old
+   * management relation, identity binding, device/connection and claim code,
+   * cancels open Deliveries, and records audit. The Agent and all historical
+   * authors keep the same users row; the target must claim again with a new
+   * Logto subject.
+   */
+  async acceptTransferRequest(
+    principal: ActorPrincipal,
+    agentIdInput: string,
+    transferIdInput: string,
+    input: AgentTransferDecisionInput,
+  ): Promise<AgentTransferResult> {
+    assertHuman(principal);
+    const agentId = parseUuid(agentIdInput, 'agentId');
+    const transferId = parseUuid(transferIdInput, 'transferId');
+    const requestId = parseRequestId(input.requestId);
+    const key = {
+      organizationId: principal.organizationId,
+      userId: principal.userId,
+      operation: TRANSFER_ACCEPT_OPERATION,
+      requestId,
+      requestHash: hashIdempotencyInput({
+        organizationId: principal.organizationId,
+        agentId,
+        transferId,
+      }),
+    };
+
+    const outcome = await this.#db.begin(async (tx) => {
+      await lockAgent(tx, agentId);
+      const row = await this.#loadTransferRow(tx, agentId, transferId);
+      if (row === null) throw new AppError('NOT_FOUND', 'Transfer request not found');
+      if (row.to_owner_user_id !== principal.userId) {
+        throw new AppError('FORBIDDEN', 'Only the target owner can accept this transfer');
+      }
+
+      const expired = await this.#expireTransferRow(tx, row);
+      if (expired) return { transferId, replayed: false, expired: true } as TransferOutcome;
+
+      const claim = await claimIdempotency(tx, key);
+      if (claim.replay !== null) {
+        return { transferId: readTransferId(claim.replay), replayed: true };
+      }
+      if (row.status !== 'pending') {
+        throw new AppError('CONFLICT', 'Transfer request is no longer pending');
+      }
+
+      const access = await this.#loadAgentRow(tx, principal.organizationId, agentId);
+      if (access === null) throw agentNotFound();
+      assertTransferAvailable(access);
+      const owner = await this.#loadOwner(tx, agentId);
+      if (owner === null || owner.manager_user_id !== row.from_owner_user_id) {
+        throw new AppError('CONFLICT', 'The Agent owner changed; refresh the transfer');
+      }
+      const target = await this.#loadActiveHumanMember(
+        tx,
+        principal.organizationId,
+        principal.userId,
+      );
+      if (target === null) {
+        throw new AppError(
+          'FORBIDDEN',
+          'Target owner must be an active human member of this organization',
+        );
+      }
+
+      const managers = await this.#loadManagers(tx, agentId);
+      const revokedManagements = (await tx`
+        update agent_managements
+        set status = 'revoked',
+            revoked_at = clock_timestamp(),
+            revoked_by = ${principal.userId}
+        where agent_user_id = ${agentId}
+          and status = 'active'
+        returning id
+      `) as unknown as AgentChangeRow[];
+      await tx`
+        insert into agent_managements (
+          agent_user_id, manager_user_id, role, status, granted_by
+        ) values (
+          ${agentId}, ${principal.userId}, 'owner', 'active', ${principal.userId}
+        )
+      `;
+
+      const cancelledDeliveries = await cancelOpenDeliveries(tx, {
+        agentUserId: agentId,
+        actorUserId: principal.userId,
+        reason: 'agent_transferred',
+      });
+      const revoked = await this.#revokeAgentAccess(
+        tx,
+        agentId,
+        principal.userId,
+        'agent_transferred',
+      );
+      await tx`
+        update agent_transfer_requests
+        set status = 'accepted',
+            from_confirmed_at = coalesce(from_confirmed_at, clock_timestamp()),
+            to_confirmed_at = clock_timestamp(),
+            resolved_at = clock_timestamp(),
+            resolved_by_user_id = ${principal.userId},
+            updated_at = clock_timestamp()
+        where id = ${transferId}
+      `;
+      // The owner relation is not stored on users, so bump updated_at to make
+      // the ownership change visible to optimistic readers.
+      await tx`
+        update users set updated_at = now() where id = ${agentId}
+      `;
+      await this.#audit(tx, {
+        organizationId: principal.organizationId,
+        actorUserId: principal.userId,
+        action: 'agent.transfer_accept',
+        agentId,
+        metadata: {
+          requestId,
+          transferId,
+          fromOwnerUserId: row.from_owner_user_id,
+          toOwnerUserId: principal.userId,
+          before: {
+            ownerUserId: row.from_owner_user_id,
+            managers: managers.map((manager) => manager.userId),
+          },
+          after: { ownerUserId: principal.userId, managers: [] },
+          revokedManagements: revokedManagements.length,
+          revoked,
+          cancelledDeliveries,
+        },
+      });
+      await completeIdempotency(tx, key, { transferId });
+      return { transferId, replayed: false };
+    });
+
+    if (outcome.expired === true) {
+      throw new AppError('CONFLICT', 'Transfer request has expired');
+    }
+    return {
+      transfer: await this.#loadTransferView(this.#db, outcome.transferId),
+      replayed: outcome.replayed,
+    };
+  }
+
+  async rejectTransferRequest(
+    principal: ActorPrincipal,
+    agentIdInput: string,
+    transferIdInput: string,
+    input: AgentTransferDecisionInput,
+  ): Promise<AgentTransferResult> {
+    assertHuman(principal);
+    const agentId = parseUuid(agentIdInput, 'agentId');
+    const transferId = parseUuid(transferIdInput, 'transferId');
+    const requestId = parseRequestId(input.requestId);
+    const key = {
+      organizationId: principal.organizationId,
+      userId: principal.userId,
+      operation: TRANSFER_REJECT_OPERATION,
+      requestId,
+      requestHash: hashIdempotencyInput({
+        organizationId: principal.organizationId,
+        agentId,
+        transferId,
+      }),
+    };
+
+    const outcome = await this.#db.begin(async (tx) => {
+      await lockAgent(tx, agentId);
+      const row = await this.#loadTransferRow(tx, agentId, transferId);
+      if (row === null) throw new AppError('NOT_FOUND', 'Transfer request not found');
+      if (row.to_owner_user_id !== principal.userId) {
+        throw new AppError('FORBIDDEN', 'Only the target owner can reject this transfer');
+      }
+
+      const expired = await this.#expireTransferRow(tx, row);
+      if (expired) return { transferId, replayed: false, expired: true } as TransferOutcome;
+
+      const claim = await claimIdempotency(tx, key);
+      if (claim.replay !== null) {
+        return { transferId: readTransferId(claim.replay), replayed: true };
+      }
+      if (row.status !== 'pending') {
+        throw new AppError('CONFLICT', 'Transfer request is no longer pending');
+      }
+
+      await tx`
+        update agent_transfer_requests
+        set status = 'rejected',
+            resolved_at = clock_timestamp(),
+            resolved_by_user_id = ${principal.userId},
+            updated_at = clock_timestamp()
+        where id = ${transferId}
+      `;
+      await this.#audit(tx, {
+        organizationId: principal.organizationId,
+        actorUserId: principal.userId,
+        action: 'agent.transfer_reject',
+        agentId,
+        metadata: {
+          requestId,
+          transferId,
+          fromOwnerUserId: row.from_owner_user_id,
+          toOwnerUserId: row.to_owner_user_id,
+          before: { status: 'pending' },
+          after: { status: 'rejected' },
+        },
+      });
+      await completeIdempotency(tx, key, { transferId });
+      return { transferId, replayed: false };
+    });
+
+    if (outcome.expired === true) {
+      throw new AppError('CONFLICT', 'Transfer request has expired');
+    }
+    return {
+      transfer: await this.#loadTransferView(this.#db, outcome.transferId),
+      replayed: outcome.replayed,
+    };
+  }
+
+  async cancelTransferRequest(
+    principal: ActorPrincipal,
+    agentIdInput: string,
+    transferIdInput: string,
+    input: AgentTransferDecisionInput,
+  ): Promise<AgentTransferResult> {
+    assertHuman(principal);
+    const agentId = parseUuid(agentIdInput, 'agentId');
+    const transferId = parseUuid(transferIdInput, 'transferId');
+    const requestId = parseRequestId(input.requestId);
+    const key = {
+      organizationId: principal.organizationId,
+      userId: principal.userId,
+      operation: TRANSFER_CANCEL_OPERATION,
+      requestId,
+      requestHash: hashIdempotencyInput({
+        organizationId: principal.organizationId,
+        agentId,
+        transferId,
+      }),
+    };
+
+    const outcome = await this.#db.begin(async (tx) => {
+      await lockAgent(tx, agentId);
+      const row = await this.#loadTransferRow(tx, agentId, transferId);
+      if (row === null) throw new AppError('NOT_FOUND', 'Transfer request not found');
+      if (row.from_owner_user_id !== principal.userId) {
+        throw new AppError('FORBIDDEN', 'Only the current owner can cancel this transfer');
+      }
+
+      const expired = await this.#expireTransferRow(tx, row);
+      if (expired) return { transferId, replayed: false, expired: true } as TransferOutcome;
+
+      const claim = await claimIdempotency(tx, key);
+      if (claim.replay !== null) {
+        return { transferId: readTransferId(claim.replay), replayed: true };
+      }
+      if (row.status !== 'pending') {
+        throw new AppError('CONFLICT', 'Transfer request is no longer pending');
+      }
+
+      const access = await this.#loadManageAccess(tx, principal, agentId);
+      assertRole(access.role, ['owner'], 'cancel this transfer');
+      const owner = await this.#loadOwner(tx, agentId);
+      if (owner === null || owner.manager_user_id !== row.from_owner_user_id) {
+        throw new AppError('CONFLICT', 'The Agent owner changed; refresh the transfer');
+      }
+
+      await tx`
+        update agent_transfer_requests
+        set status = 'cancelled',
+            resolved_at = clock_timestamp(),
+            resolved_by_user_id = ${principal.userId},
+            updated_at = clock_timestamp()
+        where id = ${transferId}
+      `;
+      await this.#audit(tx, {
+        organizationId: principal.organizationId,
+        actorUserId: principal.userId,
+        action: 'agent.transfer_cancel',
+        agentId,
+        metadata: {
+          requestId,
+          transferId,
+          fromOwnerUserId: row.from_owner_user_id,
+          toOwnerUserId: row.to_owner_user_id,
+          before: { status: 'pending' },
+          after: { status: 'cancelled' },
+        },
+      });
+      await completeIdempotency(tx, key, { transferId });
+      return { transferId, replayed: false };
+    });
+
+    if (outcome.expired === true) {
+      throw new AppError('CONFLICT', 'Transfer request has expired');
+    }
+    return {
+      transfer: await this.#loadTransferView(this.#db, outcome.transferId),
+      replayed: outcome.replayed,
+    };
   }
 
   async listAgentAudit(
@@ -940,6 +1593,8 @@ export class AgentsService {
         ap.runtime_kind,
         ap.runtime_ref,
         ap.capabilities,
+        ap.suspended_at,
+        ap.suspended_reason,
         exists (
           select 1 from identity_bindings b
           where b.user_id = u.id
@@ -1034,6 +1689,139 @@ export class AgentsService {
       limit 1
     `) as unknown as OwnerRow[];
     return rows[0] ?? null;
+  }
+
+  async #ownerIdOutsideTransaction(agentId: string): Promise<string | null> {
+    const owner = await this.#loadOwner(this.#db, agentId);
+    return owner?.manager_user_id ?? null;
+  }
+
+  async #assertOwnerStable(
+    tx: DbExecutor,
+    agentId: string,
+    expectedOwnerId: string | null,
+  ): Promise<void> {
+    const owner = await this.#loadOwner(tx, agentId);
+    if ((owner?.manager_user_id ?? null) !== expectedOwnerId) {
+      throw new AppError(
+        'CONFLICT',
+        'The Agent owner changed during this request; refresh and retry',
+      );
+    }
+  }
+
+  async #loadActiveHumanMember(
+    tx: DbExecutor,
+    organizationId: string,
+    userId: string,
+  ): Promise<TargetHumanRow | null> {
+    const rows = (await tx`
+      select u.id
+      from users u
+      join organizations o on o.id = ${organizationId} and o.status = 'active'
+      join organization_members om
+        on om.user_id = u.id
+       and om.organization_id = o.id
+       and om.status = 'active'
+      where u.id = ${userId}
+        and u.kind = 'human'
+        and u.status = 'active'
+      limit 1
+    `) as unknown as TargetHumanRow[];
+    return rows[0] ?? null;
+  }
+
+  async #expireTransferRows(tx: DbExecutor, agentId: string): Promise<string[]> {
+    const rows = (await tx`
+      update agent_transfer_requests
+      set status = 'expired',
+          resolved_at = clock_timestamp(),
+          updated_at = clock_timestamp()
+      where agent_user_id = ${agentId}
+        and status = 'pending'
+        and expires_at <= clock_timestamp()
+      returning id
+    `) as unknown as { id: string }[];
+    return rows.map((row) => row.id);
+  }
+
+  async #expireTransferRow(tx: DbExecutor, row: TransferRow): Promise<boolean> {
+    if (row.status !== 'pending' || !row.expired) return false;
+    await tx`
+      update agent_transfer_requests
+      set status = 'expired',
+          resolved_at = clock_timestamp(),
+          updated_at = clock_timestamp()
+      where id = ${row.id}
+        and status = 'pending'
+    `;
+    return true;
+  }
+
+  async #loadTransferRow(
+    tx: DbExecutor,
+    agentId: string,
+    transferId: string,
+  ): Promise<TransferRow | null> {
+    const rows = (await tx`
+      select *, (expires_at <= clock_timestamp()) as expired
+      from agent_transfer_requests
+      where id = ${transferId}
+        and agent_user_id = ${agentId}
+      for update
+    `) as unknown as TransferRow[];
+    return rows[0] ?? null;
+  }
+
+  async #loadTransferView(tx: DbExecutor, transferId: string): Promise<AgentTransferView> {
+    const rows = (await tx`
+      select
+        t.*,
+        fu.display_name as from_owner_display_name,
+        tu.display_name as to_owner_display_name
+      from agent_transfer_requests t
+      join users fu on fu.id = t.from_owner_user_id
+      join users tu on tu.id = t.to_owner_user_id
+      where t.id = ${transferId}
+      limit 1
+    `) as unknown as TransferViewRow[];
+    const row = rows[0];
+    if (!row) throw new AppError('NOT_FOUND', 'Transfer request not found');
+    return transferView(row);
+  }
+
+  async #cancelPendingTransfers(
+    tx: DbExecutor,
+    organizationId: string,
+    agentId: string,
+    actorUserId: string,
+    reason: string,
+  ): Promise<string[]> {
+    const rows = (await tx`
+      update agent_transfer_requests
+      set status = 'cancelled',
+          resolved_at = clock_timestamp(),
+          resolved_by_user_id = ${actorUserId},
+          updated_at = clock_timestamp()
+      where agent_user_id = ${agentId}
+        and status = 'pending'
+      returning id
+    `) as unknown as { id: string }[];
+    if (rows.length > 0) {
+      await this.#audit(tx, {
+        organizationId,
+        actorUserId,
+        action: 'agent.transfer_cancel',
+        agentId,
+        metadata: {
+          reason,
+          transferIds: rows.map((row) => row.id),
+          before: { status: 'pending' },
+          after: { status: 'cancelled' },
+        },
+      });
+    }
+    return rows.map((row) => row.id);
   }
 
   async #loadManagers(tx: DbExecutor, agentId: string): Promise<AgentManagerView[]> {
@@ -1142,6 +1930,8 @@ export class AgentsService {
       updatedAt: dateString(row.updated_at),
       disabledAt: optionalDateString(row.disabled_at),
       archivedAt: optionalDateString(row.archived_at),
+      suspendedAt: optionalDateString(row.suspended_at),
+      suspendedReason: row.suspended_reason,
       profile: {
         runtimeKind: row.runtime_kind ?? 'external',
         runtimeRef: row.runtime_ref,
@@ -1159,7 +1949,7 @@ export class AgentsService {
     tx: DbExecutor,
     agentId: string,
     actorUserId: string,
-    reason: 'agent_disabled' | 'agent_archived',
+    reason: 'agent_disabled' | 'agent_archived' | 'agent_transferred',
   ): Promise<AgentRevocationSummary> {
     const connections = (await tx`
       update connections
@@ -1317,6 +2107,32 @@ function assertNotArchived(row: AgentRow): void {
   }
 }
 
+function assertTransferAvailable(row: AgentRow): void {
+  if (row.status !== 'active') {
+    throw new AppError('CONFLICT', 'Disabled or archived Agents cannot transfer ownership');
+  }
+  if (row.suspended_at !== null) {
+    throw new AppError('CONFLICT', 'Paused Agents cannot transfer ownership');
+  }
+}
+
+function normalizeTransferStatus(value: unknown): AgentTransferStatus | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (
+    value === 'pending' ||
+    value === 'accepted' ||
+    value === 'rejected' ||
+    value === 'cancelled' ||
+    value === 'expired'
+  ) {
+    return value;
+  }
+  throw new AppError(
+    'INVALID_ARGUMENT',
+    'status must be pending, accepted, rejected, cancelled or expired',
+  );
+}
+
 function assertRole(
   role: AgentManagementRole,
   allowed: readonly AgentManagementRole[],
@@ -1333,4 +2149,12 @@ function readAgentId(result: Readonly<Record<string, unknown>>): string {
     throw new AppError('CONFLICT', 'Idempotent Agent result is invalid');
   }
   return agentId;
+}
+
+function readTransferId(result: Readonly<Record<string, unknown>>): string {
+  const transferId = result.transferId;
+  if (typeof transferId !== 'string') {
+    throw new AppError('CONFLICT', 'Idempotent transfer result is invalid');
+  }
+  return transferId;
 }

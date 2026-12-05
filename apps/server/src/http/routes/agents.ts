@@ -148,6 +148,84 @@ export function registerAgentRoutes(
     return c.json({ claimCode });
   });
 
+  app.get('/api/agents/:agentId/transfer-requests', async (c) => {
+    const status = c.req.query('status');
+    const transfers = await agents.listTransferRequests(
+      principalOf(c),
+      c.req.param('agentId'),
+      status as
+        | 'pending'
+        | 'accepted'
+        | 'rejected'
+        | 'cancelled'
+        | 'expired'
+        | undefined,
+    );
+    return c.json({ transfers });
+  });
+
+  app.post('/api/agents/:agentId/transfer-requests', async (c) => {
+    const body = await readBody(c);
+    const result = await agents.createTransferRequest(
+      principalOf(c),
+      c.req.param('agentId'),
+      {
+        requestId: requireString(body, 'requestId'),
+        toOwnerUserId: requireString(body, 'toOwnerUserId'),
+        ...(body.ttlSeconds === undefined
+          ? {}
+          : { ttlSeconds: body.ttlSeconds as number }),
+      },
+    );
+    return c.json(result, result.replayed ? 200 : 201);
+  });
+
+  app.post('/api/agents/:agentId/transfer-requests/:transferId/accept', async (c) => {
+    const body = await readBody(c);
+    const result = await agents.acceptTransferRequest(
+      principalOf(c),
+      c.req.param('agentId'),
+      c.req.param('transferId'),
+      { requestId: requireString(body, 'requestId') },
+    );
+    return c.json(result);
+  });
+
+  app.post('/api/agents/:agentId/transfer-requests/:transferId/reject', async (c) => {
+    const body = await readBody(c);
+    const result = await agents.rejectTransferRequest(
+      principalOf(c),
+      c.req.param('agentId'),
+      c.req.param('transferId'),
+      { requestId: requireString(body, 'requestId') },
+    );
+    return c.json(result);
+  });
+
+  app.post('/api/agents/:agentId/transfer-requests/:transferId/cancel', async (c) => {
+    const body = await readBody(c);
+    const result = await agents.cancelTransferRequest(
+      principalOf(c),
+      c.req.param('agentId'),
+      c.req.param('transferId'),
+      { requestId: requireString(body, 'requestId') },
+    );
+    return c.json(result);
+  });
+
+  app.post('/api/agents/:agentId/pause', async (c) => {
+    const body = await readOptionalBody(c);
+    const result = await agents.pauseAgent(principalOf(c), c.req.param('agentId'), {
+      ...(body.reason === undefined ? {} : { reason: body.reason as string | null }),
+    });
+    return c.json(result);
+  });
+
+  app.post('/api/agents/:agentId/resume', async (c) => {
+    const result = await agents.resumeAgent(principalOf(c), c.req.param('agentId'));
+    return c.json(result);
+  });
+
   app.post('/api/agents/:agentId/disable', async (c) => {
     const body = await readOptionalBody(c);
     const result = await agents.disableAgent(principalOf(c), c.req.param('agentId'), {

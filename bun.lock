@@ -72,6 +72,7 @@
       "dependencies": {
         "@webots/contracts": "workspace:*",
         "@webots/db": "workspace:*",
+        "@webots/network": "workspace:*",
         "@webots/project": "workspace:*",
       },
       "devDependencies": {

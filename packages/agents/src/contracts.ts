@@ -6,6 +6,12 @@ export type AgentMyRole = AgentManagementRole | 'self';
 export type AgentClaimStatus = 'claimed' | 'pending' | 'unclaimed';
 export type AgentListScope = 'all' | 'owner' | 'manager';
 export type ClaimCodeStatus = 'active' | 'used' | 'revoked' | 'expired';
+export type AgentTransferStatus =
+  | 'pending'
+  | 'accepted'
+  | 'rejected'
+  | 'cancelled'
+  | 'expired';
 
 export interface AgentProfileView {
   readonly runtimeKind: string;
@@ -45,6 +51,9 @@ export interface AgentView {
   readonly updatedAt: string;
   readonly disabledAt: string | null;
   readonly archivedAt: string | null;
+  /** Pause is independent from users.status; paused Agents keep identities/devices. */
+  readonly suspendedAt: string | null;
+  readonly suspendedReason: string | null;
   readonly profile: AgentProfileView;
   readonly owner: AgentOwnerView | null;
   readonly managers: readonly AgentManagerView[];
@@ -241,6 +250,54 @@ export interface AgentStateResult {
   readonly changed: boolean;
   readonly revoked: AgentRevocationSummary;
   readonly requiresClaim: boolean;
+}
+
+export interface AgentAvailabilityResult {
+  readonly agent: AgentView;
+  readonly changed: boolean;
+}
+
+/**
+ * A two-sided ownership transfer. The current owner proposes and is recorded
+ * as having confirmed at that moment; the target owner accepts or rejects.
+ * Acceptance requires both confirmations, which satisfies the 0008 shape
+ * constraint without a separate "from owner confirms" round trip.
+ */
+export interface AgentTransferView {
+  readonly id: string;
+  readonly agentId: string;
+  readonly fromOwnerUserId: string;
+  readonly fromOwnerDisplayName: string;
+  readonly toOwnerUserId: string;
+  readonly toOwnerDisplayName: string;
+  readonly requestedByUserId: string;
+  readonly status: AgentTransferStatus;
+  readonly requestedAt: string;
+  readonly expiresAt: string;
+  readonly fromConfirmedAt: string | null;
+  readonly toConfirmedAt: string | null;
+  readonly resolvedAt: string | null;
+  readonly resolvedByUserId: string | null;
+}
+
+export interface CreateAgentTransferInput {
+  readonly requestId: string;
+  readonly toOwnerUserId: string;
+  readonly ttlSeconds?: number;
+}
+
+export interface AgentTransferDecisionInput {
+  readonly requestId: string;
+}
+
+export interface CreateAgentTransferResult {
+  readonly transfer: AgentTransferView;
+  readonly replayed: boolean;
+}
+
+export interface AgentTransferResult {
+  readonly transfer: AgentTransferView;
+  readonly replayed: boolean;
 }
 
 export interface AgentAuditEntry {
