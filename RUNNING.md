@@ -67,7 +67,7 @@ sudo sh -c 'echo "127.0.0.1 webots.hpxing.com.cn" >> /etc/hosts'
 |---|---|
 | 目标主机 | `webots`（`8.163.119.107`），Linux；运行目录 `/opt/webots-next-m6/`（0700） |
 | 本机 worktree | `/Users/konghayao/code/ai/webots-next`（git worktree） |
-| 分支 / HEAD | `rewrite/webots-next` / `4f54cf9`（M6-03 收口在同一工作树，未提交） |
+| 分支 / HEAD | `rewrite/webots-next` / `5af29c2`（M6-03 收口在同一工作树，未提交） |
 | 目标机源码 | `/opt/webots-next-m6/repo-m6-03`（本工作树快照；app 镜像实际构建来源） |
 | app 镜像 | `webots-next-app:m6-03`，digest `sha256:1dffa80c2155c670af63a10b63fca67dee786c57e82e3c9567213f1c261966ee` |
 | 迁移 | `0011_task_personal_hides.sql` 已应用；`0001–0010` 未改；第二次 `db:migrate` 为 `applied []` |
@@ -144,7 +144,7 @@ ls -l /opt/webots-next-m6/workers/   # Worker 运行日志（按任务/设备）
   - `ui/ui.json` + 15 张 1440/390 截图；
   - `w23-fault.json`（11/11）、`w23-fixture.txt`、`w23-teardown.txt`、Worker 分区/恢复日志；
   - `migrate-1.json`、`migrate-2.json`、`migrate-0011.txt`、`app-image.txt`、`stack-before.txt`、`health-after.txt`、`check-handoff.txt`。
-- `source/`：HEAD `4f54cf9` 之上的**未提交工作树快照**（`webots-next-m6-03.tar.gz`）、`COMMIT`、验收工具脚本、复建说明。未提交是本次交付的明确边界，不是遗漏。
+- `source/`：HEAD `5af29c2` 之上的**未提交工作树快照**（`webots-next-m6-03.tar.gz`）、`COMMIT`、验收工具脚本、复建说明。未提交是本次交付的明确边界，不是遗漏。
 - `docs/`：仓库 `docs/`（含 `next/` 架构/部署/验收文档）。
 - `check-handoff.py`：原包脚本；实际 **exit 0**，输出 `28 records present`，完整输出见 `evidence/m6/m6-03-closeout/check-handoff.txt`。
 - `SHA256SUMS`：ZIP 内文件校验；ZIP 路径 `/Users/konghayao/code/ai/WeBots-V2-M6-handoff.zip`。
