@@ -1,0 +1,292 @@
+{
+  "run": "m6-05-board-9",
+  "started_at": "2026-12-05T15:51:58.487Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    },
+    "library": {
+      "projectId": "048a5a4c-25db-4e5d-bca6-6d3ea7f11571",
+      "fileId": "7a01ecd9e60f6acdcbdc289471510b14",
+      "versionId": "a1a0215ecc975de14fed65d57427880c",
+      "path": "/Research/M6-05-中文文件-m6-05-board-9.md",
+      "marker": "M6-05-中文检索标记-m6-05-board-9",
+      "entry": {
+        "id": "7a01ecd9e60f6acdcbdc289471510b14",
+        "kind": "file",
+        "name": "M6-05-中文文件-m6-05-board-9.md",
+        "path": "/Research/M6-05-中文文件-m6-05-board-9.md",
+        "revision": 1,
+        "createdAt": "2026-12-05T15:51:59.233969Z",
+        "fileId": "7a01ecd9e60f6acdcbdc289471510b14",
+        "versionId": "a1a0215ecc975de14fed65d57427880c",
+        "versionSeq": 1,
+        "hash": "9e30882c776358373c6f5b260e5978bd58e30ee8f59aca2435732a9910541ddb",
+        "sizeBytes": 61,
+        "mediaType": "text/markdown",
+        "authorUserId": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+        "authorActorId": "wb_b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+        "authorName": "甲",
+        "expiresAt": null
+      }
+    }
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T15:51:59.271Z",
+  "results": [
+    {
+      "id": "W15",
+      "name": "project has exactly one ready long-lived ACD library space",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "count": 1,
+        "space": {
+          "id": "9eaab2ad-922b-40aa-a347-fd6f7b881fa0",
+          "status": "ready",
+          "template": [
+            "/Research",
+            "/Decisions",
+            "/Deliverables"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W15",
+      "name": "library provisioning retry is idempotent on a ready space",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": null
+      }
+    },
+    {
+      "id": "W15",
+      "name": "Chinese file name and content are accepted into the template tree",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "fileId": "7a01ecd9e60f6acdcbdc289471510b14",
+        "versionId": "a1a0215ecc975de14fed65d57427880c",
+        "path": "/Research/M6-05-中文文件-m6-05-board-9.md",
+        "code": null
+      }
+    },
+    {
+      "id": "W15",
+      "name": "file search matches Chinese content inside the project library",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "hits": 1
+      }
+    },
+    {
+      "id": "W15",
+      "name": "directory tree lists the Chinese file",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "entries": [
+          "M6-05-中文文件-m6-05-board-7.md",
+          "M6-05-中文文件-m6-05-board-8.md",
+          "M6-05-中文文件-m6-05-board-9.md",
+          "seed-brief.md"
+        ]
+      }
+    },
+    {
+      "id": "W15",
+      "name": "file read returns inline Chinese content for small text",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "contentLength": 41,
+        "encoding": "utf8"
+      }
+    },
+    {
+      "id": "W15",
+      "name": "binary file read returns a download ticket",
+      "ok": true,
+      "detail": {
+        "binary_status": 201,
+        "read_status": 200,
+        "encoding": "ticket",
+        "hasDownload": true
+      }
+    },
+    {
+      "id": "W15",
+      "name": "original binary download returns the exact bytes",
+      "ok": true,
+      "detail": {
+        "bytes": 8,
+        "expected": 8,
+        "hashMatches": true
+      }
+    },
+    {
+      "id": "W15",
+      "name": "writing outside the fixed template is rejected",
+      "ok": true,
+      "detail": {
+        "status": 404,
+        "code": "NOT_FOUND"
+      }
+    }
+  ]
+}

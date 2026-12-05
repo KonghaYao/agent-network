@@ -1,0 +1,244 @@
+{
+  "run": "m6-05-board-11",
+  "started_at": "2026-12-05T15:52:07.853Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    }
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T15:52:08.671Z",
+  "results": [
+    {
+      "id": "W16",
+      "name": "room attachment is uploaded into its own room workspace",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "fileId": "0662832172d99cb3cb3b862a1fd4d73b",
+        "versionId": "0fced0ed7d3a0e33ed577bb102493f04"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "message references the immutable attachment version",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "fileRefId": "e96728c6-3a25-4d27-ac6f-833487b06138"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "room attachment is not automatically copied into the Library",
+      "ok": true,
+      "detail": {
+        "hits": 0,
+        "code": null
+      }
+    },
+    {
+      "id": "W16",
+      "name": "selected attachment is copied into the project Library as a new file",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "fileId": "1c457362f0b205461801974fac117865",
+        "fileRefId": "d429539c-c225-4d3b-9b56-b5244cff8011",
+        "code": null
+      }
+    },
+    {
+      "id": "W16",
+      "name": "Task accepts a fixed result file ref",
+      "ok": true,
+      "detail": {
+        "code": null
+      }
+    },
+    {
+      "id": "W16",
+      "name": "fixed delivery keeps the accepted version after the source file changes",
+      "ok": true,
+      "detail": {
+        "edit_status": 200,
+        "fixed_status": 200,
+        "fixed_version": "23fdf022ee440990bf707350870858c7",
+        "task_ref": "d429539c-c225-4d3b-9b56-b5244cff8011",
+        "task_status": "done"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "file version can be shared through a revocable link",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "shareId": "010e605b-de6e-41ce-aa26-748e8068e490",
+        "hasUrl": true
+      }
+    },
+    {
+      "id": "W16",
+      "name": "revoking a share invalidates its download ticket",
+      "ok": true,
+      "detail": {
+        "before": 200,
+        "revoke": 200,
+        "after": 404
+      }
+    }
+  ]
+}

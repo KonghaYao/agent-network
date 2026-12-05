@@ -1,0 +1,168 @@
+{
+  "run": "m6-05-core-1",
+  "started_at": "2026-12-05T15:47:50.559Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    },
+    "inviteProjectId": "e99a5564-1546-401f-8f0a-7da2bdc7f866"
+  },
+  "sessions": {
+    "jia": {
+      "port": 18443,
+      "cookies": {}
+    },
+    "yi": {
+      "port": 18443,
+      "cookies": {}
+    },
+    "viewer": {
+      "port": 18443,
+      "cookies": {}
+    },
+    "bing": {
+      "port": 18443,
+      "cookies": {}
+    }
+  },
+  "finished_at": "2026-12-05T15:47:51.659Z",
+  "results": [
+    {
+      "id": "W03",
+      "name": "four humans complete real Logto authorization-code login",
+      "ok": true,
+      "detail": {
+        "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+        "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+        "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+        "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+      }
+    },
+    {
+      "id": "W03",
+      "name": "甲 organization list contains A and consent-scoped org metadata",
+      "ok": true,
+      "detail": {
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "W03",
+      "name": "甲 switching to organization B is rejected (not a member)",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "id": "W03",
+      "name": "session still in organization A after rejected switch",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "organization": "01j6jo4yvept"
+      }
+    },
+    {
+      "id": "W03",
+      "name": "丙 can switch to own organization B",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "organization": "gcwbsibt3g6p"
+      }
+    },
+    {
+      "id": "W03",
+      "name": "logout redirects and the old session can no longer read /api/me",
+      "ok": true,
+      "detail": {
+        "logout_status": 302,
+        "me_after_logout": 401
+      }
+    },
+    {
+      "id": "W03",
+      "name": "owner creates a disposable project for invitation test",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "projectId": "e99a5564-1546-401f-8f0a-7da2bdc7f866"
+      }
+    },
+    {
+      "id": "W03",
+      "name": "project invitation is created for viewer",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "invitationId": "17179eb2-110a-4a22-bc55-c72e3d83aa1e",
+        "code": null
+      }
+    },
+    {
+      "id": "W03",
+      "name": "viewer accepts invitation and becomes a member",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": null
+      }
+    },
+    {
+      "id": "W03",
+      "name": "owner changes viewer project role to member",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "role": "member",
+        "code": null
+      }
+    },
+    {
+      "id": "W03",
+      "name": "owner restores viewer role",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "role": "viewer"
+      }
+    },
+    {
+      "id": "W03",
+      "name": "Agent A M2M token authenticates through /mcp",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "kind": "agent",
+        "code": null
+      }
+    },
+    {
+      "id": "W03",
+      "name": "Agent B token in organization B cannot act in organization A",
+      "ok": true,
+      "detail": {
+        "token": {
+          "organization_id": "gcwbsibt3g6p"
+        },
+        "mcp": {
+          "ok": false,
+          "error": "Version negotiation failed: the server requires authorization (HTTP 401)"
+        }
+      }
+    }
+  ]
+}

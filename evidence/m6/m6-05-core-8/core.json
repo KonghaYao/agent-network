@@ -1,0 +1,226 @@
+{
+  "run": "m6-05-core-8",
+  "started_at": "2026-12-05T15:49:03.628Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    },
+    "headlessDevice": "9c818375-4a57-419c-a5e2-0c7f5d12798e",
+    "headlessConnection": "c2679aa7-d8c6-41b4-ba07-198a9069f377"
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T15:49:04.411Z",
+  "results": [
+    {
+      "id": "W07",
+      "name": "human creates a device pairing code",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "pairingId": "24e0eb25-184c-40e7-b289-5e7b8a0fb031",
+        "codeLength": 10
+      }
+    },
+    {
+      "id": "W07",
+      "name": "pairing code confirms a real human device and connection",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "deviceId": "9c818375-4a57-419c-a5e2-0c7f5d12798e",
+        "connectionId": "4dbc7c47-ed9c-4987-85af-907b9810effd",
+        "code": null
+      }
+    },
+    {
+      "id": "W07",
+      "name": "paired device is listed with an active connection",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "activeConnectionCount": 1
+      }
+    },
+    {
+      "id": "W07",
+      "name": "connection closes and reopens on the same device",
+      "ok": true,
+      "detail": {
+        "close_status": 200,
+        "reopen_status": 200,
+        "newConnectionId": "c2679aa7-d8c6-41b4-ba07-198a9069f377",
+        "code": null
+      }
+    },
+    {
+      "id": "W07",
+      "name": "device can be revoked and is shown revoked",
+      "ok": true,
+      "detail": {
+        "revoke_status": 200,
+        "device_status": "revoked"
+      }
+    },
+    {
+      "id": "NOTE",
+      "name": "W07 second physical machine",
+      "ok": true,
+      "detail": {
+        "server": "root@8.163.119.107 (webots)",
+        "second_machine": "local macOS browser through SSH tunnel; evidence in m6-05-ui"
+      }
+    }
+  ]
+}

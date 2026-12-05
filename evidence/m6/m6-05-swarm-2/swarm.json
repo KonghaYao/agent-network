@@ -1,0 +1,429 @@
+{
+  "run": "m6-05-swarm-2",
+  "started_at": "2026-12-05T15:53:30.147Z",
+  "ids": {
+    "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+    "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+    "coordinatorRun": "e11fae14-720f-4762-ba2c-aba9420ecef2",
+    "tasks": [
+      "4285c0a8-b43c-4356-9850-6fda5908cdfa",
+      "e35771d2-66b7-4ca5-b028-ff23dc6e710e"
+    ],
+    "taskA": "e35771d2-66b7-4ca5-b028-ff23dc6e710e",
+    "taskB": "4285c0a8-b43c-4356-9850-6fda5908cdfa",
+    "deliveryA": "317ba4a4-2db8-45b4-b983-83181c866228",
+    "deliveryB": "9359f036-95bc-44ba-9b14-51b02d3fbe67"
+  },
+  "results": [
+    {
+      "id": "W11",
+      "name": "real Coordinator run is submitted for two workstreams",
+      "ok": true,
+      "detail": {
+        "status": 202,
+        "runId": "e11fae14-720f-4762-ba2c-aba9420ecef2",
+        "bindingId": "1cf06b69-2f46-4e71-a68b-55437d42f159",
+        "messageId": "6dc8769c-449b-4f2d-b038-8279d9949113",
+        "replayed": false
+      }
+    },
+    {
+      "id": "W10",
+      "name": "same request_key replays the same run instead of dispatching twice",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "runId": "e11fae14-720f-4762-ba2c-aba9420ecef2",
+        "replayed": true
+      }
+    },
+    {
+      "id": "W11",
+      "name": "real deepseek-v4-flash Swarm run succeeds",
+      "ok": true,
+      "detail": {
+        "status": "succeeded",
+        "errorCode": null,
+        "errorClass": null,
+        "swarm": {
+          "sessionStatus": 200,
+          "itemsStatus": 200,
+          "items": 44,
+          "toolNames": [
+            "ToolSearch",
+            "ToolInvoke",
+            "mcp__webots_coordinator__network_me",
+            "mcp__webots_coordinator__file_write",
+            "mcp__webots_coordinator__task_list",
+            "mcp__webots_coordinator__task_create",
+            "mcp__webots_coordinator__network_send"
+          ],
+          "model": null
+        }
+      }
+    },
+    {
+      "id": "W11",
+      "name": "Swarm session contains real tool/model items",
+      "ok": true,
+      "detail": {
+        "sessionStatus": 200,
+        "itemsStatus": 200,
+        "items": 44,
+        "toolNames": [
+          "ToolSearch",
+          "ToolInvoke",
+          "mcp__webots_coordinator__network_me",
+          "mcp__webots_coordinator__file_write",
+          "mcp__webots_coordinator__task_list",
+          "mcp__webots_coordinator__task_create",
+          "mcp__webots_coordinator__network_send"
+        ],
+        "model": null
+      }
+    },
+    {
+      "id": "W11",
+      "name": "one Coordinator request creates two parallel Tasks",
+      "ok": true,
+      "detail": {
+        "createdTasks": [
+          {
+            "id": "4285c0a8-b43c-4356-9850-6fda5908cdfa",
+            "title": "独立检查成本",
+            "status": "pending",
+            "assignee_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+            "source_room_id": "372212c1-e8a4-47d1-bd81-f7a6234313ee",
+            "revision": "1",
+            "assignment_revision": "1"
+          },
+          {
+            "id": "e35771d2-66b7-4ca5-b028-ff23dc6e710e",
+            "title": "整理两个方案",
+            "status": "pending",
+            "assignee_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "source_room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "revision": "1",
+            "assignment_revision": "1"
+          }
+        ],
+        "matching": [
+          {
+            "id": "4285c0a8-b43c-4356-9850-6fda5908cdfa",
+            "title": "独立检查成本",
+            "status": "pending",
+            "assignee_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+            "source_room_id": "372212c1-e8a4-47d1-bd81-f7a6234313ee",
+            "revision": "1",
+            "assignment_revision": "1"
+          },
+          {
+            "id": "e35771d2-66b7-4ca5-b028-ff23dc6e710e",
+            "title": "整理两个方案",
+            "status": "pending",
+            "assignee_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "source_room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "revision": "1",
+            "assignment_revision": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "W11",
+      "name": "both workstreams have real task-assignment deliveries",
+      "ok": true,
+      "detail": {
+        "taskA": "e35771d2-66b7-4ca5-b028-ff23dc6e710e",
+        "taskB": "4285c0a8-b43c-4356-9850-6fda5908cdfa",
+        "deliveryA": "317ba4a4-2db8-45b4-b983-83181c866228",
+        "deliveryB": "9359f036-95bc-44ba-9b14-51b02d3fbe67"
+      }
+    },
+    {
+      "id": "W11",
+      "name": "two real Worker processes exit successfully",
+      "ok": true,
+      "detail": {
+        "workerA": {
+          "exitCode": 0,
+          "log": "/opt/webots-next-m6/evidence/m6-05-swarm-2/worker-a.log"
+        },
+        "workerB": {
+          "exitCode": 0,
+          "log": "/opt/webots-next-m6/evidence/m6-05-swarm-2/worker-b.log"
+        }
+      }
+    },
+    {
+      "id": "W11",
+      "name": "both Workers complete their own delivery and Task",
+      "ok": true,
+      "detail": {
+        "deliveries": [
+          {
+            "id": "317ba4a4-2db8-45b4-b983-83181c866228",
+            "status": "completed",
+            "attempt": 1,
+            "claimed_by_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "last_error": null
+          },
+          {
+            "id": "9359f036-95bc-44ba-9b14-51b02d3fbe67",
+            "status": "completed",
+            "attempt": 1,
+            "claimed_by_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+            "last_error": null
+          }
+        ],
+        "tasks": [
+          {
+            "id": "e35771d2-66b7-4ca5-b028-ff23dc6e710e",
+            "title": "整理两个方案",
+            "status": "done",
+            "assignee_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "result_summary": "Worker c16672bf-54b4-4fd5-b9f6-2674557985be completed delivery 317ba4a4-2db8-45b4-b983-83181c866228",
+            "result_file_ref_id": "abc7e346-4023-409c-bd28-bbfd6cdd2818"
+          },
+          {
+            "id": "4285c0a8-b43c-4356-9850-6fda5908cdfa",
+            "title": "独立检查成本",
+            "status": "done",
+            "assignee_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+            "result_summary": "Worker 41c33119-9cc0-4f0f-a30d-76dcde1c0a02 completed delivery 9359f036-95bc-44ba-9b14-51b02d3fbe67",
+            "result_file_ref_id": "6b81e47a-71d4-495b-beff-f9dd3d68f72b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "W11",
+      "name": "both Workers send a receipt into their own source group",
+      "ok": true,
+      "detail": {
+        "receipts": [
+          {
+            "id": "6954d927-12d8-475e-9f05-70209fb36877",
+            "room_id": "372212c1-e8a4-47d1-bd81-f7a6234313ee",
+            "sender_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+            "preview": "## 交付回执\n\n- **交付 ID**: f840be69-2ee3-4125-9c3e-5ef005ff798b\n- **任务 ID**: 7723e3eb-249c-4c70-8419-f1ff3163cdaa\n- **文件引用 (f"
+          },
+          {
+            "id": "1f6a9765-4767-4d11-b3d6-957d180dd155",
+            "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "preview": "**Worker 交付回执**\n\n- Delivery: `2b7943ce-00f5-4066-893e-7d6b4ace473e`\n- Task: `1c6a54e8-f706-4d04-9296-38337bb109da`\n- Res"
+          },
+          {
+            "id": "afd3b13a-17c5-46be-8308-ae8ccda2951d",
+            "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "preview": "@Worker B 仅提醒，不执行"
+          },
+          {
+            "id": "c47fdb3a-1f6e-43b5-ac82-49b1f5b172b2",
+            "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "preview": "请 Worker B 执行一次显式调用验收"
+          },
+          {
+            "id": "90305446-edd7-480b-ab37-690a55c5a9fc",
+            "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "preview": "回复上一条消息"
+          },
+          {
+            "id": "9faa0359-b9ab-47ef-a177-e6e7ac122cdf",
+            "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "preview": "发送超时对账：同一 client_message_id"
+          },
+          {
+            "id": "358cb8e3-393b-4ea8-b777-7810c02461f5",
+            "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "preview": "@Worker B 仅提醒，不执行"
+          },
+          {
+            "id": "9fc37c17-c04e-4875-8a44-99fd47fde02a",
+            "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "preview": "请 Worker B 执行一次显式调用验收"
+          },
+          {
+            "id": "a2d482e1-eef1-4f96-bb64-a2c2605e2a99",
+            "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "preview": "回复上一条消息"
+          },
+          {
+            "id": "41f7bf6c-8484-4f56-9ebd-065c70f31346",
+            "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "preview": "发送超时对账：同一 client_message_id"
+          },
+          {
+            "id": "a12181a2-842b-4c09-ae6b-2b9e081ddf87",
+            "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "preview": "附件消息"
+          },
+          {
+            "id": "90d7901e-f756-4158-ad49-5ca363a5ed5a",
+            "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+            "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "preview": "**Worker 交付回执**\n\n- Delivery ID: `317ba4a4-2db8-45b4-b983-83181c866228`\n- Task ID: `e35771d2-66b7-4ca5-b028-ff23dc6e710e`"
+          },
+          {
+            "id": "a2bae18c-6538-48e7-8ec7-1d98823ea470",
+            "room_id": "372212c1-e8a4-47d1-bd81-f7a6234313ee",
+            "sender_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+            "preview": "**成本评审交付完成**\n\n- delivery_id: `9359f036-95bc-44ba-9b14-51b02d3fbe67`\n- task_id: `4285c0a8-b43c-4356-9850-6fda5908cdfa`\n- "
+          }
+        ]
+      }
+    },
+    {
+      "id": "W11",
+      "name": "both Workers write project files into Deliverables",
+      "ok": true,
+      "detail": {
+        "files": [
+          {
+            "file_id": "c200bf76-08fb-48e1-8eb6-8659c3258be7",
+            "path": "/Deliverables/7723e3eb-249c-4c70-8419-f1ff3163cdaa-41c33119-9cc0-4f0f-a30d-76dcde1c0a02.md",
+            "author_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+            "version_seq": "1"
+          },
+          {
+            "file_id": "dc8c4d6a-1f40-4e8d-9f03-e7efe4ef6484",
+            "path": "/Deliverables/1c6a54e8-f706-4d04-9296-38337bb109da-c16672bf-54b4-4fd5-b9f6-2674557985be.md",
+            "author_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "version_seq": "1"
+          },
+          {
+            "file_id": "34e0cf77-0d82-434e-b0e7-bd965a60bdd9",
+            "path": "/Deliverables/M6-05-binary-m6-05-board-8.bin",
+            "author_user_id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+            "version_seq": "1"
+          },
+          {
+            "file_id": "5bcf4b9a-5f4e-45ac-8470-5723f9b94dc4",
+            "path": "/Deliverables/M6-05-binary-m6-05-board-9.bin",
+            "author_user_id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+            "version_seq": "1"
+          },
+          {
+            "file_id": "842b8772-3cd3-4fbe-b923-3f2e891ef189",
+            "path": "/Deliverables/M6-05-多人文档-m6-05-board-12.md",
+            "author_user_id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+            "version_seq": "1"
+          },
+          {
+            "file_id": "30d5e810-fe6a-4d1b-8ef1-c03fb92538df",
+            "path": "/Deliverables/M6-05-多人文档-m6-05-board-12.md",
+            "author_user_id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+            "version_seq": "2"
+          },
+          {
+            "file_id": "f5e07f6c-4033-42c8-b5e9-44324749e0d8",
+            "path": "/Deliverables/M6-05-多人文档-m6-05-board-12.md",
+            "author_user_id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+            "version_seq": "3"
+          },
+          {
+            "file_id": "bbbb3a73-e922-4313-87c8-9c0f1148e41b",
+            "path": "/Deliverables/M6-05-多人文档-m6-05-board-12.md",
+            "author_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "version_seq": "4"
+          },
+          {
+            "file_id": "ff55661b-d3ff-41e7-ba82-539854f29027",
+            "path": "/Deliverables/M6-05-多人文档-m6-05-board-13.md",
+            "author_user_id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+            "version_seq": "1"
+          },
+          {
+            "file_id": "fa33aa49-e376-4f5f-a8c1-c988d4734dda",
+            "path": "/Deliverables/M6-05-多人文档-m6-05-board-13.md",
+            "author_user_id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+            "version_seq": "2"
+          },
+          {
+            "file_id": "cbb74f70-ef6c-4dfc-b57c-60d5bac3359a",
+            "path": "/Deliverables/M6-05-多人文档-m6-05-board-13.md",
+            "author_user_id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+            "version_seq": "3"
+          },
+          {
+            "file_id": "aa119fe1-72b8-4313-bf0f-cf6f07997036",
+            "path": "/Deliverables/M6-05-多人文档-m6-05-board-13.md",
+            "author_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "version_seq": "4"
+          },
+          {
+            "file_id": "abc7e346-4023-409c-bd28-bbfd6cdd2818",
+            "path": "/Deliverables/e35771d2-66b7-4ca5-b028-ff23dc6e710e-c16672bf-54b4-4fd5-b9f6-2674557985be.md",
+            "author_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "version_seq": "1"
+          },
+          {
+            "file_id": "6b81e47a-71d4-495b-beff-f9dd3d68f72b",
+            "path": "/Deliverables/4285c0a8-b43c-4356-9850-6fda5908cdfa-41c33119-9cc0-4f0f-a30d-76dcde1c0a02.md",
+            "author_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+            "version_seq": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "W11",
+      "name": "Coordinator result references the created tasks and a traceable receipt",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "run": {
+          "id": "e11fae14-720f-4762-ba2c-aba9420ecef2",
+          "status": "succeeded",
+          "result": {
+            "usage": {
+              "calls": 6,
+              "input_tokens": 10677,
+              "total_tokens": 169828,
+              "output_tokens": 4143
+            },
+            "run_id": "e11fae14-720f-4762-ba2c-aba9420ecef2",
+            "turn_id": "turn_input_be347b28-4787-5264-9891-4aa2088be2af",
+            "task_ids": [
+              "e35771d2-66b7-4ca5-b028-ff23dc6e710e",
+              "4285c0a8-b43c-4356-9850-6fda5908cdfa"
+            ],
+            "file_refs": [],
+            "tool_calls": {
+              "count": 8,
+              "names": [
+                "ToolSearch",
+                "mcp__webots_coordinator__network_me",
+                "mcp__webots_coordinator__task_list",
+                "mcp__webots_coordinator__task_create",
+                "mcp__webots_coordinator__network_send"
+              ],
+              "failed": 2
+            },
+            "message_ids": [
+              "737be931-4384-4ef0-bff6-fc5813ded3bf"
+            ],
+            "turn_status": "completed",
+            "delivery_ids": [],
+            "missing_reply": false,
+            "assistant_message_ids": [
+              "itim_01a246e9-5a18-75d2-9cdd-337b59edf453"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "updated_at": "2026-12-05T15:54:30.055Z",
+  "finished_at": "2026-12-05T15:54:30.055Z"
+}

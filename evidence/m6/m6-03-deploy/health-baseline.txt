@@ -1,0 +1,8 @@
+## date
+Sat Dec  5 03:44:14 PM UTC 2026
+## healthz
+{"status":"ok","service":"webots-server","version":"0.1.0","uptime_seconds":1476}
+## readyz
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-05T15:44:14.845Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"ready"},{"name":"swarm","status":"ready"}]}
+## discovery
+{"acr_values_supported":["urn:logto:acr:1fa","urn:logto:acr:mfa"],"authorization_endpoint":"https://webots.hpxing.com.cn:18444/oidc/auth","device_authorization_endpoint":"https://webots.hpxing.com.cn:18444/oidc/device/auth","claims_parameter_supported":false,"claims_supported":["sub","acr","amr","auth_time","name","family_name","given_name","middle_name","nickname","preferred_username","profile","picture","website","gender","birthdate","zoneinfo","locale","updated_at","username","created_at","email","email_verified","phone_number","phone_number_verified","address","custom_data","identities","sso_identities","roles","organizations","organization_data","organization_roles","sid","iss"],"code_challenge_methods_supported":["S256"],"end_session_endpoint":"https://webots.hpxing.com.cn:18444/oidc/session/end","grant_types_supported":["implicit","authorization_code","refresh_token","client_credentials","urn:ietf:params:oauth:grant-type:device_code","urn:ietf:params:oauth:grant-type:token-exchange"],"issuer":"https://webots.hpxing.com.cn:18444/oidc","jwks_uri":"https://webots.hpxing.com.cn:18444/oidc/jwks","authorization_response_iss_parameter_supported":true,"response_modes_supported":["fo

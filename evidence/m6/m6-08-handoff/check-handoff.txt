@@ -1,0 +1,11 @@
+# check-handoff.py actual output
+command: python3 check-handoff.py .
+time: 2026-12-05T16:10:47Z
+exit_code: 1
+
+W13 not PASS
+W14 not PASS
+W16 not PASS
+W23 not PASS
+
+Interpretation: the four non-PASS rows are real product gaps; no PASS was fabricated.

@@ -1,0 +1,74 @@
+{
+  "run": "m6-05-swarm-1",
+  "started_at": "2026-12-05T15:53:25.681Z",
+  "ids": {
+    "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+    "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+    "jiaBinding": "1cf06b69-2f46-4e71-a68b-55437d42f159",
+    "yiBinding": "0a7bb432-8160-4487-9a03-64d08c3e95f2",
+    "costBinding": "c33508df-395a-4037-968c-1939a5b59a8b"
+  },
+  "finished_at": "2026-12-05T15:53:26.168Z",
+  "results": [
+    {
+      "id": "W10",
+      "name": "甲 has an active project-scoped Coordinator binding",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "bindingId": "1cf06b69-2f46-4e71-a68b-55437d42f159",
+        "coordinatorUserId": "ace7ed1f-c27b-4a6e-8989-320f72e9aa85",
+        "directRoomId": "8f87a601-f843-4274-828a-9a69ed45435b"
+      }
+    },
+    {
+      "id": "W10",
+      "name": "five concurrent ensures create exactly one binding for 甲/project",
+      "ok": true,
+      "detail": {
+        "statuses": [
+          200,
+          200,
+          200,
+          200,
+          200
+        ],
+        "ids": [
+          "1cf06b69-2f46-4e71-a68b-55437d42f159"
+        ],
+        "before": "1cf06b69-2f46-4e71-a68b-55437d42f159"
+      }
+    },
+    {
+      "id": "W10",
+      "name": "乙 gets a separate Coordinator binding for the same project",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "bindingId": "0a7bb432-8160-4487-9a03-64d08c3e95f2",
+        "requestingUserId": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+        "directRoomId": "666977b4-8471-4bf5-bde9-13c09f9848f5"
+      }
+    },
+    {
+      "id": "W10",
+      "name": "乙 cannot read 甲's Coordinator run or private context",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "id": "W10",
+      "name": "the same requester gets a different binding per project",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "bindingId": "c33508df-395a-4037-968c-1939a5b59a8b",
+        "directRoomId": "03a257ad-011a-4d74-a1a2-7ace1ee47ee9"
+      }
+    }
+  ],
+  "updated_at": "2026-12-05T15:53:26.168Z"
+}

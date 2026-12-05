@@ -1,0 +1,211 @@
+{
+  "run": "m6-05-board-5",
+  "started_at": "2026-12-05T15:51:35.849Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    }
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T15:51:36.623Z",
+  "results": [
+    {
+      "id": "W13",
+      "name": "a Task assigned to 乙 is created in the project Board",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "taskId": "e85ce7ca-8169-4b62-9c2a-eaf853c49151"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "My Tasks, room-filtered Board and Task detail return the same Task version",
+      "ok": true,
+      "detail": {
+        "my_status": 200,
+        "board_status": 200,
+        "detail_status": 200,
+        "my_revision": "1",
+        "board_revision": "1",
+        "detail_revision": "1"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "personal per-user hide is exposed and persisted",
+      "ok": false,
+      "detail": {
+        "post_status": 404,
+        "post_code": "NOT_FOUND",
+        "patch_status": 400,
+        "patch_code": "INVALID_ARGUMENT",
+        "persisted": false,
+        "inferred": "No personal-hide column/route exists; source visibility and room filter are different features."
+      }
+    },
+    {
+      "id": "W13",
+      "name": "Delivery completion does not silently mark the Task done/closed",
+      "ok": true,
+      "detail": {
+        "claim_status": 200,
+        "finish_status": 200,
+        "delivery_status": "completed",
+        "task_status": "pending"
+      }
+    }
+  ]
+}

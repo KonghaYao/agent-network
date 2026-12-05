@@ -1,0 +1,31 @@
+{
+  "mode": "before",
+  "at": "2026-12-05T16:00:30.793Z",
+  "results": [
+    {
+      "id": "W26",
+      "name": "data snapshot captured before app recreation",
+      "ok": true,
+      "detail": {
+        "at": "2026-12-05T16:00:30.759Z",
+        "counts": {
+          "projects": "5",
+          "tasks": "25",
+          "messages": "10051",
+          "deliveries": "25",
+          "file_refs": "45",
+          "active_managements": "7"
+        },
+        "fixed": {
+          "task_id": "47489031-41f4-4aa8-95aa-91b117abe6c6",
+          "title": "M6-05 模型恢复 m6-05-fault-2",
+          "result_file_ref_id": "7a1168f7-0745-42a4-bd47-576a189fc5b9",
+          "result_summary": "Worker c16672bf-54b4-4fd5-b9f6-2674557985be completed delivery 8d3a2ed2-36c5-412b-a7b0-add7425301cf"
+        },
+        "roomHead": {
+          "head_seq": "36"
+        }
+      }
+    }
+  ]
+}

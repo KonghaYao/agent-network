@@ -1,0 +1,26 @@
+{
+  "checked_at": "2026-12-05T16:03:23Z",
+  "results": [
+    {
+      "name": "two devices online simultaneously",
+      "ok": true,
+      "detail": {
+        "linux_worker": {
+          "id": "b973c582-4d1d-4160-97e7-cfb046d802e1",
+          "name": "worker-a",
+          "platform": "linux",
+          "status": "active",
+          "active": 1
+        },
+        "mac_browser": {
+          "id": "8df513f1-4e79-4885-b8a0-13454c83bce2",
+          "name": "MacBook-甲-m6-05-two",
+          "platform": null,
+          "status": "active",
+          "active": 1
+        }
+      }
+    }
+  ],
+  "mac_device_id": "8df513f1-4e79-4885-b8a0-13454c83bce2"
+}

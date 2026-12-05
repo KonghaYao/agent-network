@@ -1,0 +1,63 @@
+{
+  "checked_at": "2026-12-05T16:04:17Z",
+  "results": [
+    {
+      "name": "CDP PWA.install accepts the real manifest",
+      "ok": true,
+      "detail": {
+        "result": {}
+      }
+    },
+    {
+      "name": "CDP PWA.launch returns an app window target",
+      "ok": true,
+      "detail": {
+        "targetId": "BAD50E00DAD3652DDEF4025D3BF2B8DE"
+      }
+    },
+    {
+      "name": "service worker detects a new version and marks it waiting",
+      "ok": true,
+      "detail": {
+        "waiting": true,
+        "active": "https://webots.hpxing.com.cn:18443/sw.js",
+        "waitingScript": "https://webots.hpxing.com.cn:18443/sw.js"
+      }
+    },
+    {
+      "name": "served service worker was restored after the update probe",
+      "ok": true,
+      "detail": {
+        "note": "restored the exact pre-probe bytes"
+      }
+    },
+    {
+      "name": "PWA app window runs in standalone display mode through the real callback",
+      "ok": true,
+      "detail": {
+        "before": true,
+        "after": true,
+        "url": "https://webots.hpxing.com.cn:18443/"
+      }
+    },
+    {
+      "name": "standalone app shows a recoverable offline screen",
+      "ok": true,
+      "detail": {
+        "text": "◌\n网络已断开。当前页面不会自动重试，恢复连接后请重新加载或点击重试。\n\n连接失败\n\n暂时读不到会话\n\n网络请求失败，请稍后重试。\n\n重试"
+      }
+    },
+    {
+      "name": "standalone app recovers online",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "PWA logout returns to the anonymous entry screen",
+      "ok": true,
+      "detail": {
+        "url": "https://webots.hpxing.com.cn:18443/"
+      }
+    }
+  ]
+}

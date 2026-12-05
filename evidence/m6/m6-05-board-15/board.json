@@ -1,0 +1,289 @@
+{
+  "run": "m6-05-board-15",
+  "started_at": "2026-12-05T15:52:27.678Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    }
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T15:52:28.455Z",
+  "results": [
+    {
+      "id": "W19",
+      "name": "default /mcp exposes exactly 17 tools",
+      "ok": true,
+      "detail": {
+        "count": 17,
+        "tools": [
+          "network_me",
+          "network_rooms",
+          "network_search",
+          "network_read",
+          "network_send",
+          "network_inbox",
+          "task_list",
+          "task_read",
+          "task_create",
+          "task_update",
+          "todo_update",
+          "file_list",
+          "file_search",
+          "file_read",
+          "file_write",
+          "file_move",
+          "file_history"
+        ]
+      }
+    },
+    {
+      "id": "W19",
+      "name": "manual /mcp/manual adds exactly the three delivery tools",
+      "ok": true,
+      "detail": {
+        "count": 20,
+        "added": [
+          "delivery_claim",
+          "delivery_renew",
+          "delivery_finish"
+        ]
+      }
+    },
+    {
+      "id": "W19",
+      "name": "read-only scope exposes 11 tools and no write tool",
+      "ok": true,
+      "detail": {
+        "count": 11,
+        "tools": [
+          "network_me",
+          "network_rooms",
+          "network_search",
+          "network_read",
+          "network_inbox",
+          "task_list",
+          "task_read",
+          "file_list",
+          "file_search",
+          "file_read",
+          "file_history"
+        ]
+      }
+    },
+    {
+      "id": "W19",
+      "name": "Memory, Focus, legacy secretary and generic call tools are absent and rejected",
+      "ok": true,
+      "detail": {
+        "stillListed": [],
+        "negative": [
+          {
+            "name": "network_memory_put",
+            "status": "rejected",
+            "message": "Tool network_memory_put not found"
+          },
+          {
+            "name": "network_memory_list",
+            "status": "rejected",
+            "message": "Tool network_memory_list not found"
+          },
+          {
+            "name": "network_agent_memory_get",
+            "status": "rejected",
+            "message": "Tool network_agent_memory_get not found"
+          },
+          {
+            "name": "network_focus_enable",
+            "status": "rejected",
+            "message": "Tool network_focus_enable not found"
+          },
+          {
+            "name": "network_focus_archive",
+            "status": "rejected",
+            "message": "Tool network_focus_archive not found"
+          },
+          {
+            "name": "network_client_guide",
+            "status": "rejected",
+            "message": "Tool network_client_guide not found"
+          },
+          {
+            "name": "call",
+            "status": "rejected",
+            "message": "Tool call not found"
+          }
+        ]
+      }
+    },
+    {
+      "id": "W19",
+      "name": "143 legacy MCP tools are accounted for in the disposition map",
+      "ok": true,
+      "detail": {
+        "rows": 143,
+        "sha256": "be6bc26c38782f8f0f73d175bea8dcdee9d7dbc7066f0ecf0bf24d86f6ea2bbf",
+        "categories": {
+          "\"文件\"": 10,
+          "\"管理\"": 78,
+          "\"彻底删除\"": 26,
+          "\"通信\"": 12,
+          "\"宿主\"": 10,
+          "\"任务\"": 4,
+          "\"移除旧模型\"": 3
+        }
+      }
+    }
+  ]
+}

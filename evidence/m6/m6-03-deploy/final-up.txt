@@ -1,0 +1,11 @@
+up_exit=0
+ Container wbnext-m6-postgres-1  Healthy
+ Container wbnext-m6-postgres-1  Waiting
+ Container wbnext-m6-logto-1  Waiting
+ Container wbnext-m6-postgres-1  Healthy
+ Container wbnext-m6-logto-1  Healthy
+NAME                   IMAGE                           COMMAND                  SERVICE    CREATED              STATUS                        PORTS
+wbnext-m6-acd-1        webots-next-acd:4bf57b8-wb1     "/usr/local/bin/acd …"   acd        About an hour ago    Up About an hour (healthy)    127.0.0.1:18087->8090/tcp
+wbnext-m6-app-1        webots-next-app:m6              "/usr/local/bin/dock…"   app        About a minute ago   Up About a minute (healthy)   127.0.0.1:18091->18090/tcp
+wbnext-m6-logto-1      ghcr.io/logto-io/logto:1.46.0   "sh /opt/webots-next…"   logto      About an hour ago    Up About an hour (healthy)    127.0.0.1:18085->3001/tcp, 127.0.0.1:18086->3002/tcp
+wbnext-m6-postgres-1   postgres:17-alpine              "docker-entrypoint.s…"   postgres   About an hour ago    Up About an hour (healthy)    5432/tcp

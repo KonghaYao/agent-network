@@ -1,0 +1,48 @@
+{
+  "run": "m6-05-fault-2",
+  "checked_at": "2026-12-05T16:00:14.094Z",
+  "results": [
+    {
+      "id": "W23",
+      "name": "model provider connection refusal is reported, not silently treated as success",
+      "ok": true,
+      "detail": {
+        "exitCode": 1,
+        "log": "/opt/webots-next-m6/evidence/m6-05-fault-2/worker-model-partition.log",
+        "sample": "tempt\":1,\"claim_id\":\"8148a481-59b4-4cc9-81d6-19f4dcef2cc2\",\"lease_expires_at\":\"2026-12-05T16:02:46.738Z\",\"task_id\":\"b294c47b-22ac-447e-a4c6-2d03a9d1e641\",\"recipient_user_id\":\"c16672bf-54b4-4fd5-b9f6-2674557985be\"}\n{\"event\":\"worker_delivery_failed\",\"mode\":\"auto\",\"delivery_id\":\"bcf20c0c-5cff-4fc8-b113-c6d1b95e9c45\",\"attempt\":1,\"reason\":\"worker_swarm_unavailable\",\"error_code\":\"SWARM_UNAVAILABLE\"}\n{\"event\":\"worker_result\",\"mode\":\"auto\",\"delivery_id\":\"bcf20c0c-5cff-4fc8-b113-c6d1b95e9c45\",\"status\":\"failed\",\"reason\":\"worker_swarm_unavailable\",\"root_session_id\":null,\"turn_id\":null,\"tool_names\":[],\"final_task_status\":null}\n{\"event\":\"worker_finished\",\"mode\":\"auto\",\"result\":{\"status\":\"failed\",\"handled\":1,\"reason\":\"worker_swarm_unavailable\",\"session\":null,\"verification\":null,\"finalTaskStatus\":null}}\n"
+      }
+    },
+    {
+      "id": "W23",
+      "name": "failed model session does not mark the Task done",
+      "ok": true,
+      "detail": {
+        "task": {
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "id": "W23",
+      "name": "the same Worker recovers against the real Swarm after the partition is removed",
+      "ok": true,
+      "detail": {
+        "exitCode": 0,
+        "log": "/opt/webots-next-m6/evidence/m6-05-fault-2/worker-model-recovered.log",
+        "task": {
+          "status": "done"
+        },
+        "sample": "me\",\"mcp__webots_worker__task_read\",\"mcp__webots_worker__todo_update\",\"mcp__webots_worker__file_write\",\"mcp__webots_worker__file_list\",\"mcp__webots_worker__task_update\",\"mcp__webots_worker__network_send\"]},\"verification\":{\"ok\":true,\"issues\":[],\"taskId\":\"47489031-41f4-4aa8-95aa-91b117abe6c6\",\"fileRefId\":\"7a1168f7-0745-42a4-bd47-576a189fc5b9\",\"todoId\":\"216e8526-5399-4108-b736-24718f57f7d8\",\"receiptMessageId\":\"d95612f2-eb21-4e38-baea-e33a64da3851\",\"taskStatus\":\"running\"},\"finalTaskStatus\":\"done\"}}\n"
+      }
+    },
+    {
+      "id": "W23",
+      "name": "database and ACD outage matrices were executed in the M5-13 isolated fixture; not repeated against the live M6 stack",
+      "ok": false,
+      "detail": {
+        "evidence": "evidence/m5/m5-12-13/result.json (22/22), evidence/m5/m5-12-13/README.md",
+        "reason": "No isolated M6 fixture was created; stopping the live Postgres/ACD would violate the acceptance rule."
+      }
+    }
+  ]
+}

@@ -1,0 +1,477 @@
+{
+  "run": "m6-05-ui",
+  "app": "https://webots.hpxing.com.cn:18443",
+  "checked_at": "2026-12-05T16:00:00Z",
+  "results": [
+    {
+      "id": "W03",
+      "name": "real Chromium login reaches the workspace",
+      "ok": true,
+      "detail": {
+        "url": "https://webots.hpxing.com.cn:18443/",
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-05-walkthrough/ui/desktop-00-home.png"
+      }
+    },
+    {
+      "id": "W21",
+      "name": "desktop Board renders project tasks and columns",
+      "ok": true,
+      "detail": {
+        "bytes": 1796
+      }
+    },
+    {
+      "id": "W21",
+      "name": "desktop Library renders the fixed template tree",
+      "ok": true,
+      "detail": {
+        "bytes": 579
+      }
+    },
+    {
+      "id": "W21",
+      "name": "desktop Messages renders the research room",
+      "ok": true,
+      "detail": {
+        "bytes": 29496
+      }
+    },
+    {
+      "id": "W27",
+      "name": "clickable Task detail shows result and traceable delivery",
+      "ok": true,
+      "detail": {
+        "bytes": 1967
+      }
+    },
+    {
+      "id": "W21",
+      "name": "all core desktop pages render without a blank shell",
+      "ok": true,
+      "detail": {
+        "pages": [
+          {
+            "name": "desktop-01-board",
+            "path": "/projects/048a5a4c-25db-4e5d-bca6-6d3ea7f11571/board",
+            "expected": "项目 Board",
+            "ok": true,
+            "bytes": 1796
+          },
+          {
+            "name": "desktop-02-activity",
+            "path": "/projects/048a5a4c-25db-4e5d-bca6-6d3ea7f11571/activity",
+            "expected": "项目动态",
+            "ok": true,
+            "bytes": 5882
+          },
+          {
+            "name": "desktop-03-members",
+            "path": "/projects/048a5a4c-25db-4e5d-bca6-6d3ea7f11571/members",
+            "expected": "项目成员",
+            "ok": true,
+            "bytes": 835
+          },
+          {
+            "name": "desktop-04-groups",
+            "path": "/projects/048a5a4c-25db-4e5d-bca6-6d3ea7f11571/groups",
+            "expected": "项目群",
+            "ok": true,
+            "bytes": 281
+          },
+          {
+            "name": "desktop-05-coordinator",
+            "path": "/projects/048a5a4c-25db-4e5d-bca6-6d3ea7f11571/coordinator",
+            "expected": "Coordinator",
+            "ok": true,
+            "bytes": 2267
+          },
+          {
+            "name": "desktop-06-library",
+            "path": "/projects/048a5a4c-25db-4e5d-bca6-6d3ea7f11571/library",
+            "expected": "资料库",
+            "ok": true,
+            "bytes": 579
+          },
+          {
+            "name": "desktop-07-messages",
+            "path": "/messages/247c1caa-e92e-4657-9383-9f447744542d",
+            "expected": "消息",
+            "ok": true,
+            "bytes": 29496
+          },
+          {
+            "name": "desktop-08-contacts",
+            "path": "/contacts",
+            "expected": "联系人",
+            "ok": true,
+            "bytes": 349
+          },
+          {
+            "name": "desktop-09-tasks",
+            "path": "/tasks",
+            "expected": "我的任务",
+            "ok": true,
+            "bytes": 234
+          },
+          {
+            "name": "desktop-10-task",
+            "path": "/tasks/e35771d2-66b7-4ca5-b028-ff23dc6e710e",
+            "expected": "任务详情",
+            "ok": true,
+            "bytes": 1967
+          },
+          {
+            "name": "desktop-11-settings",
+            "path": "/settings",
+            "expected": "设置",
+            "ok": true,
+            "bytes": 860
+          },
+          {
+            "name": "desktop-12-agents",
+            "path": "/settings/agents",
+            "expected": "Agents",
+            "ok": true,
+            "bytes": 793
+          },
+          {
+            "name": "desktop-13-agent-detail",
+            "path": "/settings/agents/c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "expected": "Agent 详情",
+            "ok": true,
+            "bytes": 1475
+          },
+          {
+            "name": "desktop-14-devices",
+            "path": "/settings/devices",
+            "expected": "设备",
+            "ok": true,
+            "bytes": 2529
+          },
+          {
+            "name": "desktop-15-organization",
+            "path": "/settings/organization",
+            "expected": "组织",
+            "ok": true,
+            "bytes": 654
+          }
+        ]
+      }
+    },
+    {
+      "id": "W21",
+      "name": "10k-message room uses a virtualized timeline and reaches the full history",
+      "ok": true,
+      "detail": {
+        "metrics": {
+          "mode": "virtual",
+          "loaded": 10000,
+          "rendered": 24,
+          "totalHeight": 1023485
+        },
+        "loadedCounts": [
+          9900,
+          9930,
+          9960,
+          9990,
+          10000
+        ],
+        "elapsed_ms": 27621,
+        "room": "bf7f7175-f278-47ee-a14b-52af7a255db4"
+      }
+    },
+    {
+      "id": "W21",
+      "name": "unknown project shows a visible error instead of a blank page",
+      "ok": true,
+      "detail": {
+        "bytes": 121,
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-05-walkthrough/ui/desktop-16-error.png"
+      }
+    },
+    {
+      "id": "W07",
+      "name": "local Mac browser pairs a real human device",
+      "ok": true,
+      "detail": {
+        "deviceId": "237f7bf1-aa3f-4402-8dfb-c07154b25f5f",
+        "created": 200
+      }
+    },
+    {
+      "id": "W07",
+      "name": "paired Mac device is online with an active connection",
+      "ok": true,
+      "detail": {
+        "device": {
+          "id": "237f7bf1-aa3f-4402-8dfb-c07154b25f5f",
+          "ownerUserId": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "name": "MacBook-甲-m6-05",
+          "platform": null,
+          "status": "active",
+          "createdAt": "2026-12-05T15:59:31.149Z",
+          "lastSeenAt": "2026-12-05T15:59:31.172Z",
+          "revokedAt": null,
+          "bindings": [
+            {
+              "id": "992ba77c-679a-4be7-8f59-866434fe02a4",
+              "deviceId": "237f7bf1-aa3f-4402-8dfb-c07154b25f5f",
+              "userId": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+              "status": "active",
+              "connectionGeneration": "1",
+              "boundAt": "2026-12-05T15:59:31.149Z",
+              "revokedAt": null
+            }
+          ],
+          "activeConnectionCount": 1,
+          "recentConnections": [
+            {
+              "id": "da5d1be6-e2e5-4be0-9bb2-d3b93196b89c",
+              "bindingId": "992ba77c-679a-4be7-8f59-866434fe02a4",
+              "deviceId": "237f7bf1-aa3f-4402-8dfb-c07154b25f5f",
+              "userId": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+              "generation": "1",
+              "connectedAt": "2026-12-05T15:59:31.171Z",
+              "lastHeartbeatAt": "2026-12-05T15:59:31.171Z",
+              "closedAt": null,
+              "closedReason": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "W07",
+      "name": "Mac device and Linux worker have different platforms/hosts",
+      "ok": true,
+      "detail": {
+        "name": "MacBook-甲-m6-05"
+      }
+    },
+    {
+      "id": "W07",
+      "name": "browser device closes and reopens its connection",
+      "ok": true,
+      "detail": {
+        "closed": {
+          "status": 200,
+          "body": {
+            "connection": {
+              "id": "da5d1be6-e2e5-4be0-9bb2-d3b93196b89c",
+              "bindingId": "992ba77c-679a-4be7-8f59-866434fe02a4",
+              "deviceId": "237f7bf1-aa3f-4402-8dfb-c07154b25f5f",
+              "userId": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+              "generation": "1",
+              "connectedAt": "2026-12-05T15:59:31.171Z",
+              "lastHeartbeatAt": "2026-12-05T15:59:31.171Z",
+              "closedAt": "2026-12-05T15:59:31.279Z",
+              "closedReason": "client_closed"
+            }
+          }
+        },
+        "reopened": {
+          "status": 200,
+          "body": {
+            "connection": {
+              "id": "014fb0e3-8e53-4a11-b2dd-cedf88d2918d",
+              "bindingId": "992ba77c-679a-4be7-8f59-866434fe02a4",
+              "deviceId": "237f7bf1-aa3f-4402-8dfb-c07154b25f5f",
+              "userId": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+              "generation": "2",
+              "connectedAt": "2026-12-05T15:59:31.331Z",
+              "lastHeartbeatAt": "2026-12-05T15:59:31.331Z",
+              "closedAt": null,
+              "closedReason": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "W07",
+      "name": "browser device can be revoked",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "id": "W22",
+      "name": "manifest is served from the app origin with installable metadata",
+      "ok": true,
+      "detail": {
+        "name": "WeBots V2",
+        "display": "standalone",
+        "icons": 4
+      }
+    },
+    {
+      "id": "W22",
+      "name": "service worker is registered and controls the app after reload",
+      "ok": true,
+      "detail": {
+        "before": {
+          "supported": true,
+          "scope": "https://webots.hpxing.com.cn:18443/",
+          "active": true,
+          "controller": true
+        },
+        "after": {
+          "controller": true,
+          "registrations": null
+        }
+      }
+    },
+    {
+      "id": "W22",
+      "name": "service worker has a versioned shell cache",
+      "ok": true,
+      "detail": {
+        "caches": [
+          "webots-pwa-v1-https://webots.hpxing.com.cn:18443-20261205150342"
+        ]
+      }
+    },
+    {
+      "id": "W22",
+      "name": "offline navigation shows a recoverable app error screen without a browser crash",
+      "ok": true,
+      "detail": {
+        "bytes": 69,
+        "text": "◌\n网络已断开。当前页面不会自动重试，恢复连接后请重新加载或点击重试。\n\n连接失败\n\n暂时读不到会话\n\n网络请求失败，请稍后重试。\n\n重试",
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-05-walkthrough/ui/desktop-18-offline.png"
+      }
+    },
+    {
+      "id": "W22",
+      "name": "online reload recovers the authenticated workspace",
+      "ok": true,
+      "detail": {
+        "bytes": 121
+      }
+    },
+    {
+      "id": "W22",
+      "name": "PWA install is accepted by the browser",
+      "ok": false,
+      "detail": {
+        "error": "CDPSession.send: Protocol error (Page.installApp): 'Page.installApp' wasn't found",
+        "note": "headless automation limitation"
+      }
+    },
+    {
+      "id": "W22",
+      "name": "installed app runs in standalone display mode",
+      "ok": false,
+      "detail": {
+        "standalone": false
+      }
+    },
+    {
+      "id": "W22",
+      "name": "new and old origins do not share cookies, localStorage or CacheStorage",
+      "ok": true,
+      "detail": {
+        "old": {
+          "url": "http://127.0.0.1:18792/",
+          "title": "WeBots",
+          "cookies": "",
+          "localStorageKeys": [
+            "agent-network-token",
+            "agent-network-device-id-v1"
+          ],
+          "caches": []
+        },
+        "new": {
+          "origin": "https://webots.hpxing.com.cn:18443",
+          "cookies": "_logto={\"appId\":\"a6t01d4f65bxw509gscby\"}; _logto.sig=B18ORlYp0sfel-X3gDVO4NYs7mc; webots_csrf=x4M3KNHTpy8IlCPCZKsM02pcSbzMEM6GprrKVeRR8a4",
+          "localStorageKeys": [
+            "webots-recent-projects:b3c435d1-7805-4b2b-bae2-1b26b120e78f"
+          ],
+          "caches": [
+            "webots-pwa-v1-https://webots.hpxing.com.cn:18443-20261205150342"
+          ]
+        }
+      }
+    },
+    {
+      "id": "W27",
+      "name": "a human creates a project through the real UI",
+      "ok": true,
+      "detail": {
+        "bytes": 336,
+        "url": "https://webots.hpxing.com.cn:18443/projects/bb24b993-8dd5-47bf-8d65-13c6766401c1",
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-05-walkthrough/ui/desktop-19-created-project.png"
+      }
+    },
+    {
+      "id": "W21",
+      "name": "mobile pages stay in one column without horizontal overflow",
+      "ok": true,
+      "detail": {
+        "widths": [
+          {
+            "inner": 390,
+            "scroll": 390,
+            "body": 390
+          },
+          {
+            "inner": 390,
+            "scroll": 390,
+            "body": 390
+          },
+          {
+            "inner": 390,
+            "scroll": 390,
+            "body": 390
+          },
+          {
+            "inner": 390,
+            "scroll": 390,
+            "body": 390
+          }
+        ]
+      }
+    },
+    {
+      "id": "W21",
+      "name": "mobile chat shows a room header and composer",
+      "ok": true,
+      "detail": {
+        "textareas": 1
+      }
+    }
+  ],
+  "console": [
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 ()"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 ()"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 ()"
+    }
+  ],
+  "failed_requests": [
+    {
+      "url": "https://webots.hpxing.com.cn:18443/api/me",
+      "failure": "net::ERR_INTERNET_DISCONNECTED"
+    }
+  ]
+}

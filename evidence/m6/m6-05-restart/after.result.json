@@ -1,0 +1,86 @@
+{
+  "mode": "after",
+  "at": "2026-12-05T16:06:35.718Z",
+  "results": [
+    {
+      "id": "W26",
+      "name": "a fresh Logto login works after app recreation",
+      "ok": true,
+      "detail": {
+        "user": "b3c435d1-7805-4b2b-bae2-1b26b120e78f"
+      }
+    },
+    {
+      "id": "W26",
+      "name": "projects, tasks, messages, deliveries and files survive app recreation",
+      "ok": true,
+      "detail": {
+        "before": {
+          "projects": "5",
+          "tasks": "25",
+          "messages": "10051",
+          "deliveries": "25",
+          "file_refs": "45",
+          "active_managements": "7"
+        },
+        "after": {
+          "projects": "5",
+          "tasks": "26",
+          "messages": "10080",
+          "deliveries": "33",
+          "file_refs": "63",
+          "active_managements": "7"
+        }
+      }
+    },
+    {
+      "id": "W26",
+      "name": "the exact pre-restart fixed delivery ref survives",
+      "ok": true,
+      "detail": {
+        "before": {
+          "task_id": "47489031-41f4-4aa8-95aa-91b117abe6c6",
+          "title": "M6-05 模型恢复 m6-05-fault-2",
+          "result_file_ref_id": "7a1168f7-0745-42a4-bd47-576a189fc5b9",
+          "result_summary": "Worker c16672bf-54b4-4fd5-b9f6-2674557985be completed delivery 8d3a2ed2-36c5-412b-a7b0-add7425301cf"
+        },
+        "after": {
+          "id": "47489031-41f4-4aa8-95aa-91b117abe6c6",
+          "result_file_ref_id": "7a1168f7-0745-42a4-bd47-576a189fc5b9",
+          "title": "M6-05 模型恢复 m6-05-fault-2"
+        }
+      }
+    },
+    {
+      "id": "W26",
+      "name": "fixed delivery content is readable through the new session",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "bytes": 648
+      }
+    },
+    {
+      "id": "W26",
+      "name": "old synthetic messages are searchable after restart",
+      "ok": true,
+      "detail": {
+        "hits": 20,
+        "code": null
+      }
+    },
+    {
+      "id": "W26",
+      "name": "a new real Worker request completes after restart",
+      "ok": true,
+      "detail": {
+        "exitCode": 0,
+        "logPath": "/opt/webots-next-m6/evidence/m6-05-restart/worker-after-restart.log",
+        "taskAfter": {
+          "status": "done",
+          "result_file_ref_id": "5885599c-a0fa-4a64-9895-e39c94562274"
+        }
+      }
+    }
+  ]
+}

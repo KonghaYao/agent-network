@@ -1,0 +1,28 @@
+{
+  "at": "2026-12-05T16:06:11.300Z",
+  "counts": {
+    "projects": "5",
+    "tasks": "26",
+    "messages": "10080",
+    "deliveries": "33",
+    "file_refs": "63",
+    "active_managements": "7"
+  },
+  "fixed": {
+    "task_id": "83829c6c-dbff-480c-89e8-a1f318418eb8",
+    "title": "M6-05 重启后新请求 m6-05-restart",
+    "result_file_ref_id": "e61226a2-5c4b-40fc-9217-d074680d050e",
+    "result_summary": "Worker c16672bf-54b4-4fd5-b9f6-2674557985be completed delivery 9c7135b8-0849-4295-9c18-ead3e7859d4c"
+  },
+  "roomHead": {
+    "head_seq": "63"
+  },
+  "worker": {
+    "exitCode": 0,
+    "logPath": "/opt/webots-next-m6/evidence/m6-05-restart/worker-after-restart.log",
+    "taskAfter": {
+      "status": "done",
+      "result_file_ref_id": "5885599c-a0fa-4a64-9895-e39c94562274"
+    }
+  }
+}

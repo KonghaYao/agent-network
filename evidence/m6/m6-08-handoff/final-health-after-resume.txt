@@ -1,0 +1,8 @@
+## date
+Sat Dec  5 04:08:59 PM UTC 2026
+## healthz
+{"status":"ok","service":"webots-server","version":"0.1.0","uptime_seconds":80}
+## readyz
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-05T16:08:59.227Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"ready"},{"name":"swarm","status":"ready"}]}
+## public 18443 from host (bind)
+LISTEN 0      511          0.0.0.0:18443      0.0.0.0:*    users:(("nginx",pid=4028072,fd=64),("nginx",pid=3396323,fd=64),("nginx",pid=3396322,fd=64),("nginx",pid=3396321,fd=64),("nginx",pid=3396320,fd=64),("nginx",pid=3396319,fd=64),("nginx",pid=3396318,fd=64),("nginx",pid=3396317,fd=64),("nginx",pid=3396316,fd=64),("nginx",pid=3396315,fd=64),("nginx",pid=3396314,fd=64),("nginx",pid=3396313,fd=64),("nginx",pid=3396312,fd=64),("nginx",pid=3396311,fd=64),("nginx",pid=3396310,fd=64),("nginx",pid=3396309,fd=64),("nginx",pid=3396308,fd=64))

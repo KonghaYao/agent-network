@@ -1,0 +1,296 @@
+{
+  "run": "m6-05-board-4",
+  "started_at": "2026-12-05T15:51:31.484Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    }
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T15:51:32.311Z",
+  "results": [
+    {
+      "id": "W12",
+      "name": "Task is created with two Todos and a source room",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "taskId": "66b82fb3-c573-4326-9fb3-0cbdee4617ce",
+        "todoCount": 2,
+        "statusValue": "pending",
+        "sourceRoomId": "247c1caa-e92e-4657-9383-9f447744542d"
+      }
+    },
+    {
+      "id": "W12",
+      "name": "Task supports five statuses including block, done, reopen and close",
+      "ok": true,
+      "detail": {
+        "states": [
+          {
+            "requested": "running",
+            "http": 200,
+            "actual": "running",
+            "code": null
+          },
+          {
+            "requested": "blocked",
+            "http": 200,
+            "actual": "blocked",
+            "code": null
+          },
+          {
+            "requested": "running",
+            "http": 200,
+            "actual": "running",
+            "code": null
+          },
+          {
+            "requested": "done",
+            "http": 200,
+            "actual": "done",
+            "code": null
+          },
+          {
+            "requested": "pending",
+            "http": 200,
+            "actual": "pending",
+            "code": null
+          },
+          {
+            "requested": "closed",
+            "http": 200,
+            "actual": "closed",
+            "code": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "W12",
+      "name": "stale Task revision is rejected with STALE_REVISION",
+      "ok": true,
+      "detail": {
+        "status": 409,
+        "code": "STALE_REVISION"
+      }
+    },
+    {
+      "id": "W12",
+      "name": "Task dependency is added and a cycle is rejected",
+      "ok": true,
+      "detail": {
+        "add_status": 201,
+        "cycle_status": 400,
+        "cycle_code": "INVALID_ARGUMENT"
+      }
+    },
+    {
+      "id": "W12",
+      "name": "Task dependency can be removed",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "id": "W12",
+      "name": "reassignment bumps assignment generation, cancels old delivery and creates new one",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "oldAssignmentRevision": "1",
+        "newAssignmentRevision": "2",
+        "deliveries": [
+          {
+            "id": "4692d111-feb3-451b-9e84-3bee62850f2e",
+            "status": "cancelled"
+          },
+          {
+            "id": "d12800b2-d25e-46bb-80a9-b8aeae542dbe",
+            "status": "pending"
+          }
+        ],
+        "oldDelivery": {
+          "id": "4692d111-feb3-451b-9e84-3bee62850f2e",
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "id": "W12",
+      "name": "Activity records the Board lifecycle and reassignment",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "count": 2,
+        "actions": [
+          "board.task.assigned",
+          "board.task.created"
+        ]
+      }
+    },
+    {
+      "id": "W12",
+      "name": "Todo update uses a revision and rejects a stale write",
+      "ok": true,
+      "detail": {
+        "first_status": 200,
+        "second_status": 409,
+        "second_code": "STALE_REVISION"
+      }
+    }
+  ]
+}

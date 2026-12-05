@@ -1,0 +1,256 @@
+{
+  "run": "m6-05-board-13",
+  "started_at": "2026-12-05T15:52:19.991Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    },
+    "collab": {
+      "projectId": "048a5a4c-25db-4e5d-bca6-6d3ea7f11571",
+      "fileId": "d4ad4c559a1ed503b6c51325ccf4c598",
+      "path": "/Deliverables/M6-05-多人文档-m6-05-board-13.md",
+      "versions": 4
+    }
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T15:52:20.817Z",
+  "results": [
+    {
+      "id": "W17",
+      "name": "甲 creates version 1",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "fileId": "d4ad4c559a1ed503b6c51325ccf4c598",
+        "versionId": "86f78af7f5cf5e380655340c9456f8a1",
+        "versionSeq": 1,
+        "hash": "1c0ed1b334fca2f76b6e5e7bb3dffc7a25144662c2f869d228c80751fcbffd16",
+        "refId": "ff55661b-d3ff-41e7-ba82-539854f29027",
+        "path": "/Deliverables/M6-05-多人文档-m6-05-board-13.md"
+      }
+    },
+    {
+      "id": "W17",
+      "name": "乙 reads v1 and 甲 appends v2 on the head version",
+      "ok": true,
+      "detail": {
+        "read_status": 200,
+        "write_status": 200,
+        "v1": "86f78af7f5cf5e380655340c9456f8a1",
+        "v2": "fc2de041c3b17c3b3a8b35164c748c6a"
+      }
+    },
+    {
+      "id": "W17",
+      "name": "stale human edit returns STALE_REVISION; re-read then merge succeeds",
+      "ok": true,
+      "detail": {
+        "conflict_status": 409,
+        "conflict_code": "STALE_REVISION",
+        "reread_status": 200,
+        "merged_status": 200,
+        "v3": "9d587808469908e679786a267f5365d0"
+      }
+    },
+    {
+      "id": "W17",
+      "name": "Agent A shares the same document version chain",
+      "ok": true,
+      "detail": {
+        "code": null,
+        "versionId": null
+      }
+    },
+    {
+      "id": "W17",
+      "name": "history records humans and Agent with authors and stable hashes",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "count": 4,
+        "authors": [
+          "Worker A",
+          "乙",
+          "甲"
+        ],
+        "hashes": [
+          "b44aeaf0a343c06b8651d39db1f2cc7749ee8dea42d60c81c143d98c6108b5f1",
+          "479af323ed8111f28bc5a9bbf5bea6ccc2e6a037661ee924ac097f0ffce04f04",
+          "8a4ec02b87f24e8cc4beba0f94102ab1c2c58be8187427a565c93565a45265ff",
+          "1c0ed1b334fca2f76b6e5e7bb3dffc7a25144662c2f869d228c80751fcbffd16"
+        ]
+      }
+    },
+    {
+      "id": "W17",
+      "name": "old version content hash matches the history record",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "oldHash": "1c0ed1b334fca2f76b6e5e7bb3dffc7a25144662c2f869d228c80751fcbffd16",
+        "historyHash": "1c0ed1b334fca2f76b6e5e7bb3dffc7a25144662c2f869d228c80751fcbffd16"
+      }
+    },
+    {
+      "id": "W17",
+      "name": "project viewer cannot write a document",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "code": "FORBIDDEN"
+      }
+    }
+  ]
+}

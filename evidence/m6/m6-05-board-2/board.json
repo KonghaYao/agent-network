@@ -1,0 +1,354 @@
+{
+  "run": "m6-05-board-2",
+  "started_at": "2026-12-05T15:51:20.165Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    },
+    "tempAgent": "d0698eb2-b7b3-4937-a587-e517a1144957"
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T15:51:21.058Z",
+  "results": [
+    {
+      "id": "W04",
+      "name": "owner can list organization agents",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "count": 3
+      }
+    },
+    {
+      "id": "W04",
+      "name": "owner creates a managed Agent with a local user row",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "agentId": "d0698eb2-b7b3-4937-a587-e517a1144957",
+        "owner": "b3c435d1-7805-4b2b-bae2-1b26b120e78f"
+      }
+    },
+    {
+      "id": "W04",
+      "name": "owner can issue a one-time Agent claim code",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "claimCodeId": "7c813551-c79d-4430-a142-8caac22ff2ee",
+        "codeLength": 36
+      }
+    },
+    {
+      "id": "W04",
+      "name": "claim codes are listed with lifecycle metadata",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "count": 1
+      }
+    },
+    {
+      "id": "W04",
+      "name": "owner delegates a manager, who can inspect the Agent device inventory",
+      "ok": true,
+      "detail": {
+        "delegate_status": 201,
+        "manager_devices_status": 200
+      }
+    },
+    {
+      "id": "W04",
+      "name": "manager delegation can be removed",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": null
+      }
+    },
+    {
+      "id": "W04",
+      "name": "paused Agent cannot receive a new task assignment",
+      "ok": true,
+      "detail": {
+        "pause_status": 200,
+        "task_status": 409,
+        "code": "AGENT_UNAVAILABLE"
+      }
+    },
+    {
+      "id": "W04",
+      "name": "Agent can resume from pause",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "agent": {
+            "id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "kind": "agent",
+            "displayName": "Worker A",
+            "avatarUrl": null,
+            "description": "M6-02 real Worker Agent",
+            "status": "active",
+            "myRole": "owner",
+            "createdAt": "2026-12-05T15:23:43.751Z",
+            "updatedAt": "2026-12-05T15:23:43.751Z",
+            "disabledAt": null,
+            "archivedAt": null,
+            "suspendedAt": null,
+            "suspendedReason": null,
+            "profile": {
+              "runtimeKind": "coordinator_swarm",
+              "runtimeRef": null,
+              "description": "M6-02 real Worker Agent",
+              "capabilities": {
+                "description": "M6-02 real Worker Agent"
+              }
+            },
+            "owner": {
+              "userId": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+              "displayName": "甲",
+              "status": "active",
+              "since": "2026-12-05T15:23:43.751Z"
+            },
+            "managers": [],
+            "deviceCount": 1,
+            "claimStatus": "claimed"
+          },
+          "changed": true
+        }
+      }
+    },
+    {
+      "id": "W04",
+      "name": "resumed Agent receives a new assignment delivery",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "taskId": "aa493e5a-3710-40b1-a1c2-b926e5da7da9"
+      }
+    },
+    {
+      "id": "W04",
+      "name": "owner creates a transfer request for an Agent",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "transferId": "bf5b4958-02a8-4dfd-8a7e-444e77e5b316",
+        "code": null
+      }
+    },
+    {
+      "id": "W04",
+      "name": "recipient accepts transfer and becomes sole owner",
+      "ok": true,
+      "detail": {
+        "accept_status": 200,
+        "owner": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+        "myRole": "owner"
+      }
+    },
+    {
+      "id": "W04",
+      "name": "Agent disable and restore are auditable and require a fresh claim",
+      "ok": true,
+      "detail": {
+        "disable_status": 200,
+        "disabled_status": "disabled",
+        "restore_status": 200,
+        "restored_status": "active",
+        "requiresClaim": true
+      }
+    },
+    {
+      "id": "W04",
+      "name": "Agent audit records management lifecycle actions",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "actions": [
+          "agent.restore",
+          "agent.disable",
+          "agent.transfer_accept",
+          "agent.transfer_request",
+          "agent.manager_remove",
+          "agent.manager_delegate",
+          "agent.claim_code_create",
+          "agent.create"
+        ]
+      }
+    },
+    {
+      "id": "W04",
+      "name": "archive is terminal and rejects further mutation",
+      "ok": true,
+      "detail": {
+        "archive_status": 200,
+        "status": "archived",
+        "mutate_status": 409,
+        "code": "CONFLICT"
+      }
+    },
+    {
+      "id": "W04",
+      "name": "Agent management does not grant access to the Coordinator private chat",
+      "ok": true,
+      "detail": {
+        "status": 404,
+        "code": "NOT_FOUND"
+      }
+    }
+  ]
+}

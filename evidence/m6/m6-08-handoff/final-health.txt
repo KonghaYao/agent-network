@@ -1,0 +1,13 @@
+## date
+Sat Dec  5 04:06:47 PM UTC 2026
+## healthz
+{"status":"ok","service":"webots-server","version":"0.1.0","uptime_seconds":89}
+## readyz
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-05T16:06:47.162Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"ready"},{"name":"swarm","status":"ready"}]}
+## discovery
+{"issuer": "https://webots.hpxing.com.cn:18444/oidc", "authorization_endpoint": "https://webots.hpxing.com.cn:18444/oidc/auth", "token_endpoint": "https://webots.hpxing.com.cn:18444/oidc/token"}
+## cert
+subject=CN=webots.hpxing.com.cn
+notBefore=Nov 11 09:18:47 2026 GMT
+notAfter=Feb  9 09:18:46 2027 GMT
+sha256 Fingerprint=B6:49:85:AE:09:2C:90:D6:4F:50:85:07:0F:C8:2C:28:30:80:C3:EA:62:35:52:0B:10:84:F4:9E:B8:82:58:B1

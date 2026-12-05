@@ -1,0 +1,398 @@
+{
+  "run": "m6-05-core-4",
+  "started_at": "2026-12-05T15:48:13.397Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    },
+    "directJiaYi": "c3079ec2-f7ad-476c-8d0d-adece1f92f87",
+    "group": "11c2a1df-156e-4349-865b-5066f081aaed"
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T15:48:14.284Z",
+  "results": [
+    {
+      "id": "W05",
+      "name": "甲 creates a non-project direct chat with 乙",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "roomId": "c3079ec2-f7ad-476c-8d0d-adece1f92f87",
+        "code": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "direct chat accepts a message",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "messageId": "882928a9-d2c9-4fbb-831f-f98bc6bb254e"
+      }
+    },
+    {
+      "id": "W05",
+      "name": "contact request can be created",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "requestId": "f10a9496-b133-45e0-b846-834a2a880705",
+        "code": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "contact request is visible to recipient and accepted",
+      "ok": true,
+      "detail": {
+        "incoming_status": 200,
+        "accept_status": 200,
+        "code": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "accepted contact appears in contact list",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "count": 1
+      }
+    },
+    {
+      "id": "W05",
+      "name": "recipient can block another human",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "blocked human cannot send into the direct chat",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "id": "W05",
+      "name": "block can be removed",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "甲 creates a normal group with 乙",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "roomId": "11c2a1df-156e-4349-865b-5066f081aaed",
+        "code": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "group invitation is created for viewer",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "invitationId": "eed510e1-ea5c-4e76-8d23-689222a06093",
+        "code": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "viewer sees and accepts the invitation, then joins the group",
+      "ok": true,
+      "detail": {
+        "pending_status": 200,
+        "accept_status": 200,
+        "room_status": 200
+      }
+    },
+    {
+      "id": "W05",
+      "name": "joined member history boundary excludes pre-join messages",
+      "ok": true,
+      "detail": {
+        "readableFromSeq": "2",
+        "preJoinMessageId": "269b138f-c74f-41a3-ade9-a39a83ced5be"
+      }
+    },
+    {
+      "id": "W05",
+      "name": "viewer cannot read the message sent before joining",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "visible_count": 0,
+        "preJoinVisible": false
+      }
+    },
+    {
+      "id": "W05",
+      "name": "owner promotes viewer to group admin",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "member": {
+            "userId": "5bebb670-c9c2-407a-beb8-793745359014",
+            "displayName": "viewer",
+            "kind": "human",
+            "role": "admin",
+            "generation": "2",
+            "joinedAt": "2026-12-05T15:48:14.214Z"
+          }
+        },
+        "code": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "message can be pinned and listed",
+      "ok": true,
+      "detail": {
+        "pin_status": 200,
+        "pins_status": 200,
+        "pin_count": 1
+      }
+    },
+    {
+      "id": "W05",
+      "name": "sender can recall a message and the body is tombstoned",
+      "ok": true,
+      "detail": {
+        "recall_status": 200,
+        "recalled_row": {
+          "body": "",
+          "recalledAt": "2026-12-05T15:48:14.240Z"
+        }
+      }
+    },
+    {
+      "id": "W05",
+      "name": "group ownership can be transferred to viewer",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": null,
+        "owner": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "new owner dissolves the group and it becomes unreadable",
+      "ok": true,
+      "detail": {
+        "dissolve_status": 200,
+        "read_after_dissolve": 404,
+        "room_status": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "viewer can request to join a group without an invitation",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "requestId": "7a0a120e-db8f-41ae-a203-0cf6478ce80b",
+        "code": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "owner approves join request and viewer becomes a member",
+      "ok": true,
+      "detail": {
+        "approve_status": 200,
+        "viewer_room_status": 200
+      }
+    },
+    {
+      "id": "W05",
+      "name": "viewer can leave the group and loses read access",
+      "ok": true,
+      "detail": {
+        "leave_status": 200,
+        "read_after_leave": 404
+      }
+    },
+    {
+      "id": "W05",
+      "name": "owner dissolves the join-request group",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": null
+      }
+    },
+    {
+      "id": "W05",
+      "name": "organization B user cannot read organization A group",
+      "ok": true,
+      "detail": {
+        "status": 404,
+        "code": "NOT_FOUND"
+      }
+    }
+  ]
+}

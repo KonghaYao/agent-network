@@ -1,0 +1,388 @@
+{
+  "status": "PASS",
+  "checked_at": "2026-12-05T16:11:14.488Z",
+  "healthz": {
+    "status": 200,
+    "body": {
+      "status": "ok",
+      "service": "webots-server",
+      "version": "0.1.0",
+      "uptime_seconds": 215
+    }
+  },
+  "readyz": {
+    "status": 200,
+    "body": {
+      "status": "ready",
+      "service": "webots-server",
+      "version": "0.1.0",
+      "checked_at": "2026-12-05T16:11:14.505Z",
+      "checks": [
+        {
+          "name": "postgres",
+          "status": "ready"
+        },
+        {
+          "name": "logto",
+          "status": "ready"
+        },
+        {
+          "name": "acd",
+          "status": "ready"
+        },
+        {
+          "name": "swarm",
+          "status": "ready"
+        }
+      ]
+    }
+  },
+  "discovery": {
+    "status": 200,
+    "issuer": "https://webots.hpxing.com.cn:18444/oidc",
+    "authorization_endpoint": "https://webots.hpxing.com.cn:18444/oidc/auth",
+    "token_endpoint": "https://webots.hpxing.com.cn:18444/oidc/token",
+    "jwks_uri": "https://webots.hpxing.com.cn:18444/oidc/jwks"
+  },
+  "tls_certificate": [
+    "sha256 Fingerprint=B6:49:85:AE:09:2C:90:D6:4F:50:85:07:0F:C8:2C:28:30:80:C3:EA:62:35:52:0B:10:84:F4:9E:B8:82:58:B1",
+    "notBefore=Nov 11 09:18:47 2026 GMT",
+    "notAfter=Feb  9 09:18:46 2027 GMT",
+    "subject=CN=webots.hpxing.com.cn",
+    "issuer=C=US, O=Let's Encrypt, CN=YE1"
+  ],
+  "management_api": {
+    "organizations": {
+      "status": 200,
+      "values": [
+        {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo"
+        },
+        {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation"
+        }
+      ]
+    },
+    "applications": {
+      "status": 200,
+      "values": [
+        {
+          "id": "a6t01d4f65bxw509gscby",
+          "name": "WeBots V2 Web M6",
+          "type": "Traditional"
+        },
+        {
+          "id": "2szp4ss47gvzl6ae584k1",
+          "name": "WeBots M6 Agent B",
+          "type": "MachineToMachine"
+        },
+        {
+          "id": "4vtpbtwhll8y1fpo1huan",
+          "name": "WeBots M6 Agent A",
+          "type": "MachineToMachine"
+        },
+        {
+          "id": "qsxdbovajemf161fmo6ch",
+          "name": "WeBots M6 Automation",
+          "type": "MachineToMachine"
+        }
+      ]
+    },
+    "users": {
+      "status": 200,
+      "values": [
+        {
+          "id": "m6_bing",
+          "username": "m6_bing",
+          "name": "丙"
+        },
+        {
+          "id": "m6_viewer",
+          "username": "m6_viewer",
+          "name": "viewer"
+        },
+        {
+          "id": "m6_yi",
+          "username": "m6_yi",
+          "name": "乙"
+        },
+        {
+          "id": "m6_jia",
+          "username": "m6_jia",
+          "name": "甲"
+        }
+      ]
+    },
+    "organization_roles": {
+      "status": 200,
+      "values": [
+        {
+          "id": "5ytpuayux2rp7ouo4vwl2",
+          "name": "Admin",
+          "type": "User",
+          "resource_scopes": [
+            "file:write",
+            "file:read",
+            "task:write",
+            "task:read",
+            "network:write",
+            "network:read"
+          ]
+        },
+        {
+          "id": "jb64wu70m20kui45wzzoo",
+          "name": "Agent",
+          "type": "MachineToMachine",
+          "resource_scopes": [
+            "file:write",
+            "file:read",
+            "task:write",
+            "task:read",
+            "network:write",
+            "network:read"
+          ]
+        },
+        {
+          "id": "288t9ctul1y3otlpszg32",
+          "name": "Member",
+          "type": "User",
+          "resource_scopes": [
+            "file:write",
+            "file:read",
+            "task:write",
+            "task:read",
+            "network:write",
+            "network:read"
+          ]
+        },
+        {
+          "id": "vemokjl1gnsof1aqa5u52",
+          "name": "Owner",
+          "type": "User",
+          "resource_scopes": [
+            "file:write",
+            "file:read",
+            "task:write",
+            "task:read",
+            "network:write",
+            "network:read"
+          ]
+        },
+        {
+          "id": "2ehasf9f1mjyia77aa9ac",
+          "name": "Viewer",
+          "type": "User",
+          "resource_scopes": [
+            "file:read",
+            "task:read",
+            "network:read"
+          ]
+        }
+      ]
+    },
+    "resources": {
+      "status": 200,
+      "values": [
+        {
+          "id": "management-api",
+          "name": "Logto Management API",
+          "indicator": "https://default.logto.app/api",
+          "scopes": [
+            "all"
+          ]
+        },
+        {
+          "id": "45a636ytaln6jigwf5vqw",
+          "name": "WeBots API",
+          "indicator": "https://v2.net.peri-code.dev/api",
+          "scopes": [
+            "file:write",
+            "file:read",
+            "task:write",
+            "task:read",
+            "network:write",
+            "network:read"
+          ]
+        }
+      ]
+    }
+  },
+  "logins": {
+    "m6_jia": {
+      "user_id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "display_name": "甲",
+      "organizations": [
+        {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        }
+      ],
+      "scopes": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ],
+      "projects": [
+        "M6-05 UI 验收 m6-05-ui",
+        "新产品调研",
+        "M6-05 撤权验收 m6-05-board-14",
+        "M6-05 邀请验收 m6-05-core-1",
+        "内部成本"
+      ]
+    },
+    "m6_yi": {
+      "user_id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "display_name": "乙",
+      "organizations": [
+        {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        }
+      ],
+      "scopes": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ],
+      "projects": [
+        "新产品调研",
+        "内部成本"
+      ]
+    },
+    "m6_viewer": {
+      "user_id": "5bebb670-c9c2-407a-beb8-793745359014",
+      "display_name": "viewer",
+      "organizations": [
+        {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        }
+      ],
+      "scopes": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ],
+      "projects": [
+        "新产品调研",
+        "M6-05 邀请验收 m6-05-core-1"
+      ]
+    },
+    "m6_bing": {
+      "user_id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+      "display_name": "丙",
+      "organizations": [
+        {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        }
+      ],
+      "scopes": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ],
+      "projects": []
+    }
+  },
+  "mcp": {
+    "default": {
+      "count": 17,
+      "tools": [
+        "network_me",
+        "network_rooms",
+        "network_search",
+        "network_read",
+        "network_send",
+        "network_inbox",
+        "task_list",
+        "task_read",
+        "task_create",
+        "task_update",
+        "todo_update",
+        "file_list",
+        "file_search",
+        "file_read",
+        "file_write",
+        "file_move",
+        "file_history"
+      ]
+    },
+    "manual": {
+      "count": 20,
+      "tools": [
+        "network_me",
+        "network_rooms",
+        "network_search",
+        "network_read",
+        "network_send",
+        "network_inbox",
+        "task_list",
+        "task_read",
+        "task_create",
+        "task_update",
+        "todo_update",
+        "file_list",
+        "file_search",
+        "file_read",
+        "file_write",
+        "file_move",
+        "file_history",
+        "delivery_claim",
+        "delivery_renew",
+        "delivery_finish"
+      ]
+    },
+    "readonly": {
+      "count": 11,
+      "tools": [
+        "network_me",
+        "network_rooms",
+        "network_search",
+        "network_read",
+        "network_inbox",
+        "task_list",
+        "task_read",
+        "file_list",
+        "file_search",
+        "file_read",
+        "file_history"
+      ]
+    },
+    "read_only_scope_claims": "network:read task:read file:read"
+  },
+  "permissions": {
+    "viewer_read_status": 200,
+    "viewer_write_status": 403,
+    "owner_task_count": 27
+  },
+  "direct_app_health": {
+    "status": 200
+  }
+}

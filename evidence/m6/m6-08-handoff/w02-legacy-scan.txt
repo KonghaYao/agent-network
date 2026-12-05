@@ -1,0 +1,2 @@
+legacy scan: PASS (317 code files, 0 hits)
+scan_exit=0

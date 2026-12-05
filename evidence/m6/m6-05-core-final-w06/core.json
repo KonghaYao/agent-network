@@ -1,0 +1,317 @@
+{
+  "run": "m6-05-core-final-w06",
+  "started_at": "2026-12-05T16:04:58.718Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    },
+    "attachment": {
+      "roomId": "247c1caa-e92e-4657-9383-9f447744542d",
+      "fileRefId": "c5495299-22c8-4ab1-bb5b-97ae64877b1d",
+      "fileId": "b5559e89a6b5d8b414a9141b8bdfd46b",
+      "versionId": "5dcd3c4f805369be7e09cbb8b8de2392"
+    }
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T16:04:59.653Z",
+  "results": [
+    {
+      "id": "W06",
+      "name": "same display names are returned with distinct stable user ids",
+      "ok": true,
+      "detail": {
+        "rename_status": 200,
+        "members": [
+          {
+            "user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+            "name": "Worker A"
+          },
+          {
+            "user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "name": "Worker A"
+          }
+        ]
+      }
+    },
+    {
+      "id": "W06",
+      "name": "display name is restored after disambiguation test",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "id": "W06",
+      "name": "mention-only message is accepted",
+      "ok": true,
+      "detail": {
+        "code": null
+      }
+    },
+    {
+      "id": "W06",
+      "name": "mention alone does not create a delivery",
+      "ok": true,
+      "detail": {
+        "messageId": "2c94933e-b6d0-4557-bc04-2bad2fcdf26e",
+        "deliveryCount": 0
+      }
+    },
+    {
+      "id": "W06",
+      "name": "explicit invoke creates exactly one delivery",
+      "ok": true,
+      "detail": {
+        "deliveryCount": 1,
+        "code": null
+      }
+    },
+    {
+      "id": "W06",
+      "name": "reply-to-message is accepted with the target message id",
+      "ok": true,
+      "detail": {
+        "replyTo": "34641312-321e-4686-ab40-c1f736e85179",
+        "expected": "34641312-321e-4686-ab40-c1f736e85179",
+        "code": null
+      }
+    },
+    {
+      "id": "W06",
+      "name": "long message near the 20k limit is accepted and read in bounded chunks",
+      "ok": true,
+      "detail": {
+        "sentLength": 19000,
+        "readLength": 4000,
+        "hasMore": null,
+        "code": null
+      }
+    },
+    {
+      "id": "W06",
+      "name": "same client_message_id is replayed, not duplicated",
+      "ok": true,
+      "detail": {
+        "firstId": "ffb5100a-c097-4cb1-90c3-85878f0e5adf",
+        "secondId": "ffb5100a-c097-4cb1-90c3-85878f0e5adf",
+        "replayed": true
+      }
+    },
+    {
+      "id": "W06",
+      "name": "room attachment upload returns an immutable ACD version",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "fileId": "b5559e89a6b5d8b414a9141b8bdfd46b",
+        "versionId": "5dcd3c4f805369be7e09cbb8b8de2392",
+        "code": null
+      }
+    },
+    {
+      "id": "W06",
+      "name": "attachment is referenced by the message with a stable file ref",
+      "ok": true,
+      "detail": {
+        "code": null,
+        "messageId": "270c052a-39c3-4c56-a994-f07d33ce148b",
+        "fileRefId": "c5495299-22c8-4ab1-bb5b-97ae64877b1d"
+      }
+    },
+    {
+      "id": "W06",
+      "name": "ordinary chat attachment is not automatically in the project Library",
+      "ok": true,
+      "detail": {
+        "hits": 0,
+        "code": null
+      }
+    },
+    {
+      "id": "W06",
+      "name": "recalling an invoked message cancels its open delivery",
+      "ok": true,
+      "detail": {
+        "recall_status": 200,
+        "before": [
+          "pending"
+        ],
+        "after": [
+          "cancelled"
+        ],
+        "code": null
+      }
+    },
+    {
+      "id": "NOTE",
+      "name": "W06 Agent A invoke delivery cleaned up",
+      "ok": true,
+      "detail": {
+        "deliveryId": "36483ff3-3bde-4268-87b2-2560731f0038",
+        "claimed": true
+      }
+    },
+    {
+      "id": "NOTE",
+      "name": "W06 viewer in group can post a message",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": null
+      }
+    }
+  ]
+}

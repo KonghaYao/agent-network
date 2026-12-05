@@ -1,0 +1,59 @@
+## docker ps
+wbnext-m6-swarm-peri-swarm-1	Up 31 minutes (healthy)	127.0.0.1:18115->8080/tcp
+wbnext-m6-app-1	Up 38 minutes (healthy)	127.0.0.1:18091->18090/tcp
+wbnext-m6-swarm-nginx-1	Up 53 minutes (healthy)	127.0.0.1:18088->80/tcp
+wbnext-m6-swarm-postgres-1	Up 54 minutes (healthy)	5432/tcp
+wbnext-m6-swarm-rivet-engine-1	Up 54 minutes
+wbnext-m6-acd-1	Up 54 minutes (healthy)	127.0.0.1:18087->8090/tcp
+wbnext-m6-logto-1	Up 54 minutes (healthy)	127.0.0.1:18085->3001/tcp, 127.0.0.1:18086->3002/tcp
+wbnext-m6-postgres-1	Up 54 minutes (healthy)	5432/tcp
+wbnext-m1-swarm-peri-swarm-1	Up 7 hours (healthy)	127.0.0.1:18109->8080/tcp
+peri-swarm-peri-swarm-1	Up 5 days (healthy)	127.0.0.1:8112->8080/tcp
+peri-swarm-nginx-1	Up 5 days	127.0.0.1:8080->80/tcp
+peri-swarm-postgres-1	Up 5 days (healthy)	127.0.0.1:5432->5432/tcp
+peri-swarm-rivet-engine-1	Up 5 days
+
+## compose config quiet
+exit=0
+
+## images
+webots-next-app:m6 sha256:2e9c5ed5fcf7e267e0a301d2ef6daf6953906950dc9ff79eb8fd94379b09d28e 2e9c5ed5fcf7
+webots-next-app:m5-12-13 sha256:8e2d03e77d789ed8baf68ee602f2e67c706d05297aaca4a6ac3685dcc137241e 8e2d03e77d78
+webots-next-app:dev sha256:94cfd5b55d2c139c7a5e7252bb3f6896a475e7f756a8a7bdd65399ce023f1185 94cfd5b55d2c
+webots-next-app:m5-11 sha256:94cfd5b55d2c139c7a5e7252bb3f6896a475e7f756a8a7bdd65399ce023f1185 94cfd5b55d2c
+webots-next-app:m5-09b sha256:dad367e85b8e613bbc5f1cc2884a50b99476d55bce27d4df2872af570bed6501 dad367e85b8e
+webots-next-app:m5-08 sha256:ccfb2b1d9d5db842c423b9b8c4709ec70c90262ddfe2933a7dc146f21fdf3806 ccfb2b1d9d5d
+webots-next-acd:4bf57b8-wb1 sha256:791657bbdb5d7428ad6c50604091a4a493927fc5190383bc0228e4d84e79f393 791657bbdb5d
+webots-next-acd:4bf57b8 sha256:4d83510f8c09ed676c109493129317bd874083b92340059ff48e91ea1f4bf5f6 4d83510f8c09
+
+## volumes
+wbnext-m6-swarm_swarm-peri-data
+wbnext-m6-swarm_swarm-postgres-data
+wbnext-m6-swarm_swarm-rivet-log
+wbnext-m6-swarm_swarm-rivet-objects
+wbnext-m6_acd-blobs
+wbnext-m6_postgres-data
+
+## networks
+wbnext-m6-shared
+wbnext-m6-swarm_swarm-backend
+wbnext-m6_backend
+
+## workers
+
+## ports
+LISTEN 0      4096       127.0.0.1:18088      0.0.0.0:*    users:(("docker-proxy",pid=3404935,fd=7))
+LISTEN 0      4096       127.0.0.1:18091      0.0.0.0:*    users:(("docker-proxy",pid=3472793,fd=7))
+LISTEN 0      4096       127.0.0.1:18085      0.0.0.0:*    users:(("docker-proxy",pid=3397374,fd=7))
+LISTEN 0      4096       127.0.0.1:18086      0.0.0.0:*    users:(("docker-proxy",pid=3397390,fd=7))
+LISTEN 0      4096       127.0.0.1:18087      0.0.0.0:*    users:(("docker-proxy",pid=3399162,fd=7))
+LISTEN 0      4096       127.0.0.1:18115      0.0.0.0:*    users:(("docker-proxy",pid=3504189,fd=7))
+LISTEN 0      511        127.0.0.1:18445      0.0.0.0:*    users:(("nginx",pid=4028072,fd=66),("nginx",pid=3396323,fd=66),("nginx",pid=3396322,fd=66),("nginx",pid=3396321,fd=66),("nginx",pid=3396320,fd=66),("nginx",pid=3396319,fd=66),("nginx",pid=3396318,fd=66),("nginx",pid=3396317,fd=66),("nginx",pid=3396316,fd=66),("nginx",pid=3396315,fd=66),("nginx",pid=3396314,fd=66),("nginx",pid=3396313,fd=66),("nginx",pid=3396312,fd=66),("nginx",pid=3396311,fd=66),("nginx",pid=3396310,fd=66),("nginx",pid=3396309,fd=66),("nginx",pid=3396308,fd=66))
+LISTEN 0      511          0.0.0.0:18443      0.0.0.0:*    users:(("nginx",pid=4028072,fd=64),("nginx",pid=3396323,fd=64),("nginx",pid=3396322,fd=64),("nginx",pid=3396321,fd=64),("nginx",pid=3396320,fd=64),("nginx",pid=3396319,fd=64),("nginx",pid=3396318,fd=64),("nginx",pid=3396317,fd=64),("nginx",pid=3396316,fd=64),("nginx",pid=3396315,fd=64),("nginx",pid=3396314,fd=64),("nginx",pid=3396313,fd=64),("nginx",pid=3396312,fd=64),("nginx",pid=3396311,fd=64),("nginx",pid=3396310,fd=64),("nginx",pid=3396309,fd=64),("nginx",pid=3396308,fd=64))
+LISTEN 0      511          0.0.0.0:18444      0.0.0.0:*    users:(("nginx",pid=4028072,fd=65),("nginx",pid=3396323,fd=65),("nginx",pid=3396322,fd=65),("nginx",pid=3396321,fd=65),("nginx",pid=3396320,fd=65),("nginx",pid=3396319,fd=65),("nginx",pid=3396318,fd=65),("nginx",pid=3396317,fd=65),("nginx",pid=3396316,fd=65),("nginx",pid=3396315,fd=65),("nginx",pid=3396314,fd=65),("nginx",pid=3396313,fd=65),("nginx",pid=3396312,fd=65),("nginx",pid=3396311,fd=65),("nginx",pid=3396310,fd=65),("nginx",pid=3396309,fd=65),("nginx",pid=3396308,fd=65))
+
+## revision
+8254b526fb8f831060217964b64115dd958dfd4a
+
+## mounts
+[{"Type":"bind","Source":"/opt/webots-next-m6/acd/trusted-private.pem","Destination":"/run/secrets/acd-signing-key.pem","Mode":"ro","RW":false,"Propagation":"rprivate"}]

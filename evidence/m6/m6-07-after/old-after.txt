@@ -1,0 +1,13 @@
+Sat Dec  5 03:58:35 PM UTC 2026
+## old service
+ActiveState=active
+MainPID=235233
+NRestarts=0
+## old health
+{"ok":true,"env":"production","drive":"enabled","stream":{"actors":27,"connections":28,"online":23}}
+{"deploymentId":"r1796370424411-30e44935","buildId":"sha256:6cc88cf38f7af07fa47c86b47ad9fcf6338f4dc880c8e1a21ba6707d69178a11","minWebContract":1,"maxWebContract":1}
+## old 8792
+LISTEN 0      512        127.0.0.1:8792       0.0.0.0:*    users:(("bun",pid=235233,fd=12))
+## old repo
+4cd02691648b06b0d3fc965e8ff0065240bcf0cc
+?? backups/

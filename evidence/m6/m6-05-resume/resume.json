@@ -1,0 +1,78 @@
+{
+  "run": "m6-05-resume",
+  "checked_at": "2026-12-05T16:08:12.989Z",
+  "runId": "298ad44d-dcce-4f90-959f-1a2e46f2cf5e",
+  "results": [
+    {
+      "id": "W11",
+      "name": "long Coordinator run submitted before the forced app restart",
+      "ok": true,
+      "detail": {
+        "status": 202,
+        "runId": "298ad44d-dcce-4f90-959f-1a2e46f2cf5e"
+      }
+    },
+    {
+      "id": "W11",
+      "name": "app was force-recreated while the run was live",
+      "ok": false,
+      "detail": {
+        "tail": ""
+      }
+    },
+    {
+      "id": "W11",
+      "name": "the Coordinator run resumes after restart and reaches a terminal state",
+      "ok": true,
+      "detail": {
+        "status": "succeeded",
+        "errorCode": null,
+        "result": {
+          "usage": {
+            "calls": 7,
+            "input_tokens": 15782,
+            "total_tokens": 445285,
+            "output_tokens": 7487
+          },
+          "run_id": "298ad44d-dcce-4f90-959f-1a2e46f2cf5e",
+          "turn_id": "turn_input_1273b823-f6ab-5f74-95f7-1c3ff6a43e7b",
+          "task_ids": [],
+          "file_refs": [
+            "abc7e346-4023-409c-bd28-bbfd6cdd2818",
+            "6b81e47a-71d4-495b-beff-f9dd3d68f72b"
+          ],
+          "tool_calls": {
+            "count": 10,
+            "names": [
+              "mcp__webots_coordinator__network_me",
+              "mcp__webots_coordinator__task_list",
+              "mcp__webots_coordinator__network_read",
+              "mcp__webots_coordinator__network_rooms",
+              "mcp__webots_coordinator__network_search",
+              "mcp__webots_coordinator__file_read",
+              "mcp__webots_coordinator__network_send"
+            ],
+            "failed": 1
+          },
+          "message_ids": [
+            "43110c72-9281-4937-951c-87ff0e64b7b2",
+            "6dc8769c-449b-4f2d-b038-8279d9949113",
+            "737be931-4384-4ef0-bff6-fc5813ded3bf",
+            "b8942119-7742-468f-94d1-24f186920616",
+            "e16c0f50-cb71-43a8-b60d-d67cb9c2aa78",
+            "05e38250-6180-41af-9fbd-625b18bbb470",
+            "7d576151-92c0-4b39-892e-5b4749873deb",
+            "9a9cddc1-2de8-41d1-841a-3645dfde90bb",
+            "6e720102-ebf6-487c-8220-2808fac002c9"
+          ],
+          "turn_status": "completed",
+          "delivery_ids": [],
+          "missing_reply": false,
+          "assistant_message_ids": [
+            "itim_01a246f6-5e8c-7743-8a7b-bcee44076082"
+          ]
+        }
+      }
+    }
+  ]
+}

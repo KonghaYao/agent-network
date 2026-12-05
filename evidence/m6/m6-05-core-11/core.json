@@ -1,0 +1,216 @@
+{
+  "run": "m6-05-core-11",
+  "started_at": "2026-12-05T15:49:36.267Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    },
+    "headlessDevice": "85b467e5-b891-48ba-9dbb-4c78b84e4e3c",
+    "headlessConnection": "a764ff75-3778-4dc0-9271-8f911230ab8d"
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T15:49:37.094Z",
+  "results": [
+    {
+      "id": "W09",
+      "name": "initial sync returns an opaque cursor",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "cursorLength": 294,
+        "code": null
+      }
+    },
+    {
+      "id": "W09",
+      "name": "offline messages are replayed from the opaque cursor",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "eventCount": 23,
+        "cursor": "eyJ2IjoxLCJrIjoicm9vbToyNDdjMWNhYS1lOTJlLTQ2NTctOTM4My05ZjQ0Nzc0NDU0MmQiLCJiIjoiMzVmZjc0ZDgtNTk0MS00NTBmLWFkNmMtN2I5NGJiNTVkNmIyIiwidSI6ImIzYzQzNWQxLTc4MDUtNGIyYi1iYWUyLTFiMjZiMTIwZTc4ZiIsImgiOiJiMGZhZjM5YTk4ZWRiNTdjNTczNjU1MGJmYjkxMjc1ZjA0YWI4NGExMjQ1YWRmMDRkZDNjOThlMzY2Y2Q4MzA0IiwicSI6IjI0In0",
+        "code": null
+      }
+    },
+    {
+      "id": "W09",
+      "name": "invalid cursor is rejected with RESET_REQUIRED",
+      "ok": true,
+      "detail": {
+        "status": 409,
+        "code": "RESET_REQUIRED",
+        "reason": "cursor_malformed"
+      }
+    },
+    {
+      "id": "W09",
+      "name": "removed member loses access; rejoin starts at a new readable boundary",
+      "ok": true,
+      "detail": {
+        "remove_status": 200,
+        "blocked_status": 404,
+        "add_status": 200,
+        "rejoined_status": 200,
+        "readableFromSeq": "2"
+      }
+    },
+    {
+      "id": "NOTE",
+      "name": "W09 viewer is a member of the research room at seed time; cross-identity stream check skipped",
+      "ok": true,
+      "detail": {}
+    }
+  ]
+}

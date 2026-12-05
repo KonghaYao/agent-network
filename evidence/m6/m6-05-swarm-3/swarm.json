@@ -1,0 +1,73 @@
+{
+  "run": "m6-05-swarm-3",
+  "started_at": "2026-12-05T15:54:47.564Z",
+  "ids": {
+    "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+    "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077"
+  },
+  "finished_at": "2026-12-05T15:55:27.327Z",
+  "results": [
+    {
+      "id": "W14",
+      "name": "auto-watch disable is exposed by the Coordinator API",
+      "ok": false,
+      "detail": {
+        "status": 404,
+        "code": "NOT_FOUND",
+        "watches": [],
+        "inferred": "WatchRepository has disable/observe, but no HTTP route is registered; this is a real product gap."
+      }
+    },
+    {
+      "id": "W14",
+      "name": "group summary uses the same Coordinator binding",
+      "ok": true,
+      "detail": {
+        "status": 202,
+        "runId": "e12602d0-b90c-48a4-ba35-8a9ce8acc78b",
+        "bindingId": "1cf06b69-2f46-4e71-a68b-55437d42f159"
+      }
+    },
+    {
+      "id": "W14",
+      "name": "summary run reaches a terminal state without duplicating a Task",
+      "ok": true,
+      "detail": {
+        "status": "succeeded",
+        "errorCode": null,
+        "groupMessageCount": 20
+      }
+    },
+    {
+      "id": "W14",
+      "name": "repeating the same observation returns the same run",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "runId": "e12602d0-b90c-48a4-ba35-8a9ce8acc78b",
+        "replayed": true
+      }
+    },
+    {
+      "id": "W14",
+      "name": "private Coordinator chat is not visible to another human",
+      "ok": true,
+      "detail": {
+        "status": 404,
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "id": "W11",
+      "name": "a live Coordinator run can be cancelled and reaches a terminal state",
+      "ok": true,
+      "detail": {
+        "cancel_status": 200,
+        "cancel_code": null,
+        "final_status": "cancelled",
+        "final_error": null
+      }
+    }
+  ],
+  "updated_at": "2026-12-05T15:55:27.327Z"
+}

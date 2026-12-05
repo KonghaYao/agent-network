@@ -1,0 +1,288 @@
+{
+  "run": "m6-05-core-9",
+  "started_at": "2026-12-05T15:49:08.079Z",
+  "ids": {
+    "humans": {
+      "jia": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "yi": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "viewer": "5bebb670-c9c2-407a-beb8-793745359014",
+      "bing": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0"
+    }
+  },
+  "sessions": {
+    "jia": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+          "displayName": "甲",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "yi": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "displayName": "乙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "viewer": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "5bebb670-c9c2-407a-beb8-793745359014",
+          "displayName": "viewer",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "01j6jo4yvept",
+            "name": "WeBots V2 Demo",
+            "roles": [
+              "Member"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    },
+    "bing": {
+      "session": {
+        "port": 18443,
+        "cookies": {}
+      },
+      "me": {
+        "user": {
+          "id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+          "displayName": "丙",
+          "avatarUrl": null
+        },
+        "organization": {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        },
+        "organizations": [
+          {
+            "id": "gcwbsibt3g6p",
+            "name": "WeBots V2 Isolation",
+            "roles": [
+              "Owner"
+            ]
+          }
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ]
+      }
+    }
+  },
+  "finished_at": "2026-12-05T15:49:15.455Z",
+  "results": [
+    {
+      "id": "W08",
+      "name": "task assignment creates a delivery fixture",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "taskId": "fce55804-379c-4fce-978e-db1ca92065eb",
+        "revision": "1"
+      }
+    },
+    {
+      "id": "W08",
+      "name": "task creates exactly one open assignment delivery",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "deliveryId": "fef76e33-d1c8-47c4-a3ef-ea11efd6b8d9",
+        "status": "pending"
+      }
+    },
+    {
+      "id": "W08",
+      "name": "first client claims the delivery with attempt/claim id",
+      "ok": true,
+      "detail": {
+        "attempt": 1,
+        "claimId": "19f3be2a-011e-478b-a3e3-e8fa01b091ca",
+        "code": null
+      }
+    },
+    {
+      "id": "W08",
+      "name": "concurrent second claim returns CLAIM_CONFLICT",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "code": "CLAIM_CONFLICT"
+      }
+    },
+    {
+      "id": "W08",
+      "name": "current claim can renew its lease",
+      "ok": true,
+      "detail": {
+        "code": null
+      }
+    },
+    {
+      "id": "W08",
+      "name": "expired lease is taken over by the second client",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "attempt": 2,
+        "code": null
+      }
+    },
+    {
+      "id": "W08",
+      "name": "old attempt result is rejected with STALE_ATTEMPT",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "code": "STALE_ATTEMPT"
+      }
+    },
+    {
+      "id": "W08",
+      "name": "new attempt completes the delivery",
+      "ok": true,
+      "detail": {
+        "code": null
+      }
+    },
+    {
+      "id": "W08",
+      "name": "delivery completion does not silently complete the Task",
+      "ok": true,
+      "detail": {
+        "delivery": {
+          "status": "completed",
+          "attempt": 2
+        },
+        "taskStatus": "pending"
+      }
+    },
+    {
+      "id": "W08",
+      "name": "failed delivery can be retried and re-claimed",
+      "ok": true,
+      "detail": {
+        "fail": true,
+        "failCode": null,
+        "manualRetryTool": "NO_TOOL",
+        "retryHttpStatus": 200,
+        "retryHttpCode": null,
+        "retryClaim": true,
+        "retryFinish": true
+      }
+    },
+    {
+      "id": "W08",
+      "name": "task reassignment cancels the old claim and creates a new delivery",
+      "ok": true,
+      "detail": {
+        "reassign_status": 200,
+        "old_delivery": "cancelled",
+        "new_delivery": {
+          "id": "115d9f75-9f17-44e3-bf5f-af605a57f9e6",
+          "status": "pending"
+        },
+        "code": null
+      }
+    },
+    {
+      "id": "W08",
+      "name": "finish on a cancelled delivery is rejected",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "code": "DELIVERY_STATE_INVALID"
+      }
+    }
+  ]
+}
