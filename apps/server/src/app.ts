@@ -1,5 +1,6 @@
 import { AppError, toErrorBody } from '@webots/contracts';
 import { createLogger, type Logger } from '@webots/kernel';
+import type { NetworkService } from '@webots/network';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { join } from 'node:path';
@@ -15,6 +16,7 @@ import {
   registerMcpRoutes,
   registerUnavailableMcpRoutes,
 } from './http/routes/mcp.ts';
+import { registerNetworkRoutes } from './http/routes/network.ts';
 import { registerWebRoutes } from './http/routes/web.ts';
 import type { AppEnv } from './http/types.ts';
 import type { McpAuthService } from './mcp/auth.ts';
@@ -30,6 +32,8 @@ export interface CreateAppOptions {
   readonly auth?: AuthService | null;
   /** Composed MCP resource server; `null`/omitted serves a fail-closed 503. */
   readonly mcp?: { readonly authenticator: McpAuthService; readonly service: McpService } | null;
+  /** Network use cases; omitted leaves `/api/network/*` unregistered. */
+  readonly network?: NetworkService | null;
   /** `null` disables static Web serving (tests and API-only deployments). */
   readonly webDistDir?: string | null;
 }
@@ -85,6 +89,15 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
       logger,
     });
     registerApiRoutes(app, { config: config.auth, auth: options.auth });
+    if (options.network) {
+      registerNetworkRoutes(app, {
+        config: config.auth,
+        auth: options.auth,
+        agentAuthenticator: options.mcp?.authenticator ?? null,
+        network: options.network,
+        logger,
+      });
+    }
   } else {
     registerUnavailableAuthRoutes(app);
   }

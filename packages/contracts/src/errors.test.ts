@@ -12,6 +12,12 @@ describe('error contract', () => {
       'LIMIT',
       'UNAVAILABLE',
       'NOT_IMPLEMENTED',
+      'TARGET_INVALID',
+      'MEMBERSHIP_GENERATION_STALE',
+      'CLAIM_CONFLICT',
+      'STALE_ATTEMPT',
+      'DELIVERY_STATE_INVALID',
+      'RESET_REQUIRED',
     ]);
   });
 
@@ -25,6 +31,12 @@ describe('error contract', () => {
       LIMIT: 429,
       UNAVAILABLE: 503,
       NOT_IMPLEMENTED: 501,
+      TARGET_INVALID: 422,
+      MEMBERSHIP_GENERATION_STALE: 409,
+      CLAIM_CONFLICT: 409,
+      STALE_ATTEMPT: 409,
+      DELIVERY_STATE_INVALID: 409,
+      RESET_REQUIRED: 409,
     });
   });
 

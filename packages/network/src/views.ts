@@ -1,0 +1,243 @@
+import type { DbExecutor } from '@webots/db';
+import type {
+  DeliveryOriginKind,
+  DeliveryStatus,
+  DeliveryView,
+  MessageBodyFormat,
+  MessageTargetView,
+  MessageView,
+  RoomKind,
+  RoomMemberView,
+  RoomStatus,
+  RoomSummary,
+} from './contracts.ts';
+import { dateString, requiredDateString, seqString } from './sql.ts';
+
+export interface RoomRow {
+  readonly id: string;
+  readonly organization_id: string;
+  readonly kind: RoomKind;
+  readonly title: string | null;
+  readonly created_by: string;
+  readonly status: RoomStatus;
+  readonly head_seq: string | number | bigint;
+  readonly membership_generation: string | number | bigint;
+  readonly last_message_seq: string | number | bigint;
+  readonly last_message_at: Date | string | null;
+  readonly direct_user_low: string | null;
+  readonly direct_user_high: string | null;
+  readonly created_at: Date | string;
+}
+
+export interface RoomListRow extends RoomRow {
+  readonly last_read_seq: string | number | bigint | null;
+  readonly member_count: string | number | bigint;
+  readonly peer_user_id: string | null;
+  readonly peer_display_name: string | null;
+  readonly peer_kind: 'human' | 'agent' | null;
+}
+
+export interface MembershipRow {
+  readonly id: string;
+  readonly room_id: string;
+  readonly user_id: string;
+  readonly generation: string | number | bigint;
+  readonly role: 'owner' | 'admin' | 'member';
+  readonly readable_from_seq: string | number | bigint;
+  readonly joined_at: Date | string;
+  readonly left_at: Date | string | null;
+}
+
+export interface MemberRow extends MembershipRow {
+  readonly display_name: string;
+  readonly kind: 'human' | 'agent';
+}
+
+export interface MessageRow {
+  readonly id: string;
+  readonly room_id: string;
+  readonly sender_user_id: string;
+  readonly sender_display_name: string;
+  readonly sender_kind: 'human' | 'agent';
+  readonly room_seq: string | number | bigint;
+  readonly client_message_id: string;
+  readonly body: string;
+  readonly body_format: MessageBodyFormat;
+  readonly reply_to_message_id: string | null;
+  readonly tombstone: boolean;
+  readonly created_at: Date | string;
+}
+
+export interface TargetRow {
+  readonly message_id: string;
+  readonly user_id: string;
+  readonly display_name: string;
+  readonly kind: 'human' | 'agent';
+  readonly mention: boolean;
+  readonly invoke: boolean;
+}
+
+export interface DeliveryRow {
+  readonly id: string;
+  readonly recipient_user_id: string;
+  readonly origin_kind: DeliveryOriginKind;
+  readonly origin_id: string;
+  readonly source_message_id: string | null;
+  readonly room_id: string | null;
+  readonly status: DeliveryStatus;
+  readonly attempt: number;
+  readonly max_attempts: number;
+  readonly recipient_room_membership_generation: string | number | bigint | null;
+  readonly recipient_project_generation: string | number | bigint | null;
+  readonly claim_id: string | null;
+  readonly claimed_by_user_id: string | null;
+  readonly claimed_by_device_id: string | null;
+  readonly claimed_at: Date | string | null;
+  readonly lease_expires_at: Date | string | null;
+  readonly next_attempt_at: Date | string | null;
+  readonly last_error: string | null;
+  readonly completed_at: Date | string | null;
+  readonly cancelled_at: Date | string | null;
+  readonly created_at: Date | string;
+  readonly updated_at: Date | string;
+}
+
+export interface EventRow {
+  readonly id: string;
+  readonly stream_key: string;
+  readonly stream_seq: string | number | bigint;
+  readonly type: string;
+  readonly entity_type: string | null;
+  readonly entity_id: string | null;
+  readonly payload: Record<string, unknown>;
+  readonly created_at: Date | string;
+}
+
+export function roomSummaryFromRow(row: RoomListRow): RoomSummary {
+  const headSeq = BigInt(row.head_seq);
+  const lastRead = BigInt(row.last_read_seq ?? 0);
+  const unread = headSeq > lastRead ? Number(headSeq - lastRead) : 0;
+
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    kind: row.kind,
+    title: row.title,
+    status: row.status,
+    headSeq: headSeq.toString(),
+    lastMessageSeq: seqString(row.last_message_seq),
+    lastMessageAt: dateString(row.last_message_at),
+    membershipGeneration: seqString(row.membership_generation),
+    unreadCount: unread,
+    memberCount: Number(row.member_count),
+    directPeer:
+      row.kind === 'direct' && row.peer_user_id !== null && row.peer_display_name !== null
+        ? {
+            userId: row.peer_user_id,
+            displayName: row.peer_display_name,
+            kind: row.peer_kind ?? 'human',
+          }
+        : null,
+    createdAt: requiredDateString(row.created_at),
+  };
+}
+
+export function memberView(row: MemberRow): RoomMemberView {
+  return {
+    userId: row.user_id,
+    displayName: row.display_name,
+    kind: row.kind,
+    role: row.role,
+    generation: seqString(row.generation),
+    joinedAt: requiredDateString(row.joined_at),
+  };
+}
+
+export function messageView(row: MessageRow, targets: readonly TargetRow[]): MessageView {
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    senderUserId: row.sender_user_id,
+    senderDisplayName: row.sender_display_name,
+    senderKind: row.sender_kind,
+    roomSeq: seqString(row.room_seq),
+    clientMessageId: row.client_message_id,
+    body: row.body,
+    bodyFormat: row.body_format,
+    replyToMessageId: row.reply_to_message_id,
+    tombstone: row.tombstone,
+    createdAt: requiredDateString(row.created_at),
+    targets: targets.map(targetView),
+  };
+}
+
+function targetView(row: TargetRow): MessageTargetView {
+  return {
+    userId: row.user_id,
+    displayName: row.display_name,
+    kind: row.kind,
+    mention: row.mention,
+    invoke: row.invoke,
+  };
+}
+
+export function deliveryView(row: DeliveryRow): DeliveryView {
+  return {
+    id: row.id,
+    recipientUserId: row.recipient_user_id,
+    originKind: row.origin_kind,
+    originId: row.origin_id,
+    sourceMessageId: row.source_message_id,
+    roomId: row.room_id,
+    status: row.status,
+    attempt: row.attempt,
+    maxAttempts: row.max_attempts,
+    claimId: row.claim_id,
+    claimedByUserId: row.claimed_by_user_id,
+    claimedByDeviceId: row.claimed_by_device_id,
+    claimedAt: dateString(row.claimed_at),
+    leaseExpiresAt: dateString(row.lease_expires_at),
+    nextAttemptAt: dateString(row.next_attempt_at),
+    lastError: row.last_error,
+    completedAt: dateString(row.completed_at),
+    cancelledAt: dateString(row.cancelled_at),
+    createdAt: requiredDateString(row.created_at),
+    updatedAt: requiredDateString(row.updated_at),
+  };
+}
+
+export async function loadMessageViews(
+  tx: DbExecutor,
+  rows: readonly MessageRow[],
+): Promise<MessageView[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+  const targets = (await tx`
+    select t.message_id, t.user_id, t.mention, t.invoke, u.display_name, u.kind
+    from message_targets t
+    join users u on u.id = t.user_id
+    where t.message_id = any(${ids}::uuid[])
+    order by t.user_id
+  `) as unknown as TargetRow[];
+
+  const byMessage = new Map<string, TargetRow[]>();
+  for (const target of targets) {
+    const list = byMessage.get(target.message_id) ?? [];
+    list.push(target);
+    byMessage.set(target.message_id, list);
+  }
+  return rows.map((row) => messageView(row, byMessage.get(row.id) ?? []));
+}
+
+export async function loadDeliveryRows(
+  tx: DbExecutor,
+  deliveryIds: readonly string[],
+): Promise<DeliveryRow[]> {
+  if (deliveryIds.length === 0) return [];
+  return (await tx`
+    select *
+    from deliveries
+    where id = any(${deliveryIds}::uuid[])
+    order by recipient_user_id, id
+  `) as unknown as DeliveryRow[];
+}

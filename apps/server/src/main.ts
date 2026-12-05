@@ -1,6 +1,7 @@
 import { createDb } from '@webots/db';
 import { LogtoClient, LogtoResourceVerifier } from '@webots/identity';
 import { createLogger } from '@webots/kernel';
+import { createNetworkService } from '@webots/network';
 import { createApp } from './app.ts';
 import { AuthServiceImpl } from './auth/service.ts';
 import { SessionStore } from './auth/store.ts';
@@ -89,6 +90,7 @@ const app = createApp({
   logger,
   auth,
   mcp,
+  network: db === undefined ? null : createNetworkService(db),
   ...(Object.keys(probes).length === 0 ? {} : { readiness: { probes } }),
 });
 
@@ -105,6 +107,7 @@ logger.info('server_started', {
   port: server.port ?? config.port,
   auth_configured: auth !== null,
   mcp_configured: mcp !== null,
+  network_configured: db !== undefined,
   database_configured: db !== undefined,
 });
 

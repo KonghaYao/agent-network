@@ -1,0 +1,470 @@
+import { AppError } from '@webots/contracts';
+import type { Db, DbExecutor } from '@webots/db';
+import type {
+  CreateDirectRoomInput,
+  CreateGroupRoomInput,
+  ListRoomsInput,
+  NetworkPrincipal,
+  RoomDetail,
+  RoomMemberView,
+  RoomSummary,
+} from './contracts.ts';
+import {
+  ensureActiveOrganizationUsers,
+  loadRoomAccess,
+  loadRoomMembers,
+  requireRoomRole,
+  type RoomAccess,
+} from './access.ts';
+import { adjustInboxPendingCount, appendEvent, inboxStreamKey, roomStreamKey } from './events.ts';
+import { NETWORK_LIMITS } from './limits.ts';
+import {
+  normalizePageLimit,
+  optionalString,
+  parseUuid,
+  roomNotFound,
+} from './sql.ts';
+import {
+  memberView,
+  roomSummaryFromRow,
+  type MemberRow,
+  type MembershipRow,
+  type RoomListRow,
+} from './views.ts';
+import { orderPair } from './ordering.ts';
+
+const ROOM_LIST_DEFAULT = 50;
+
+export class RoomService {
+  readonly #db: Db;
+
+  constructor(db: Db) {
+    this.#db = db;
+  }
+
+  async createDirect(
+    principal: NetworkPrincipal,
+    input: CreateDirectRoomInput,
+  ): Promise<RoomDetail> {
+    const peerUserId = parseUuid(input.peerUserId, 'peerUserId');
+    if (peerUserId === principal.userId) {
+      throw new AppError('INVALID_ARGUMENT', 'A direct room needs two different users');
+    }
+    const [low, high] = orderPair(principal.userId, peerUserId);
+
+    return this.#db.begin(async (tx) => {
+      await ensureActiveOrganizationUsers(
+        tx,
+        principal.organizationId,
+        [principal.userId],
+        'FORBIDDEN',
+      );
+      await ensureActiveOrganizationUsers(
+        tx,
+        principal.organizationId,
+        [peerUserId],
+        'TARGET_INVALID',
+      );
+
+      const inserted = (await tx`
+        insert into rooms (
+          organization_id, kind, created_by, status, head_seq,
+          membership_generation, direct_user_low, direct_user_high
+        ) values (
+          ${principal.organizationId}, 'direct', ${principal.userId}, 'active', 0,
+          1, ${low}, ${high}
+        )
+        on conflict (organization_id, direct_user_low, direct_user_high)
+          where kind = 'direct'
+        do nothing
+        returning id
+      `) as unknown as { id: string }[];
+
+      let roomId = inserted[0]?.id;
+      if (roomId !== undefined) {
+        await this.#insertMembership(tx, roomId, principal.userId, 1, 'member', 0);
+        await this.#insertMembership(tx, roomId, peerUserId, 1, 'member', 0);
+        await appendEvent(tx, {
+          streamKey: roomStreamKey(roomId),
+          type: 'room.created',
+          actorUserId: principal.userId,
+          entityType: 'room',
+          entityId: roomId,
+          payload: {
+            roomId,
+            kind: 'direct',
+            memberUserIds: [principal.userId, peerUserId].sort(),
+            membershipGeneration: '1',
+          },
+        });
+      } else {
+        const existing = (await tx`
+          select id from rooms
+          where organization_id = ${principal.organizationId}
+            and kind = 'direct'
+            and direct_user_low = ${low}
+            and direct_user_high = ${high}
+          limit 1
+        `) as unknown as { id: string }[];
+        roomId = existing[0]?.id;
+      }
+
+      if (roomId === undefined) throw roomNotFound();
+      const access = await loadRoomAccess(tx, principal, roomId);
+      return this.#detail(tx, principal, access);
+    });
+  }
+
+  async createGroup(
+    principal: NetworkPrincipal,
+    input: CreateGroupRoomInput,
+  ): Promise<RoomDetail> {
+    if (!Array.isArray(input.memberUserIds)) {
+      throw new AppError('INVALID_ARGUMENT', 'memberUserIds must be an array');
+    }
+    const memberIds = new Set<string>();
+    for (const value of input.memberUserIds) {
+      memberIds.add(parseUuid(value, 'memberUserIds'));
+    }
+    memberIds.delete(principal.userId);
+    if (memberIds.size === 0) {
+      throw new AppError('INVALID_ARGUMENT', 'A group needs at least one other member');
+    }
+    if (memberIds.size + 1 > NETWORK_LIMITS.groupMembersMax) {
+      throw new AppError(
+        'LIMIT',
+        `A group can have at most ${NETWORK_LIMITS.groupMembersMax} members`,
+      );
+    }
+
+    const rawTitle = optionalString(input.title, 'title', NETWORK_LIMITS.titleMax);
+    const title = rawTitle === null || rawTitle.trim() === '' ? null : rawTitle.trim();
+    const members = [principal.userId, ...memberIds];
+    const sortedMembers = [...members].sort();
+
+    return this.#db.begin(async (tx) => {
+      await ensureActiveOrganizationUsers(
+        tx,
+        principal.organizationId,
+        sortedMembers,
+        'TARGET_INVALID',
+      );
+
+      const rooms = (await tx`
+        insert into rooms (
+          organization_id, kind, title, created_by, status, head_seq,
+          membership_generation
+        ) values (
+          ${principal.organizationId}, 'group', ${title}, ${principal.userId},
+          'active', 0, 1
+        )
+        returning id
+      `) as unknown as { id: string }[];
+      const roomId = rooms[0]?.id;
+      if (roomId === undefined) throw new Error('room insert failed');
+
+      for (const userId of sortedMembers) {
+        await this.#insertMembership(
+          tx,
+          roomId,
+          userId,
+          1,
+          userId === principal.userId ? 'owner' : 'member',
+          0,
+        );
+      }
+      await appendEvent(tx, {
+        streamKey: roomStreamKey(roomId),
+        type: 'room.created',
+        actorUserId: principal.userId,
+        entityType: 'room',
+        entityId: roomId,
+        payload: {
+          roomId,
+          kind: 'group',
+          title,
+          memberUserIds: sortedMembers,
+          membershipGeneration: '1',
+        },
+      });
+
+      const access = await loadRoomAccess(tx, principal, roomId);
+      return this.#detail(tx, principal, access);
+    });
+  }
+
+  async listRooms(
+    principal: NetworkPrincipal,
+    input: ListRoomsInput = {},
+  ): Promise<readonly RoomSummary[]> {
+    const limit = normalizePageLimit(
+      input.limit,
+      ROOM_LIST_DEFAULT,
+      NETWORK_LIMITS.roomListMax,
+    );
+    const rows = (await this.#db`
+      select
+        r.*,
+        rp.last_read_seq,
+        (
+          select count(*) from room_memberships mm
+          where mm.room_id = r.id and mm.left_at is null
+        ) as member_count,
+        peer.user_id as peer_user_id,
+        peer.display_name as peer_display_name,
+        peer.kind as peer_kind
+      from rooms r
+      join room_memberships m
+        on m.room_id = r.id and m.user_id = ${principal.userId} and m.left_at is null
+      left join read_positions rp
+        on rp.room_id = r.id and rp.user_id = ${principal.userId}
+      left join lateral (
+        select u.id as user_id, u.display_name, u.kind
+        from room_memberships pm
+        join users u on u.id = pm.user_id
+        where pm.room_id = r.id
+          and pm.left_at is null
+          and pm.user_id <> ${principal.userId}
+        limit 1
+      ) peer on r.kind = 'direct'
+      where r.organization_id = ${principal.organizationId}
+        and r.status = 'active'
+      order by r.last_message_at desc nulls last, r.created_at desc, r.id
+      limit ${limit}
+    `) as unknown as RoomListRow[];
+    return rows.map(roomSummaryFromRow);
+  }
+
+  async getRoom(principal: NetworkPrincipal, roomIdInput: string): Promise<RoomDetail> {
+    const roomId = parseUuid(roomIdInput, 'roomId');
+    return this.#db.begin(async (tx) => {
+      const access = await loadRoomAccess(tx, principal, roomId);
+      return this.#detail(tx, principal, access);
+    });
+  }
+
+  async addMember(
+    principal: NetworkPrincipal,
+    roomIdInput: string,
+    userIdInput: string,
+  ): Promise<RoomMemberView> {
+    const roomId = parseUuid(roomIdInput, 'roomId');
+    const userId = parseUuid(userIdInput, 'userId');
+
+    return this.#db.begin(async (tx) => {
+      const access = await loadRoomAccess(tx, principal, roomId, true);
+      requireRoomRole(access.membership, ['owner', 'admin']);
+      if (access.room.kind !== 'group') {
+        throw new AppError('INVALID_ARGUMENT', 'Direct rooms have a fixed member pair');
+      }
+      if (userId === principal.userId) {
+        throw new AppError('INVALID_ARGUMENT', 'The user is already a room member');
+      }
+      await ensureActiveOrganizationUsers(
+        tx,
+        principal.organizationId,
+        [userId],
+        'TARGET_INVALID',
+      );
+
+      const existing = (await tx`
+        select id from room_memberships
+        where room_id = ${roomId} and user_id = ${userId} and left_at is null
+        limit 1
+      `) as unknown as { id: string }[];
+      if (existing.length > 0) {
+        throw new AppError('CONFLICT', 'The user is already an active room member');
+      }
+
+      const generations = (await tx`
+        update rooms
+        set membership_generation = membership_generation + 1, updated_at = now()
+        where id = ${roomId}
+        returning membership_generation
+      `) as unknown as { membership_generation: string | number | bigint }[];
+      const generation = BigInt(generations[0]?.membership_generation ?? 0);
+      await this.#insertMembership(
+        tx,
+        roomId,
+        userId,
+        generation,
+        'member',
+        BigInt(access.room.head_seq) + 1n,
+      );
+
+      await appendEvent(tx, {
+        streamKey: roomStreamKey(roomId),
+        type: 'room.membership.added',
+        actorUserId: principal.userId,
+        entityType: 'room',
+        entityId: roomId,
+        payload: { roomId, userId, membershipGeneration: generation.toString() },
+      });
+
+      const members = await loadRoomMembers(tx, roomId);
+      const member = members.find((row) => row.user_id === userId);
+      if (!member) throw new Error('membership insert failed');
+      return memberView(member);
+    });
+  }
+
+  async removeMember(
+    principal: NetworkPrincipal,
+    roomIdInput: string,
+    userIdInput: string,
+  ): Promise<void> {
+    const roomId = parseUuid(roomIdInput, 'roomId');
+    const userId = parseUuid(userIdInput, 'userId');
+
+    await this.#db.begin(async (tx) => {
+      const access = await loadRoomAccess(tx, principal, roomId, true);
+      const rows = (await tx`
+        select * from room_memberships
+        where room_id = ${roomId} and user_id = ${userId} and left_at is null
+        for update
+      `) as unknown as MembershipRow[];
+      const target = rows[0];
+      if (!target) throw new AppError('NOT_FOUND', 'Room member not found');
+
+      const isSelf = userId === principal.userId;
+      if (access.room.kind === 'direct' && !isSelf) {
+        throw new AppError('FORBIDDEN', 'Only the member can leave a direct room');
+      }
+      if (target.role === 'owner') {
+        throw new AppError('FORBIDDEN', 'Ownership transfer is required before removal');
+      }
+      if (!isSelf) requireRoomRole(access.membership, ['owner', 'admin']);
+
+      await tx`
+        update room_memberships
+        set left_at = now(), left_reason = ${isSelf ? 'left' : 'removed'}
+        where id = ${target.id}
+      `;
+      const generations = (await tx`
+        update rooms
+        set membership_generation = membership_generation + 1, updated_at = now()
+        where id = ${roomId}
+        returning membership_generation
+      `) as unknown as { membership_generation: string | number | bigint }[];
+      const generation = BigInt(generations[0]?.membership_generation ?? 0);
+
+      const open = (await tx`
+        select id, status, source_message_id, attempt
+        from deliveries
+        where room_id = ${roomId}
+          and recipient_user_id = ${userId}
+          and status in ('pending', 'claimed')
+        for update
+      `) as unknown as {
+        id: string;
+        status: 'pending' | 'claimed';
+        source_message_id: string | null;
+        attempt: number;
+      }[];
+
+      for (const delivery of open) {
+        await tx`
+          update deliveries
+          set status = 'cancelled',
+              cancelled_at = clock_timestamp(),
+              updated_at = clock_timestamp(),
+              last_error = 'room_membership_removed'
+          where id = ${delivery.id}
+        `;
+        if (delivery.status === 'pending') {
+          await adjustInboxPendingCount(tx, userId, -1);
+        } else if (delivery.attempt > 0) {
+          await tx`
+            update delivery_attempts
+            set outcome = 'cancelled',
+                finished_at = clock_timestamp(),
+                report = 'room_membership_removed'
+            where delivery_id = ${delivery.id}
+              and attempt = ${delivery.attempt}
+              and outcome is null
+          `;
+        }
+      }
+
+      await appendEvent(tx, {
+        streamKey: roomStreamKey(roomId),
+        type: 'room.membership.removed',
+        actorUserId: principal.userId,
+        entityType: 'room',
+        entityId: roomId,
+        payload: {
+          roomId,
+          userId,
+          membershipGeneration: generation.toString(),
+          cancelledDeliveryIds: open.map((delivery) => delivery.id),
+        },
+      });
+
+      for (const delivery of open) {
+        await appendEvent(tx, {
+          streamKey: inboxStreamKey(userId),
+          type: 'delivery.cancelled',
+          actorUserId: principal.userId,
+          entityType: 'delivery',
+          entityId: delivery.id,
+          payload: {
+            deliveryId: delivery.id,
+            roomId,
+            sourceMessageId: delivery.source_message_id,
+            status: 'cancelled',
+            reason: 'room_membership_removed',
+          },
+        });
+      }
+    });
+  }
+
+  async #insertMembership(
+    tx: DbExecutor,
+    roomId: string,
+    userId: string,
+    generation: bigint | number,
+    role: 'owner' | 'admin' | 'member',
+    readableFromSeq: bigint | number,
+  ): Promise<void> {
+    await tx`
+      insert into room_memberships (
+        room_id, user_id, generation, role, readable_from_seq, invited_by
+      ) values (
+        ${roomId}, ${userId}, ${generation.toString()}, ${role},
+        ${String(readableFromSeq)}, ${null}
+      )
+    `;
+  }
+
+  async #detail(
+    tx: DbExecutor,
+    principal: NetworkPrincipal,
+    access: RoomAccess,
+  ): Promise<RoomDetail> {
+    const members = await loadRoomMembers(tx, access.room.id);
+    const reads = (await tx`
+      select last_read_seq from read_positions
+      where user_id = ${principal.userId} and room_id = ${access.room.id}
+      limit 1
+    `) as unknown as { last_read_seq: string | number | bigint }[];
+    const peer =
+      access.room.kind === 'direct'
+        ? members.find((member) => member.user_id !== principal.userId) ?? null
+        : null;
+
+    const summaryRow: RoomListRow = {
+      ...access.room,
+      last_read_seq: reads[0]?.last_read_seq ?? 0,
+      member_count: String(members.length),
+      peer_user_id: peer?.user_id ?? null,
+      peer_display_name: peer?.display_name ?? null,
+      peer_kind: peer?.kind ?? null,
+    };
+    return {
+      ...roomSummaryFromRow(summaryRow),
+      members: members.map((member: MemberRow) => memberView(member)),
+    };
+  }
+}
+

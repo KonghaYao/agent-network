@@ -26,6 +26,29 @@ const TABLES = [
   'audit_log',
 ];
 
+const NETWORK_TABLES = [
+  'rooms',
+  'room_memberships',
+  'room_invitations',
+  'room_join_requests',
+  'contact_links',
+  'contact_blocks',
+  'messages',
+  'message_targets',
+  'message_attachments',
+  'read_positions',
+  'devices',
+  'device_bindings',
+  'device_pairing_codes',
+  'deliveries',
+  'delivery_attempts',
+  'event_streams',
+  'events',
+  'outbox',
+  'cursors',
+  'inbox_state',
+];
+
 async function withSqlDirectory(
   files: Record<string, string>,
   run: (directory: string) => Promise<void>,
@@ -53,13 +76,41 @@ describe('loadMigrations', () => {
   test('loads the committed 0001 migration with every required table', async () => {
     const migrations = await loadMigrations();
 
-    expect(migrations.map((item) => item.version)).toEqual(['0001_identity_project.sql']);
+    expect(migrations.map((item) => item.version)).toEqual([
+      '0001_identity_project.sql',
+      '0003_network_core.sql',
+    ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
     for (const table of TABLES) {
       const statement =
         table === 'schema_migrations' ? `CREATE TABLE IF NOT EXISTS ${table}` : `CREATE TABLE ${table}`;
       expect(migrations[0]?.sql).toContain(statement);
+    }
+  });
+
+  test('loads 0003 with the network tables and uniqueness constraints', async () => {
+    const migrations = await loadMigrations();
+    const network = migrations.find((item) => item.version === '0003_network_core.sql');
+
+    expect(network?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    for (const table of NETWORK_TABLES) {
+      expect(network?.sql).toContain(`CREATE TABLE ${table} `);
+    }
+    for (const fragment of [
+      'rooms_direct_pair_key',
+      'room_memberships_active_member_key',
+      'room_memberships_single_owner_key',
+      'messages_room_seq_key',
+      'messages_client_message_key',
+      'deliveries_dedupe_key',
+      'delivery_attempts_delivery_attempt_key',
+      'delivery_attempts_claim_id_key',
+      'events_stream_seq_key',
+      'read_positions_last_read_seq_check',
+      'message_targets_action_check',
+    ]) {
+      expect(network?.sql).toContain(fragment);
     }
   });
 

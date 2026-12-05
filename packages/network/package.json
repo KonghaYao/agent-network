@@ -1,0 +1,20 @@
+{
+  "name": "@webots/network",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "@webots/contracts": "workspace:*",
+    "@webots/db": "workspace:*"
+  },
+  "devDependencies": {
+    "@webots/identity": "workspace:*",
+    "@webots/kernel": "workspace:*"
+  }
+}

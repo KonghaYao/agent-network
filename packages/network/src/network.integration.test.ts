@@ -1,0 +1,829 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { AppError } from '@webots/contracts';
+import { createDb, runMigrations } from '@webots/db';
+import { createNetworkService } from './index.ts';
+import {
+  buildTestApp,
+  createGroup,
+  expectAppError,
+  expectRejects,
+  fetchAgentToken,
+  HAS_LOGTO_TOKEN,
+  ORG_ID,
+  principal,
+  roomState,
+  seedFixture,
+  sendTo,
+  type DatabaseHandle,
+} from './network.integration.support.ts';
+
+const TEST_URL = process.env.TEST_DATABASE_URL;
+const DB_ENABLED =
+  TEST_URL !== undefined && /\/webots_network_test(\?|$)/.test(TEST_URL);
+const describeDb = DB_ENABLED ? describe : describe.skip;
+
+let handle: DatabaseHandle | undefined;
+
+describeDb('network core (real PostgreSQL)', () => {
+  beforeAll(async () => {
+    if (TEST_URL === undefined) throw new Error('TEST_DATABASE_URL is required');
+    const bootstrap = createDb(TEST_URL, { max: 1, searchPath: 'public' });
+    try {
+      const rows = (await bootstrap`select current_database() as name`) as unknown as {
+        name: string;
+      }[];
+      if (rows[0]?.name !== 'webots_network_test') {
+        throw new Error('refusing to reset a database other than webots_network_test');
+      }
+      await bootstrap.unsafe('drop schema if exists webots cascade');
+      await bootstrap.unsafe('create schema webots');
+    } finally {
+      await bootstrap.end({ timeout: 2 });
+    }
+
+    const db = createDb(TEST_URL, { max: 10 });
+    const result = await runMigrations(db);
+    expect(result.applied).toEqual(['0001_identity_project.sql', '0003_network_core.sql']);
+    const again = await runMigrations(db);
+    expect(again.applied).toEqual([]);
+    handle = { db, network: createNetworkService(db) };
+  });
+
+  afterAll(async () => {
+    await handle?.db.end({ timeout: 4 });
+  });
+
+  beforeEach(async () => {
+    const db = requireHandle().db;
+    await db.unsafe(
+      'truncate table users, organizations, event_streams restart identity cascade',
+    );
+  });
+
+  test('0003 installs tables, unique constraints and rejects invalid shapes', async () => {
+    const { db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+
+    const tables = (await db`
+      select table_name from information_schema.tables
+      where table_schema = 'webots'
+      order by table_name
+    `) as unknown as { table_name: string }[];
+    const names = tables.map((row) => row.table_name);
+    for (const table of [
+      'rooms',
+      'room_memberships',
+      'messages',
+      'message_targets',
+      'message_attachments',
+      'read_positions',
+      'deliveries',
+      'delivery_attempts',
+      'event_streams',
+      'events',
+      'outbox',
+      'cursors',
+      'inbox_state',
+    ]) {
+      expect(names).toContain(table);
+    }
+
+    const constraints = (await db`
+      select conname from pg_constraint
+      where conrelid = 'webots.messages'::regclass
+    `) as unknown as { conname: string }[];
+    expect(constraints.map((row) => row.conname)).toEqual(
+      expect.arrayContaining([
+        'messages_room_seq_key',
+        'messages_client_message_key',
+        'messages_reply_same_room_fkey',
+      ]),
+    );
+
+    // Direct shape: a group cannot carry a direct pair.
+    await expectRejects(db`
+      insert into rooms (
+        organization_id, kind, created_by, direct_user_low, direct_user_high
+      ) values (
+        ${ORG_ID}, 'group', ${fixture.human1}, ${fixture.human1}, ${fixture.human2}
+      )
+    `);
+
+
+    const room = await createGroup(requireHandle(), fixture.human1, [
+      fixture.human2,
+      fixture.agentA,
+    ]);
+    const messageId = crypto.randomUUID();
+    await db`
+      insert into messages (
+        id, room_id, sender_user_id, room_seq, client_message_id,
+        content_hash, body
+      ) values (
+        ${messageId}, ${room.id}, ${fixture.human1}, 1,
+        'm-1', ${'0'.repeat(64)}, 'hello'
+      )
+    `;
+    await expectRejects(db`
+      insert into messages (
+        id, room_id, sender_user_id, room_seq, client_message_id,
+        content_hash, body
+      ) values (
+        ${crypto.randomUUID()}, ${room.id}, ${fixture.human2}, 1,
+        'm-2', ${'0'.repeat(64)}, 'duplicate seq'
+      )
+    `);
+    await expectRejects(db`
+      insert into message_targets (message_id, user_id, mention, invoke)
+      values (${messageId}, ${fixture.human2}, false, false)
+    `);
+    await expectRejects(db`
+      insert into read_positions (user_id, room_id, last_read_seq)
+      values (${fixture.human1}, ${room.id}, -1)
+    `);
+  });
+
+  test('direct rooms deduplicate the unordered user pair', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+
+    const first = await network.rooms.createDirect(principal(fixture.human1), {
+      peerUserId: fixture.human2,
+    });
+    const second = await network.rooms.createDirect(principal(fixture.human2), {
+      peerUserId: fixture.human1,
+    });
+
+    expect(second.id).toBe(first.id);
+    expect(first.kind).toBe('direct');
+    expect(first.members).toHaveLength(2);
+    expect(first.directPeer?.userId).toBe(fixture.human2);
+    const rows = (await db`select count(*)::int as count from rooms`) as unknown as {
+      count: number;
+    }[];
+    expect(rows[0]?.count).toBe(1);
+  });
+
+  test('group creation validates organization and room member boundaries', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+
+    const room = await network.rooms.createGroup(principal(fixture.human1), {
+      title: 'Core group',
+      memberUserIds: [fixture.human2, fixture.agentA, fixture.agentA],
+    });
+    expect(room.kind).toBe('group');
+    expect(room.title).toBe('Core group');
+    expect(room.members).toHaveLength(3);
+    expect(room.members.find((member) => member.userId === fixture.human1)?.role).toBe('owner');
+
+    await expectAppError(
+      network.rooms.createGroup(principal(fixture.human1), {
+        memberUserIds: [fixture.outsider],
+      }),
+      'TARGET_INVALID',
+    );
+    await expectAppError(
+      network.rooms.getRoom(principal(fixture.outsider), room.id),
+      'NOT_FOUND',
+    );
+    await expectAppError(
+      network.messages.listMessages(principal(fixture.outsider), room.id),
+      'NOT_FOUND',
+    );
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.outsider), room.id, {
+        clientMessageId: crypto.randomUUID(),
+        body: 'not allowed',
+      }),
+      'NOT_FOUND',
+    );
+  });
+
+  test('mentions remind without creating deliveries; only invoke dispatches', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [
+      fixture.agentA,
+      fixture.agentB,
+    ]);
+
+    const mentioned = await network.messages.sendMessage(
+      principal(fixture.human1),
+      room.id,
+      {
+        clientMessageId: 'mention-only',
+        body: '@Agent A please read this',
+        targets: [{ userId: fixture.agentA, mention: true }],
+      },
+    );
+    expect(mentioned.deliveries).toHaveLength(0);
+    expect(mentioned.message.targets).toHaveLength(1);
+    expect(mentioned.message.targets[0]?.invoke).toBe(false);
+
+    const invoked = await network.messages.sendMessage(
+      principal(fixture.human1),
+      room.id,
+      {
+        clientMessageId: 'invoke-both',
+        body: 'work item',
+        targets: [
+          { userId: fixture.agentA, mention: true, invoke: true },
+          { userId: fixture.agentB, invoke: true },
+        ],
+      },
+    );
+    expect(invoked.deliveries).toHaveLength(2);
+    expect(new Set(invoked.deliveries.map((item) => item.recipientUserId))).toEqual(
+      new Set([fixture.agentA, fixture.agentB]),
+    );
+
+    const deliveries = (await db`
+      select recipient_user_id, status from deliveries order by recipient_user_id
+    `) as unknown as { recipient_user_id: string; status: string }[];
+    expect(deliveries).toHaveLength(2);
+    expect(deliveries.every((row) => row.status === 'pending')).toBe(true);
+
+    const inbox = (await db`
+      select user_id, pending_count from inbox_state order by user_id
+    `) as unknown as { user_id: string; pending_count: number }[];
+    expect(inbox).toHaveLength(2);
+    expect(inbox.every((row) => row.pending_count === 1)).toBe(true);
+  });
+
+  test('text mentions, replies and empty invoke never infer a delivery', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [
+      fixture.agentA,
+      fixture.agentB,
+    ]);
+
+    const first = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'plain-1',
+      body: '@Agent A 请处理',
+    });
+    expect(first.deliveries).toHaveLength(0);
+
+    const reply = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'plain-2',
+      body: 'reply without invoke',
+      replyToMessageId: first.message.id,
+    });
+    expect(reply.deliveries).toHaveLength(0);
+
+    const rows = (await db`select count(*)::int as count from deliveries`) as unknown as {
+      count: number;
+    }[];
+    expect(rows[0]?.count).toBe(0);
+  });
+
+  test('idempotent resend returns the original message and deliveries', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+
+    const input = {
+      requestId: 'req-send-1',
+      clientMessageId: 'client-send-1',
+      body: 'same request',
+      targets: [{ userId: fixture.agentA, invoke: true }] as const,
+    };
+    const first = await network.messages.sendMessage(principal(fixture.human1), room.id, input);
+    const second = await network.messages.sendMessage(principal(fixture.human1), room.id, input);
+
+    expect(second.replayed).toBe(true);
+    expect(second.message.id).toBe(first.message.id);
+    expect(second.message.roomSeq).toBe(first.message.roomSeq);
+    expect(second.deliveries.map((item) => item.id)).toEqual(
+      first.deliveries.map((item) => item.id),
+    );
+
+    const messages = (await db`select count(*)::int as count from messages`) as unknown as {
+      count: number;
+    }[];
+    expect(messages[0]?.count).toBe(1);
+    const deliveries = (await db`
+      select count(*)::int as count from deliveries
+    `) as unknown as { count: number }[];
+    expect(deliveries[0]?.count).toBe(1);
+
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.human1), room.id, {
+        requestId: 'req-send-2',
+        clientMessageId: 'client-send-1',
+        body: 'different content',
+      }),
+      'CONFLICT',
+    );
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.human1), room.id, {
+        requestId: 'req-send-1',
+        clientMessageId: 'client-send-2',
+        body: 'same request key, different parameters',
+      }),
+      'CONFLICT',
+    );
+  });
+
+  test('an invalid target rejects the whole send and leaves no partial writes', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const before = await roomState(db, room.id);
+
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.human1), room.id, {
+        requestId: 'req-invalid-target',
+        clientMessageId: 'invalid-target',
+        body: 'must not persist',
+        targets: [
+          { userId: fixture.agentA, invoke: true },
+          { userId: fixture.outsider, invoke: true },
+        ],
+      }),
+      'TARGET_INVALID',
+    );
+
+    expect(await roomState(db, room.id)).toEqual(before);
+    const idempotency = (await db`
+      select count(*)::int as count from idempotency_keys
+    `) as unknown as { count: number }[];
+    expect(idempotency[0]?.count).toBe(0);
+  });
+
+  test('a failure after the message insert rolls back every write', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const countWrites = async () => {
+      const rows = (await db`
+        select
+          (select count(*)::int from messages) as messages,
+          (select count(*)::int from message_targets) as targets,
+          (select count(*)::int from deliveries) as deliveries,
+          (select count(*)::int from events) as events,
+          (select count(*)::int from outbox) as outbox,
+          (select count(*)::int from idempotency_keys) as idempotency
+      `) as unknown as {
+        messages: number;
+        targets: number;
+        deliveries: number;
+        events: number;
+        outbox: number;
+        idempotency: number;
+      }[];
+      return rows[0];
+    };
+    const baseline = await countWrites();
+
+    await db.unsafe(`
+      create function webots.test_fail_delivery_event() returns trigger
+      language plpgsql as $$
+      begin
+        if new.type = 'delivery.created' then
+          raise exception 'forced delivery event failure' using errcode = '23514';
+        end if;
+        return new;
+      end
+      $$
+    `);
+    await db.unsafe(`
+      create trigger test_fail_delivery_event
+      before insert on webots.events
+      for each row execute function webots.test_fail_delivery_event()
+    `);
+
+    try {
+      await expectRejects(
+        network.messages.sendMessage(principal(fixture.human1), room.id, {
+          requestId: 'req-rollback',
+          clientMessageId: 'rollback',
+          body: 'rollback me',
+          targets: [{ userId: fixture.agentA, invoke: true }],
+        }),
+      );
+    } finally {
+      await db.unsafe('drop trigger if exists test_fail_delivery_event on webots.events');
+      await db.unsafe('drop function if exists webots.test_fail_delivery_event()');
+    }
+
+    expect(await countWrites()).toEqual(baseline);
+    const roomRows = (await db`
+      select head_seq from rooms where id = ${room.id}
+    `) as unknown as { head_seq: string | number }[];
+    expect(String(roomRows[0]?.head_seq)).toBe('0');
+  });
+
+  test('only one concurrent claim wins; attempts are unique', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'claim-race',
+    });
+    const delivery = sent.deliveries[0];
+    if (!delivery) throw new Error('delivery missing');
+
+    const outcomes = await Promise.allSettled([
+      network.deliveries.claim(principal(fixture.agentA, 'agent'), delivery.id, {}),
+      network.deliveries.claim(principal(fixture.agentA, 'agent'), delivery.id, {}),
+    ]);
+    const fulfilled = outcomes.filter((item) => item.status === 'fulfilled');
+    const rejected = outcomes.filter((item) => item.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    const failure = rejected[0] as PromiseRejectedResult;
+    expect(failure.reason).toBeInstanceOf(AppError);
+    expect((failure.reason as AppError).code).toBe('CLAIM_CONFLICT');
+
+    const attempts = (await db`
+      select attempt, claim_id, outcome from delivery_attempts
+    `) as unknown as { attempt: number; claim_id: string; outcome: string | null }[];
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]?.attempt).toBe(1);
+    const current = (await db`
+      select status, attempt, claim_id from deliveries where id = ${delivery.id}
+    `) as unknown as { status: string; attempt: number; claim_id: string }[];
+    expect(current[0]?.status).toBe('claimed');
+    expect(current[0]?.attempt).toBe(1);
+    expect(current[0]?.claim_id).toBe(attempts[0]?.claim_id);
+  });
+
+  test('stale attempts and expired leases are rejected', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'lease-race',
+    });
+    const delivery = sent.deliveries[0];
+    if (!delivery) throw new Error('delivery missing');
+    const agent = principal(fixture.agentA, 'agent');
+
+    const first = await network.deliveries.claim(agent, delivery.id, { leaseSeconds: 1 });
+    await expectAppError(
+      network.deliveries.finish(agent, delivery.id, {
+        attempt: first.attempt,
+        claimId: crypto.randomUUID(),
+      }),
+      'STALE_ATTEMPT',
+    );
+
+    await Bun.sleep(1100);
+    const second = await network.deliveries.claim(agent, delivery.id, {});
+    expect(second.attempt).toBe(2);
+    expect(second.claimId).not.toBe(first.claimId);
+
+    await expectAppError(
+      network.deliveries.finish(agent, delivery.id, {
+        attempt: first.attempt,
+        claimId: first.claimId ?? '',
+      }),
+      'STALE_ATTEMPT',
+    );
+
+    const attempts = (await db`
+      select attempt, outcome from delivery_attempts order by attempt
+    `) as unknown as { attempt: number; outcome: string | null }[];
+    expect(attempts.map((row) => row.attempt)).toEqual([1, 2]);
+    expect(attempts[0]?.outcome).toBe('released');
+  });
+
+  test('finish, fail and retry follow the conditional state machine', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const agent = principal(fixture.agentA, 'agent');
+    const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'state-machine',
+    });
+    const delivery = sent.deliveries[0];
+    if (!delivery) throw new Error('delivery missing');
+
+    const claimed = await network.deliveries.claim(agent, delivery.id, {});
+    const completed = await network.deliveries.finish(agent, delivery.id, {
+      attempt: claimed.attempt,
+      claimId: claimed.claimId ?? '',
+      report: 'done',
+    });
+    expect(completed.status).toBe('completed');
+    const replayed = await network.deliveries.finish(agent, delivery.id, {
+      attempt: claimed.attempt,
+      claimId: claimed.claimId ?? '',
+    });
+    expect(replayed.status).toBe('completed');
+    await expectAppError(
+      network.deliveries.fail(agent, delivery.id, {
+        attempt: claimed.attempt,
+        claimId: claimed.claimId ?? '',
+        reason: 'late failure',
+      }),
+      'DELIVERY_STATE_INVALID',
+    );
+
+    const secondSend = await sendTo(
+      requireHandle(),
+      room.id,
+      fixture.human1,
+      fixture.agentA,
+      { clientMessageId: 'state-machine-2' },
+    );
+    const secondDelivery = secondSend.deliveries[0];
+    if (!secondDelivery) throw new Error('delivery missing');
+    const secondClaim = await network.deliveries.claim(agent, secondDelivery.id, {});
+    const failed = await network.deliveries.fail(agent, secondDelivery.id, {
+      attempt: secondClaim.attempt,
+      claimId: secondClaim.claimId ?? '',
+      reason: 'retryable',
+    });
+    expect(failed.status).toBe('failed');
+    expect(failed.lastError).toBe('retryable');
+
+    const retried = await network.deliveries.retry(agent, secondDelivery.id, {
+      attempt: secondClaim.attempt,
+      claimId: secondClaim.claimId ?? '',
+    });
+    expect(retried.status).toBe('pending');
+    expect(retried.claimId).toBeNull();
+    const claimedAgain = await network.deliveries.claim(agent, secondDelivery.id, {});
+    expect(claimedAgain.attempt).toBe(2);
+    await network.deliveries.finish(agent, secondDelivery.id, {
+      attempt: claimedAgain.attempt,
+      claimId: claimedAgain.claimId ?? '',
+    });
+
+    const pending = (await db`
+      select pending_count from inbox_state where user_id = ${fixture.agentA}
+    `) as unknown as { pending_count: number }[];
+    expect(pending[0]?.pending_count).toBe(0);
+  });
+
+  test('membership removal cancels work and old generations cannot send', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'membership-removal',
+    });
+    const delivery = sent.deliveries[0];
+    if (!delivery) throw new Error('delivery missing');
+
+    await network.rooms.removeMember(principal(fixture.human1), room.id, fixture.agentA);
+    const cancelled = (await db`
+      select status from deliveries where id = ${delivery.id}
+    `) as unknown as { status: string }[];
+    expect(cancelled[0]?.status).toBe('cancelled');
+
+    await expectAppError(
+      network.deliveries.claim(principal(fixture.agentA, 'agent'), delivery.id, {}),
+      'CLAIM_CONFLICT',
+    );
+    await expectAppError(
+      network.rooms.getRoom(principal(fixture.agentA, 'agent'), room.id),
+      'NOT_FOUND',
+    );
+
+    const oldGeneration = sent.message.roomSeq;
+    const added = await network.rooms.addMember(
+      principal(fixture.human1),
+      room.id,
+      fixture.agentA,
+    );
+    expect(added.generation).not.toBe('1');
+
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+        clientMessageId: 'old-generation',
+        senderMembershipGeneration: '1',
+        body: 'stale member',
+      }),
+      'MEMBERSHIP_GENERATION_STALE',
+    );
+    const accepted = await network.messages.sendMessage(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+      {
+        clientMessageId: 'new-generation',
+        senderMembershipGeneration: added.generation,
+        body: `fresh member after seq ${oldGeneration}`,
+      },
+    );
+    expect(accepted.message.roomSeq).toBe('2');
+  });
+
+  test('history paginates by cursor and read positions only move forward', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    for (let index = 1; index <= 5; index += 1) {
+      await network.messages.sendMessage(principal(fixture.human1), room.id, {
+        clientMessageId: `page-${index}`,
+        body: `message ${index}`,
+      });
+    }
+
+    const firstPage = await network.messages.listMessages(principal(fixture.human1), room.id, {
+      limit: 2,
+    });
+    expect(firstPage.messages.map((message) => message.roomSeq)).toEqual(['4', '5']);
+    expect(firstPage.hasMore).toBe(true);
+    expect(firstPage.nextCursor).toBe('4');
+    expect(firstPage.watermark).toBe('5');
+
+    const secondPage = await network.messages.listMessages(principal(fixture.human1), room.id, {
+      beforeSeq: firstPage.nextCursor ?? undefined,
+      limit: 2,
+    });
+    expect(secondPage.messages.map((message) => message.roomSeq)).toEqual(['2', '3']);
+    expect(secondPage.hasMore).toBe(true);
+    expect(secondPage.nextCursor).toBe('2');
+
+    const thirdPage = await network.messages.listMessages(principal(fixture.human1), room.id, {
+      beforeSeq: secondPage.nextCursor ?? undefined,
+      limit: 2,
+    });
+    expect(thirdPage.messages.map((message) => message.roomSeq)).toEqual(['1']);
+    expect(thirdPage.hasMore).toBe(false);
+    expect(thirdPage.nextCursor).toBeNull();
+
+    const after = await network.messages.listMessages(principal(fixture.human1), room.id, {
+      afterSeq: '3',
+      limit: 10,
+    });
+    expect(after.messages.map((message) => message.roomSeq)).toEqual(['4', '5']);
+    expect(after.hasMore).toBe(false);
+
+    expect(
+      (await network.messages.markRead(principal(fixture.human1), room.id, {
+        lastReadSeq: 2,
+      })).lastReadSeq,
+    ).toBe('2');
+    expect(
+      (await network.messages.markRead(principal(fixture.human1), room.id, {
+        lastReadSeq: 1,
+      })).lastReadSeq,
+    ).toBe('2');
+    expect(
+      (await network.messages.markRead(principal(fixture.human1), room.id, {
+        lastReadSeq: 5,
+      })).lastReadSeq,
+    ).toBe('5');
+    await expectAppError(
+      network.messages.markRead(principal(fixture.human1), room.id, {
+        lastReadSeq: 6,
+      }),
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  test('room and inbox streams advance independently and outbox matches events', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'events-1',
+      body: 'body must not enter event payloads',
+    });
+    const delivery = sent.deliveries[0];
+    if (!delivery) throw new Error('delivery missing');
+    await network.deliveries.claim(principal(fixture.agentA, 'agent'), delivery.id, {});
+
+    const streams = (await db`
+      select stream_key, head_seq from event_streams order by stream_key
+    `) as unknown as { stream_key: string; head_seq: string | number }[];
+    expect(streams).toHaveLength(2);
+    expect(streams.find((row) => row.stream_key === `room:${room.id}`)?.head_seq).toBe('2');
+    expect(
+      streams.find((row) => row.stream_key === `inbox:${fixture.agentA}`)?.head_seq,
+    ).toBe('2');
+
+    const events = (await db`
+      select stream_key, stream_seq, type, payload from events order by stream_key, stream_seq
+    `) as unknown as { stream_key: string; stream_seq: string; type: string; payload: unknown }[];
+    expect(events).toHaveLength(4);
+    expect(events.map((row) => row.type)).toEqual([
+      'delivery.created',
+      'delivery.claimed',
+      'room.created',
+      'room.message.created',
+    ]);
+    expect(JSON.stringify(events)).not.toContain('body must not enter event payloads');
+
+    const outbox = (await db`select count(*)::int as count from outbox`) as unknown as {
+      count: number;
+    }[];
+    expect(outbox[0]?.count).toBe(4);
+    const published = (await db`
+      select count(*)::int as count from outbox where published_at is not null
+    `) as unknown as { count: number }[];
+    expect(published[0]?.count).toBe(0);
+  });
+
+  test('human session and Agent Bearer share the HTTP network routes', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, true);
+    const app = buildTestApp(db, network);
+
+    const unauthenticated = await app.request('/api/network/rooms');
+    expect(unauthenticated.status).toBe(401);
+
+    const noCsrf = await app.request('/api/network/rooms/direct', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: `webots_session=${fixture.sessionId}; webots_csrf=${fixture.csrf}`,
+      },
+      body: JSON.stringify({ peerUserId: fixture.human2 }),
+    });
+    expect(noCsrf.status).toBe(403);
+
+    const human = await app.request('/api/network/rooms/direct', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: `webots_session=${fixture.sessionId}; webots_csrf=${fixture.csrf}`,
+        'x-csrf-token': fixture.csrf,
+      },
+      body: JSON.stringify({ peerUserId: fixture.human2 }),
+    });
+    expect(human.status).toBe(200);
+    const humanBody = (await human.json()) as { room: { id: string } };
+
+    const humanList = await app.request('/api/network/rooms', {
+      headers: { cookie: `webots_session=${fixture.sessionId}` },
+    });
+    expect(humanList.status).toBe(200);
+    const listBody = (await humanList.json()) as { rooms: { id: string }[] };
+    expect(listBody.rooms.map((room) => room.id)).toContain(humanBody.room.id);
+
+    if (!HAS_LOGTO_TOKEN) return;
+    const tokenA = await fetchAgentToken('A');
+    const tokenB = await fetchAgentToken('B');
+    const createGroup = await app.request('/api/network/rooms/group', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${tokenA}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ memberUserIds: [fixture.agentB], title: 'Agents' }),
+    });
+    expect(createGroup.status).toBe(200);
+    const group = (await createGroup.json()) as { room: { id: string } };
+
+    const send = await app.request(`/api/network/rooms/${group.room.id}/messages`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${tokenA}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        clientMessageId: 'bearer-send',
+        body: 'agent to agent',
+        targets: [{ userId: fixture.agentB, invoke: true }],
+      }),
+    });
+    expect(send.status).toBe(200);
+    const sent = (await send.json()) as {
+      deliveries: { id: string; status: string }[];
+    };
+    expect(sent.deliveries).toHaveLength(1);
+
+    const deliveryId = sent.deliveries[0]?.id;
+    if (!deliveryId) throw new Error('delivery missing');
+    const inbox = await app.request('/api/network/inbox', {
+      headers: { authorization: `Bearer ${tokenB}` },
+    });
+    expect(inbox.status).toBe(200);
+    const inboxBody = (await inbox.json()) as { events: { type: string }[] };
+    expect(inboxBody.events.some((event) => event.type === 'delivery.created')).toBe(true);
+
+    const claim = await app.request(`/api/network/deliveries/${deliveryId}/claim`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokenB}`, 'content-type': 'application/json' },
+      body: '{}',
+    });
+    expect(claim.status).toBe(200);
+    const claimed = (await claim.json()) as {
+      delivery: { attempt: number; claimId: string };
+    };
+    const finish = await app.request(`/api/network/deliveries/${deliveryId}/finish`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokenB}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        attempt: claimed.delivery.attempt,
+        claimId: claimed.delivery.claimId,
+        report: 'ok',
+      }),
+    });
+    expect(finish.status).toBe(200);
+    expect(((await finish.json()) as { delivery: { status: string } }).delivery.status).toBe(
+      'completed',
+    );
+  });
+});
+
+function requireHandle(): DatabaseHandle {
+  if (!handle) throw new Error('database handle is not initialized');
+  return handle;
+}

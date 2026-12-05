@@ -19,6 +19,7 @@
         "@webots/db": "workspace:*",
         "@webots/identity": "workspace:*",
         "@webots/kernel": "workspace:*",
+        "@webots/network": "workspace:*",
         "hono": "^4.13.13",
       },
     },
@@ -58,6 +59,18 @@
     "packages/kernel": {
       "name": "@webots/kernel",
       "version": "0.1.0",
+    },
+    "packages/network": {
+      "name": "@webots/network",
+      "version": "0.1.0",
+      "dependencies": {
+        "@webots/contracts": "workspace:*",
+        "@webots/db": "workspace:*",
+      },
+      "devDependencies": {
+        "@webots/identity": "workspace:*",
+        "@webots/kernel": "workspace:*",
+      },
     },
   },
   "packages": {
@@ -288,6 +301,8 @@
     "@webots/identity": ["@webots/identity@workspace:packages/identity"],
 
     "@webots/kernel": ["@webots/kernel@workspace:packages/kernel"],
+
+    "@webots/network": ["@webots/network@workspace:packages/network"],
 
     "@webots/server": ["@webots/server@workspace:apps/server"],
 
