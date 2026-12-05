@@ -1,0 +1,31 @@
+{
+  "name": "webots-next",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "WeBots V2 modular monolith",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "adapters/*"
+  ],
+  "scripts": {
+    "dev:server": "bun --watch apps/server/src/main.ts",
+    "start:server": "bun apps/server/src/main.ts",
+    "dev:web": "bun run --cwd apps/web dev",
+    "build:web": "bun run --cwd apps/web build",
+    "provision:agents": "bun run --cwd apps/server provision:agents",
+    "db:migrate": "bun apps/server/src/cli/migrate.ts",
+    "worker": "bun apps/worker/src/main.ts",
+    "worker:once": "bun apps/worker/src/main.ts --once",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test packages apps",
+    "check": "bun run typecheck && bun run test"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.3.1",
+    "@types/bun": "^1.4.3",
+    "typescript": "^7.0.2",
+    "postgres": "^4.2.0"
+  }
+}

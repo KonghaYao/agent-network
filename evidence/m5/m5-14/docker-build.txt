@@ -1,0 +1,97 @@
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.72kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/oven/bun:1.4.2-alpine
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 159B done
+#3 DONE 0.0s
+
+#4 [build  1/24] FROM docker.io/oven/bun:1.4.2-alpine
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 20.81kB 0.0s done
+#5 DONE 0.0s
+
+#6 [build 15/24] COPY packages/project/package.json packages/project/package.json
+#6 CACHED
+
+#7 [build  3/24] COPY package.json bun.lock tsconfig.base.json tsconfig.json ./
+#7 CACHED
+
+#8 [build 12/24] COPY packages/identity/package.json packages/identity/package.json
+#8 CACHED
+
+#9 [build 11/24] COPY packages/files/package.json packages/files/package.json
+#9 CACHED
+
+#10 [build 20/24] RUN bun install --frozen-lockfile
+#10 CACHED
+
+#11 [build 24/24] RUN bun run build:web
+#11 CACHED
+
+#12 [build 17/24] COPY packages/sdk/package.json packages/sdk/package.json
+#12 CACHED
+
+#13 [build  5/24] COPY apps/worker/package.json apps/worker/package.json
+#13 CACHED
+
+#14 [build 18/24] COPY adapters/acd/package.json adapters/acd/package.json
+#14 CACHED
+
+#15 [build 21/24] COPY apps ./apps
+#15 CACHED
+
+#16 [build  6/24] COPY apps/web/package.json apps/web/package.json
+#16 CACHED
+
+#17 [build  8/24] COPY packages/agents/package.json packages/agents/package.json
+#17 CACHED
+
+#18 [build  2/24] WORKDIR /app
+#18 CACHED
+
+#19 [build  7/24] COPY packages/contracts/package.json packages/contracts/package.json
+#19 CACHED
+
+#20 [build  4/24] COPY apps/server/package.json apps/server/package.json
+#20 CACHED
+
+#21 [build 14/24] COPY packages/network/package.json packages/network/package.json
+#21 CACHED
+
+#22 [build 19/24] COPY adapters/peri-swarm/package.json adapters/peri-swarm/package.json
+#22 CACHED
+
+#23 [build 16/24] COPY packages/board/package.json packages/board/package.json
+#23 CACHED
+
+#24 [build 13/24] COPY packages/kernel/package.json packages/kernel/package.json
+#24 CACHED
+
+#25 [build 23/24] COPY adapters ./adapters
+#25 CACHED
+
+#26 [build 22/24] COPY packages ./packages
+#26 CACHED
+
+#27 [build  9/24] COPY packages/coordinator/package.json packages/coordinator/package.json
+#27 CACHED
+
+#28 [build 10/24] COPY packages/db/package.json packages/db/package.json
+#28 CACHED
+
+#29 [runtime 3/3] COPY --from=build /app /app
+#29 CACHED
+
+#30 exporting to image
+#30 exporting layers done
+#30 writing image sha256:e07a713c07a0fa67e9be77530890a16187c8866e2d12dc83fd34db3070888eee done
+#30 naming to docker.io/library/webots-next-app:m5-14-clean done
+#30 DONE 0.0s

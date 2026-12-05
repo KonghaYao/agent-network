@@ -2,14 +2,15 @@
 #
 # 隔离边界：
 # - 项目名 wbnext-m1（可用 COMPOSE_PROJECT_NAME 覆盖），独立网络/命名卷/容器。
-# - 默认只启动 postgres 与 logto；app/acd/swarm 通过 profiles 占位，不会被 up 拉起。
+# - 默认只启动 postgres 与 logto；app/acd 通过 profiles 启动。
+# - Swarm 是独立项目 wbnext-m1-swarm（deploy/next/swarm/），不在本文件内定义。
 # - PostgreSQL 不发布宿主端口；Logto 18081/18083 只绑定回环。
 # - 真实凭据只放在目标机受限运行目录的 .env（0600），禁止提交或写入镜像。
 #
-# 常用命令（在运行目录执行）：
-#   docker compose --env-file .env -f compose/compose.yaml config --quiet
-#   docker compose --env-file .env -f compose/compose.yaml up -d --wait postgres logto
-#   docker compose --env-file .env -f compose/compose.yaml ps
+# 常用命令（在仓库或运行目录执行，按实际路径调整 -f）：
+#   docker compose --env-file .env -f deploy/next/compose.yaml config --quiet
+#   docker compose --env-file .env -f deploy/next/compose.yaml up -d --wait postgres logto
+#   docker compose --env-file .env -f deploy/next/compose.yaml ps
 
 name: ${COMPOSE_PROJECT_NAME:-wbnext-m1}
 

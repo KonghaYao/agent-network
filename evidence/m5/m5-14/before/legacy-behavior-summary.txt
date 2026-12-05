@@ -1,0 +1,30 @@
+M5-14 旧实现删除前行为摘要（只读扫描，HEAD e074371）
+生成时间：2026-11-04（本地工作区快照）
+
+1. 身份与认领（旧 src/domain/agent-lifecycle.ts，544 行）
+- 旧实现自建 actor/credentials，服务端生成 bearer token；token 以明文出现在创建响应和
+  /mcp?token=... URL 中，本地只存 token_hash。
+- 人类创建 Agent 后写 agent_managements；一次性 claim code 以域分隔 SHA-256 摘要保存，
+  默认 5 次尝试、可取消/过期；确认后创建或复用 management active 行。
+- 旧迁移 0012_identity_management_devices.sql 定义 agent_managements、agent_claims、
+  agent_management_transfers、devices/connections，以及 actors.disabled_at/archived_at。
+- V2 已改为 Logto M2M subject + identity_bindings + Agent claim code 绑定设备；旧
+  SQLite/D1 代码与迁移不属于 V2 活动实现。行为差异见 docs/next/W02-cleanup.md。
+
+2. Memory / Focus / 旧秘书
+- 旧 src/memory/、src/focus/、旧 focus/secretary 工具把 Memory 初始空间、Focus 生命周期和
+  旧秘书入口耦合在 Agent 创建/工具注册中。
+- V2 没有这些表、路由、工具或后台任务；默认 /mcp 为 17 工具，manual 20，只读 11；
+  旧 143 工具逐项处置见 docs/next/W19-mcp-catalog.md 与 evidence/m5/m5-12-13/。
+
+3. 旧工具名扫描
+- 从旧 src/mcp、src/http 提取到 149 个 network_*/drive_*/task_*/file_* 字符串；交接包
+  mcp-map.csv 的 143 行是 W19 的权威清单，两者差异按 CSV 复算处理。
+- 本目录 legacy-tool-names.txt 保存原始 149 行，仅用于删除后核对“文件已不存在”，
+  不作为 V2 工具目录。
+
+4. 旧构建/部署面
+- 根 src/、client/、migrations/、tests/、public/、reports/、spec/、旧 scripts/、旧 docs/
+  与根 drizzle.config.ts、vite.config.ts、playwright.config.ts 均只被旧实现引用。
+- V2 依赖图只包含 apps/、packages/、adapters/；Dockerfile 只 COPY 这三类目录与根
+  package.json/bun.lock/tsconfig*.json。删除前扫描新代码 import 旧 src/client 为 0。

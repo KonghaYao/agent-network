@@ -1,0 +1,10 @@
+path files
+src 576
+client 40
+migrations 54
+tests 72
+public 34
+reports 89
+spec 2
+docs 44
+scripts 226

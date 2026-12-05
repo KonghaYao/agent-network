@@ -1,0 +1,25 @@
+# M5-14 legacy scan (new code only)
+
+## 1. imports from removed roots
+0 matches
+
+## 2. removed product/tool names
+0 matches
+
+## 3. old persistence/runtime in source
+0 matches
+
+## 4. old root paths in source
+0 matches
+
+## 5. deploy boundary mentions (expected; not implementation references)
+deploy/next/README.md:4:构建后的 Web），以及可选的 ACD。默认项目名 `wbnext-m1`，与旧 `agent-network`、WeKnora、
+deploy/next/README.md:19:- 旧 `8792` 服务、旧 SQLite、旧域名、旧 Nginx、旧 systemd 均不动。禁止
+deploy/next/README.md:330:18080 属于 WeKnora，8792 属于旧 WeBots，均不使用。
+deploy/next/README.md:339:- 旧 8792 服务、旧库、旧域名、旧 systemd 保持只读，不在本目录管理。
+
+## 6. generic memory/focus terms in source (false-positive review)
+- MemoryStateStore: packages/sdk in-memory client state, not product Memory.
+- :focus / focus-visible / element.focus(): UI focus management.
+- RequestMemory: React ref memo for idempotent request signatures.
+0 product hits

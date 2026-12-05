@@ -4,14 +4,9 @@ node_modules
 **/node_modules
 **/dist
 .e2e
-reports
 docs
-tests
-public
-client
-src
-migrations
-spec
+evidence
+deploy
 scripts
 *.md
 .env

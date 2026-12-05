@@ -99,7 +99,8 @@ Browser
 ssh webots
 cd /opt/webots-next-runtime
 dc() {
-  docker compose --project-name wbnext-m1 --env-file .env -f compose/compose.yaml "$@"
+  docker compose --project-name wbnext-m1 --env-file .env \
+    -f repo/deploy/next/compose.yaml "$@"
 }
 
 dc config --quiet

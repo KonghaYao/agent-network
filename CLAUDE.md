@@ -1,67 +1,118 @@
-# WeBots
-
-> **产品名是 WeBots。** 技术标识符保留 `agent-network` / `agentnet://` 以保持协议兼容：包名、目录与服务名、MCP skill URI、工具名与协议资源 URI 均未改变。
-
-## 核心工程原则 v1.8
-
-行事风格
-
-- **像研究员一样判断，像工程师一样交付。** 区分观察、推断和假设，以代码、复现或实验支持结论；说明局限，不补造数字，不把命令启动当成完成。
-- 汇报风格：用户有阅读障碍，减少字数，多用 order list 结构化表达。
-
-架构设计关注点
-
-1. **架构与领域优先**：计划阶段应以理想架构为目标，明确业务目标、领域边界、模块职责、依赖方向和数据流，形成符合领域规律、面向长期维护且可持续演进的设计后再进入编码；不得以短期实现便利牺牲整体设计。
-2. **追求优雅的代码模块**：模块应高内聚、低耦合，通过精简且稳定的接口封装内部复杂度，使职责、命名、依赖和扩展方式清晰自然；代码按单一职责拆分，单个文件不得超过 1000 行，接近上限时应优先重构模块边界。
-3. **业务规则单一权威，保持边界与数据流清晰**：协议模型、领域模型、持久化模型和视图模型不得相互泄漏；数据必须在边界处完成校验和独立转换，避免跨层共享可变状态。
-4. **设计架构强调灵活性，而非强耦合**：同一领域规则只维护一份设计 interface，使用多个 adapter 封装适配差异，共用业务规则与契约。
-5. **数据库表结构须经用户明确批准**：设计变更需要说明表及结构的合理性，由用户裁决；减少不必要的字段设计，禁用过渡表、字段及索引。
-6. **异常处理：暴露异常优于简单掩盖**：默认的错误处理方式都是抛出原始错误，不主动修改内容更不可替换异常，由上层处理，并在日志中留下记录。
-
-开发关注点
-
-1. **面向并发与故障设计**：后端应主动考虑幂等性、竞态、事务边界、超时、取消、重试、背压和资源释放；不得通过无边界重试、吞错或隐式共享状态掩盖问题。
-2. **复用已有组件，而非自己开发**：严格复用项目中已有组件及模块，在需要新增模块或者组件时，考虑开源生态中的常用解决方案，向用户提出，准许后执行。
-3. **优先验证完整行为，保障完整前端体验**：先验证用户可观察的行为，再按风险补齐回归、失败和生命周期测试。前端应控制渲染成本、异步状态和并发请求，保持清晰的 UI 结构；用户流程必须覆盖加载、空状态、错误、重试、反馈。
-4. **克制地为未来维护者保留上下文**：非显然的取舍在注释里写一句「为什么」，长背景引用权威文档；注释不写代码表面行为、改动历史或备选方案。技术债务应关联可追踪任务，禁止留下缺少上下文的 `TODO`。单条注释一般 2 句话内写完。
-5. **手术刀式修复，如无必要，勿增开发量**：控制修复 bug 的影响文件数量，只修改必要的，可选的问题，以推荐的形式告知用户。
-
-测试关注点
-
-1. **测试顺序是快速验证为先，集成测试为后**：先测局部，后测全局。
-2. **确保变更可验证、可观测**：每项改动都应行为可测试、运行状态可观测、故障可定位，并兼顾向后兼容路径；错误与日志必须保留诊断上下文，但不得泄露敏感信息。
-3. **修复一类问题，而不是一个问题**：当反馈问题时，首先应该思考这类型的原因触发的位置，快速定位错误方向，手术刀式解决问题。
-4. **用户反馈的问题要固化**：缺陷补回归测试；设计或契约变化同步到权威文档内。不把反馈过程和改动历史写进注释。
-
-UIUX 关注点
-
-1. **页面必须保持干净，排版是最顶级的信息布局**: 以用户视角设计页面，控件交互优于文字。不向用户展示底层逻辑、使用说明和各种限制条件。
-
-2. **信息密度遵从核心信息多空间感，次要信息紧凑合并**：
+# WeBots V2 · Repository Instructions
 
 ## Scope
 
-独立 Bun 包，Bun 单进程自托管，提供 MCP `2026-07-28` 的 Agent 网络服务：身份、好友、房间、消息、Agent 待办、资源订阅与 MCPP Files v1 Drive。范围见 `docs/feature-matrix.md`，命令与部署见 `README.md`。
+This repository (`/Users/konghayao/code/ai/webots-next`, branch `rewrite/webots-next`) is the
+isolated V2 rewrite of WeBots. It is a Bun modular monolith with PostgreSQL, Logto, an
+optional ACD adapter, and an optional Peri-Swarm adapter.
 
-### 协议与身份
+- Do not modify the old `agent-network` checkout, old `main`, the service on
+  `127.0.0.1:8792`, its SQLite database, domain, Nginx, or systemd unit.
+- Do not deploy, cut over, or run `docker compose down -v` without explicit approval.
+- V2 is not production yet. Keep changes inside this worktree unless a task says otherwise.
 
-1. 只接受 MCP `2026-07-28`，单一 `POST /mcp`；非 POST 返回 `405` 与 `Allow: POST`，无协议 session 与旧版回退。
-2. Bearer token 即身份，服务端只存带域分隔前缀的 SHA-256；无、无效或已撤销的 Bearer 均返回 `CREDENTIAL_INVALID`，不降级。日志、技能与文档不得出现 token、摘要、消息正文或真实 URL。
-3. 对外地址由 `PUBLIC_ORIGIN` 指定，TLS 由反向代理终止。
-4. MCP 传输固定为 `mcp-use`，没有 native 回滚开关；`skills/*`、`events/*` 与 `server/discover` 能力由 `src/mcp/compat/` 补齐。回滚通过发布上一个 git tag/镜像并重启完成。mcp-use 遥测默认关闭，不得静默上报。
+## Layout
 
-### 数据与投递
+| Path | Purpose |
+|---|---|
+| `apps/server` | Bun server: BFF, JSON API, MCP endpoints, migration CLI, Agent projection |
+| `apps/web` | React + Vite SPA and PWA assets |
+| `apps/worker` | MCP delivery worker |
+| `packages/*` | contracts, kernel, db, identity, network, project, board, files, coordinator, agents, sdk |
+| `adapters/acd`, `adapters/peri-swarm` | External service adapters |
+| `deploy/next` | Isolated V2 Compose stack and runtime templates |
+| `docs/next` | Active V2 plans, acceptance tables, implementation notes |
+| `evidence` | Run results, logs, and screenshots; never rewrite historical evidence |
+| `scripts` | Only V2 bootstrap, M2–M5 acceptance, and fault-injection scripts |
 
-1. SQLite 是业务状态的唯一权威；hub 只广播提示，不保存历史、不读业务表。
-2. 幂等写入统一走 `runIdempotent`：`operations` 取得所有权，业务写入与条件闸门在同一 `db.batch()` 内全有或全无；闸门表只接受 `x=0`。
-3. 通知由已提交 `outbox` 经 drain 投递，请求内 drain 只是快速路径，不得用内存队列替代。房间状态通知 `room:{id}`。
-4. 待办以 `attempt` + `claim_id` 校验，每个 Agent 至多一条 claimed；`claim` 只表示接手，必须显式 complete/fail。`pending_count` 只随 inbox 事件变更。
-5. 阈值只在 `src/contracts/limits.ts` 维护，调用点不得复制。
+Old V1 documents live in `docs/archive/` for history only. Do not treat them as current
+implementation or link them from active docs.
 
-### 订阅与网页
+## Commands
 
-1. 普通消息不唤醒 inbox；inbox 提示只用于新增待办、取消、重试、login 与入口变化。Agent 须显式 `network_login` 才接收提示。
-2. 订阅建立前校验 URI 归属与成员资格；成员变化以 `membership` 结束订阅流；技能正文、`skills/list`、`skills/get` 与 SKILL.md 资源的 digest 必须一致。
-3. 网页 `callTool` 必须检查 `isError`，抛出带 `message`/`code` 的错误；移动端 `< 760px` 单栏。五条页面路由固定由 React 渲染，manifest 缺失时页面 503；`/c/<room_id>` 只渲染空壳，权限判断留在工具层。
-4. 群聊 `invoke` 只含输入框中仍存在的 `@名字` 对应 Agent，超过上限报错而不截断。
-5. token 是长期凭据：不截图、不发群、不写日志，泄露只能服务端撤销。
+Run from the repository root:
+
+```bash
+bun install --frozen-lockfile
+bun run db:migrate          # requires DATABASE_URL
+bun run dev:server          # Bun watch
+bun run dev:web             # Vite with API proxy
+bun run build:web
+bun run provision:agents
+bun run worker / worker:once
+bun run typecheck
+bun run test
+bun run check
+```
+
+Before handing off a code change, run `typecheck`, `test`, and `build:web`. Environment-dependent
+integration tests need the isolated PostgreSQL/Logto/ACD/Swarm stack; they skip when it is
+absent, so do not report a skip as a pass.
+
+## Architecture invariants
+
+1. PostgreSQL is the sole authority for business state. Do not add an in-memory source of
+   truth, a second queue, or a client-side cache for authorization data.
+2. `packages/contracts` owns shared DTOs, errors, tool schemas, and limits. Do not duplicate
+   limits or error strings in call sites.
+3. Domain packages own authorization. HTTP/HTML must not decide permissions; deep links
+   return only the SPA shell, and JSON/MCP enforce access.
+4. MCP is Modern-only (`2026-07-28`) and `POST`-only. There is no legacy fallback, no GET/SSE
+   transport, and no generic `call` tool.
+5. Default `/mcp` exposes 17 tools: 6 network, 5 task, 6 file. `/mcp/manual` exposes 20 by
+   adding `delivery_claim`, `delivery_renew`, `delivery_finish`. A read-only token sees 11.
+   Do not register stub tools or hide authorization behind tool listing.
+6. Agent identity is a Logto M2M subject projected into `users`/`identity_bindings`; Agent
+   lifecycle uses one-time claim codes, manager delegation, transfer, pause/disable/restore,
+   archive, and devices. Never store raw tokens or claim codes.
+7. Delivery is explicit: `claim` is not completion; `complete`/`fail` are. Delivery state
+   changes write room-scoped events and `room:{id}` outbox rows in the same transaction.
+   Normal messages do not wake inbox; only new work, cancellation, retry, login, and
+   membership/room entry changes do.
+8. Project/Board access is organization- and project-scoped. Activity must hide private
+   sources from users who cannot see the origin. Task and Todo are the same rows across
+   My Tasks, room filters, and Project Board.
+9. Chat attachments use per-room ACD spaces, not a shared organization workspace. Project
+   Library uses one ACD space per project with versioned refs. ACD uploads are capped at
+   16 MiB.
+10. PWA caches only the static shell, hashed assets, manifest, and icons. Never cache
+    `/api/*`, `/auth/*`, `/mcp*`, `/files/*`, `/healthz`, `/readyz`, or cross-origin responses.
+    Logout clears this origin's PWA caches and unregisters the service worker.
+11. Migrations `0001–0010` are immutable. Add a new numbered migration for schema changes.
+12. Secrets come from `0600` runtime files or environment variables. Never commit, log, print,
+    or serialize tokens, secrets, private keys, message bodies, or real user data.
+
+## UI conventions
+
+- Keep the desktop/mobile split at 390px usable; avoid horizontal overflow.
+- Every user flow needs loading, empty, error, retry, and permission states. Do not render
+  fake buttons or fake switches for unimplemented actions.
+- Use the existing API client/types and CSS conventions in `apps/web/src`; do not add a new
+  state library or component framework without approval.
+- When a backend action fails, surface the real error code/message. Do not swallow it.
+
+## Testing and evidence
+
+- Prefer behavior tests over implementation tests; cover failure, retry, and permission paths.
+- Use an isolated database/stack for integration tests. Never point tests at old SQLite or the
+  old service.
+- Save acceptance outputs under `evidence/<milestone>/<task>/`; do not overwrite prior
+  evidence. Record commands, observed values, and limitations honestly.
+- `git diff --check` should pass. If historical CSV/image files produce whitespace warnings in
+  archived assets, record them as archived rather than rewriting new code.
+
+## Active docs
+
+- `docs/next/PROGRESS.md` — current progress and restore points.
+- `docs/next/M5-M6-plan.md` — M5/M6 scope, dependencies, and acceptance gates.
+- `docs/next/W02-cleanup.md` — M5-14 delete/keep/archive record.
+- `docs/next/W19-mcp-catalog.md` — 143 legacy tools → V2 catalog.
+- `docs/next/acceptance-m5.csv` — acceptance rows; do not mark PASS without a real run.
+- `deploy/next/README.md` — isolated stack operations.
+- `README.md`, `README.zh.md`, `README.full.md` — project, commands, and limits.
+
+## Known limits
+
+Final HTTPS/domain, PWA standalone, second physical machine, W11 parallel tasks, W13 personal
+hiding, W18 long-window revocation timing, W20 prompt matrix, and W23 model-provider network
+partition remain partial or blocked. Do not claim them as complete.

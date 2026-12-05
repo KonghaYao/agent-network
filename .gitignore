@@ -20,4 +20,3 @@ test-results/
 .peri/
 __pycache__/
 *.pyc
-public/skills/agentnet.js
