@@ -37,8 +37,11 @@ import {
   getCoordinatorRun,
   retryCoordinatorRun,
   sendCoordinatorMessage,
+  setCoordinatorWatch,
   type CoordinatorRun,
   type CoordinatorSnapshot,
+  type CoordinatorWatch,
+  type CoordinatorWatchMode,
 } from '../lib/coordinator-api.ts';
 import { CoordinatorFileRefLink } from './CoordinatorFileRefLink.tsx';
 import { listMessages, type NetworkMessage } from '../lib/network-api.ts';
@@ -82,6 +85,9 @@ export function CoordinatorView({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [composeError, setComposeError] = useState<string | null>(null);
   const [clock, setClock] = useState(() => Date.now());
+  const [watchBusyRoom, setWatchBusyRoom] = useState<string | null>(null);
+  const [watchError, setWatchError] = useState<string | null>(null);
+  const [watchModes, setWatchModes] = useState<Record<string, CoordinatorWatchMode>>({});
 
   const sendingRef = useRef(false);
   const actionBusyRef = useRef(false);
@@ -123,6 +129,39 @@ export function CoordinatorView({
     },
     [directRoomId],
   );
+
+  const applyWatches = (watches: readonly CoordinatorWatch[]) => {
+    setState((current) =>
+      current.kind === 'ready'
+        ? { kind: 'ready', snapshot: { ...current.snapshot, watches } }
+        : current,
+    );
+  };
+
+  const toggleWatch = async (
+    roomId: string,
+    enabled: boolean,
+    mode: CoordinatorWatchMode,
+  ) => {
+    setWatchBusyRoom(roomId);
+    setWatchError(null);
+    try {
+      const watches = await setCoordinatorWatch(projectId, roomId, { enabled, mode });
+      applyWatches(watches);
+      setNotice({
+        tone: 'info',
+        text: enabled
+          ? mode === 'mentions'
+            ? '已开启观察：只有新的 @ 提及会触发一次运行，历史消息不会补跑。'
+            : '已开启观察：新的群消息会合并成一次摘要运行，历史消息不会补跑。'
+          : '已停用观察：该群的新消息不再自动触发运行；共享消息与 Task 不受影响。',
+      });
+    } catch (error) {
+      setWatchError(describeCoordinatorError(error));
+    } finally {
+      setWatchBusyRoom(null);
+    }
+  };
 
   const loadSnapshot = useCallback(
     async (silent = false) => {
@@ -890,33 +929,84 @@ export function CoordinatorView({
 
           <section className="coordinator-card" aria-labelledby="coordinator-watch-title">
             <div className="coordinator-card-head">
-              <h3 id="coordinator-watch-title">观察与群设置（只读）</h3>
+              <h3 id="coordinator-watch-title">观察与群设置</h3>
             </div>
             <p className="readonly-note">
-              当前运行接口没有提供开启/关闭 watch 或修改群的 HTTP 入口，因此本页只展示已记录的观察游标，不提供假开关。
-              私聊永远不会被观察。
+              观察只作用于项目群；私聊永远不会被观察。开启后从当前群头开始，不补跑历史消息。
+              关闭后的新消息不再自动运行；同一消息区间只会产生一个运行。
             </p>
-            {ready.watches.length === 0 ? (
-              <p className="readonly-note">暂无观察记录。</p>
+            {watchError === null ? null : (
+              <InlineNotice tone="error" role="alert">
+                {watchError}
+              </InlineNotice>
+            )}
+            {project.rooms.length === 0 ? (
+              <p className="readonly-note">暂无关联群，无法开启观察。</p>
             ) : (
               <ul className="coordinator-watch-list">
-                {ready.watches.map((watch) => {
-                  const room = project.rooms.find((candidate) => candidate.roomId === watch.roomId);
+                {project.rooms.map((room) => {
+                  const watch = ready.watches.find(
+                    (candidate) => candidate.roomId === room.roomId,
+                  );
+                  const mode = watch?.mode ?? watchModes[room.roomId] ?? 'mentions';
+                  const busy = watchBusyRoom === room.roomId;
                   return (
-                    <li key={`${watch.bindingId}:${watch.roomId}`}>
-                      <strong>{room?.title ?? `群 ${shortId(watch.roomId)}`}</strong>
-                      <span>
-                        {watch.mode === 'mentions' ? '仅 @ 提及' : '摘要'} ·{' '}
-                        {watch.enabled ? '启用' : '停用'} · 游标 {watch.lastEventSeq}
-                      </span>
+                    <li key={room.roomId} className="coordinator-watch-row">
+                      <div className="coordinator-watch-room">
+                        <strong>{room.title ?? `群 ${shortId(room.roomId)}`}</strong>
+                        <span>
+                          {watch === undefined
+                            ? '未开启观察'
+                            : `${watch.enabled ? '观察中' : '已停用'} · 游标 ${watch.lastEventSeq}`}
+                        </span>
+                      </div>
+                      <div className="coordinator-watch-actions">
+                        <label className="coordinator-watch-mode">
+                          <span className="sr-only">观察模式</span>
+                          <select
+                            value={mode}
+                            disabled={busy || !hasWrite}
+                            onChange={(event) =>
+                              setWatchModes((current) => ({
+                                ...current,
+                                [room.roomId]: event.target.value as CoordinatorWatchMode,
+                              }))
+                            }
+                          >
+                            <option value="mentions">仅 @ 提及</option>
+                            <option value="digest">群消息摘要</option>
+                          </select>
+                        </label>
+                        {watch?.enabled === true ? (
+                          <button
+                            type="button"
+                            className="ghost"
+                            disabled={busy || !hasWrite}
+                            onClick={() => void toggleWatch(room.roomId, false, mode)}
+                          >
+                            停用观察
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="secondary"
+                            disabled={busy || !hasWrite}
+                            onClick={() => void toggleWatch(room.roomId, true, mode)}
+                          >
+                            开启观察
+                          </button>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
               </ul>
             )}
+            {ready.watches.length === 0 ? (
+              <p className="readonly-note">当前没有观察记录。</p>
+            ) : null}
             <p className="readonly-note">
-              项目群：{project.rooms.length === 0 ? '暂无关联群' : project.rooms.map((room) => room.title ?? '未命名群').join('、')}。
-              Coordinator 入群仍需要群管理员授权。
+              只有发起 Coordinator 的本人可以修改观察开关；Coordinator 入群仍需要群管理员授权。
             </p>
           </section>
         </aside>

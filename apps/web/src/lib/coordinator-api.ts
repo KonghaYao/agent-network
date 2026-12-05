@@ -179,3 +179,19 @@ export async function retryCoordinatorRun(
     {},
   );
 }
+
+export async function setCoordinatorWatch(
+  projectId: string,
+  roomId: string,
+  input: { readonly enabled: boolean; readonly mode?: CoordinatorWatchMode },
+): Promise<readonly CoordinatorWatch[]> {
+  const body = await request<{ watch: CoordinatorWatch; watches: CoordinatorWatch[] }>(
+    `${base(projectId)}/watches/${encodeURIComponent(roomId)}`,
+    {
+      method: 'PUT',
+      headers: mutationHeaders(),
+      body: JSON.stringify(input.mode === undefined ? input : { ...input, mode: input.mode }),
+    },
+  );
+  return body.watches;
+}

@@ -314,12 +314,25 @@ logger.info('server_started', {
   database_configured: db !== undefined,
 });
 
+const WATCH_TICK_INTERVAL_MS = 5_000;
+let watchTimer: ReturnType<typeof setInterval> | null = null;
+
 if (coordinator !== null) {
   void coordinator.controller.start().catch((error: unknown) => {
     logger.warn('coordinator_reconcile_start_failed', {
       error_name: error instanceof Error ? error.name : 'UnknownError',
     });
   });
+  // Enabled watches turn new group messages into runs without a second queue:
+  // the cursor lives in coordinator_watches and each range is one request key.
+  watchTimer = setInterval(() => {
+    void coordinator.controller.tickWatches().catch((error: unknown) => {
+      logger.warn('coordinator_watch_tick_crashed', {
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
+    });
+  }, WATCH_TICK_INTERVAL_MS);
+  watchTimer.unref();
 }
 
 let shuttingDown = false;
@@ -334,6 +347,7 @@ async function shutdown(signal: string): Promise<void> {
   forceExit.unref();
 
   try {
+    if (watchTimer !== null) clearInterval(watchTimer);
     await coordinator?.controller.stop();
     await mcp?.service.close();
     await manualMcp?.service.close();

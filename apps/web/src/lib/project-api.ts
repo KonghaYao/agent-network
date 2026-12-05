@@ -72,6 +72,7 @@ export interface TaskView {
   readonly sourceRoomTitle: string | null;
   readonly sourceMessageId: string | null;
   readonly sourceHidden: boolean;
+  readonly personalHidden: boolean;
   readonly resultSummary: string | null;
   readonly resultFileRefId: string | null;
   readonly blockedReason: string | null;
@@ -358,6 +359,21 @@ export async function updateTask(
   const body = await patch<{ task: TaskDetail }>(
     `/api/tasks/${encodeURIComponent(taskId)}`,
     input,
+  );
+  return body.task;
+}
+
+export async function hideTask(taskId: string): Promise<TaskDetail> {
+  const body = await post<{ task: TaskDetail }>(
+    `/api/tasks/${encodeURIComponent(taskId)}/hide`,
+    {},
+  );
+  return body.task;
+}
+
+export async function unhideTask(taskId: string): Promise<TaskDetail> {
+  const body = await remove<{ task: TaskDetail }>(
+    `/api/tasks/${encodeURIComponent(taskId)}/hide`,
   );
   return body.task;
 }

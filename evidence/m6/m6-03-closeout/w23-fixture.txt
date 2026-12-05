@@ -1,0 +1,13 @@
+M6-03 W23 disposable fixture (created 2026-12-05)
+setup: bash scripts/m6/w23-fixture-setup.sh (run from /opt/webots-next-m6/repo-m6-03)
+app_image: sha256:1dffa80c2155c670af63a10b63fca67dee786c57e82e3c9567213f1c261966ee
+pg_container: d81857ccd55c81a1b2d3e8459c59e3cc6a8b8d5344d8b62c6745b4519f5c2a56
+app_container: cb44ffbde85dd8ed8550ccedd9acf41bc827e61a3604643b348a4c4fc1a3f42b
+network: wbnext-m603-w23-net
+ports: app 127.0.0.1:18095; pg 127.0.0.1:55434; acd proxy 172.17.0.1:18096 -> 18087; swarm proxy 172.17.0.1:18097 -> 18088
+migrate: bun apps/server/src/cli/migrate.ts applied 0001-0011 on the empty fixture, then data-only clone from wbnext-m6-postgres-1
+live_db_dump: read-only pg_dump -U webots_app -d webots --data-only --schema=webots (live container not modified)
+app_env_overrides: DATABASE_URL=fixture; ACD_URL=http://host.docker.internal:18096; SWARM_URL=http://host.docker.internal:18097; COORDINATOR_TOKEN_SECRET= (Coordinator runtime disabled)
+schema_migrations:  rows
+live_containers_untouched: wbnext-m6-app-1=8af90bc67c1f088fde4d4faf3276de082de389ae742e4aba409584bd51fa2708 wbnext-m6-postgres-1=817455b579fbad0e5808b61a5548d760001d3a8656d746e13e966dda621b8f39
+schema_migrations_rows: 11

@@ -1,0 +1,34 @@
+captured_at=2026-12-05T16:27:15Z
+--- old service ---
+ActiveState=active
+MainPID=235233
+NRestarts=0
+ExecMainStartTimestamp=Fri 2026-12-04 15:47:04 CST
+old healthz failed
+
+--- new M6 containers ---
+wbnext-m6-app-1 3ebe1f606ad8 Up 19 minutes (healthy)
+wbnext-m6-swarm-peri-swarm-1 98da2d68a449 Up About an hour (healthy)
+wbnext-m6-swarm-nginx-1 dfcd7066a04a Up About an hour (healthy)
+wbnext-m6-swarm-postgres-1 ecb7a8f9660e Up About an hour (healthy)
+wbnext-m6-swarm-rivet-engine-1 d530ef45d153 Up About an hour
+wbnext-m6-acd-1 b462d32785f4 Up About an hour (healthy)
+wbnext-m6-logto-1 339dab828458 Up About an hour (healthy)
+wbnext-m6-postgres-1 817455b579fb Up About an hour (healthy)
+--- new app health ---
+{"status":"ok","service":"webots-server","version":"0.1.0","uptime_seconds":1176}
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-05T16:27:15.528Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"ready"},{"name":"swarm","status":"ready"}]}
+--- migrations ---
+             version             |                             checksum
+---------------------------------+------------------------------------------------------------------
+ 0001_identity_project.sql       | 0664e37714aa77cdbac69fed4a2ad84da04ed73a9c2656f20a122bff9244d762
+ 0002_files.sql                  | c4b7e79412af18f34c4d96319b0fcfd72b1904c718d1cad6db32647af532334f
+ 0003_network_core.sql           | bee95ae5d97dc5e0285de54302ef39d7e088bc9bf331ed6a23ae69e5bfb5678b
+ 0004_device_connections.sql     | f7229440ed588c232f07dc60440988dfdfc0bc0df6acdc37417493b15751238e
+ 0005_project_board.sql          | 548edecbd9a7593c241c69296a36ed0ec4b9d615fa199920155fbd661e5b5b91
+ 0006_file_refs_foreign_keys.sql | 46879fce3fbe90a62afbd7f7c7f8db46b56fcf9d8e5dcbf428667ae65f15fac7
+ 0007_coordinator.sql            | 21cfd792490e6947d77f406651017c0157d1547fc275930daaf201516dc243ff
+ 0008_agent_management.sql       | d14bbc6667e38140818500476eb5747821c1d0d7eeed6ba27679067b4e33fc76
+ 0009_social_governance.sql      | b27f5d6361c5f9cf7e7f931423a99f3433fa0edcb83977d6b73b6263d031ed2f
+ 0010_room_workspace.sql         | 4837ddaf0faea135518722747152e09fa75e9371cec3ebbdb69330fc73bd8a3b
+(10 rows)

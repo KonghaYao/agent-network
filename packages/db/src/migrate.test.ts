@@ -103,6 +103,7 @@ describe('loadMigrations', () => {
       '0008_agent_management.sql',
       '0009_social_governance.sql',
       '0010_room_workspace.sql',
+      '0011_task_personal_hides.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -290,6 +291,24 @@ describe('loadMigrations', () => {
       'rooms_id_organization_key',
     ]) {
       expect(room?.sql).toContain(fragment);
+    }
+  });
+
+  test('loads 0011 with the personal task hide overlay', async () => {
+    const migrations = await loadMigrations();
+    const hides = migrations.find(
+      (item) => item.version === '0011_task_personal_hides.sql',
+    );
+
+    expect(hides?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    for (const fragment of [
+      'CREATE TABLE task_personal_hides',
+      'PRIMARY KEY (task_id, user_id)',
+      'task_personal_hides_task_project_fkey',
+      'REFERENCES tasks (id, project_id)',
+      'task_personal_hides_user_idx',
+    ]) {
+      expect(hides?.sql).toContain(fragment);
     }
   });
 

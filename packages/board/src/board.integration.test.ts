@@ -41,6 +41,7 @@ describeDb('project and board (real PostgreSQL)', () => {
       '0008_agent_management.sql',
       '0009_social_governance.sql',
       '0010_room_workspace.sql',
+      '0011_task_personal_hides.sql',
     ]);
     const second = await runMigrations(db);
     expect(second.applied).toEqual([]);
@@ -120,6 +121,7 @@ describeDb('project and board (real PostgreSQL)', () => {
       '0008_agent_management.sql',
       '0009_social_governance.sql',
       '0010_room_workspace.sql',
+      '0011_task_personal_hides.sql',
     ]);
     expect(migrations.every((row) => /^[0-9a-f]{64}$/.test(row.checksum))).toBe(true);
   });
@@ -895,6 +897,110 @@ describeDb('project and board (real PostgreSQL)', () => {
       filter: 'created',
     });
     expect(createdMine.map((row) => row.id)).toEqual([createdByHuman2.task.id]);
+  });
+
+  test('personal task hide is per user and leaves the shared task untouched', async () => {
+    const fixture = await seedFixture(services.db);
+    const project = await services.project.createProject(actor(fixture.human1), {
+      name: 'Personal hide',
+      memberUserIds: [fixture.human2],
+      createGroup: { title: 'Hide room', memberUserIds: [fixture.human2] },
+    });
+    const projectId = project.project.project.id;
+    const roomId = project.project.rooms[0]?.roomId;
+    if (roomId === undefined) throw new Error('room missing');
+    const created = await services.board.tasks.createTask(actor(fixture.human1), projectId, {
+      title: 'Shared task',
+      assigneeUserId: fixture.human2,
+      sourceRoomId: roomId,
+    });
+    const taskId = created.task.id;
+
+    const deliveries = (await services.db`
+      select id, status from deliveries
+      where origin_id = ${taskId} and origin_kind = 'task_assignment'
+    `) as unknown as { id: string; status: string }[];
+    expect(deliveries).toHaveLength(1);
+    const delivery = deliveries[0];
+    if (delivery === undefined) throw new Error('assignment delivery missing');
+    const claimed = await services.network.deliveries.claim(actor(fixture.human2), delivery.id, {});
+    const finished = await services.network.deliveries.finish(
+      actor(fixture.human2),
+      delivery.id,
+      { attempt: claimed.attempt, claimId: claimed.claimId ?? '', report: 'delivered only' },
+    );
+    expect(finished.status).toBe('completed');
+    const afterDelivery = await services.board.queries.getTask(actor(fixture.human1), taskId);
+    expect(afterDelivery.status).toBe('pending');
+    expect(afterDelivery.closedAt).toBeNull();
+
+    const activityBefore = await services.board.activity.listActivity(
+      actor(fixture.human1),
+      projectId,
+      { taskId },
+    );
+    const hidden = await services.board.tasks.hideTask(actor(fixture.human2), taskId);
+    expect(hidden.personalHidden).toBe(true);
+    expect(hidden.revision).toBe(created.task.revision);
+    expect(hidden.status).toBe('pending');
+
+    // The hiding user loses the row in every view; nobody else does.
+    const hiddenBoard = await services.board.queries.listTasks(
+      actor(fixture.human2),
+      projectId,
+    );
+    expect(hiddenBoard.map((row) => row.id)).not.toContain(taskId);
+    const hiddenRoomBoard = await services.board.queries.listTasks(
+      actor(fixture.human2),
+      projectId,
+      { roomId },
+    );
+    expect(hiddenRoomBoard.map((row) => row.id)).not.toContain(taskId);
+    const hiddenMine = await services.board.queries.myTasks(actor(fixture.human2));
+    expect(hiddenMine.map((row) => row.id)).not.toContain(taskId);
+
+    const otherBoard = await services.board.queries.listTasks(
+      actor(fixture.human1),
+      projectId,
+    );
+    expect(otherBoard.map((row) => row.id)).toContain(taskId);
+    const otherMine = await services.board.queries.myTasks(actor(fixture.human1), {
+      filter: 'created',
+    });
+    expect(otherMine.map((row) => row.id)).toContain(taskId);
+    const otherDetail = await services.board.queries.getTask(actor(fixture.human1), taskId);
+    expect(otherDetail.personalHidden).toBe(false);
+    expect(otherDetail.revision).toBe(created.task.revision);
+
+    const activityAfter = await services.board.activity.listActivity(
+      actor(fixture.human1),
+      projectId,
+      { taskId },
+    );
+    expect(activityAfter.map((row) => row.id)).toEqual(activityBefore.map((row) => row.id));
+    const deliveryAfter = (await services.db`
+      select status from deliveries where id = ${delivery.id}
+    `) as unknown as { status: string }[];
+    expect(deliveryAfter[0]?.status).toBe('completed');
+
+    // Hide is idempotent and stores exactly one personal row.
+    await services.board.tasks.hideTask(actor(fixture.human2), taskId);
+    const rows = (await services.db`
+      select count(*)::int as total from task_personal_hides
+      where task_id = ${taskId} and user_id = ${fixture.human2}
+    `) as unknown as { total: number }[];
+    expect(rows[0]?.total).toBe(1);
+
+    const unhidden = await services.board.tasks.unhideTask(actor(fixture.human2), taskId);
+    expect(unhidden.personalHidden).toBe(false);
+    const visibleAgain = await services.board.queries.myTasks(actor(fixture.human2));
+    expect(visibleAgain.map((row) => row.id)).toContain(taskId);
+
+    // An outsider cannot hide a task they cannot read.
+    await expectAppError(
+      services.board.tasks.hideTask(actor(fixture.outsider), taskId),
+      'NOT_FOUND',
+    );
   });
 
   test('activity filters source references by room membership', async () => {

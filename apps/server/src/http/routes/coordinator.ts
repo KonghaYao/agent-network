@@ -96,6 +96,73 @@ export function registerCoordinatorRoutes(
     return c.json({ binding: revoked });
   });
 
+  // Watch management. Only the binding's requester can change its watches; a
+  // project member without a binding gets 404 instead of another user's state.
+  app.get('/api/projects/:projectId/coordinator/watches', async (c) => {
+    const principal = principalOf(c);
+    requireScope(principal, 'network:read');
+    const binding = await requireRequesterBinding(
+      project,
+      controller,
+      principal,
+      c.req.param('projectId'),
+    );
+    return c.json({ watches: await controller.listWatches(binding.id) });
+  });
+
+  app.put('/api/projects/:projectId/coordinator/watches/:roomId', async (c) => {
+    const principal = principalOf(c);
+    requireScope(principal, 'network:write');
+    const binding = await requireRequesterBinding(
+      project,
+      controller,
+      principal,
+      c.req.param('projectId'),
+    );
+    const body = await readOptionalBody(c);
+    if (body.enabled !== undefined && typeof body.enabled !== 'boolean') {
+      throw new AppError('INVALID_ARGUMENT', 'enabled must be a boolean');
+    }
+    const roomId = c.req.param('roomId');
+    if (body.enabled === false) {
+      const watch = await controller.disableWatch(binding.id, roomId);
+      return c.json({ watch, watches: await controller.listWatches(binding.id) });
+    }
+    const watch = await controller.enableWatch(binding.id, roomId, parseWatchMode(body.mode));
+    return c.json({ watch, watches: await controller.listWatches(binding.id) });
+  });
+
+  app.post('/api/projects/:projectId/coordinator/watches/:roomId/enable', async (c) => {
+    const principal = principalOf(c);
+    requireScope(principal, 'network:write');
+    const binding = await requireRequesterBinding(
+      project,
+      controller,
+      principal,
+      c.req.param('projectId'),
+    );
+    const body = await readOptionalBody(c);
+    const watch = await controller.enableWatch(
+      binding.id,
+      c.req.param('roomId'),
+      parseWatchMode(body.mode),
+    );
+    return c.json({ watch, watches: await controller.listWatches(binding.id) });
+  });
+
+  app.post('/api/projects/:projectId/coordinator/watches/:roomId/disable', async (c) => {
+    const principal = principalOf(c);
+    requireScope(principal, 'network:write');
+    const binding = await requireRequesterBinding(
+      project,
+      controller,
+      principal,
+      c.req.param('projectId'),
+    );
+    const watch = await controller.disableWatch(binding.id, c.req.param('roomId'));
+    return c.json({ watch, watches: await controller.listWatches(binding.id) });
+  });
+
   app.post('/api/projects/:projectId/coordinator/messages', async (c) => {
     const principal = principalOf(c);
     requireScope(principal, 'network:write');
@@ -218,6 +285,33 @@ export function registerCoordinatorRoutes(
     const cancelled = await controller.requestCancel(run.id, reason ?? null);
     return c.json({ run: cancelled });
   });
+}
+
+function parseWatchMode(value: unknown): 'mentions' | 'digest' {
+  if (value === undefined) return 'mentions';
+  if (value !== 'mentions' && value !== 'digest') {
+    throw new AppError('INVALID_ARGUMENT', 'mode must be mentions or digest');
+  }
+  return value;
+}
+
+async function requireRequesterBinding(
+  project: ProjectService,
+  controller: CoordinatorController,
+  principal: ActorPrincipal,
+  projectId: string,
+): Promise<{ readonly id: string }> {
+  // Project visibility first: a non-member must not learn whether a binding
+  // or room exists.
+  await project.getProject(principal, projectId);
+  const binding = await controller.findBinding(projectId, principal.userId);
+  if (binding === null) {
+    throw new AppError('NOT_FOUND', 'Coordinator binding not found');
+  }
+  if (binding.status !== 'active') {
+    throw new AppError('FORBIDDEN', 'Coordinator binding is not active');
+  }
+  return binding;
 }
 
 async function requireOwnRun(

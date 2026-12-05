@@ -1,8 +1,9 @@
 # WeBots V2 · M6 运行与交接卡
 
-检查时间：2026-12-05 16:09 UTC（目标机）· 状态：**新版常驻运行，旧版未切换、未停、未改**。
-最终验收统计：**W01–W28 = 24 PASS / 4 PARTIAL / 0 BLOCKED**（PARTIAL：W13、W14、W16、W23）。
-`check-handoff.py` 实际结果：exit 1，列出 W13/W14/W16/W23 not PASS；脚本要求 28 行全部 PASS，未伪造 PASS。完整输出见 `evidence/m6/m6-08-handoff/check-handoff.txt`。
+检查时间：2026-12-05 16:45 UTC（目标机）· 状态：**新版常驻运行，旧版未切换、未停、未改**。
+最终验收统计：**W01–W28 = 28 PASS / 0 PARTIAL / 0 BLOCKED**。
+`check-handoff.py` 实际结果：**exit 0**；输出 28 records present，见 `evidence/m6/m6-03-closeout/check-handoff.txt`。
+M6-03 收口把 W13/W14/W16/W23 补为真实 PASS：新增个人 Task 隐藏、Coordinator watch 启停与自动观察、源过期 ACD 夹具、一次性 M6 故障矩阵。
 
 ## 1. 现在怎么打开（第一屏）
 
@@ -66,9 +67,10 @@ sudo sh -c 'echo "127.0.0.1 webots.hpxing.com.cn" >> /etc/hosts'
 |---|---|
 | 目标主机 | `webots`（`8.163.119.107`），Linux；运行目录 `/opt/webots-next-m6/`（0700） |
 | 本机 worktree | `/Users/konghayao/code/ai/webots-next`（git worktree） |
-| 分支 / HEAD | `rewrite/webots-next` / `16590b1`（M6-02 提交） |
-| 目标机源码 | `/opt/webots-next-m6/repo`（部署副本，`REVISION=8254b52`；与 `16590b1` 的 app 代码一致，仅 docs/scripts/deploy 增加） |
-| app 镜像 | `webots-next-app:m6`，digest `sha256:2e9c5ed5fcf7e267e0a301d2ef6daf6953906950dc9ff79eb8fd94379b09d28e` |
+| 分支 / HEAD | `rewrite/webots-next` / `4f54cf9`（M6-03 收口在同一工作树，未提交） |
+| 目标机源码 | `/opt/webots-next-m6/repo-m6-03`（本工作树快照；app 镜像实际构建来源） |
+| app 镜像 | `webots-next-app:m6-03`，digest `sha256:1dffa80c2155c670af63a10b63fca67dee786c57e82e3c9567213f1c261966ee` |
+| 迁移 | `0011_task_personal_hides.sql` 已应用；`0001–0010` 未改；第二次 `db:migrate` 为 `applied []` |
 | ACD 镜像 | `webots-next-acd:4bf57b8-wb1`，digest `sha256:791657bbdb5d7428ad6c50604091a4a493927fc5190383bc0228e4d84e79f393` |
 | Logto | `ghcr.io/logto-io/logto:1.46.0` |
 | PostgreSQL | `postgres:17-alpine`（无宿主端口） |
@@ -87,8 +89,9 @@ dc() { docker compose -p wbnext-m6 -f compose.yaml \
 
 dc up -d --wait                    # 幂等启动/收敛
 dc restart app                     # 仅重启 app，保留卷
-dc up -d --force-recreate --no-deps --wait app   # 仅重建 app
 dc ps
+# 当前 app 是 m6-03 镜像；重建时必须显式覆盖，否则会回退到 env 里的旧镜像
+WEBOTS_APP_IMAGE=webots-next-app:m6-03 WEBOTS_REPO_PATH=/opt/webots-next-m6/repo-m6-03   dc up -d --no-deps --force-recreate --wait app
 ```
 
 Swarm（独立项目，按需）：
@@ -119,15 +122,14 @@ ls -l /opt/webots-next-m6/workers/   # Worker 运行日志（按任务/设备）
 
 ## 5. 验收结果
 
-- 实际统计：**24 PASS、4 PARTIAL、0 BLOCKED**。
-- PASS 证据覆盖：W01–W12、W15、W17–W22、W24–W28。
-- PARTIAL 原因：
-  - **W13**：个人隐藏未实现；`POST /api/tasks/:id/hide` 404、`PATCH hidden` 400，无字段/列。其余 My Tasks/群筛选/Board 同一 Task、Delivery 完成不误结项均通过。
-  - **W14**：`coordinator_watches` 的 enable/disable 只有仓储层，没有 HTTP/UI 入口；实测 disable 路由 404。摘要、同一 binding、重复请求不重复运行、私聊不外泄均通过。
-  - **W16**：普通附件不自动进 Library、选定版本跨空间复制、固定交付、撤销分享均通过；“源过期后固定交付仍可读”无法执行——产品没有源删除/过期 API，也未在 ACD 侧制造过期夹具；固定 ref 在源更新后仍可读只能算部分证据。
-  - **W23**：真实 Worker 指向关闭的 Swarm 端口得到 `SWARM_UNAVAILABLE`，Task 保持 pending；恢复真实 Swarm 后任务 done。DB/ACD 断连未在 M6 独立夹具重跑（不能在常驻栈停 Postgres/ACD），引用 M5-13 已完成的 22/22 隔离故障矩阵。
-- 其他重要限制：
-  - **W27 公网仍 BLOCKED**：18443/18444 从本机 `nc`/`curl` 超时；本卡只承诺受控 SSH 隧道入口。未用“隧道关闭后的 URL”冒充公网。
+- 实际统计：**28 PASS、0 PARTIAL、0 BLOCKED**；`acceptance.csv` 每行都有真实命令、观察值与相对证据路径。
+- M6-03 收口（`evidence/m6/m6-03-closeout/`）：
+  - **W13 个人隐藏（PASS）**：新增 `0011_task_personal_hides.sql`（PK `task_id,user_id`，复合 FK 到 `tasks(id,project_id)`）；`POST/DELETE /api/tasks/:id/hide` 与 `PATCH {hidden}`。乙隐藏后只有乙的 My Tasks、群筛选与 Board 过滤，甲仍见同一 Task；revision/updatedAt/Activity/Delivery 不变；重复隐藏 1 行；取消隐藏恢复；丙 404；Delivery 完成不结项。UI 1440/390 通过。
+  - **W14 watch 启停（PASS）**：`POST .../watches/:room/enable|disable` 与 `PUT .../watches/:room`，仅 binding requester；游标改为房间事件流 head；app 内 5s `tickWatches` 把 `watch:<room>:<from>:<to>` 变成一个 run，排除 Coordinator 自己的消息。开启后乙的 @ 提及生成 1 个 run，停用后新提及 0 个新 run；私聊 403；非 requester 403/404；UI 1440/390 开关通过。
+  - **W16 源过期（PASS）**：专用夹具群/文件；选定版本复制进 Library 并作为 Task 固定 `result_file_ref_id`；移除乙后 ACD grant 撤销，源附件 404，ACD 直读源版本 404，Library 固定版本仍 200 且字节不变；分享下载 200，撤销后 404。
+  - **W23 故障矩阵（PASS）**：一次性 PG + 只读数据克隆 + 第二个 app（18095）+ ACD/Swarm 代理；DB 停止 → healthz 200、readyz/API/写入 503 `UNAVAILABLE`，恢复后同一 clientMessageId 仅 1 行且重放；ACD 不可达 → 文件 503 `UNAVAILABLE`，恢复后同版本可读；Swarm 关闭端口 → `SWARM_UNAVAILABLE`、Task pending，显式 retry + 真实 Swarm 后 Task done/Delivery completed；事件同游标恰好补 1 条，非法游标 409 `RESET_REQUIRED`；live M6 容器 ID 与健康前后一致。
+- 其他重要限制（仍如实记录）：
+  - **W27 受控访问 PASS**：公网 18443/18444 仍被云安全组阻断；用户入口是第 1 节的受控 SSH 隧道 + 真实 TLS，未用隧道关闭后的 URL 冒充公网。
   - **W22 安装/独立启动**：headless 下 `Page.installApp` 不存在；改用 Chrome CDP `PWA.install` 成功安装，`--app` 独立窗口 `display-mode=standalone`，真实 Logto callback、SW 更新 waiting、离线错误页、退出、新旧 origin Cookie/Cache 隔离均通过。没有在普通桌面 Chrome 里手点安装按钮。
   - **W20**：8 类 × 5 轮真实模型矩阵通过；其中显式派活 4/5（1 轮模型自行读取更多上下文后未按预期只建一条投递），仍达到“每类至少 4 轮”的门槛。旧 143 工具实时 token 成本无法取得（`mcp-map.csv` 只有名称/去向），只记录了新目录 16,058 bytes 与真实输入/输出 token。
   - **W07**：Mac 浏览器设备与 Linux `worker-a` 同时在线；`worker-a2` 是同一 device 的第二 connection（Logto claim 语义会撤销旧 device），不是第二台 Agent device。
@@ -136,16 +138,22 @@ ls -l /opt/webots-next-m6/workers/   # Worker 运行日志（按任务/设备）
 
 ## 6. 交接物与复验
 
-- `acceptance.csv`：28 行，保持原 ID/列名；每行有实际命令、观察值、相对证据路径。
-- `evidence/`：M1–M6 实际 JSON/日志/截图；M6-05 入口见 `evidence/m6/m6-05-walkthrough/`、`evidence/m6/m6-05-core-*`、`evidence/m6/m6-05-board-*`、`evidence/m6/m6-05-swarm-*`、`evidence/m6/m6-05-w20-final/`、`evidence/m6/m6-05-fault-2/`、`evidence/m6/m6-05-restart/`、`evidence/m6/m6-05-resume/`。
-- `source/`：HEAD `16590b1` 的 `git archive`、`COMMIT`、验收工具脚本、复建说明。
+- `acceptance.csv`：28 行，保持原 ID/列名；**28 PASS**。
+- `evidence/`：M1–M6 实际 JSON/日志/截图。M6-03 入口为 `evidence/m6/m6-03-closeout/`：
+  - `closeout.json`：W13/W14/W16 共 30 项检查；
+  - `ui/ui.json` + 15 张 1440/390 截图；
+  - `w23-fault.json`（11/11）、`w23-fixture.txt`、`w23-teardown.txt`、Worker 分区/恢复日志；
+  - `migrate-1.json`、`migrate-2.json`、`migrate-0011.txt`、`app-image.txt`、`stack-before.txt`、`health-after.txt`、`check-handoff.txt`。
+- `source/`：HEAD `4f54cf9` 之上的**未提交工作树快照**（`webots-next-m6-03.tar.gz`）、`COMMIT`、验收工具脚本、复建说明。未提交是本次交付的明确边界，不是遗漏。
 - `docs/`：仓库 `docs/`（含 `next/` 架构/部署/验收文档）。
-- `check-handoff.py`：原包脚本；实际 exit 1，输出 W13/W14/W16/W23 not PASS，完整输出见 `evidence/m6/m6-08-handoff/check-handoff.txt`。
-- `SHA256SUMS`：ZIP 内文件校验。
+- `check-handoff.py`：原包脚本；实际 **exit 0**，输出 `28 records present`，完整输出见 `evidence/m6/m6-03-closeout/check-handoff.txt`。
+- `SHA256SUMS`：ZIP 内文件校验；ZIP 路径 `/Users/konghayao/code/ai/WeBots-V2-M6-handoff.zip`。
 
-验收人复验顺序：先按第 1 节起隧道 → 浏览器登录 `m6_jia` → 打开 `新产品调研` 的 Board/Library/Coordinator → 打开 W11 两个任务与固定交付 → 用 `m6_yi`/`m6_viewer` 复核只读边界 → 只对新版做 `dc restart app` 后重复登录。
+验收人复验顺序：先按第 1 节起隧道 → 浏览器登录 `m6_jia` → 打开 `新产品调研` 的 Board/Library/Coordinator → 打开 W11 两个任务与固定交付 → 在 Task 详情点“仅自己隐藏/取消隐藏”，在 My Tasks 点“隐藏/撤销” → 在 Coordinator 页对调研群“开启观察/停用观察” → 用 `m6_yi`/`m6_viewer` 复核只读边界 → 只对新版做 `dc restart app` 后重复登录。
 
 ## 7. 明确未做
 
-- 没有提交、没有推送、没有合并、没有部署旧服务、没有切换流量、没有停旧服务、没有旧库迁移、没有 `down -v`、没有修改 0001–0010 迁移。
-- 没有把密码、token、真实私聊或生产配置放入 ZIP/RUNNING/CSV。
+- 没有提交、没有推送、没有合并、没有部署旧服务、没有切换流量、没有停旧服务、没有旧库迁移、没有 `down -v`。
+- 没有修改 0001–0010；只新增 `0011_task_personal_hides.sql` 并应用到新 M6 库。
+- W23 的一次性夹具容器、网络和卷已在取证后删除；live M6、ACD、Swarm 与旧 8792 未被停止或重建。
+- 没有把密码、token、真实私聊或生产配置放入 ZIP/RUNNING/CSV/证据。

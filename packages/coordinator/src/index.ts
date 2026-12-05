@@ -22,6 +22,7 @@ export {
   type CoordinatorControllerOptions,
   type SubmitRunInput,
   type SubmitRunResult,
+  type WatchTickSummary,
 } from './controller.ts';
 export { normalizeRunResult } from './result.ts';
 export { RunRepository, type RunTransition } from './runs.ts';

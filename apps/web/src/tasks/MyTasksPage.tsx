@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppHeader } from '../components/AppHeader.tsx';
-import { EmptyBlock, ErrorBlock, LoadingBlock } from '../components/Feedback.tsx';
+import { EmptyBlock, ErrorBlock, InlineNotice, LoadingBlock } from '../components/Feedback.tsx';
 import { StatusBadge } from '../components/StatusBadge.tsx';
 import type { MeResponse } from '../lib/api.ts';
 import { formatRelative, progressLabel, shortId } from '../lib/board-rules.ts';
 import {
   describeApiError,
+  hideTask,
   listMyTasks,
+  unhideTask,
   type TaskView,
 } from '../lib/project-api.ts';
 import './tasks.css';
@@ -28,6 +30,11 @@ type ListState =
 export function MyTasksPage({ me }: { readonly me: MeResponse }) {
   const [tab, setTab] = useState<TaskTab>('assigned');
   const [state, setState] = useState<ListState>({ kind: 'loading' });
+  const [hideBusyId, setHideBusyId] = useState<string | null>(null);
+  const [lastHidden, setLastHidden] = useState<{ readonly id: string; readonly title: string } | null>(
+    null,
+  );
+  const [hideError, setHideError] = useState<string | null>(null);
 
   const load = useCallback(async (target: TaskTab) => {
     setState({ kind: 'loading' });
@@ -59,6 +66,35 @@ export function MyTasksPage({ me }: { readonly me: MeResponse }) {
   }, [load, tab]);
 
   const activeHint = TABS.find((item) => item.key === tab)?.hint ?? '';
+
+  const hideForMe = async (task: TaskView) => {
+    setHideBusyId(task.id);
+    setHideError(null);
+    try {
+      await hideTask(task.id);
+      setLastHidden({ id: task.id, title: task.title });
+      await load(tab);
+    } catch (error) {
+      setHideError(describeApiError(error));
+    } finally {
+      setHideBusyId(null);
+    }
+  };
+
+  const undoHide = async () => {
+    if (lastHidden === null) return;
+    setHideBusyId(lastHidden.id);
+    setHideError(null);
+    try {
+      await unhideTask(lastHidden.id);
+      setLastHidden(null);
+      await load(tab);
+    } catch (error) {
+      setHideError(describeApiError(error));
+    } finally {
+      setHideBusyId(null);
+    }
+  };
 
   return (
     <div className="workspace-shell">
@@ -94,6 +130,26 @@ export function MyTasksPage({ me }: { readonly me: MeResponse }) {
           {activeHint}
         </p>
 
+        {lastHidden === null ? null : (
+          <InlineNotice tone="info" role="status">
+            已仅对你隐藏“{lastHidden.title}”，其他成员仍可见。
+            <button
+              type="button"
+              className="ghost"
+              disabled={hideBusyId !== null}
+              onClick={() => void undoHide()}
+            >
+              取消隐藏
+            </button>
+          </InlineNotice>
+        )}
+
+        {hideError === null ? null : (
+          <InlineNotice tone="error" role="alert">
+            {hideError}
+          </InlineNotice>
+        )}
+
         <section
           id="tasks-panel"
           role="tabpanel"
@@ -123,7 +179,7 @@ export function MyTasksPage({ me }: { readonly me: MeResponse }) {
           {state.kind === 'ready' && state.tasks.length > 0 ? (
             <ul className="my-task-list">
               {state.tasks.map((task) => (
-                <li key={task.id}>
+                <li key={task.id} className="my-task-item">
                   <a className="my-task-row" href={`/tasks/${task.id}`}>
                     <span className="my-task-main">
                       <span className="my-task-title">{task.title}</span>
@@ -147,6 +203,15 @@ export function MyTasksPage({ me }: { readonly me: MeResponse }) {
                       </span>
                     </span>
                   </a>
+                  <button
+                    type="button"
+                    className="ghost my-task-hide"
+                    disabled={hideBusyId === task.id}
+                    title="仅从你的视图中隐藏；共享任务与其他成员不受影响"
+                    onClick={() => void hideForMe(task)}
+                  >
+                    {hideBusyId === task.id ? '隐藏中…' : '隐藏'}
+                  </button>
                 </li>
               ))}
             </ul>

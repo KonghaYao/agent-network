@@ -32,6 +32,7 @@ describeDb('project core (real PostgreSQL)', () => {
       '0008_agent_management.sql',
       '0009_social_governance.sql',
       '0010_room_workspace.sql',
+      '0011_task_personal_hides.sql',
     ]);
     const second = await runMigrations(db);
     expect(second.applied).toEqual([]);

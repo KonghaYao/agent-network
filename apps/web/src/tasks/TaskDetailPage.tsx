@@ -16,9 +16,11 @@ import {
   describeApiError,
   getProject,
   getTask,
+  hideTask,
   isStaleRevision,
   listActivity,
   listProjectTasks,
+  unhideTask,
   updateTask,
   type ActivityView,
   type ProjectDetail,
@@ -71,6 +73,7 @@ export function TaskDetailPage({ me, taskId }: { readonly me: MeResponse; readon
   const [conflict, setConflict] = useState<ConflictState | null>(null);
   const [closing, setClosing] = useState(false);
   const [closeReason, setCloseReason] = useState('');
+  const [hideBusy, setHideBusy] = useState(false);
 
   const formRef = useRef<TaskFormState | null>(null);
   const baseRef = useRef<TaskFormState | null>(null);
@@ -211,6 +214,26 @@ export function TaskDetailPage({ me, taskId }: { readonly me: MeResponse; readon
     setNotice('已采用服务器最新值。');
   };
 
+  const togglePersonalHidden = async () => {
+    if (task === null) return;
+    setHideBusy(true);
+    try {
+      const updated = task.personalHidden
+        ? await unhideTask(task.id)
+        : await hideTask(task.id);
+      applyDetail(updated, true);
+      setNotice(
+        updated.personalHidden
+          ? '已仅对你隐藏：Board、My Tasks 与群筛选不再显示这条任务；其他成员、Activity 与 Delivery 不受影响。'
+          : '已取消隐藏，这条任务重新出现在你的 Board 与 My Tasks。',
+      );
+    } catch (error) {
+      setFormError(describeApiError(error));
+    } finally {
+      setHideBusy(false);
+    }
+  };
+
   const runQuick = async (status: TaskStatus) => {
     if (form === null) return;
     const next: TaskFormState = {
@@ -315,8 +338,24 @@ export function TaskDetailPage({ me, taskId }: { readonly me: MeResponse; readon
                       : '只有任务创建者、负责人或项目管理员可以编辑'}
                   </span>
                 )}
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={hideBusy}
+                  aria-pressed={task.personalHidden}
+                  onClick={() => void togglePersonalHidden()}
+                >
+                  {task.personalHidden ? '取消隐藏' : '仅自己隐藏'}
+                </button>
               </div>
             </header>
+
+            {task.personalHidden ? (
+              <InlineNotice tone="info" role="status">
+                这条任务仅对你隐藏。其他成员的 Board、My Tasks、Activity 与 Delivery
+                不受影响；共享任务本身没有被修改。
+              </InlineNotice>
+            ) : null}
 
             {notice === null ? null : (
               <InlineNotice tone="info" role="status">

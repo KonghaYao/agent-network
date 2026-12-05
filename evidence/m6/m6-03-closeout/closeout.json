@@ -1,0 +1,373 @@
+{
+  "run": "m6-03-closeout-mxamns1e",
+  "sections": [
+    "w13",
+    "w14",
+    "w16"
+  ],
+  "started_at": "2026-12-05T16:29:09.938Z",
+  "finished_at": "2026-12-05T16:29:33.508Z",
+  "app": "http://127.0.0.1:18091",
+  "project_id": "048a5a4c-25db-4e5d-bca6-6d3ea7f11571",
+  "ids": {
+    "w13_task_id": "81d3034e-96a0-4c4e-a016-a865bb74865d",
+    "w14_binding_id": "1cf06b69-2f46-4e71-a68b-55437d42f159",
+    "w14_coordinator_user_id": "ace7ed1f-c27b-4a6e-8989-320f72e9aa85",
+    "w14_watch_seq": "70",
+    "w14_watch_run_id": "b33bfb4a-d897-4bb6-b352-8427fb76d431",
+    "w16_room_id": "f326bdbd-35f9-46ff-803d-089fa6af73d5",
+    "w16_source_file_ref": "fec58510-93cb-4db3-894a-2aaf3d7ea144",
+    "w16_library_file_id": "5bd84451f3d6285be25b8c7a59c3403a",
+    "w16_library_ref_id": "5e1fdd2a-c61c-423a-8748-d6682c07b971",
+    "w16_task_id": "361cc8bb-dc81-417e-ae22-56f0409d8bbf"
+  },
+  "results": [
+    {
+      "id": "W13",
+      "name": "a shared Task is created once for both project members",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "taskId": "81d3034e-96a0-4c4e-a016-a865bb74865d",
+        "revision": "1"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "My Tasks, room-filtered Board and Task detail share one Task",
+      "ok": true,
+      "detail": {
+        "board": 10,
+        "mine": 3,
+        "revision": "1"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "the current user can hide a Task and its detail reports personalHidden",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "personalHidden": true,
+        "revision": "1"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "hide filters only the hiding user across My Tasks and Board",
+      "ok": true,
+      "detail": {
+        "yi_mine": 2,
+        "yi_board": 9,
+        "jia_board_has_task": true
+      }
+    },
+    {
+      "id": "W13",
+      "name": "hide changes neither the shared Task, revision, Activity nor other members",
+      "ok": true,
+      "detail": {
+        "other_personal_hidden": false,
+        "revision": "1",
+        "updated_at_same": true,
+        "activity_before": 1,
+        "activity_after": 1
+      }
+    },
+    {
+      "id": "W13",
+      "name": "hiding the same Task twice is idempotent",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "rows": 1
+      }
+    },
+    {
+      "id": "W13",
+      "name": "completing the Delivery does not silently close the Task",
+      "ok": true,
+      "detail": {
+        "claim_status": 200,
+        "finish_status": 200,
+        "delivery_status": "completed",
+        "task_status": "pending"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "the same user can unhide and the row returns to every view",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "personalHidden": false,
+        "restored": true
+      }
+    },
+    {
+      "id": "W13",
+      "name": "a user outside the project cannot hide the Task",
+      "ok": true,
+      "detail": {
+        "status": 404,
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "PATCH hidden is a personal toggle and does not require a shared revision",
+      "ok": true,
+      "detail": {
+        "hide_status": 200,
+        "hidden_flag": true,
+        "unhide_status": 200
+      }
+    },
+    {
+      "id": "W14",
+      "name": "the binding requester can enable a project group watch",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": null,
+        "watch": {
+          "bindingId": "1cf06b69-2f46-4e71-a68b-55437d42f159",
+          "roomId": "247c1caa-e92e-4657-9383-9f447744542d",
+          "mode": "mentions",
+          "enabled": true,
+          "lastEventSeq": "70",
+          "lastObservedAt": "2026-12-05T16:28:10.050Z",
+          "createdAt": "2026-12-05T16:28:07.134Z",
+          "updatedAt": "2026-12-05T16:29:10.793Z"
+        }
+      }
+    },
+    {
+      "id": "W14",
+      "name": "a new mention in a watched project group creates exactly one run",
+      "ok": true,
+      "detail": {
+        "message_status": 200,
+        "runs_before": 6,
+        "run": {
+          "id": "b33bfb4a-d897-4bb6-b352-8427fb76d431",
+          "requestKey": "watch:247c1caa-e92e-4657-9383-9f447744542d:70:71",
+          "status": "running"
+        },
+        "db_rows": 1
+      }
+    },
+    {
+      "id": "NOTE",
+      "name": "watch probe run cancelled after the trigger was observed",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "code": null
+      }
+    },
+    {
+      "id": "W14",
+      "name": "repeated observation of one event range does not duplicate the run or Task",
+      "ok": true,
+      "detail": {
+        "request_key": "watch:247c1caa-e92e-4657-9383-9f447744542d:70:71",
+        "runs_with_key": 1,
+        "tasks_with_run_marker": 1
+      }
+    },
+    {
+      "id": "W14",
+      "name": "the requester can disable the watch",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "watch": {
+          "bindingId": "1cf06b69-2f46-4e71-a68b-55437d42f159",
+          "roomId": "247c1caa-e92e-4657-9383-9f447744542d",
+          "mode": "mentions",
+          "enabled": false,
+          "lastEventSeq": "71",
+          "lastObservedAt": "2026-12-05T16:29:15.055Z",
+          "createdAt": "2026-12-05T16:28:07.134Z",
+          "updatedAt": "2026-12-05T16:29:18.329Z"
+        }
+      }
+    },
+    {
+      "id": "W14",
+      "name": "after disable a new message does not create a run",
+      "ok": true,
+      "detail": {
+        "message_status": 200,
+        "runs_after_disable": 7,
+        "runs_after_wait": 7
+      }
+    },
+    {
+      "id": "W14",
+      "name": "the private Coordinator chat can never be watched",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "id": "W14",
+      "name": "non-requesters and read-only members cannot change another binding watch",
+      "ok": true,
+      "detail": {
+        "member_status": 403,
+        "member_code": "FORBIDDEN",
+        "member_message": "Coordinator is not a member of this room",
+        "viewer_status": 404,
+        "viewer_code": "NOT_FOUND",
+        "viewer_message": "Coordinator binding not found"
+      }
+    },
+    {
+      "id": "W14",
+      "name": "re-enabling a watch resumes from the current head",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "earlier": "70",
+        "current": "72"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "an isolated fixture room is created for the source-expiry scenario",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "roomId": "f326bdbd-35f9-46ff-803d-089fa6af73d5"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "the fixture attachment lives in the disposable room workspace",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "fileId": "8e977b1bb1f874c0577095fbaa6b7174",
+        "versionId": "e06bb4bf0da83e83432d69d13f28e4de"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "the message pins the immutable attachment version",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "attachments": 1,
+        "fileRefId": "fec58510-93cb-4db3-894a-2aaf3d7ea144"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "the second room member can read the source attachment before expiry",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "bytes": 69
+      }
+    },
+    {
+      "id": "W16",
+      "name": "the fixed source version is copied into the project Library",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "fileId": "5bd84451f3d6285be25b8c7a59c3403a",
+        "fileRefId": "5e1fdd2a-c61c-423a-8748-d6682c07b971",
+        "versionId": "867f2131f5a4b0397bb9c4d84a82993d",
+        "code": null
+      }
+    },
+    {
+      "id": "W16",
+      "name": "the second member can read the fixed Library ref",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "versionId": "867f2131f5a4b0397bb9c4d84a82993d"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "the Task records the fixed Library ref as its delivery",
+      "ok": true,
+      "detail": {
+        "tool_ok": true,
+        "code": null,
+        "task_ref": "5e1fdd2a-c61c-423a-8748-d6682c07b971",
+        "task_status": "done"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "after the source room grant is revoked the source attachment is 404",
+      "ok": true,
+      "detail": {
+        "remove_status": 200,
+        "source_status": 404,
+        "source_ref": "fec58510-93cb-4db3-894a-2aaf3d7ea144"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "the fixed Library ref stays readable after the source becomes unreadable",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "versionId": "867f2131f5a4b0397bb9c4d84a82993d",
+        "bytes": 69
+      }
+    },
+    {
+      "id": "W16",
+      "name": "ACD itself no longer lists the removed member grant on the source space",
+      "ok": true,
+      "detail": {
+        "space_id": "8ad97366e852a1dee8030415567ece7e",
+        "actors_before": [
+          "svc-wbnext-m6",
+          "wb_4f0be9a7-eb8a-4f11-a393-e6e245480077",
+          "wb_b3c435d1-7805-4b2b-bae2-1b26b120e78f"
+        ],
+        "actors_after": [
+          "svc-wbnext-m6",
+          "wb_b3c435d1-7805-4b2b-bae2-1b26b120e78f"
+        ],
+        "removed_actor": "wb_4f0be9a7-eb8a-4f11-a393-e6e245480077"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "ACD denies the expired source version but still serves the fixed Library version",
+      "ok": true,
+      "detail": {
+        "source_status": 404,
+        "library_status": 200,
+        "source_space": "8ad97366e852a1dee8030415567ece7e",
+        "library_space": "61db74f9a0ac05ca957da16dd635d912",
+        "source_version": "e06bb4bf0da83e83432d69d13f28e4de",
+        "library_version": "867f2131f5a4b0397bb9c4d84a82993d"
+      }
+    },
+    {
+      "id": "W16",
+      "name": "revoking the share makes the fixed version download 404",
+      "ok": true,
+      "detail": {
+        "before": 200,
+        "revoke": 200,
+        "after": 404,
+        "share_id": "21c0f72e-a648-4fbd-9a6f-eb037b25149e"
+      }
+    }
+  ],
+  "failed": 0
+}

@@ -1,0 +1,151 @@
+{
+  "run": "m6-03-closeout-ui",
+  "app": "https://webots.hpxing.com.cn:18443",
+  "task_id": "81d3034e-96a0-4c4e-a016-a865bb74865d",
+  "project_id": "048a5a4c-25db-4e5d-bca6-6d3ea7f11571",
+  "checked_at": "2026-12-05T16:32:49Z",
+  "results": [
+    {
+      "id": "W13",
+      "name": "real Logto login reaches the desktop workspace",
+      "ok": true,
+      "detail": {
+        "url": "https://webots.hpxing.com.cn:18443/"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "desktop Task detail exposes a personal hide control",
+      "ok": true,
+      "detail": {
+        "buttons": 1,
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/desktop-01-task-detail.png"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "desktop Task detail shows the personal-hidden notice after hiding",
+      "ok": true,
+      "detail": {
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/desktop-02-task-hidden.png"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "desktop My Tasks removes the row hidden from Task detail",
+      "ok": true,
+      "detail": {
+        "links": 0,
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/desktop-03-my-tasks-hidden.png"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "desktop Task detail restores the row after unhide",
+      "ok": true,
+      "detail": {
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/desktop-04-my-tasks-restored.png"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "desktop My Tasks hides a row and offers undo",
+      "ok": true,
+      "detail": {
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/desktop-05-my-tasks-hide-undo.png"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "desktop My Tasks undo restores the row",
+      "ok": true,
+      "detail": {
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/desktop-06-my-tasks-restored-again.png"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "desktop Board renders the shared Task for a non-hiding member",
+      "ok": true,
+      "detail": {
+        "links": 1,
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/desktop-07-board.png"
+      }
+    },
+    {
+      "id": "W14",
+      "name": "desktop Coordinator page exposes watch enable/disable controls",
+      "ok": true,
+      "detail": {
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/desktop-08-coordinator-watch.png"
+      }
+    },
+    {
+      "id": "W14",
+      "name": "desktop Coordinator watch enable takes effect without a fake toggle",
+      "ok": true,
+      "detail": {
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/desktop-09-coordinator-watch-on.png"
+      }
+    },
+    {
+      "id": "W14",
+      "name": "desktop Coordinator watch disable takes effect",
+      "ok": true,
+      "detail": {
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/desktop-10-coordinator-watch-off.png"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "desktop pages stay within the viewport",
+      "ok": true,
+      "detail": {
+        "width": 1440
+      }
+    },
+    {
+      "id": "W13",
+      "name": "mobile 390 Task detail exposes the personal hide control",
+      "ok": true,
+      "detail": {
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/mobile-01-task-detail.png"
+      }
+    },
+    {
+      "id": "W13",
+      "name": "mobile My Tasks stays single-column without horizontal overflow",
+      "ok": true,
+      "detail": {
+        "widths": {
+          "inner": 390,
+          "scroll": 390
+        },
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/mobile-02-my-tasks.png"
+      }
+    },
+    {
+      "id": "W14",
+      "name": "mobile 390 Coordinator page stacks the watch controls without overflow",
+      "ok": true,
+      "detail": {
+        "widths": {
+          "inner": 390,
+          "scroll": 390
+        },
+        "screenshot": "/Users/konghayao/code/ai/webots-next/evidence/m6/m6-03-closeout/ui/mobile-03-coordinator-watch.png"
+      }
+    }
+  ],
+  "console_errors": [
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 ()"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 ()"
+    }
+  ],
+  "failed_requests": []
+}

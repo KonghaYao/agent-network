@@ -66,6 +66,10 @@ export class QueryService {
           and (${status}::text is null or t.status = ${status})
           and (${assigneeUserId}::uuid is null or t.assignee_user_id = ${assigneeUserId})
           and (${roomId}::uuid is null or t.source_room_id = ${roomId})
+          and not exists (
+            select 1 from task_personal_hides h
+            where h.task_id = t.id and h.user_id = ${principal.userId}
+          )
         order by t.sort_key, t.id
         limit ${limit}
         offset ${offset}
@@ -119,6 +123,10 @@ export class QueryService {
             ${representative?.projectId ?? null}::uuid is null
             or t.project_id = ${representative?.projectId ?? null}::uuid
           )
+          and not exists (
+            select 1 from task_personal_hides h
+            where h.task_id = t.id and h.user_id = ${principal.userId}
+          )
         order by t.updated_at desc, t.id
         limit ${limit}
         offset ${offset}
@@ -146,7 +154,12 @@ export class QueryService {
         false,
         principal.representative ?? null,
       );
-      return taskDetail(tx, representativeViewerId(principal), access);
+      return taskDetail(
+        tx,
+        representativeViewerId(principal),
+        access,
+        principal.userId,
+      );
     });
   }
 }

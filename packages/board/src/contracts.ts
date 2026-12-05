@@ -31,6 +31,8 @@ export interface TaskView {
   readonly sourceMessageId: string | null;
   /** True when the caller may see the task but not its source discussion. */
   readonly sourceHidden: boolean;
+  /** True when the caller hid this task for themselves only. */
+  readonly personalHidden: boolean;
   readonly resultSummary: string | null;
   readonly resultFileRefId: string | null;
   readonly blockedReason: string | null;

@@ -648,3 +648,44 @@
     width: 100%;
   }
 }
+
+.coordinator-watch-list li.coordinator-watch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.coordinator-watch-room {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.coordinator-watch-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.coordinator-watch-mode select {
+  font-size: 0.76rem;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+}
+
+@media (max-width: 760px) {
+  .coordinator-watch-actions {
+    width: 100%;
+  }
+
+  .coordinator-watch-actions .secondary,
+  .coordinator-watch-actions .ghost {
+    flex: 1 1 auto;
+  }
+}

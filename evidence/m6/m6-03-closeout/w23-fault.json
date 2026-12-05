@@ -1,0 +1,233 @@
+{
+  "run": "m6-03-w23-mxamy3tz",
+  "app": "http://127.0.0.1:18095",
+  "live": "http://127.0.0.1:18091",
+  "fixture": {
+    "postgres": "wbnext-m603-w23-pg",
+    "app": "wbnext-m603-w23-app",
+    "proxy_host": "172.17.0.1"
+  },
+  "checked_at": "2026-12-05T16:37:46.977Z",
+  "commands": [
+    "docker inspect wbnext-m6-app-1 --format {{.Id}}",
+    "docker inspect wbnext-m6-postgres-1 --format {{.Id}}",
+    "docker stop -t 10 wbnext-m603-w23-pg",
+    "docker start wbnext-m603-w23-pg",
+    "docker inspect wbnext-m6-app-1 --format {{.Id}}",
+    "docker inspect wbnext-m6-postgres-1 --format {{.Id}}"
+  ],
+  "checks": [
+    {
+      "id": "W23-DB0",
+      "category": "baseline",
+      "assertion": "the isolated app is healthy and ready against the cloned M6 database",
+      "ok": true,
+      "observed": {
+        "ready": true,
+        "mcp_ok": true,
+        "app": "http://127.0.0.1:18095",
+        "counts": {
+          "tasks": 34,
+          "messages": 10096,
+          "deliveries": 41
+        }
+      },
+      "command": "curl /healthz /readyz; network_me",
+      "recovery": null
+    },
+    {
+      "id": "W23-DB1",
+      "category": "database",
+      "assertion": "a database outage keeps liveness but makes readiness and authenticated API calls 503 UNAVAILABLE",
+      "ok": true,
+      "observed": {
+        "healthz": 200,
+        "readyz": 503,
+        "readyz_code": null,
+        "postgres_check": {
+          "name": "postgres",
+          "status": "unreachable",
+          "detail": "database_unreachable"
+        },
+        "api": 503,
+        "api_code": "UNAVAILABLE",
+        "write": 503,
+        "write_code": "UNAVAILABLE"
+      },
+      "command": "docker stop wbnext-m603-w23-pg; curl /healthz /readyz; GET /api/projects; POST message",
+      "recovery": "docker start"
+    },
+    {
+      "id": "W23-DB2",
+      "category": "database",
+      "assertion": "after recovery the same client message creates exactly one row and replays",
+      "ok": true,
+      "observed": {
+        "ready_again": true,
+        "retry": 200,
+        "replay": 200,
+        "same_message": true,
+        "rows": 1,
+        "message_id": "de44856c-8887-47b8-8b75-a813c309a735"
+      },
+      "command": "docker start; retry the failed message twice with the same clientMessageId",
+      "recovery": "recovered"
+    },
+    {
+      "id": "W23-ACD1",
+      "category": "acd",
+      "assertion": "an unreachable ACD keeps liveness, fails readiness and returns 503 UNAVAILABLE for file reads",
+      "ok": true,
+      "observed": {
+        "file_before": 200,
+        "readyz": 503,
+        "acd_check": {
+          "name": "acd",
+          "status": "unreachable",
+          "detail": "acd_unready"
+        },
+        "file_after": 503,
+        "file_code": "UNAVAILABLE"
+      },
+      "command": "kill ACD proxy :18096; curl /readyz; file_ref read",
+      "recovery": "restart proxy"
+    },
+    {
+      "id": "W23-ACD2",
+      "category": "acd",
+      "assertion": "after the ACD proxy returns the same fixed ref is readable again without loss",
+      "ok": true,
+      "observed": {
+        "ready_again": true,
+        "before": 200,
+        "after": 200,
+        "version_before": "063531145c0f1a4249b25a44765228bb",
+        "version_after": "063531145c0f1a4249b25a44765228bb"
+      },
+      "command": "restart ACD proxy; read the same file_ref_id",
+      "recovery": "recovered"
+    },
+    {
+      "id": "W23-MODEL1",
+      "category": "model",
+      "assertion": "a refused model provider is reported and the Task stays pending",
+      "ok": true,
+      "observed": {
+        "exit": 1,
+        "log": "/opt/webots-next-m6/evidence/m6-03-closeout/worker-model-partition.log",
+        "task": {
+          "status": "pending"
+        },
+        "sample": "674557985be\"}\n{\"event\":\"worker_delivery_failed\",\"mode\":\"auto\",\"delivery_id\":\"a9ceaf40-c73f-4246-87a5-c1a1c4d8a66a\",\"attempt\":1,\"reason\":\"worker_swarm_unavailable\",\"error_code\":\"SWARM_UNAVAILABLE\"}\n{\"event\":\"worker_result\",\"mode\":\"auto\",\"delivery_id\":\"a9ceaf40-c73f-4246-87a5-c1a1c4d8a66a\",\"status\":\"failed\",\"reason\":\"worker_swarm_unavailable\",\"root_session_id\":null,\"turn_id\":null,\"tool_names\":[],\"final_task_status\":null}\n{\"event\":\"worker_finished\",\"mode\":\"auto\",\"result\":{\"status\":\"failed\",\"handled\":1,\"reason\":\"worker_swarm_unavailable\",\"session\":null,\"verification\":null,\"finalTaskStatus\":null}}\n"
+      },
+      "command": "worker --once with WEBOTS_SWARM_URL=http://127.0.0.1:19999",
+      "recovery": "rerun against the real Swarm proxy"
+    },
+    {
+      "id": "W23-MODEL2",
+      "category": "model",
+      "assertion": "the same delivery completes against the real Swarm without duplicate dispatch",
+      "ok": true,
+      "observed": {
+        "exit": 0,
+        "log": "/opt/webots-next-m6/evidence/m6-03-closeout/worker-model-recovered.log",
+        "task": {
+          "status": "done",
+          "result_file_ref_id": "02a37b2f-ffd8-459d-9d29-6c72b05ad702"
+        },
+        "deliveries": 1,
+        "delivery_status": "completed",
+        "retry_status": 200,
+        "retry_code": null,
+        "sample": "me\",\"mcp__webots_worker__task_read\",\"mcp__webots_worker__todo_update\",\"mcp__webots_worker__file_write\",\"mcp__webots_worker__file_list\",\"mcp__webots_worker__task_update\",\"mcp__webots_worker__network_send\"]},\"verification\":{\"ok\":true,\"issues\":[],\"taskId\":\"2b8305e4-17d1-4b5b-beec-b234154ea39c\",\"fileRefId\":\"02a37b2f-ffd8-459d-9d29-6c72b05ad702\",\"todoId\":\"f244922d-6eca-464c-a8c6-f8d68303d6fa\",\"receiptMessageId\":\"cd8fdca2-b538-4883-951b-347527fc07a2\",\"taskStatus\":\"running\"},\"finalTaskStatus\":\"done\"}}\n"
+      },
+      "command": "worker --once with WEBOTS_SWARM_URL=proxy→real Swarm",
+      "recovery": "recovered"
+    },
+    {
+      "id": "W23-EVENT1",
+      "category": "events",
+      "assertion": "reconnecting from the same cursor delivers the missed message exactly once",
+      "ok": true,
+      "observed": {
+        "send": 200,
+        "stream": 200,
+        "content_type": "application/json",
+        "events": 32,
+        "matched": 1,
+        "message_id": "7a83c0ab-7c9c-46ac-b046-0f9730814110"
+      },
+      "command": "abort long poll; send a message; reconnect with the same cursor",
+      "recovery": "recovered"
+    },
+    {
+      "id": "W23-EVENT2",
+      "category": "events",
+      "assertion": "an invalid cursor returns RESET_REQUIRED and a fresh snapshot still works",
+      "ok": true,
+      "observed": {
+        "status": 409,
+        "code": "RESET_REQUIRED",
+        "fresh_reset": false
+      },
+      "command": "GET stream with cursor=not-a-valid-cursor; fresh snapshot",
+      "recovery": "recovered"
+    },
+    {
+      "id": "W23-NODUP",
+      "category": "reconciliation",
+      "assertion": "business row counts only grow by the deliberate probes and no duplicate delivery exists",
+      "ok": true,
+      "observed": {
+        "before": {
+          "tasks": 34,
+          "messages": 10096,
+          "deliveries": 41
+        },
+        "after": {
+          "tasks": 35,
+          "messages": 10099,
+          "deliveries": 42
+        }
+      },
+      "command": "compare row counts before/after the matrix",
+      "recovery": null
+    },
+    {
+      "id": "W23-ISO",
+      "category": "isolation",
+      "assertion": "the live M6 app and PostgreSQL are the same containers and stay healthy",
+      "ok": true,
+      "observed": {
+        "live_before": {
+          "healthz": {
+            "status": 200,
+            "text": "{\"status\":\"ok\",\"service\":\"webots-server\",\"version\":\"0.1.0\",\"uptime_seconds\":566}"
+          },
+          "readyz": {
+            "status": 200,
+            "text": "{\"status\":\"ready\",\"service\":\"webots-server\",\"version\":\"0.1.0\",\"checked_at\":\"2026-12-05T16:37:11.797Z\",\"checks\":[{\"name\":\"postgres\",\"status\":\"ready\"},{\"name\":\"logto\",\"status\":\"ready\"},{\"name\":\"acd\",\"status\":\"ready\"},{\"name\":\"swarm\",\"status\":\"ready\"}]}"
+          },
+          "app_id": "8af90bc67c1f088fde4d4faf3276de082de389ae742e4aba409584bd51fa2708",
+          "postgres_id": "817455b579fbad0e5808b61a5548d760001d3a8656d746e13e966dda621b8f39"
+        },
+        "live_after": {
+          "healthz": {
+            "status": 200,
+            "text": "{\"status\":\"ok\",\"service\":\"webots-server\",\"version\":\"0.1.0\",\"uptime_seconds\":601}"
+          },
+          "readyz": {
+            "status": 200,
+            "text": "{\"status\":\"ready\",\"service\":\"webots-server\",\"version\":\"0.1.0\",\"checked_at\":\"2026-12-05T16:37:46.958Z\",\"checks\":[{\"name\":\"postgres\",\"status\":\"ready\"},{\"name\":\"logto\",\"status\":\"ready\"},{\"name\":\"acd\",\"status\":\"ready\"},{\"name\":\"swarm\",\"status\":\"ready\"}]}"
+          },
+          "app_id": "8af90bc67c1f088fde4d4faf3276de082de389ae742e4aba409584bd51fa2708",
+          "postgres_id": "817455b579fbad0e5808b61a5548d760001d3a8656d746e13e966dda621b8f39"
+        }
+      },
+      "command": "docker inspect + curl /healthz on 127.0.0.1:18091",
+      "recovery": null
+    }
+  ],
+  "passed": 11,
+  "failed": 0
+}

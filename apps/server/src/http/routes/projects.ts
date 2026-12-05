@@ -1,6 +1,6 @@
 import { AppError, type ActorPrincipal } from '@webots/contracts';
 import type { Logger } from '@webots/kernel';
-import type { BoardService, TaskStatus } from '@webots/board';
+import type { BoardService, TaskDetailView, TaskStatus } from '@webots/board';
 import type { ProjectService, ProjectRole } from '@webots/project';
 import type { Context, Hono } from 'hono';
 import type { AuthConfig } from '../../config.ts';
@@ -265,6 +265,23 @@ export function registerProjectRoutes(
 
   app.patch('/api/tasks/:taskId', async (c) => {
     const body = await readBody(c);
+    const hidden = optionalBooleanField(body, 'hidden');
+    const sharedFields = [
+      'title',
+      'description',
+      'status',
+      'assigneeUserId',
+      'sortKey',
+      'blockedReason',
+      'closedReason',
+      'resultSummary',
+      'expectedAssignmentRevision',
+    ].filter((field) => body[field] !== undefined);
+    // A hide is personal: it needs no shared revision and changes no Task row.
+    if (hidden !== undefined && sharedFields.length === 0) {
+      const task = await setPersonalHidden(board, c, hidden);
+      return c.json({ task });
+    }
     const task = await board.tasks.updateTask(principalOf(c), c.req.param('taskId'), {
       revision: requireStringOrNumberField(body, 'revision'),
       ...(body.title === undefined ? {} : { title: body.title as string }),
@@ -294,6 +311,17 @@ export function registerProjectRoutes(
             ),
           }),
     });
+    if (hidden === undefined) return c.json({ task });
+    return c.json({ task: await setPersonalHidden(board, c, hidden) });
+  });
+
+  app.post('/api/tasks/:taskId/hide', async (c) => {
+    const task = await board.tasks.hideTask(principalOf(c), c.req.param('taskId'));
+    return c.json({ task });
+  });
+
+  app.delete('/api/tasks/:taskId/hide', async (c) => {
+    const task = await board.tasks.unhideTask(principalOf(c), c.req.param('taskId'));
     return c.json({ task });
   });
 
@@ -367,6 +395,18 @@ function principalOf(c: Context<AppEnv>): ActorPrincipal {
   return c.get('principal');
 }
 
+function setPersonalHidden(
+  board: BoardService,
+  c: Context<AppEnv>,
+  hidden: boolean,
+): Promise<TaskDetailView> {
+  const taskId = c.req.param('taskId');
+  if (taskId === undefined) throw new AppError('INVALID_ARGUMENT', 'taskId is required');
+  return hidden
+    ? board.tasks.hideTask(principalOf(c), taskId)
+    : board.tasks.unhideTask(principalOf(c), taskId);
+}
+
 async function readBody(c: Context<AppEnv>): Promise<Record<string, unknown>> {
   let value: unknown;
   try {
@@ -395,6 +435,18 @@ function requireStringOrNumberField(
   const value = body[field];
   if (typeof value !== 'string' && typeof value !== 'number') {
     throw new AppError('INVALID_ARGUMENT', `${field} is required`);
+  }
+  return value;
+}
+
+function optionalBooleanField(
+  body: Record<string, unknown>,
+  field: string,
+): boolean | undefined {
+  const value = body[field];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'boolean') {
+    throw new AppError('INVALID_ARGUMENT', `${field} must be a boolean`);
   }
   return value;
 }

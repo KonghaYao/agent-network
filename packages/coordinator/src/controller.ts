@@ -52,6 +52,13 @@ export interface SubmitRunResult {
   readonly replayed: boolean;
 }
 
+export interface WatchTickSummary {
+  readonly checked: number;
+  readonly submitted: number;
+  readonly skipped: number;
+  readonly failed: number;
+}
+
 const DEFAULT_POLL_INTERVAL_MS = 1_500;
 const DEFAULT_RECONCILE_TIMEOUT_SECONDS = 900;
 const DEFAULT_WORKSPACE = '/var/lib/peri-swarm/workspace';
@@ -75,6 +82,7 @@ export class CoordinatorController {
   readonly #now: () => number;
   readonly #loops = new Map<string, Promise<void>>();
   #started = false;
+  #watchTick: Promise<WatchTickSummary> | null = null;
 
   constructor(options: CoordinatorControllerOptions) {
     this.#coordinator = options.coordinator;
@@ -175,6 +183,20 @@ export class CoordinatorController {
     return this.#coordinator.watches.listWatches(bindingId);
   }
 
+  async enableWatch(
+    bindingId: string,
+    roomId: string,
+    mode: 'mentions' | 'digest',
+  ): Promise<CoordinatorWatch> {
+    await this.#coordinator.watches.assertWatchable(bindingId, roomId);
+    return this.#coordinator.watches.ensureWatch(bindingId, roomId, mode);
+  }
+
+  async disableWatch(bindingId: string, roomId: string): Promise<CoordinatorWatch> {
+    await this.#coordinator.watches.assertWatchable(bindingId, roomId);
+    return this.#coordinator.watches.disableWatch(bindingId, roomId);
+  }
+
   findRunByRequestKey(
     bindingId: string,
     requestKey: string,
@@ -193,6 +215,72 @@ export class CoordinatorController {
     const run = await this.#coordinator.runs.requestCancel(runId, reason);
     if (!isTerminal(run)) this.#kick(run.id);
     return run;
+  }
+
+  /**
+   * One watch tick. Every run is keyed by the observed event range, so a
+   * repeated tick over the same range replays the same run instead of
+   * creating a second Task. An active run only defers the cursor, never
+   * drops the message range.
+   */
+  async tickWatches(): Promise<WatchTickSummary> {
+    if (this.#watchTick !== null) return this.#watchTick;
+    this.#watchTick = this.#tickWatches().finally(() => {
+      this.#watchTick = null;
+    });
+    return this.#watchTick;
+  }
+
+  async #tickWatches(): Promise<WatchTickSummary> {
+    const watches = await this.#coordinator.watches.listActiveWatches();
+    const summary = { checked: watches.length, submitted: 0, skipped: 0, failed: 0 };
+    for (const watch of watches) {
+      try {
+        const range = await this.#coordinator.watches.pendingMessages(watch);
+        if (range === null) continue;
+        try {
+          await this.assertNoActiveRun(watch.bindingId);
+        } catch (error) {
+          if (error instanceof AppError && error.code === 'CONFLICT') {
+            summary.skipped += 1;
+            continue;
+          }
+          throw error;
+        }
+
+        const submitted = await this.submit({
+          projectId: watch.projectId,
+          requestingUserId: watch.requestingUserId,
+          requestKey: `watch:${watch.roomId}:${range.fromSeq}:${range.toSeq}`,
+          sourceKind: watch.mode === 'mentions' ? 'group_mention' : 'group_digest',
+          sourceRoomId: watch.roomId,
+          sourceMessageId: range.messageId,
+        });
+        await this.#coordinator.watches.observeWatch(
+          watch.bindingId,
+          watch.roomId,
+          range.toSeq,
+        );
+        summary.submitted += 1;
+        this.#logger.info('coordinator_watch_run_submitted', {
+          binding_id: watch.bindingId,
+          room_id: watch.roomId,
+          run_id: submitted.run.id,
+          replayed: submitted.replayed,
+          from_seq: range.fromSeq,
+          to_seq: range.toSeq,
+        });
+      } catch (error) {
+        summary.failed += 1;
+        this.#logger.warn('coordinator_watch_tick_failed', {
+          binding_id: watch.bindingId,
+          room_id: watch.roomId,
+          error_code: error instanceof AppError ? error.code : null,
+          error_name: error instanceof Error ? error.name : 'UnknownError',
+        });
+      }
+    }
+    return summary;
   }
 
   #kick(runId: string): void {

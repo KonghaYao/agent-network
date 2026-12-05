@@ -46,6 +46,7 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
       '0008_agent_management.sql',
       '0009_social_governance.sql',
       '0010_room_workspace.sql',
+      '0011_task_personal_hides.sql',
     ]);
     const second = await runMigrations(db);
     expect(second.applied).toEqual([]);
@@ -710,19 +711,26 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
     const { binding } = await coordinator.bindings.ensureBinding(projectId, fixture.human1);
     await network.rooms.addMember(actor(fixture.human1), roomId, binding.coordinatorUserId);
 
-    await db`update rooms set head_seq = 7 where id = ${roomId}`;
+    const stream = `room:${roomId}`;
+    await db`
+      insert into event_streams (stream_key, head_seq) values (${stream}, 7)
+      on conflict (stream_key) do update set head_seq = 7
+    `;
+    // rooms.head_seq counts messages only; the watch cursor must follow the
+    // room event stream so enabling never replays older events.
+    await db`update rooms set head_seq = 99 where id = ${roomId}`;
     const created = await coordinator.watches.ensureWatch(binding.id, roomId);
     expect(created.lastEventSeq).toBe('7');
     expect(created.enabled).toBe(true);
 
-    await db`update rooms set head_seq = 9 where id = ${roomId}`;
+    await db`update event_streams set head_seq = 9 where stream_key = ${stream}`;
     const repeated = await coordinator.watches.ensureWatch(binding.id, roomId, 'digest');
     expect(repeated.lastEventSeq).toBe('7');
     expect(repeated.mode).toBe('digest');
 
     const disabled = await coordinator.watches.disableWatch(binding.id, roomId);
     expect(disabled.enabled).toBe(false);
-    await db`update rooms set head_seq = 12 where id = ${roomId}`;
+    await db`update event_streams set head_seq = 12 where stream_key = ${stream}`;
     const reenabled = await coordinator.watches.ensureWatch(binding.id, roomId, 'mentions');
     expect(reenabled.enabled).toBe(true);
     expect(reenabled.lastEventSeq).toBe('12');
@@ -750,6 +758,92 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
       coordinator.watches.ensureWatch(binding.id, unlinkedRoom.id),
       '23514',
       'coordinator_watches_project_room_required',
+    );
+  });
+
+  test('watch pending ranges are mention-only or digest and never self-trigger', async () => {
+    const { coordinator, db, network } = requireServices();
+    const fixture = await seedFixture(db);
+    const { projectId, roomId } = await createProject(requireServices(), fixture, {
+      members: [fixture.human2],
+      group: true,
+    });
+    if (roomId === null) throw new Error('project room missing');
+    const { binding } = await coordinator.bindings.ensureBinding(projectId, fixture.human1);
+
+    await expectAppError(
+      coordinator.watches.assertWatchable(binding.id, roomId),
+      'FORBIDDEN',
+    );
+    await network.rooms.addMember(actor(fixture.human1), roomId, binding.coordinatorUserId);
+    await coordinator.watches.assertWatchable(binding.id, roomId);
+
+    const watch = await coordinator.watches.ensureWatch(binding.id, roomId, 'mentions');
+    const target = async () => {
+      const rows = await coordinator.watches.listActiveWatches();
+      const row = rows.find(
+        (candidate) => candidate.bindingId === binding.id && candidate.roomId === roomId,
+      );
+      if (row === undefined) throw new Error('active watch missing');
+      return row;
+    };
+    expect(await coordinator.watches.pendingMessages(await target())).toBeNull();
+
+    await network.messages.sendMessage(actor(fixture.human2), roomId, {
+      clientMessageId: 'plain-message',
+      body: 'no mention here',
+    });
+    expect(await coordinator.watches.pendingMessages(await target())).toBeNull();
+
+    const mentioned = await network.messages.sendMessage(actor(fixture.human2), roomId, {
+      clientMessageId: 'mention-message',
+      body: '@coordinator please summarize',
+      targets: [{ userId: binding.coordinatorUserId, mention: true }],
+    });
+    const range = await coordinator.watches.pendingMessages(await target());
+    expect(range).toMatchObject({ fromSeq: watch.lastEventSeq, messageId: mentioned.message.id });
+    if (range === null) throw new Error('pending range missing');
+    await coordinator.watches.observeWatch(binding.id, roomId, range.toSeq);
+    expect(await coordinator.watches.pendingMessages(await target())).toBeNull();
+
+    // Mentions mode ignores an ordinary message after the cursor advanced.
+    await network.messages.sendMessage(actor(fixture.human2), roomId, {
+      clientMessageId: 'second-plain',
+      body: 'still no mention',
+    });
+    expect(await coordinator.watches.pendingMessages(await target())).toBeNull();
+
+    await coordinator.watches.disableWatch(binding.id, roomId);
+    await coordinator.watches.ensureWatch(binding.id, roomId, 'digest');
+    const digest = await target();
+    await network.messages.sendMessage(actor(fixture.human2), roomId, {
+      clientMessageId: 'digest-plain',
+      body: 'digest source',
+    });
+    expect(await coordinator.watches.pendingMessages(digest)).not.toBeNull();
+
+    // The Coordinator's own receipt is not a digest trigger.
+    const afterDigest = await coordinator.watches.pendingMessages(digest);
+    if (afterDigest === null) throw new Error('digest range missing');
+    await coordinator.watches.observeWatch(binding.id, roomId, afterDigest.toSeq);
+    await network.messages.sendMessage(
+      actor(binding.coordinatorUserId, 'agent'),
+      roomId,
+      { clientMessageId: 'coordinator-receipt', body: 'receipt only' },
+    );
+    expect(await coordinator.watches.pendingMessages(await target())).toBeNull();
+
+    await expectAppError(
+      coordinator.watches.assertWatchable(binding.id, binding.directRoomId),
+      'FORBIDDEN',
+    );
+    const unlinked = await network.rooms.createGroup(actor(fixture.human1), {
+      title: 'Not a project room',
+      memberUserIds: [fixture.human2],
+    });
+    await expectAppError(
+      coordinator.watches.assertWatchable(binding.id, unlinked.id),
+      'NOT_FOUND',
     );
   });
 

@@ -29,6 +29,8 @@ interface DependencyRow {
 
 export interface TaskViewOptions {
   readonly projectNames?: ReadonlyMap<string, string>;
+  /** Applies to the single row returned by `taskDetail`, never a shared flag. */
+  readonly personalHidden?: boolean;
 }
 
 /**
@@ -96,6 +98,7 @@ export async function taskViews(
         : null,
       sourceMessageId: sourceVisible ? row.source_message_id : null,
       sourceHidden: !sourceVisible,
+      personalHidden: options.personalHidden === true,
       resultSummary: row.result_summary,
       resultFileRefId: row.result_file_ref_id,
       blockedReason: row.blocked_reason,
@@ -117,8 +120,16 @@ export async function taskDetail(
   tx: DbExecutor,
   userId: string,
   access: TaskAccess,
+  hideUserId: string = userId,
 ): Promise<TaskDetailView> {
-  const [view] = await taskViews(tx, userId, [access.task]);
+  const hidden = (await tx`
+    select 1 from task_personal_hides
+    where task_id = ${access.task.id} and user_id = ${hideUserId}
+    limit 1
+  `) as unknown as { '?column?': number }[];
+  const [view] = await taskViews(tx, userId, [access.task], {
+    personalHidden: hidden.length > 0,
+  });
   if (!view) throw new Error('task view missing');
 
   const todos = (await tx`

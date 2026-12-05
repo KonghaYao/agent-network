@@ -151,7 +151,12 @@ export class TaskService {
             throw new AppError('CONFLICT', 'Idempotent result belongs to another project');
           }
           return {
-            task: await taskDetail(tx, representativeViewerId(principal), replay),
+            task: await taskDetail(
+              tx,
+              representativeViewerId(principal),
+              replay,
+              principal.userId,
+            ),
             replayed: true,
           };
         }
@@ -258,10 +263,12 @@ export class TaskService {
       }
 
       return {
-        task: await taskDetail(tx, representativeViewerId(principal), {
-          task,
-          role: access.role,
-        }),
+        task: await taskDetail(
+          tx,
+          representativeViewerId(principal),
+          { task, role: access.role },
+          principal.userId,
+        ),
         replayed: false,
       };
     });
@@ -406,7 +413,7 @@ export class TaskService {
         resultSummary === task.result_summary &&
         resultFileRefId === task.result_file_ref_id;
       if (unchanged) {
-        return taskDetail(tx, representativeViewerId(principal), access);
+        return taskDetail(tx, representativeViewerId(principal), access, principal.userId);
       }
 
       const updated = (await tx`
@@ -500,11 +507,61 @@ export class TaskService {
         },
       });
 
-      return taskDetail(tx, representativeViewerId(principal), {
-        ...access,
-        task: updatedTask,
-      });
+      return taskDetail(
+        tx,
+        representativeViewerId(principal),
+        { ...access, task: updatedTask },
+        principal.userId,
+      );
     });
+  }
+
+  /**
+   * A personal hide is an overlay: it never touches the Task row, revision,
+   * Activity or Delivery, so other members keep the shared state unchanged.
+   */
+  async setPersonalHidden(
+    principal: ActorPrincipal,
+    taskIdInput: string,
+    hidden: boolean,
+  ): Promise<TaskDetailView> {
+    const taskId = parseUuid(taskIdInput, 'taskId');
+    return this.#db.begin(async (tx) => {
+      const access = await loadTaskAccess(
+        tx,
+        principal.userId,
+        principal.organizationId,
+        taskId,
+        false,
+        principal.representative ?? null,
+      );
+      if (hidden) {
+        await tx`
+          insert into task_personal_hides (task_id, project_id, user_id)
+          values (${taskId}, ${access.task.project_id}, ${principal.userId})
+          on conflict (task_id, user_id) do nothing
+        `;
+      } else {
+        await tx`
+          delete from task_personal_hides
+          where task_id = ${taskId} and user_id = ${principal.userId}
+        `;
+      }
+      return taskDetail(
+        tx,
+        representativeViewerId(principal),
+        access,
+        principal.userId,
+      );
+    });
+  }
+
+  hideTask(principal: ActorPrincipal, taskId: string): Promise<TaskDetailView> {
+    return this.setPersonalHidden(principal, taskId, true);
+  }
+
+  unhideTask(principal: ActorPrincipal, taskId: string): Promise<TaskDetailView> {
+    return this.setPersonalHidden(principal, taskId, false);
   }
 
   async addDependency(
