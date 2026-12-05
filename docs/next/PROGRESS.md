@@ -67,12 +67,24 @@
 - 其余 W02/W05–W24/W27/W28 仍 PENDING，未执行、不宣称通过。
 - 未提交、未推送、未部署旧服务；旧 8792、旧 systemd、旧 SQLite 未动。
 
-## 下一步（M2）
+## M2-05 · 万条消息与故障验收（工作区，未提交）
 
-1. Network：房间/消息/联系人/投递/设备与同步；真实两人类 + 两 Agent 的可见性与隔离。
-2. BFF/Web：邀请成员、角色变更、项目创建与 Project Board 最小可用链路。
-3. 统一授权：任务/文件与组织/项目/群角色一致校验；补验 W03/W04/W18。
-4. 让 Agent 可再次派活并保留 Coordinator 运行卡，补验 W26 的“再次派活”部分。
+- 结果：**PASS（本任务范围）**；真实验收细节见 `docs/next/M2-05-load-fault.md`。
+- 隔离数据：一次性 PostgreSQL 容器 `webots_m205`，10,000 条合成消息（4 发送者、909 回复、894 mention、240 invoke、11 条约 4,028 字符中文长文）；未触碰 demo/主库/旧 8792。
+- `network_read`：limit 50/200 读完全部 10k，0 重复、0 缺页、seq 连续；总耗时 392/142 ms，单页 p95 2.9/3.3 ms；长文 1,000 字符分 5 段完整。
+- Web `/messages/<room>`：首屏只加载 30 条，`.message-row` 30、全页 576 DOM 节点、117 ms 到首条；older 每次 30 条约 106–114 ms，180 条时 2,378 节点；1440 与 390 均无横向溢出；切会话/长消息/离线重连均通过。
+- 故障：app 重启后 25 条离线消息恰好补读一次（0 丢失/重复）；成员代次变化旧 cursor 返回 `RESET_REQUIRED`，重新快照后恢复；5,000 条慢读连续且水位稳定；长轮询 429 ms 唤醒；DB 容器短时停止返回 `UNAVAILABLE`，恢复后 head/messages 对账无丢失。
+- 未执行/限制：未接真实 Logto（只用 discovery stub 与 seeded session）；未做 TCP 级断网；全页 DOM 576（30 条）按“消息节点 <300”达标，按“全页 DOM <300”不达标；`network_rooms` MCP 未输出摘要预览；DB 不可用为 HTTP 500 + `UNAVAILABLE` 而非 503。
+- 证据：`evidence/m2-05/`（dataset/mcp/http/browser/fault/db-outage/summary/screenshots/raw）。
+- 验证：`typecheck` 通过；无 DB 104 pass/36 skip；隔离 `webots_network_test` 136 pass/0 fail；`build:web` 通过；`/healthz`、`/readyz` 200；`git diff --check` 通过。
+- 未提交、未推送、未部署；旧服务/旧库/主栈未动。
+
+## 下一步（M2 剩余 / M3）
+
+1. 补 M2 的跨身份/双设备并发与真实 Logto 登录下的 10k 复验；若验收要求全页 DOM <300，另行做虚拟列表/保留窗口。
+2. M3 Project/Board/ACD：项目创建/邀请、项目群、Board 两层/五状态/依赖/改派、ACD 真实 Library、版本/搜索/编辑/历史/交付、My Tasks；对应 W12–W17 与 W18 部分。
+3. 统一授权继续覆盖任务/文件与组织/项目/群角色；补验 W03/W04/W18。
+4. 让 Agent 可再次派活并保留 Coordinator 运行卡，补验 W26。
 
 ## 阻塞 / 需用户提供
 

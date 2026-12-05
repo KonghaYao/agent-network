@@ -1,0 +1,111 @@
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "drop cascades to 36 other objects",
+  detail: "drop cascades to table schema_migrations\ndrop cascades to table organizations\ndrop cascades to table users\ndrop cascades to table identity_bindings\ndrop cascades to table agent_profiles\ndrop cascades to table agent_managements\ndrop cascades to table web_sessions\ndrop cascades to table organization_members\ndrop cascades to table projects\ndrop cascades to table project_members\ndrop cascades to function project_require_owner()\ndrop cascades to table project_invitations\ndrop cascades to table idempotency_keys\ndrop cascades to table audit_log\ndrop cascades to function audit_log_reject_mutation()\ndrop cascades to table rooms\ndrop cascades to table room_memberships\ndrop cascades to table room_invitations\ndrop cascades to table room_join_requests\ndrop cascades to table contact_links\ndrop cascades to table contact_blocks\ndrop cascades to table messages\ndrop cascades to table message_targets\ndrop cascades to table message_attachments\ndrop cascades to table read_positions\ndrop cascades to table devices\ndrop cascades to table device_bindings\ndrop cascades to table device_pairing_codes\ndrop cascades to table deliveries\ndrop cascades to table delivery_attempts\ndrop cascades to table event_streams\ndrop cascades to table events\ndrop cascades to table outbox\ndrop cascades to table cursors\ndrop cascades to table inbox_state\ndrop cascades to table connections",
+  file: "dependency.c",
+  line: "1165",
+  routine: "reportDependentObjects",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "42P07",
+  message: "relation \"schema_migrations\" already exists, skipping",
+  file: "parse_utilcmd.c",
+  line: "207",
+  routine: "transformCreateStmt",
+}
+{
+  "generatedAt": "2026-12-05T05:55:28.540Z",
+  "count": 10000,
+  "groupRoomId": "410fb344-3e21-4521-b3c1-9be45b34cc22",
+  "directRoomId": "e38827c5-f53f-4aa1-8752-f2d75e7b50f3",
+  "orgId": "11111111-1111-4111-8111-111111111111",
+  "headSeq": "10000",
+  "lastMessageSeq": "10000",
+  "members": [
+    {
+      "userId": "22222222-2222-4222-8222-222222222222",
+      "name": "载荷测试·小周",
+      "kind": "human"
+    },
+    {
+      "userId": "33333333-3333-4333-8333-333333333333",
+      "name": "载荷测试·小林",
+      "kind": "human"
+    },
+    {
+      "userId": "44444444-4444-4444-8444-444444444444",
+      "name": "Agent 青禾",
+      "kind": "agent"
+    },
+    {
+      "userId": "55555555-5555-4555-8555-555555555555",
+      "name": "Agent 远山",
+      "kind": "agent"
+    }
+  ],
+  "timingMs": 20952,
+  "progress": [
+    {
+      "at": 1000,
+      "ms": 2306
+    },
+    {
+      "at": 2000,
+      "ms": 4294
+    },
+    {
+      "at": 3000,
+      "ms": 6323
+    },
+    {
+      "at": 4000,
+      "ms": 8299
+    },
+    {
+      "at": 5000,
+      "ms": 10365
+    },
+    {
+      "at": 6000,
+      "ms": 12407
+    },
+    {
+      "at": 7000,
+      "ms": 14473
+    },
+    {
+      "at": 8000,
+      "ms": 16617
+    },
+    {
+      "at": 9000,
+      "ms": 18769
+    },
+    {
+      "at": 10000,
+      "ms": 20951
+    }
+  ],
+  "longMessageIds": [
+    "e3864b6d-aa24-4f28-9226-a74c8646720b",
+    "3b1ae507-565e-4934-aa21-99a86f412a80",
+    "be5a6311-c78d-4867-a330-376709ff5589",
+    "f727416c-c4fd-4f8e-b65e-0945e6ed270d",
+    "09c469ba-5271-410f-9eeb-e51200be7a93",
+    "6e47a3fe-d8b4-4833-b322-64542f3e2d37",
+    "3472712e-7a31-40f2-82e4-011c8697b453",
+    "422c40c6-ec22-4afb-b1fe-7475f2cc1610",
+    "405e42db-b4b7-402d-8d12-43e59c687405",
+    "d6ac7747-7256-419c-9dcd-02437b64bc42",
+    "50840785-890f-4668-8e15-ae6104918a59"
+  ],
+  "longBodyBytes": 128663,
+  "replyCount": 909,
+  "mentionCount": 894,
+  "invokeCount": 240,
+  "distinctSenders": 4
+}

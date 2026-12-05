@@ -1,0 +1,50 @@
+# M2-05 commands (secrets are referenced via env files, never printed)
+
+# 1. Isolated database (password generated into a 0600 /tmp file; not shown)
+docker run -d --name wbnext-m205-pg \
+  -e POSTGRES_USER=webots -e POSTGRES_PASSWORD="$M205_DB_PASSWORD" \
+  -e POSTGRES_DB=webots_m205 -p 127.0.0.1:55432:5432 postgres:17.11-alpine
+
+# 2. Migrations + 10k fixture through NetworkService.sendMessage
+M205_DATABASE_URL=... M205_OUT=evidence/m2-05 bun scripts/m2-05/seed-messages.ts
+
+# 3. MCP tools (real handlers, fixed test principal)
+M205_DATABASE_URL=... M205_GROUP_ROOM=... M205_DIRECT_ROOM=... \
+  M205_LONG_MESSAGE_ID=... M205_OUT=evidence/m2-05 bun scripts/m2-05/measure-mcp.ts
+
+# 4. HTTP/BFF measurements with a seeded session
+M205_APP_URL=http://127.0.0.1:18090 M205_SESSION_ID=... \
+  M205_GROUP_ROOM=... M205_DIRECT_ROOM=... M205_OUT=evidence/m2-05 \
+  bun scripts/m2-05/measure-http.ts
+
+# 5. Web via Chrome CDP (1440x900 + 390x844, offline/reconnect)
+M205_APP_URL=http://127.0.0.1:18090 M205_SESSION_ID=... M205_CSRF=... \
+  M205_GROUP_ROOM=... M205_DIRECT_ROOM=... M205_OUT=evidence/m2-05 \
+  bun scripts/m2-05/browser.ts
+
+# 6. Faults
+M205_DATABASE_URL=... M205_GROUP_ROOM=... M205_OUT=evidence/m2-05 \
+  bun scripts/m2-05/faults.ts snapshot
+# stop app, then publish while down:
+M205_DATABASE_URL=... M205_PUBLISH_COUNT=25 M205_OUT=evidence/m2-05 \
+  bun scripts/m2-05/faults.ts publish
+# restart app, then:
+M205_DATABASE_URL=... M205_OUT=evidence/m2-05 bun scripts/m2-05/faults.ts catchup
+M205_DATABASE_URL=... M205_OUT=evidence/m2-05 bun scripts/m2-05/faults.ts reset
+M205_DATABASE_URL=... M205_OUT=evidence/m2-05 bun scripts/m2-05/faults.ts slow
+
+# 7. DB outage (isolated container only)
+docker stop wbnext-m205-pg
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18090/healthz   # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18090/readyz    # 503
+curl -s -H "Cookie: webots_session=$M205_SESSION_ID" \
+  http://127.0.0.1:18090/api/network/rooms                               # 500 UNAVAILABLE
+docker start wbnext-m205-pg
+# wait for readiness, then GET rooms and POST one message (seq 10063)
+
+# 8. Repository checks
+bun run typecheck
+bun run test
+TEST_DATABASE_URL=.../webots_network_test bun run test   # 136 pass / 0 fail
+bun run build:web
+git diff --check

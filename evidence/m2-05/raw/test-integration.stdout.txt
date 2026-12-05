@@ -1,0 +1,8399 @@
+bun test v1.4.2 (744846f84)
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "schema \"webots\" does not exist, skipping",
+  file: "dropcmds.c",
+  line: "521",
+  routine: "does_not_exist_skipping",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "42P07",
+  message: "relation \"schema_migrations\" already exists, skipping",
+  file: "parse_utilcmd.c",
+  line: "207",
+  routine: "transformCreateStmt",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "drop cascades to 36 other objects",
+  detail: "drop cascades to table webots.schema_migrations\ndrop cascades to table webots.organizations\ndrop cascades to table webots.users\ndrop cascades to table webots.identity_bindings\ndrop cascades to table webots.agent_profiles\ndrop cascades to table webots.agent_managements\ndrop cascades to table webots.web_sessions\ndrop cascades to table webots.organization_members\ndrop cascades to table webots.projects\ndrop cascades to table webots.project_members\ndrop cascades to function webots.project_require_owner()\ndrop cascades to table webots.project_invitations\ndrop cascades to table webots.idempotency_keys\ndrop cascades to table webots.audit_log\ndrop cascades to function webots.audit_log_reject_mutation()\ndrop cascades to table webots.rooms\ndrop cascades to table webots.room_memberships\ndrop cascades to table webots.room_invitations\ndrop cascades to table webots.room_join_requests\ndrop cascades to table webots.contact_links\ndrop cascades to table webots.contact_blocks\ndrop cascades to table webots.messages\ndrop cascades to table webots.message_targets\ndrop cascades to table webots.message_attachments\ndrop cascades to table webots.read_positions\ndrop cascades to table webots.devices\ndrop cascades to table webots.device_bindings\ndrop cascades to table webots.device_pairing_codes\ndrop cascades to table webots.deliveries\ndrop cascades to table webots.delivery_attempts\ndrop cascades to table webots.event_streams\ndrop cascades to table webots.events\ndrop cascades to table webots.outbox\ndrop cascades to table webots.cursors\ndrop cascades to table webots.inbox_state\ndrop cascades to table webots.connections",
+  file: "dependency.c",
+  line: "1165",
+  routine: "reportDependentObjects",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "42P07",
+  message: "relation \"schema_migrations\" already exists, skipping",
+  file: "parse_utilcmd.c",
+  line: "207",
+  routine: "transformCreateStmt",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "42P07",
+  message: "relation \"schema_migrations\" already exists, skipping",
+  file: "parse_utilcmd.c",
+  line: "207",
+  routine: "transformCreateStmt",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"identity_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_profiles\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"agent_managements\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"web_sessions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"organization_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"projects\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_members\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"project_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"idempotency_keys\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"rooms\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_memberships\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_invitations\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"room_join_requests\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_links\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"contact_blocks\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"messages\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_targets\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"read_positions\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"devices\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_bindings\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"device_pairing_codes\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"deliveries\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"delivery_attempts\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"events\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"inbox_state\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"connections\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"message_attachments\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"outbox\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}
+{
+  severity_local: "NOTICE",
+  severity: "NOTICE",
+  code: "00000",
+  message: "truncate cascades to table \"cursors\"",
+  file: "tablecmds.c",
+  line: "1967",
+  routine: "ExecuteTruncateGuts",
+}

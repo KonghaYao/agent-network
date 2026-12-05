@@ -1,0 +1,35 @@
+{
+  "phase": "catchup",
+  "appRestarted": true,
+  "offlineHead": "10031",
+  "headAfterRestart": "10056",
+  "stream": {
+    "events": 25,
+    "pages": 1,
+    "watermark": "10057",
+    "eventSeqContiguous": true,
+    "expectedPublished": 25,
+    "expectedDeliveredExactlyOnce": 25,
+    "missing": 0,
+    "duplicated": 0
+  },
+  "messagesAfterCursor": {
+    "pages": 1,
+    "count": 25,
+    "expected": 25,
+    "noGapNoDuplicate": true
+  },
+  "postRestartWrites": {
+    "count": 5,
+    "visible": 5,
+    "seqs": [
+      "10057",
+      "10058",
+      "10059",
+      "10060",
+      "10061"
+    ],
+    "expectedFirst": "10057",
+    "expectedLast": "10061"
+  }
+}

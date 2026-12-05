@@ -1,0 +1,8 @@
+{
+  "count": 25,
+  "prefix": "restart-probe",
+  "firstSeq": "10032",
+  "lastSeq": "10056",
+  "headAfterPublish": "10056",
+  "whileAppDown": true
+}

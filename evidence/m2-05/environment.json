@@ -1,0 +1,12 @@
+{
+  "capturedAt": "2026-12-05T05:57:23.801610+00:00",
+  "gitHead": "c173a1d9d5021fdceaa355421ba95d82c54baf97",
+  "branch": "rewrite/webots-next",
+  "workspace": "/Users/konghayao/code/ai/webots-next",
+  "app": "http://127.0.0.1:18090 (disposable local instance)",
+  "database": "postgres:17.11-alpine container wbnext-m205-pg, database webots_m205, host port 55432",
+  "logto": "local OIDC discovery stub on 127.0.0.1:18081; no real login/token exchange was used for load/fault tests",
+  "web": "vite production build served by apps/server",
+  "oldService": "untouched: no 8792, no old SQLite, no systemd/nginx changes",
+  "isolation": "schema reset inside webots_m205 only; demo organization/project and main Postgres never used"
+}

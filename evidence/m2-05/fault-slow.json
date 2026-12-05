@@ -1,0 +1,28 @@
+{
+  "phase": "slow",
+  "simulatedSlowDelayMs": 2000,
+  "backlog": {
+    "startSeq": 5061,
+    "targetHead": 10061,
+    "pages": 25,
+    "messages": 5000,
+    "expected": 5000,
+    "contiguous": true,
+    "duplicates": 0,
+    "watermarkStable": true,
+    "watermark": "10061",
+    "totalMs": 60.2,
+    "pageMs": {
+      "p50": 1.8,
+      "p95": 3.8,
+      "max": 8.7
+    }
+  },
+  "longPoll": {
+    "waitMs": 2000,
+    "returnedAfterMs": 429,
+    "events": 1,
+    "wokeForMessage": true,
+    "resetRequired": false
+  }
+}

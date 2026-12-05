@@ -1,0 +1,8 @@
+{
+  "roomId": "410fb344-3e21-4521-b3c1-9be45b34cc22",
+  "headAtSnapshot": "10031",
+  "drainedEvents": 10032,
+  "watermark": "10032",
+  "cursorIssued": true,
+  "resetRequired": false
+}

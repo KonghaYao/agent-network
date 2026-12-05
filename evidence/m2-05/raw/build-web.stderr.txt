@@ -1,0 +1,2 @@
+$ bun run --cwd apps/web build
+$ vite build

@@ -1,0 +1,30 @@
+{
+  "phase": "reset",
+  "membershipGenerationBefore": "1",
+  "membershipGenerationAfter": "3",
+  "oldCursor": {
+    "code": "RESET_REQUIRED",
+    "message": "Sync cursor is no longer valid; start a fresh snapshot",
+    "details": [
+      {
+        "field": "cursor",
+        "reason": "cursor_context_mismatch"
+      }
+    ]
+  },
+  "malformedCursor": {
+    "code": "RESET_REQUIRED",
+    "message": "Sync cursor is no longer valid; start a fresh snapshot"
+  },
+  "freshSnapshot": {
+    "resetRequired": false,
+    "events": 1,
+    "watermark": "10064"
+  },
+  "continuedAfterFresh": {
+    "resetRequired": false,
+    "events": 0,
+    "watermark": "10064"
+  },
+  "recovered": true
+}

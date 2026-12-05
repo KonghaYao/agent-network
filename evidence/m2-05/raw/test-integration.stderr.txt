@@ -1,0 +1,172 @@
+$ bun test packages apps
+
+apps/server/src/app.test.ts:
+(pass) GET /healthz > returns stable liveness JSON [2.10ms]
+(pass) GET /healthz > reports the configured version [0.30ms]
+(pass) GET /readyz > returns 503 with structured not_configured checks by default [0.40ms]
+(pass) GET /readyz > reports configured dependencies as unreachable without leaking values [0.35ms]
+(pass) GET /readyz > returns 200 once every dependency probe is ready [0.19ms]
+(pass) request logging > logs method, path, status, duration, and request id only [0.29ms]
+(pass) request logging > keeps a valid inbound request id and replaces an invalid one [0.15ms]
+(pass) error responses > returns a stable NOT_FOUND body [0.15ms]
+(pass) error responses > hides unexpected error details from response and logs [0.24ms]
+
+apps/server/src/config.test.ts:
+(pass) loadConfig > defaults to a loopback listener on 18090 [0.02ms]
+(pass) loadConfig > accepts environment overrides [0.03ms]
+(pass) loadConfig > treats blank values as unset [0.02ms]
+(pass) loadConfig > builds auth config and normalizes the issuer to /oidc [0.07ms]
+(pass) loadConfig > accepts explicit redirects, scopes, cookie security and management credentials [0.05ms]
+(pass) loadConfig > builds MCP resource-server config from the default organization [0.02ms]
+(pass) loadConfig > requires an organization before enabling MCP [0.01ms]
+(pass) loadConfig > leaves auth disabled when any required auth value is missing [0.02ms]
+(pass) loadConfig > rejects invalid ports without echoing the value [0.04ms]
+(pass) loadConfig > rejects invalid origins and issuer schemes [0.03ms]
+
+apps/server/src/auth-routes.test.ts:
+(pass) BFF auth routes > starts login with HttpOnly state cookie and redirect [0.46ms]
+(pass) BFF auth routes > callback failure redirects without leaking provider details [0.38ms]
+(pass) BFF auth routes > logout clears cookies and redirects to Logto end session [0.19ms]
+(pass) BFF API routes > returns 401 without a session [0.16ms]
+(pass) BFF API routes > returns the current user, organization and scopes [0.22ms]
+(pass) BFF API routes > lists projects for the active organization [0.14ms]
+(pass) BFF API routes > rejects organization switch without CSRF token [0.17ms]
+(pass) BFF API routes > rejects organization switch from another origin [0.11ms]
+(pass) BFF API routes > switches a permitted organization and forbids an unknown one [0.18ms]
+
+packages/identity/src/identity.test.ts:
+(pass) pkce > matches the RFC 7636 example vector [0.10ms]
+(pass) pkce > creates a 43-character verifier and a different challenge [0.05ms]
+(pass) login transaction > round-trips and keeps only same-origin return paths [0.18ms]
+(pass) login transaction > rejects tampering and expiry [0.04ms]
+(pass) login transaction > accepts only absolute same-origin paths [0.01ms]
+(pass) refresh token cipher > round-trips opaque tokens with AES-256-GCM [0.14ms]
+(pass) refresh token cipher > rejects tampering and a different deployment secret [0.06ms]
+(pass) refresh token cipher > rejects short secrets
+(pass) claims mapping > reads organizations and role assignments [0.07ms]
+(pass) claims mapping > reads scopes and display names without storing raw tokens [0.03ms]
+(pass) claims mapping > creates high-entropy csrf tokens
+(pass) Logto client > builds an authorization URL with PKCE and organization scopes [60.05ms]
+(pass) Logto client > verifies ID token issuer, audience and nonce [34.21ms]
+(pass) Logto client > exchanges refresh token for an organization-scoped access token [46.83ms]
+(pass) Logto client > rejects an access token for another organization [53.36ms]
+(pass) Logto client > loads organization names and roles through the management API [40.42ms]
+
+packages/identity/src/agent-token.test.ts:
+(pass) LogtoResourceVerifier > accepts a signed agent token with organization and scopes [58.01ms]
+(pass) LogtoResourceVerifier > rejects the wrong audience [48.59ms]
+(pass) LogtoResourceVerifier > rejects the wrong issuer [46.76ms]
+(pass) LogtoResourceVerifier > rejects a token without organization context [80.73ms]
+(pass) LogtoResourceVerifier > rejects the wrong organization [99.85ms]
+(pass) LogtoResourceVerifier > rejects a token without the required scope [72.15ms]
+(pass) LogtoResourceVerifier > keeps client_id separate from subject for human-style tokens [68.75ms]
+(pass) LogtoResourceVerifier > rejects expired and not-yet-valid tokens [62.90ms]
+(pass) LogtoResourceVerifier > rejects a malformed token and a bad signature [33.09ms]
+(pass) LogtoResourceVerifier > maps provider failures to unavailable [64.80ms]
+
+packages/contracts/src/errors.test.ts:
+(pass) error contract > exposes the stable code list [0.01ms]
+(pass) error contract > maps every code to a stable HTTP status
+(pass) error contract > uses the code status unless overridden [0.01ms]
+(pass) error contract > serializes AppError without leaking causes [0.02ms]
+(pass) error contract > reduces unexpected errors to a generic body
+
+packages/contracts/src/ids.test.ts:
+(pass) id contract > creates prefixed ids for every kind [0.10ms]
+(pass) id contract > round-trips a parsed id
+(pass) id contract > rejects a wrong prefix [0.03ms]
+(pass) id contract > rejects malformed bodies [0.01ms]
+
+packages/network/src/device-stream.integration.test.ts:
+(pass) devices, event sync and SDK (real PostgreSQL) > pairing codes are hashed, single-use, cancellable and expiring [56.32ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > devices list bindings and recent connection activity [47.85ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > two devices of one user race for a claim; exactly one wins [80.98ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > lease expiry allows takeover and the old device gets STALE_ATTEMPT [80.43ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > revoking one device releases its claim and the other device continues [76.74ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > closing a connection releases only its claim; reconnect can claim again [67.42ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > room events paginate in order and a slow reader can replay safely [90.14ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > room and inbox streams advance independently and catch up offline [72.07ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > tampered, cross-device and cross-stream cursors require a reset [54.54ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > rejoining membership invalidates old cursors and hides pre-join history [70.60ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > long polling waits for a new event and respects an empty timeout [519.88ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > device and stream HTTP routes use the existing human session auth [59.31ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > SDK persists cursors, claims, renews, finishes and dedupes replays [126.92ms]
+(pass) devices, event sync and SDK (real PostgreSQL) > SDK reconciles a claim whose response was lost without a second attempt [326.39ms]
+
+packages/network/src/network.integration.test.ts:
+(pass) network core (real PostgreSQL) > 0003 installs tables, unique constraints and rejects invalid shapes [51.90ms]
+(pass) network core (real PostgreSQL) > direct rooms deduplicate the unordered user pair [36.39ms]
+(pass) network core (real PostgreSQL) > group creation validates organization and room member boundaries [43.73ms]
+(pass) network core (real PostgreSQL) > mentions remind without creating deliveries; only invoke dispatches [48.81ms]
+(pass) network core (real PostgreSQL) > text mentions, replies and empty invoke never infer a delivery [43.76ms]
+(pass) network core (real PostgreSQL) > room previews and sender delivery states respect visibility [59.52ms]
+(pass) network core (real PostgreSQL) > idempotent resend returns the original message and deliveries [44.89ms]
+(pass) network core (real PostgreSQL) > an invalid target rejects the whole send and leaves no partial writes [38.29ms]
+(pass) network core (real PostgreSQL) > a failure after the message insert rolls back every write [46.11ms]
+(pass) network core (real PostgreSQL) > only one concurrent claim wins; attempts are unique [46.90ms]
+(pass) network core (real PostgreSQL) > stale attempts and expired leases are rejected [1167.11ms]
+(pass) network core (real PostgreSQL) > finish, fail and retry follow the conditional state machine [121.04ms]
+(pass) network core (real PostgreSQL) > membership removal cancels work and old generations cannot send [56.42ms]
+(pass) network core (real PostgreSQL) > history paginates by cursor and read positions only move forward [57.17ms]
+(pass) network core (real PostgreSQL) > room pages, message lookup and search respect membership boundaries [64.74ms]
+(pass) network core (real PostgreSQL) > inbox categories separate pending and receipts without claiming [49.65ms]
+(pass) network core (real PostgreSQL) > room and inbox streams advance independently and outbox matches events [40.98ms]
+(pass) network core (real PostgreSQL) > human session and Agent Bearer share the HTTP network routes [41.87ms]
+
+packages/db/src/migrate.test.ts:
+(pass) loadMigrations > loads the committed 0001 migration with every required table [0.48ms]
+(pass) loadMigrations > loads 0004 with connection and sync-boundary additions [0.30ms]
+(pass) loadMigrations > loads 0003 with the network tables and uniqueness constraints [0.46ms]
+(pass) loadMigrations > orders migrations by file name, not directory order [2.36ms]
+(pass) loadMigrations > rejects files that do not follow the versioned naming scheme [1.02ms]
+(pass) loadMigrations > rejects duplicate version prefixes [1.05ms]
+(pass) loadMigrations > checksums change when migration content changes [0.93ms]
+(pass) planMigrations > returns every migration when the registry is empty [0.08ms]
+(pass) planMigrations > returns no work when every checksum already matches [0.04ms]
+(pass) planMigrations > continues from the first unapplied migration [0.03ms]
+(pass) planMigrations > rejects checksum drift for an applied migration [0.11ms]
+(pass) planMigrations > rejects a registry row whose file is missing [0.04ms]
+
+apps/web/src/messages/merge.test.ts:
+(pass) message merge > deduplicates by server id and client message id [0.17ms]
+(pass) message merge > orders older/newer pages by room sequence [0.06ms]
+(pass) message merge > keeps optimistic-looking duplicates out when reconnecting [0.03ms]
+(pass) delivery merge > newer status replaces the old status for the same delivery [0.07ms]
+(pass) delivery merge > active and per-message lookup [0.07ms]
+(pass) unread boundary > uses head minus unread count as the first unread sequence [0.05ms]
+(pass) unread boundary > no divider when nothing is unread [0.02ms]
+
+apps/server/src/mcp/auth.test.ts:
+(pass) McpAuthenticator > requires a bearer token [0.47ms]
+(pass) McpAuthenticator > maps a verified token to the local principal [0.09ms]
+(pass) McpAuthenticator > rejects a wrong audience as invalid_token [0.19ms]
+(pass) McpAuthenticator > rejects a wrong organization without leaking details [0.08ms]
+(pass) McpAuthenticator > challenges a missing scope with insufficient_scope [0.06ms]
+(pass) McpAuthenticator > rejects revoked or unknown local identities [0.12ms]
+(pass) McpAuthenticator > rejects a provisioned subject presented by a different client id [0.06ms]
+(pass) McpAuthenticator > fails closed when the identity provider is unavailable [0.05ms]
+
+apps/server/src/mcp/network-tools.test.ts:
+(pass) Network MCP tools > paginates rooms and decodes the opaque cursor [24.46ms]
+(pass) Network MCP tools > chunks a long message body and returns a body next_cursor [5.39ms]
+(pass) Network MCP tools > does not split a surrogate pair between body chunks [4.01ms]
+(pass) Network MCP tools > merges mention-only and invoke targets, and requires network:write [5.56ms]
+(pass) Network MCP tools > filters inbox categories, paginates and never claims [2.96ms]
+(pass) Network MCP tools > maps domain errors to stable tool error codes [2.17ms]
+(pass) Network MCP tools > rejects more than 50 combined targets and hides unexpected errors [2.98ms]
+
+apps/server/src/mcp/service.test.ts:
+(pass) MCP service > serves the six implemented Network tools to a 2026-07-28 client [4.03ms]
+(pass) MCP service > never includes credentials in the network_me payload [0.02ms]
+
+apps/server/src/http/routes/mcp.test.ts:
+(pass) /mcp routing > rejects non-POST requests with 405 and Allow: POST [0.33ms]
+(pass) /mcp routing > returns 401 with an invalid_token challenge when auth is missing [0.12ms]
+(pass) /mcp routing > returns 403 for a revoked local identity without exposing internals [0.07ms]
+(pass) /mcp routing > passes the authenticated request to the MCP service [0.07ms]
+(pass) /mcp routing > fails closed when MCP is not configured [0.11ms]
+
+ 136 pass
+ 0 fail
+ 635 expect() calls
+Ran 136 tests across 15 files. [5.10s]

@@ -1,0 +1,46 @@
+{
+  "scenario": "isolated PostgreSQL container stopped and restarted while app stayed up",
+  "database": "webots_m205 on disposable postgres:17.11-alpine (127.0.0.1:55432)",
+  "duringOutage": {
+    "healthz": {
+      "status": 200
+    },
+    "readyz": {
+      "status": 503,
+      "postgres": {
+        "name": "postgres",
+        "status": "unreachable",
+        "detail": "database_unreachable"
+      }
+    },
+    "roomsRequest": {
+      "status": 500,
+      "code": "UNAVAILABLE",
+      "message": "Internal server error"
+    },
+    "note": "Unexpected database errors are mapped to HTTP 500 with error code UNAVAILABLE, not HTTP 503."
+  },
+  "afterRecovery": {
+    "readyz": 200,
+    "roomsRequest": 200,
+    "write": {
+      "status": 200,
+      "roomSeq": "10063"
+    },
+    "before": {
+      "messages": 10063,
+      "deliveries": 240,
+      "events": 10310,
+      "head": 10062
+    },
+    "after": {
+      "messages": 10064,
+      "deliveries": 240,
+      "events": 10311,
+      "head": 10063
+    },
+    "headDelta": 1,
+    "messageDelta": 1,
+    "noSilentLoss": true
+  }
+}

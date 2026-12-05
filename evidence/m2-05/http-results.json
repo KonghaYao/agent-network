@@ -1,0 +1,109 @@
+{
+  "measuredAt": "2026-12-05T05:55:41.099Z",
+  "appUrl": "http://127.0.0.1:18090",
+  "me": {
+    "userId": "22222222-2222-4222-8222-222222222222",
+    "displayName": "载荷测试·小周"
+  },
+  "firstScreen": {
+    "roomListMs": 1.5,
+    "roomListBytes": 1748,
+    "detailMs": 2.9,
+    "messagesMs": 2.3,
+    "messagesBytes": 26093,
+    "sentDeliveriesMs": 4.5,
+    "firstPageCount": 30,
+    "firstPageFirstSeq": "9971",
+    "firstPageLastSeq": "10000",
+    "firstPageHasMore": true,
+    "watermark": "10000",
+    "roomSummaries": [
+      {
+        "roomId": "e38827c5-f53f-4aa1-8752-f2d75e7b50f3",
+        "kind": "direct",
+        "title": null,
+        "headSeq": "1",
+        "unreadCount": 1,
+        "lastMessagePreviewChars": 240,
+        "lastMessagePreview": "# 摘要截断探针\n\n中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截断验证。中文预览与长文本截",
+        "lastMessageSenderName": "载荷测试·小周"
+      },
+      {
+        "roomId": "410fb344-3e21-4521-b3c1-9be45b34cc22",
+        "kind": "group",
+        "title": "M2-05 万条载荷测试",
+        "headSeq": "10000",
+        "unreadCount": 10000,
+        "lastMessagePreviewChars": 31,
+        "lastMessagePreview": "> 回复上一条\n\n合成数据，仅用于隔离环境压测。 #10000",
+        "lastMessageSenderName": "Agent 远山"
+      }
+    ]
+  },
+  "olderPagination": {
+    "initialPage": 30,
+    "olderPages": 333,
+    "messages": 10000,
+    "duplicates": 0,
+    "contiguousFrom1To10000": true,
+    "totalMs": 372.6,
+    "pageMs": {
+      "p50": 1,
+      "p95": 1.6,
+      "max": 3.8
+    },
+    "firstPage": {
+      "page": 1,
+      "count": 30,
+      "ms": 2.1562079999999995,
+      "firstSeq": "9941",
+      "lastSeq": "9970",
+      "hasMore": true,
+      "nextCursor": "9941",
+      "watermark": "10000"
+    },
+    "lastPage": {
+      "page": 333,
+      "count": 10,
+      "ms": 1.0738749999999868,
+      "firstSeq": "1",
+      "lastSeq": "10",
+      "hasMore": false,
+      "nextCursor": null,
+      "watermark": "10000"
+    }
+  },
+  "newerCatchUp": {
+    "requestedAfterSeq": 9000,
+    "pages": 20,
+    "messages": 1000,
+    "firstSeq": "9001",
+    "lastSeq": "10000",
+    "contiguous": true,
+    "duplicates": 0,
+    "totalMs": 26,
+    "pageMs": {
+      "p50": 1.2,
+      "p95": 1.5,
+      "max": 1.7
+    }
+  },
+  "roomListTiming": {
+    "iterations": 100,
+    "p50": 0.5,
+    "p95": 0.6,
+    "max": 0.8
+  },
+  "previewTruncation": {
+    "directRoomId": "e38827c5-f53f-4aa1-8752-f2d75e7b50f3",
+    "present": true,
+    "previewChars": 240,
+    "senderName": "载荷测试·小周"
+  },
+  "pageSizeCap": {
+    "requested": 999,
+    "status": 400,
+    "code": "INVALID_ARGUMENT",
+    "message": "limit must be between 1 and 200"
+  }
+}
