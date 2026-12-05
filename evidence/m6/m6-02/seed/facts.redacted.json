@@ -1,0 +1,321 @@
+{
+  "run_id": "m6-02",
+  "generated_at": "2026-12-05T15:23:43.028Z",
+  "humans": {
+    "jia": {
+      "local_id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "logto_id": "m6_jia",
+      "role": "Owner"
+    },
+    "yi": {
+      "local_id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "logto_id": "m6_yi",
+      "role": "Member"
+    },
+    "viewer": {
+      "local_id": "5bebb670-c9c2-407a-beb8-793745359014",
+      "logto_id": "m6_viewer",
+      "role": "Member",
+      "project_role": "viewer"
+    },
+    "bing": {
+      "local_id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+      "logto_id": "m6_bing",
+      "organization": "B",
+      "role": "Owner"
+    }
+  },
+  "agents": {
+    "A": {
+      "agent_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+      "app_id": "4vtpbtwhll8y1fpo1huan",
+      "token_claims": {
+        "organization_id": "01j6jo4yvept",
+        "scope": "network:read network:write task:read task:write file:read file:write"
+      },
+      "device_id": "b973c582-4d1d-4160-97e7-cfb046d802e1",
+      "state_path": "/opt/webots-next-m6/workers/worker-a-state.json"
+    },
+    "B": {
+      "agent_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+      "app_id": "2szp4ss47gvzl6ae584k1",
+      "token_claims": {
+        "organization_id": "01j6jo4yvept",
+        "scope": "network:read network:write task:read task:write file:read file:write"
+      },
+      "device_id": "3360bc07-ec63-4451-bd27-3e4cf0c079c5",
+      "state_path": "/opt/webots-next-m6/workers/worker-b-state.json"
+    }
+  },
+  "projects": {
+    "research": {
+      "id": "048a5a4c-25db-4e5d-bca6-6d3ea7f11571",
+      "name": "新产品调研",
+      "rooms": {
+        "research": "247c1caa-e92e-4657-9383-9f447744542d",
+        "review": "372212c1-e8a4-47d1-bd81-f7a6234313ee"
+      }
+    },
+    "cost": {
+      "id": "48b47767-f16d-4b9b-8105-740309d203f3",
+      "name": "内部成本",
+      "room": "de7d527f-b80e-4735-be6f-c1c51d4c003b"
+    }
+  },
+  "messages": {
+    "research": {
+      "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+      "message_id": "7ad3cb46-9872-4242-a849-b0f0261f658a"
+    },
+    "review": {
+      "room_id": "372212c1-e8a4-47d1-bd81-f7a6234313ee",
+      "message_id": "0e7eaf33-8b8a-47a7-a4b2-ebe9e940b11a"
+    }
+  },
+  "tasks": {
+    "A": {
+      "id": "1c6a54e8-f706-4d04-9296-38337bb109da",
+      "title": "调研方案",
+      "delivery_id": "2b7943ce-00f5-4066-893e-7d6b4ace473e",
+      "agent_id": "c16672bf-54b4-4fd5-b9f6-2674557985be"
+    },
+    "B": {
+      "id": "7723e3eb-249c-4c70-8419-f1ff3163cdaa",
+      "title": "成本评审",
+      "delivery_id": "f840be69-2ee3-4125-9c3e-5ef005ff798b",
+      "agent_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02"
+    }
+  },
+  "human_devices": {
+    "MacBook-甲": "fefff541-c5b1-4061-8403-e647130dc37f",
+    "webots-甲": "7f57493b-92f1-4045-a271-d7ff23880629"
+  },
+  "mcp": {
+    "default": [
+      "network_me",
+      "network_rooms",
+      "network_search",
+      "network_read",
+      "network_send",
+      "network_inbox",
+      "task_list",
+      "task_read",
+      "task_create",
+      "task_update",
+      "todo_update",
+      "file_list",
+      "file_search",
+      "file_read",
+      "file_write",
+      "file_move",
+      "file_history"
+    ],
+    "manual": [
+      "network_me",
+      "network_rooms",
+      "network_search",
+      "network_read",
+      "network_send",
+      "network_inbox",
+      "task_list",
+      "task_read",
+      "task_create",
+      "task_update",
+      "todo_update",
+      "file_list",
+      "file_search",
+      "file_read",
+      "file_write",
+      "file_move",
+      "file_history",
+      "delivery_claim",
+      "delivery_renew",
+      "delivery_finish"
+    ],
+    "readonly": [
+      "network_me",
+      "network_rooms",
+      "network_search",
+      "network_read",
+      "network_inbox",
+      "task_list",
+      "task_read",
+      "file_list",
+      "file_search",
+      "file_read",
+      "file_history"
+    ],
+    "read_only_scope_claims": "network:read task:read file:read"
+  },
+  "library": {
+    "file_ref_id": "746d0ce9-73f5-4926-9af1-78227eeb0fa2",
+    "path": "/Research/seed-brief.md",
+    "search_hits": 1
+  },
+  "setup_completed_at": "2026-12-05T15:23:52.142Z",
+  "coordinator": {
+    "binding_id": "1cf06b69-2f46-4e71-a68b-55437d42f159",
+    "coordinator_user_id": "ace7ed1f-c27b-4a6e-8989-320f72e9aa85",
+    "logical_id": "coordinator-1cf06b69-2f46-4e71-a68b-55437d42f159",
+    "run_id": "9f87a56d-4726-44d0-8ac8-d340384f7a71",
+    "request_key": "m6-02-coordinator-v2",
+    "status": "succeeded",
+    "error_code": null,
+    "file_path": "/Decisions/coordinator-m6-02.md",
+    "file_id": "3b0ed605bbca94f7d1cd8a9d316de8c7",
+    "swarm_items": 15,
+    "tool_names": [
+      "ToolSearch",
+      "ToolInvoke",
+      "mcp__webots_coordinator__network_me",
+      "mcp__webots_coordinator__file_write"
+    ]
+  },
+  "workers": {
+    "A": {
+      "exit_code": 0,
+      "log": "/opt/webots-next-m6/workers/worker-a.log"
+    },
+    "B": {
+      "exit_code": 0,
+      "log": "/opt/webots-next-m6/workers/worker-b.log"
+    },
+    "A2": {
+      "exit_code": 1,
+      "log": "/opt/webots-next-m6/workers/worker-a2.log",
+      "device_id": "b973c582-4d1d-4160-97e7-cfb046d802e1",
+      "idle": true
+    }
+  },
+  "verify": {
+    "tasks": [
+      {
+        "id": "7723e3eb-249c-4c70-8419-f1ff3163cdaa",
+        "title": "成本评审",
+        "status": "done",
+        "assignee_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+        "result_summary": "Worker 41c33119-9cc0-4f0f-a30d-76dcde1c0a02 completed delivery f840be69-2ee3-4125-9c3e-5ef005ff798b",
+        "result_file_ref_id": "c200bf76-08fb-48e1-8eb6-8659c3258be7",
+        "source_room_id": "372212c1-e8a4-47d1-bd81-f7a6234313ee",
+        "assignment_revision": "2"
+      },
+      {
+        "id": "1c6a54e8-f706-4d04-9296-38337bb109da",
+        "title": "调研方案",
+        "status": "done",
+        "assignee_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+        "result_summary": "Worker c16672bf-54b4-4fd5-b9f6-2674557985be completed delivery 2b7943ce-00f5-4066-893e-7d6b4ace473e",
+        "result_file_ref_id": "dc8c4d6a-1f40-4e8d-9f03-e7efe4ef6484",
+        "source_room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+        "assignment_revision": "2"
+      }
+    ],
+    "deliveries": [
+      {
+        "id": "2b7943ce-00f5-4066-893e-7d6b4ace473e",
+        "recipient_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+        "origin_id": "1c6a54e8-f706-4d04-9296-38337bb109da",
+        "status": "completed",
+        "attempt": 1
+      },
+      {
+        "id": "f840be69-2ee3-4125-9c3e-5ef005ff798b",
+        "recipient_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+        "origin_id": "7723e3eb-249c-4c70-8419-f1ff3163cdaa",
+        "status": "completed",
+        "attempt": 1
+      }
+    ],
+    "files": [
+      {
+        "id": "c200bf76-08fb-48e1-8eb6-8659c3258be7",
+        "path": "/Deliverables/7723e3eb-249c-4c70-8419-f1ff3163cdaa-41c33119-9cc0-4f0f-a30d-76dcde1c0a02.md",
+        "name": "7723e3eb-249c-4c70-8419-f1ff3163cdaa-41c33119-9cc0-4f0f-a30d-76dcde1c0a02.md",
+        "version_seq": "1",
+        "author_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02"
+      },
+      {
+        "id": "dc8c4d6a-1f40-4e8d-9f03-e7efe4ef6484",
+        "path": "/Deliverables/1c6a54e8-f706-4d04-9296-38337bb109da-c16672bf-54b4-4fd5-b9f6-2674557985be.md",
+        "name": "1c6a54e8-f706-4d04-9296-38337bb109da-c16672bf-54b4-4fd5-b9f6-2674557985be.md",
+        "version_seq": "1",
+        "author_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be"
+      }
+    ],
+    "receipts": [
+      {
+        "id": "6954d927-12d8-475e-9f05-70209fb36877",
+        "room_id": "372212c1-e8a4-47d1-bd81-f7a6234313ee",
+        "sender_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+        "body_has_delivery": false
+      },
+      {
+        "id": "1f6a9765-4767-4d11-b3d6-957d180dd155",
+        "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+        "sender_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+        "body_has_delivery": false
+      }
+    ],
+    "todos": [
+      {
+        "task_id": "1c6a54e8-f706-4d04-9296-38337bb109da",
+        "status": "done",
+        "count": 4
+      },
+      {
+        "task_id": "7723e3eb-249c-4c70-8419-f1ff3163cdaa",
+        "status": "done",
+        "count": 3
+      }
+    ],
+    "devices": [
+      {
+        "id": "b973c582-4d1d-4160-97e7-cfb046d802e1",
+        "owner_user_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+        "name": "worker-a",
+        "status": "active"
+      },
+      {
+        "id": "3360bc07-ec63-4451-bd27-3e4cf0c079c5",
+        "owner_user_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+        "name": "worker-b",
+        "status": "active"
+      }
+    ],
+    "coordinator_binding": {
+      "id": "1cf06b69-2f46-4e71-a68b-55437d42f159",
+      "project_id": "048a5a4c-25db-4e5d-bca6-6d3ea7f11571",
+      "coordinator_user_id": "ace7ed1f-c27b-4a6e-8989-320f72e9aa85",
+      "status": "active",
+      "swarm_logical_id": "coordinator-1cf06b69-2f46-4e71-a68b-55437d42f159"
+    },
+    "coordinator_run": {
+      "id": "9f87a56d-4726-44d0-8ac8-d340384f7a71",
+      "status": "succeeded",
+      "swarm_logical_id": "coordinator-1cf06b69-2f46-4e71-a68b-55437d42f159",
+      "error_code": null,
+      "created_at": "2026-12-05T15:28:08.113Z",
+      "completed_at": "2026-12-05T15:28:23.270Z"
+    },
+    "coordinator_profile": {
+      "user_id": "ace7ed1f-c27b-4a6e-8989-320f72e9aa85",
+      "runtime_kind": "coordinator_swarm",
+      "capabilities": {
+        "model": "deepseek-v4-flash",
+        "mcp_protocol": "2026-07-28"
+      }
+    }
+  },
+  "receipt_checks": [
+    {
+      "delivery_id": "2b7943ce-00f5-4066-893e-7d6b4ace473e",
+      "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+      "receipt": "1f6a9765-4767-4d11-b3d6-957d180dd155"
+    },
+    {
+      "delivery_id": "f840be69-2ee3-4125-9c3e-5ef005ff798b",
+      "room_id": "372212c1-e8a4-47d1-bd81-f7a6234313ee",
+      "receipt": "6954d927-12d8-475e-9f05-70209fb36877"
+    }
+  ]
+}

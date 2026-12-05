@@ -1,0 +1,8 @@
+SET
+            agent_user_id             |           manager_user_id            | role  | status
+--------------------------------------+--------------------------------------+-------+---------
+ c16672bf-54b4-4fd5-b9f6-2674557985be | b3c435d1-7805-4b2b-bae2-1b26b120e78f | owner | active
+ 41c33119-9cc0-4f0f-a30d-76dcde1c0a02 | b3c435d1-7805-4b2b-bae2-1b26b120e78f | owner | active
+ a5a873fa-44d4-4916-ba85-001144719cf9 | b3c435d1-7805-4b2b-bae2-1b26b120e78f | owner | revoked
+ ace7ed1f-c27b-4a6e-8989-320f72e9aa85 | b3c435d1-7805-4b2b-bae2-1b26b120e78f | owner | active
+(4 rows)

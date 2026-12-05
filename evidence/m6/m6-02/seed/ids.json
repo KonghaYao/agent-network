@@ -1,0 +1,97 @@
+{
+  "run_id": "m6-02",
+  "humans": {
+    "jia": {
+      "local_id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "logto_id": "m6_jia",
+      "role": "Owner"
+    },
+    "yi": {
+      "local_id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "logto_id": "m6_yi",
+      "role": "Member"
+    },
+    "viewer": {
+      "local_id": "5bebb670-c9c2-407a-beb8-793745359014",
+      "logto_id": "m6_viewer",
+      "role": "Member",
+      "project_role": "viewer"
+    },
+    "bing": {
+      "local_id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+      "logto_id": "m6_bing",
+      "organization": "B",
+      "role": "Owner"
+    }
+  },
+  "agents": {
+    "A": {
+      "agent_id": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+      "app_id": "4vtpbtwhll8y1fpo1huan",
+      "token_claims": {
+        "organization_id": "01j6jo4yvept",
+        "scope": "network:read network:write task:read task:write file:read file:write"
+      },
+      "device_id": "b973c582-4d1d-4160-97e7-cfb046d802e1",
+      "state_path": "/opt/webots-next-m6/workers/worker-a-state.json"
+    },
+    "B": {
+      "agent_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+      "app_id": "2szp4ss47gvzl6ae584k1",
+      "token_claims": {
+        "organization_id": "01j6jo4yvept",
+        "scope": "network:read network:write task:read task:write file:read file:write"
+      },
+      "device_id": "3360bc07-ec63-4451-bd27-3e4cf0c079c5",
+      "state_path": "/opt/webots-next-m6/workers/worker-b-state.json"
+    }
+  },
+  "projects": {
+    "research": {
+      "id": "048a5a4c-25db-4e5d-bca6-6d3ea7f11571",
+      "name": "新产品调研",
+      "rooms": {
+        "research": "247c1caa-e92e-4657-9383-9f447744542d",
+        "review": "372212c1-e8a4-47d1-bd81-f7a6234313ee"
+      }
+    },
+    "cost": {
+      "id": "48b47767-f16d-4b9b-8105-740309d203f3",
+      "name": "内部成本",
+      "room": "de7d527f-b80e-4735-be6f-c1c51d4c003b"
+    }
+  },
+  "tasks": {
+    "A": {
+      "id": "1c6a54e8-f706-4d04-9296-38337bb109da",
+      "title": "调研方案",
+      "delivery_id": "2b7943ce-00f5-4066-893e-7d6b4ace473e",
+      "agent_id": "c16672bf-54b4-4fd5-b9f6-2674557985be"
+    },
+    "B": {
+      "id": "7723e3eb-249c-4c70-8419-f1ff3163cdaa",
+      "title": "成本评审",
+      "delivery_id": "f840be69-2ee3-4125-9c3e-5ef005ff798b",
+      "agent_id": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02"
+    }
+  },
+  "messages": {
+    "research": {
+      "room_id": "247c1caa-e92e-4657-9383-9f447744542d",
+      "message_id": "7ad3cb46-9872-4242-a849-b0f0261f658a"
+    },
+    "review": {
+      "room_id": "372212c1-e8a4-47d1-bd81-f7a6234313ee",
+      "message_id": "0e7eaf33-8b8a-47a7-a4b2-ebe9e940b11a"
+    }
+  },
+  "human_devices": {
+    "MacBook-甲": "fefff541-c5b1-4061-8403-e647130dc37f",
+    "webots-甲": "7f57493b-92f1-4045-a271-d7ff23880629"
+  },
+  "library": {
+    "file_ref_id": "746d0ce9-73f5-4926-9af1-78227eeb0fa2",
+    "path": "/Research/seed-brief.md",
+    "search_hits": 1
+  }
+}

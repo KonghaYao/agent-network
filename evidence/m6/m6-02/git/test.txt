@@ -1,0 +1,692 @@
+$ bun test packages apps
+bun test v1.4.2 (744846f84)
+
+apps/server/src/app.test.ts:
+(pass) GET /healthz > returns stable liveness JSON [1.94ms]
+(pass) GET /healthz > reports the configured version [0.36ms]
+(pass) GET /readyz > returns 503 with structured not_configured checks by default [0.34ms]
+(pass) GET /readyz > reports configured dependencies as unreachable without leaking values [0.23ms]
+(pass) GET /readyz > returns 200 once every dependency probe is ready [0.16ms]
+(pass) request logging > logs method, path, status, duration, and request id only [0.23ms]
+(pass) request logging > keeps a valid inbound request id and replaces an invalid one [0.15ms]
+(pass) error responses > returns a stable NOT_FOUND body [0.15ms]
+(pass) error responses > hides unexpected error details from response and logs [0.23ms]
+(pass) error responses > maps database connection failures to 503 UNAVAILABLE [0.15ms]
+
+apps/server/src/readiness.test.ts:
+(pass) swarmProbe > reports ready for an ok /healthz without sending credentials [0.16ms]
+(pass) swarmProbe > reports unreachable for a non-ok response [0.07ms]
+(pass) swarmProbe > reports unreachable when the request fails [0.04ms]
+
+apps/server/src/config.test.ts:
+(pass) loadConfig > defaults to a loopback listener on 18090 [0.02ms]
+(pass) loadConfig > accepts environment overrides [0.02ms]
+(pass) loadConfig > treats blank values as unset [0.01ms]
+(pass) loadConfig > builds auth config and normalizes the issuer to /oidc [0.06ms]
+(pass) loadConfig > accepts explicit redirects, scopes, cookie security and management credentials [0.04ms]
+(pass) loadConfig > builds MCP resource-server config from the default organization [0.01ms]
+(pass) loadConfig > requires an organization before enabling MCP
+(pass) loadConfig > leaves auth disabled when any required auth value is missing [0.02ms]
+(pass) loadConfig > builds ACD config only when every credential field is present [0.01ms]
+(pass) loadConfig > rejects invalid ports without echoing the value [0.03ms]
+(pass) loadConfig > rejects invalid origins and issuer schemes [0.01ms]
+
+apps/server/src/auth-routes.test.ts:
+(pass) BFF auth routes > starts login with HttpOnly state cookie and redirect [0.42ms]
+(pass) BFF auth routes > callback failure redirects without leaking provider details [0.31ms]
+(pass) BFF auth routes > logout clears cookies and redirects to Logto end session [0.15ms]
+(pass) BFF API routes > returns 401 without a session [0.14ms]
+(pass) BFF API routes > returns the current user, organization and scopes [0.18ms]
+(pass) BFF API routes > lists projects for the active organization [0.12ms]
+(pass) BFF API routes > rejects organization switch without CSRF token [0.15ms]
+(pass) BFF API routes > rejects organization switch from another origin [0.10ms]
+(pass) BFF API routes > switches a permitted organization and forbids an unknown one [0.14ms]
+
+apps/worker/src/worker.test.ts:
+(pass) worker configuration > defaults to 60s renewals and automatic mode [0.17ms]
+(pass) worker configuration > manual mode requires an explicit delivery [0.03ms]
+(pass) worker run state > persists a recovery record atomically [1.07ms]
+(pass) lease keeper > renews on the configured interval and stops on STALE_ATTEMPT [45.40ms]
+(pass) worker error classification > surfaces the Swarm category instead of UNKNOWN [0.06ms]
+
+packages/coordinator/src/representative.integration.test.ts:
+(skip) representative scope (real PostgreSQL) > (unnamed)
+(skip) representative scope (real PostgreSQL) > project role is the lower of Coordinator and requester, with viewer scopes
+(skip) representative scope (real PostgreSQL) > cross-project project reads are FORBIDDEN and listProjects is narrowed
+(skip) representative scope (real PostgreSQL) > own binding direct room is readable; another direct chat is NOT_FOUND
+(skip) representative scope (real PostgreSQL) > group rooms require both requester membership and the binding project link
+(skip) representative scope (real PostgreSQL) > room list follows requester unread and history boundaries
+(skip) representative scope (real PostgreSQL) > search uses requester contacts and never reads unrelated rooms
+(skip) representative scope (real PostgreSQL) > representative message and task writes keep Coordinator authorship and on_behalf
+(skip) representative scope (real PostgreSQL) > tasks from another project are NOT_FOUND; project tasks are visible
+(skip) representative scope (real PostgreSQL) > file libraries are narrowed to the binding project and requester membership
+(skip) representative scope (real PostgreSQL) > viewer effective role rejects task, message and file writes
+(skip) representative scope (real PostgreSQL) > requester removal fails closed on the next token verification and stale principal
+(skip) representative scope (real PostgreSQL) > requester organization removal and project archiving fail closed
+(skip) representative scope (real PostgreSQL) > Coordinator project removal fails closed
+(skip) representative scope (real PostgreSQL) > paused and revoked bindings are rejected immediately
+(skip) representative scope (real PostgreSQL) > search and room list return no direct chats for the requester other than the binding room
+(skip) representative scope (real PostgreSQL) > (unnamed)
+
+packages/coordinator/src/prompt.test.ts:
+(pass) coordinator prompt > lists the full 17-tool catalog and forbids implicit invoke
+(pass) coordinator prompt > run input carries binding ids and an explicit workflow without secrets [0.03ms]
+
+packages/coordinator/src/coordinator.integration.test.ts:
+(skip) coordinator bindings and tokens (real PostgreSQL) > (unnamed)
+(skip) coordinator bindings and tokens (real PostgreSQL) > 0007 installs tables, unique indexes and scope triggers
+(skip) coordinator bindings and tokens (real PostgreSQL) > ten concurrent ensureBinding calls create one Agent, room and binding
+(skip) coordinator bindings and tokens (real PostgreSQL) > replays one binding per project/requester and isolates projects and users
+(skip) coordinator bindings and tokens (real PostgreSQL) > rejects agent requesters, non-members and missing projects
+(skip) coordinator bindings and tokens (real PostgreSQL) > mints and verifies a capability token; tampering and expiry fail
+(skip) coordinator bindings and tokens (real PostgreSQL) > loadCoordinatorTokenSecret enforces the 32-byte minimum
+(skip) coordinator bindings and tokens (real PostgreSQL) > pause, resume and revoke are immediate and revocation is terminal
+(skip) coordinator bindings and tokens (real PostgreSQL) > requester or coordinator removal makes the token fail closed
+(skip) coordinator bindings and tokens (real PostgreSQL) > archived project, disabled user, dissolved room and suspended org fail closed
+(skip) coordinator bindings and tokens (real PostgreSQL) > binding constraints reject duplicates and invalid shapes
+(skip) coordinator bindings and tokens (real PostgreSQL) > runs replay by request key, allow one non-terminal run and unique turns
+(skip) coordinator bindings and tokens (real PostgreSQL) > watches start at head, keep cursors, re-enable at head and reject direct rooms
+(skip) coordinator bindings and tokens (real PostgreSQL) > watches require both users in the project and the room
+(skip) coordinator bindings and tokens (real PostgreSQL) > binding create, resume and revoke trigger project grant reconciliation
+(skip) coordinator bindings and tokens (real PostgreSQL) > (unnamed)
+
+packages/coordinator/src/result.test.ts:
+(pass) coordinator result summary > keeps reference ids and counters, never assistant text [0.25ms]
+(pass) coordinator result summary > flags a missing assistant reply and failed tool outputs [0.02ms]
+(pass) coordinator result summary > uses the nested MCP call name when the wrapper shares a call id [0.03ms]
+
+packages/identity/src/identity.test.ts:
+(pass) pkce > matches the RFC 7636 example vector [0.11ms]
+(pass) pkce > creates a 43-character verifier and a different challenge [0.05ms]
+(pass) login transaction > round-trips and keeps only same-origin return paths [0.18ms]
+(pass) login transaction > rejects tampering and expiry [0.04ms]
+(pass) login transaction > accepts only absolute same-origin paths
+(pass) refresh token cipher > round-trips opaque tokens with AES-256-GCM [0.13ms]
+(pass) refresh token cipher > rejects tampering and a different deployment secret [0.05ms]
+(pass) refresh token cipher > rejects short secrets
+(pass) claims mapping > reads organizations and role assignments [0.05ms]
+(pass) claims mapping > reads scopes and display names without storing raw tokens [0.03ms]
+(pass) claims mapping > creates high-entropy csrf tokens
+(pass) Logto client > builds an authorization URL with PKCE and organization scopes [29.25ms]
+(pass) Logto client > verifies ID token issuer, audience and nonce [48.84ms]
+(pass) Logto client > exchanges refresh token for an organization-scoped access token [23.28ms]
+(pass) Logto client > rejects an access token for another organization [21.58ms]
+(pass) Logto client > loads organization names and roles through the management API [27.04ms]
+
+packages/identity/src/agent-token.test.ts:
+(pass) LogtoResourceVerifier > accepts a signed agent token with organization and scopes [62.27ms]
+(pass) LogtoResourceVerifier > rejects the wrong audience [78.53ms]
+(pass) LogtoResourceVerifier > rejects the wrong issuer [166.28ms]
+(pass) LogtoResourceVerifier > rejects a token without organization context [65.71ms]
+(pass) LogtoResourceVerifier > rejects the wrong organization [72.03ms]
+(pass) LogtoResourceVerifier > rejects a token without the required scope [124.70ms]
+(pass) LogtoResourceVerifier > keeps client_id separate from subject for human-style tokens [92.41ms]
+(pass) LogtoResourceVerifier > rejects expired and not-yet-valid tokens [43.53ms]
+(pass) LogtoResourceVerifier > rejects a malformed token and a bad signature [72.50ms]
+(pass) LogtoResourceVerifier > maps provider failures to unavailable [41.11ms]
+
+packages/board/src/board.integration.test.ts:
+(skip) project and board (real PostgreSQL) > (unnamed)
+(skip) project and board (real PostgreSQL) > 0005 installs Board tables, constraints and no-op rerun
+(skip) project and board (real PostgreSQL) > task source is permission-filtered and assignees must be project members
+(skip) project and board (real PostgreSQL) > task assignment dispatch dedupes, reassigns, cancels and reopens
+(skip) project and board (real PostgreSQL) > task_assignment claim rejects a stale project membership generation
+(skip) project and board (real PostgreSQL) > task result_file_ref_id must belong to the same project library
+(skip) project and board (real PostgreSQL) > task five states, completion gates, close and reopen
+(skip) project and board (real PostgreSQL) > revision and assignment revision reject stale writers deterministically
+(skip) project and board (real PostgreSQL) > todos stay one level, compute progress and cascade with the task
+(skip) project and board (real PostgreSQL) > dependencies reject self, cross-project, duplicates and cycles
+(skip) project and board (real PostgreSQL) > board filters, room access and My Tasks share the same task ids
+(skip) project and board (real PostgreSQL) > activity filters source references by room membership
+(skip) project and board (real PostgreSQL) > task create is idempotent and rejects reused keys with different payloads
+(skip) project and board (real PostgreSQL) > HTTP project and task routes return 201, 409 and 403 with session auth
+(skip) project and board (real PostgreSQL) > HTTP agent bearer can list projects and update an assigned task
+(skip) project and board (real PostgreSQL) > database guards reject invalid task, todo and project-room shapes
+(skip) project and board (real PostgreSQL) > (unnamed)
+
+packages/contracts/src/errors.test.ts:
+(pass) error contract > exposes the stable code list [0.01ms]
+(pass) error contract > maps every code to a stable HTTP status
+(pass) error contract > uses the code status unless overridden [0.01ms]
+(pass) error contract > serializes AppError without leaking causes [0.02ms]
+(pass) error contract > reduces unexpected errors to a generic body
+
+packages/contracts/src/ids.test.ts:
+(pass) id contract > creates prefixed ids for every kind [0.07ms]
+(pass) id contract > round-trips a parsed id
+(pass) id contract > rejects a wrong prefix [0.03ms]
+(pass) id contract > rejects malformed bodies [0.01ms]
+
+packages/network/src/device-stream.integration.test.ts:
+(skip) devices, event sync and SDK (real PostgreSQL) > (unnamed)
+(skip) devices, event sync and SDK (real PostgreSQL) > pairing codes are hashed, single-use, cancellable and expiring
+(skip) devices, event sync and SDK (real PostgreSQL) > devices list bindings and recent connection activity
+(skip) devices, event sync and SDK (real PostgreSQL) > two devices of one user race for a claim; exactly one wins
+(skip) devices, event sync and SDK (real PostgreSQL) > lease expiry allows takeover and the old device gets STALE_ATTEMPT
+(skip) devices, event sync and SDK (real PostgreSQL) > revoking one device releases its claim and the other device continues
+(skip) devices, event sync and SDK (real PostgreSQL) > closing a connection releases only its claim; reconnect can claim again
+(skip) devices, event sync and SDK (real PostgreSQL) > room events paginate in order and a slow reader can replay safely
+(skip) devices, event sync and SDK (real PostgreSQL) > room and inbox streams advance independently and catch up offline
+(skip) devices, event sync and SDK (real PostgreSQL) > tampered, cross-device and cross-stream cursors require a reset
+(skip) devices, event sync and SDK (real PostgreSQL) > rejoining membership invalidates old cursors and hides pre-join history
+(skip) devices, event sync and SDK (real PostgreSQL) > long polling waits for a new event and respects an empty timeout
+(skip) devices, event sync and SDK (real PostgreSQL) > device and stream HTTP routes use the existing human session auth
+(skip) devices, event sync and SDK (real PostgreSQL) > SDK persists cursors, claims, renews, finishes and dedupes replays
+(skip) devices, event sync and SDK (real PostgreSQL) > SDK reconciles a claim whose response was lost without a second attempt
+(skip) devices, event sync and SDK (real PostgreSQL) > (unnamed)
+
+packages/network/src/social.integration.test.ts:
+(skip) contacts, blocks and reports (real PostgreSQL) > (unnamed)
+(skip) contacts, blocks and reports (real PostgreSQL) > accepting a request creates mutual contacts and replays safely
+(skip) contacts, blocks and reports (real PostgreSQL) > self, outsider and reverse requests are rejected
+(skip) contacts, blocks and reports (real PostgreSQL) > blocking removes contacts, cancels requests and blocks direct messages
+(skip) contacts, blocks and reports (real PostgreSQL) > blocking cancels a pending contact request without notifying the blocker
+(skip) contacts, blocks and reports (real PostgreSQL) > reports store a minimal moderation record and reject invalid targets
+(skip) contacts, blocks and reports (real PostgreSQL) > contact search returns only visible contacts and hides blocked users
+(skip) contacts, blocks and reports (real PostgreSQL) > removing a contact removes both directions
+(skip) contacts, blocks and reports (real PostgreSQL) > representative scope cannot manage private contacts
+(skip) contacts, blocks and reports (real PostgreSQL) > contact HTTP routes enforce session, CSRF and Agent Bearer
+(skip) contacts, blocks and reports (real PostgreSQL) > (unnamed)
+
+packages/network/src/network.integration.test.ts:
+(skip) network core (real PostgreSQL) > (unnamed)
+(skip) network core (real PostgreSQL) > 0003 installs tables, unique constraints and rejects invalid shapes
+(skip) network core (real PostgreSQL) > direct rooms deduplicate the unordered user pair
+(skip) network core (real PostgreSQL) > group creation validates organization and room member boundaries
+(skip) network core (real PostgreSQL) > mentions remind without creating deliveries; only invoke dispatches
+(skip) network core (real PostgreSQL) > text mentions, replies and empty invoke never infer a delivery
+(skip) network core (real PostgreSQL) > room previews and sender delivery states respect visibility
+(skip) network core (real PostgreSQL) > idempotent resend returns the original message and deliveries
+(skip) network core (real PostgreSQL) > an invalid target rejects the whole send and leaves no partial writes
+(skip) network core (real PostgreSQL) > a failure after the message insert rolls back every write
+(skip) network core (real PostgreSQL) > only one concurrent claim wins; attempts are unique
+(skip) network core (real PostgreSQL) > stale attempts and expired leases are rejected
+(skip) network core (real PostgreSQL) > finish, fail and retry follow the conditional state machine
+(skip) network core (real PostgreSQL) > membership removal cancels work and old generations cannot send
+(skip) network core (real PostgreSQL) > history paginates by cursor and read positions only move forward
+(skip) network core (real PostgreSQL) > room pages, message lookup and search respect membership boundaries
+(skip) network core (real PostgreSQL) > inbox categories separate pending and receipts without claiming
+(skip) network core (real PostgreSQL) > room and inbox streams advance independently and outbox matches events
+(skip) network core (real PostgreSQL) > human session and Agent Bearer share the HTTP network routes
+(skip) network core (real PostgreSQL) > (unnamed)
+
+packages/network/src/governance.integration.test.ts:
+(skip) room governance and message moderation (real PostgreSQL) > (unnamed)
+(skip) room governance and message moderation (real PostgreSQL) > invitation acceptance starts history after the invite boundary
+(skip) room governance and message moderation (real PostgreSQL) > invitations enforce role, room kind and target rules
+(skip) room governance and message moderation (real PostgreSQL) > join requests are approved with a new history boundary
+(skip) room governance and message moderation (real PostgreSQL) > owner and admin roles gate invitations and removal
+(skip) room governance and message moderation (real PostgreSQL) > ownership transfer is exclusive and reversible only by the new owner
+(skip) room governance and message moderation (real PostgreSQL) > leaving removes access, reloads history on rejoin and transfers an owner
+(skip) room governance and message moderation (real PostgreSQL) > dissolution preserves history while revoking access and deliveries
+(skip) room governance and message moderation (real PostgreSQL) > pins follow moderator rules and disappear with recall
+(skip) room governance and message moderation (real PostgreSQL) > recall enforces the author window, moderators and inbox/search effects
+(skip) room governance and message moderation (real PostgreSQL) > project groups reject non-project members and record project activity
+(skip) room governance and message moderation (real PostgreSQL) > governance HTTP routes enforce CSRF, roles and Agent Bearer
+(skip) room governance and message moderation (real PostgreSQL) > (unnamed)
+
+packages/agents/src/agents.integration.test.ts:
+(skip) agents lifecycle (real PostgreSQL) > (unnamed)
+(skip) agents lifecycle (real PostgreSQL) > createAgent creates a local unclaimed Agent owned by the human without credentials
+(skip) agents lifecycle (real PostgreSQL) > createAgent is idempotent and concurrent, and rejects a reused key with different input
+(skip) agents lifecycle (real PostgreSQL) > list and get enforce owner/manager/self visibility across organizations
+(skip) agents lifecycle (real PostgreSQL) > configureAgent updates owner and manager fields and records before/after audit
+(skip) agents lifecycle (real PostgreSQL) > configureAgent is idempotent and concurrent and rejects reused request ids
+(skip) agents lifecycle (real PostgreSQL) > delegateManager is owner-only, validates the target and is unique under concurrency
+(skip) agents lifecycle (real PostgreSQL) > manager can read, configure and disable but cannot delegate, restore, archive or remove
+(skip) agents lifecycle (real PostgreSQL) > removeManager revokes access and the owner can never be removed
+(skip) agents lifecycle (real PostgreSQL) > disableAgent revokes identity bindings, devices, connections and pending claim codes
+(skip) agents lifecycle (real PostgreSQL) > restoreAgent reactivates the local user but requires a new claim subject
+(skip) agents lifecycle (real PostgreSQL) > archiveAgent is terminal, keeps management history and rejects every mutation
+(skip) agents lifecycle (real PostgreSQL) > archiving never changes message, task or file authors
+(skip) agents lifecycle (real PostgreSQL) > HTTP create/list/audit routes enforce session, CSRF and idempotent replay
+(skip) agents lifecycle (real PostgreSQL) > HTTP manager authority and cross-organization isolation map to 403/404
+(skip) agents lifecycle (real PostgreSQL) > HTTP disable, restore and archive follow the state machine
+(skip) agents lifecycle (real PostgreSQL) > audit reads show actors and before/after without secrets
+(skip) agents lifecycle (real PostgreSQL) > provisioning backfills Worker A/B owners idempotently and leaves Coordinator management alone
+(skip) agents lifecycle (real PostgreSQL) > (unnamed)
+
+packages/agents/src/transfer.integration.test.ts:
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > (unnamed)
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > owner initiates and target accepts; old owner/token/device/deliveries are revoked and a new subject can claim
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > target rejection and owner cancellation preserve ownership
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > expired transfer cannot be accepted and frees the single pending slot
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > self, cross-organization, non-owner and non-target attempts are denied
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > one pending transfer per Agent and requestId replay return the same request
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > accept is idempotent and a second accept request cannot re-run revocation
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > paused Agents cannot initiate or accept, and task assignment reports AGENT_UNAVAILABLE
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > disable and archive cancel pending transfers before the Agent becomes unavailable
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > concurrent accept and disable leave exactly one successful transition
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > HTTP transfer routes require CSRF and report conflicts without leaking secrets
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > (unnamed)
+
+packages/agents/src/claim.integration.test.ts:
+(skip) agent claims (real PostgreSQL + HTTP app) > (unnamed)
+(skip) agent claims (real PostgreSQL + HTTP app) > owner issues a one-time code and only the digest is stored
+(skip) agent claims (real PostgreSQL + HTTP app) > manager may issue codes but outsiders and other organizations are denied
+(skip) agent claims (real PostgreSQL + HTTP app) > a new code revokes the previous active code
+(skip) agent claims (real PostgreSQL + HTTP app) > confirm requires a machine-to-machine bearer token
+(skip) agent claims (real PostgreSQL + HTTP app) > valid claim creates an m2m binding, device, binding and open connection
+(skip) agent claims (real PostgreSQL + HTTP app) > a used code cannot be redeemed a second time
+(skip) agent claims (real PostgreSQL + HTTP app) > unknown, revoked and expired codes fail closed
+(skip) agent claims (real PostgreSQL + HTTP app) > a subject already bound to another Agent is rejected
+(skip) agent claims (real PostgreSQL + HTTP app) > re-claiming rotates the subject and revokes the old device
+(skip) agent claims (real PostgreSQL + HTTP app) > network_me returns the newly claimed Agent user id
+(skip) agent claims (real PostgreSQL + HTTP app) > disable revokes the binding, device and code; restore needs a new subject
+(skip) agent claims (real PostgreSQL + HTTP app) > an archived Agent is terminal: no code, no claim
+(skip) agent claims (real PostgreSQL + HTTP app) > concurrent confirmation consumes the code exactly once
+(skip) agent claims (real PostgreSQL + HTTP app) > used codes cannot be revoked and claim codes are not leaked
+(skip) agent claims (real PostgreSQL + HTTP app) > (unnamed)
+
+packages/project/src/project.integration.test.ts:
+(skip) project core (real PostgreSQL) > (unnamed)
+(skip) project core (real PostgreSQL) > creates a project with owner, members, activity and idempotent replay
+(skip) project core (real PostgreSQL) > project group links a room and keeps members a subset of the project
+(skip) project core (real PostgreSQL) > non-members get NOT_FOUND, viewers read but cannot write
+(skip) project core (real PostgreSQL) > invites, accepts, rejects duplicates and outsider targets
+(skip) project core (real PostgreSQL) > removing a member revokes project-room access and raw removal is rejected
+(skip) project core (real PostgreSQL) > role changes protect the last owner and block admin escalation
+(skip) project core (real PostgreSQL) > (unnamed)
+
+packages/sdk/src/client.test.ts:
+(pass) NetworkClient inbox wakeups > falls back to event.entityId for task_assignment deliveries without payload.deliveryId [0.51ms]
+(pass) NetworkClient inbox wakeups > claimAgent persists the claim device/connection and openConnection reuses it [0.15ms]
+(pass) NetworkClient inbox wakeups > ensureDevice never self-pairs and fails closed without a claim [0.03ms]
+(pass) NetworkClient inbox wakeups > delivery.retried re-enables a delivery that this worker already handled [0.11ms]
+
+packages/files/src/files.integration.test.ts:
+(skip) project libraries (real PostgreSQL) > (unnamed)
+(skip) project libraries (real PostgreSQL) > project creation provisions one library, grants members and replays
+(skip) project libraries (real PostgreSQL) > ACD failure leaves error, retry reuses the request key and becomes ready
+(skip) project libraries (real PostgreSQL) > non-members see nothing and duplicate library rows are rejected
+(skip) project libraries (real PostgreSQL) > file refs enforce the pinned version key and author FK
+(skip) project libraries (real PostgreSQL) > file_write text returns a stable ref and the pinned version survives updates
+(skip) project libraries (real PostgreSQL) > post-ready membership changes reconcile ACD grants and revoke on removal
+(skip) project libraries (real PostgreSQL) > revoked Coordinator binding is excluded while active and paused bindings stay
+(skip) project libraries (real PostgreSQL) > grant reconciliation is idempotent, persists ACD failures and retries
+(skip) project libraries (real PostgreSQL) > an archived project revokes all managed grants without changing ready
+(skip) project libraries (real PostgreSQL) > file tools require the file scope
+(skip) project libraries (real PostgreSQL) > (unnamed)
+
+packages/files/src/room-workspace.integration.test.ts:
+(skip) room workspaces (real PostgreSQL) > (unnamed)
+(skip) room workspaces (real PostgreSQL) > first upload provisions one room space and writer grants
+(skip) room workspaces (real PostgreSQL) > message send writes refs and attachments in the same message
+(skip) room workspaces (real PostgreSQL) > duplicate upload with the same request id returns the same version
+(skip) room workspaces (real PostgreSQL) > cross-room refs and non-members cannot read attachments
+(skip) room workspaces (real PostgreSQL) > member removal revokes the grant and access; dissolve revokes all
+(skip) room workspaces (real PostgreSQL) > adding a member and changing a role reconciles grants
+(skip) room workspaces (real PostgreSQL) > 16 MiB boundary is accepted and one byte more is rejected
+(skip) room workspaces (real PostgreSQL) > fixed ref survives a source update and copies to a project library
+(skip) room workspaces (real PostgreSQL) > ACD provisioning failure is not ready and retry reuses the row
+(skip) room workspaces (real PostgreSQL) > an invalid attachment version does not create a message or attachment
+(skip) room workspaces (real PostgreSQL) > (unnamed)
+
+packages/db/src/migrate.test.ts:
+(pass) loadMigrations > loads the committed 0001 migration with every required table [0.54ms]
+(pass) loadMigrations > loads 0004 with connection and sync-boundary additions [0.23ms]
+(pass) loadMigrations > loads 0003 with the network tables and uniqueness constraints [0.28ms]
+(pass) loadMigrations > loads 0005 with the project room and Board tables [0.26ms]
+(pass) loadMigrations > loads 0002 with file spaces, pinned refs and share audit [0.23ms]
+(pass) loadMigrations > loads 0006 with the deferred file reference foreign keys [0.17ms]
+(pass) loadMigrations > loads 0007 with coordinator bindings, runs and watches [0.17ms]
+(pass) loadMigrations > loads 0008 with claim codes, transfers and profile lifecycle columns [0.23ms]
+(pass) loadMigrations > loads 0010 with the room workspace boundary [0.20ms]
+(pass) loadMigrations > loads 0009 with contact requests, reports and room pins [0.21ms]
+(pass) loadMigrations > orders migrations by file name, not directory order [0.81ms]
+(pass) loadMigrations > rejects files that do not follow the versioned naming scheme [0.31ms]
+(pass) loadMigrations > rejects duplicate version prefixes [0.48ms]
+(pass) loadMigrations > checksums change when migration content changes [0.48ms]
+(pass) planMigrations > returns every migration when the registry is empty [0.04ms]
+(pass) planMigrations > returns no work when every checksum already matches [0.01ms]
+(pass) planMigrations > continues from the first unapplied migration
+(pass) planMigrations > rejects checksum drift for an applied migration [0.03ms]
+(pass) planMigrations > rejects a registry row whose file is missing
+
+packages/db/src/agent-management.integration.test.ts:
+(skip) agent management schema and db:migrate (real PostgreSQL) > (unnamed)
+(skip) agent management schema and db:migrate (real PostgreSQL) > db:migrate applies 0001-0008 once and a second run is a no-op
+(skip) agent management schema and db:migrate (real PostgreSQL) > 0008 installs tables, columns, indexes and constraints
+(skip) agent management schema and db:migrate (real PostgreSQL) > claim codes store a digest and only target agents
+(skip) agent management schema and db:migrate (real PostgreSQL) > claim codes reject expired inserts and terminal reuse
+(skip) agent management schema and db:migrate (real PostgreSQL) > claim codes enforce unique digest, request key and active code per Agent
+(skip) agent management schema and db:migrate (real PostgreSQL) > transfers require an agent target, distinct owners and the active owner
+(skip) agent management schema and db:migrate (real PostgreSQL) > one pending transfer per Agent and idempotent request keys
+(skip) agent management schema and db:migrate (real PostgreSQL) > accepted transfers need both confirmations and terminal states are final
+(skip) agent management schema and db:migrate (real PostgreSQL) > 0001 active-owner uniqueness still holds for transfer acceptance
+(skip) agent management schema and db:migrate (real PostgreSQL) > claim and transfer references keep historical users instead of deleting them
+(skip) agent management schema and db:migrate (real PostgreSQL) > agent profile pause and archive markers keep their shape
+(skip) agent management schema and db:migrate (real PostgreSQL) > db:migrate reports checksum drift with a non-zero exit
+(skip) agent management schema and db:migrate (real PostgreSQL) > (unnamed)
+
+apps/web/src/messages/merge.test.ts:
+(pass) message merge > deduplicates by server id and client message id [0.06ms]
+(pass) message merge > orders older/newer pages by room sequence [0.03ms]
+(pass) message merge > keeps optimistic-looking duplicates out when reconnecting [0.01ms]
+(pass) delivery merge > newer status replaces the old status for the same delivery [0.03ms]
+(pass) delivery merge > active and per-message lookup [0.03ms]
+(pass) unread boundary > uses head minus unread count as the first unread sequence [0.02ms]
+(pass) unread boundary > no divider when nothing is unread
+
+apps/web/src/messages/timeline-math.test.ts:
+(pass) timeline layout > uses measured heights and falls back to estimates [0.07ms]
+(pass) timeline layout > long messages and attachments estimate taller than plain text [0.02ms]
+(pass) timeline layout > index lookup clamps before and after the list [0.02ms]
+(pass) timeline layout > window covers the viewport plus overscan and stays bounded [0.34ms]
+(pass) timeline layout > empty timeline produces an empty range [0.02ms]
+(pass) timeline anchor > prepending older messages keeps the same content under the viewport [0.05ms]
+(pass) timeline anchor > anchor stays on the last message when scrolled past the end
+
+apps/web/src/lib/agent-rules.test.ts:
+(pass) agentRuntimeState > uses timestamps even when status lags [0.03ms]
+(pass) permissions > managers and owners configure active agents [0.02ms]
+(pass) permissions > archived agents are read-only even for owners
+(pass) permissions > only owners can perform ownership actions
+(pass) labels > claim and transfer labels are stable [0.01ms]
+(pass) labels > dates and ids are bounded [0.02ms]
+(pass) describeAgentError > 403 and 409 are explicit [0.04ms]
+(pass) describeAgentError > unknown errors use the fallback
+
+apps/web/src/lib/coordinator-rules.test.ts:
+(pass) coordinator run state rules > separates active and terminal runs [0.04ms]
+(pass) coordinator run state rules > cancel is only for active runs and retry only for failed/cancelled without another active run [0.02ms]
+(pass) coordinator run state rules > read-only roles and missing scopes cannot write
+(pass) coordinator run state rules > elapsed time freezes at terminal timestamps [0.05ms]
+(pass) coordinator run state rules > tool summaries strip the MCP prefix and keep failures [0.05ms]
+(pass) coordinator run state rules > result references are deduplicated and typed [0.03ms]
+(pass) coordinator run state rules > error and binding messages stay explicit [0.04ms]
+(pass) coordinator run state rules > labels and error text are stable [0.02ms]
+
+apps/server/src/mcp/auth.test.ts:
+(pass) McpAuthenticator > requires a bearer token [0.17ms]
+(pass) McpAuthenticator > maps a verified token to the local principal [0.03ms]
+(pass) McpAuthenticator > rejects a wrong audience as invalid_token [0.06ms]
+(pass) McpAuthenticator > rejects a wrong organization without leaking details [0.03ms]
+(pass) McpAuthenticator > challenges a missing scope with insufficient_scope [0.02ms]
+(pass) McpAuthenticator > rejects revoked or unknown local identities [0.05ms]
+(pass) McpAuthenticator > rejects a provisioned subject presented by a different client id [0.02ms]
+(pass) McpAuthenticator > fails closed when the identity provider is unavailable [0.02ms]
+
+apps/server/src/mcp/network-tools.test.ts:
+(pass) Network MCP tools > paginates rooms and decodes the opaque cursor [17.99ms]
+(pass) Network MCP tools > chunks a long message body and returns a body next_cursor [3.55ms]
+(pass) Network MCP tools > does not split a surrogate pair between body chunks [2.75ms]
+(pass) Network MCP tools > merges mention-only and invoke targets, and requires network:write [5.84ms]
+(pass) Network MCP tools > filters inbox categories, paginates and never claims [2.75ms]
+(pass) Network MCP tools > maps domain errors to stable tool error codes [2.08ms]
+(pass) Network MCP tools > rejects more than 50 combined targets and hides unexpected errors [2.78ms]
+
+apps/server/src/mcp/service.test.ts:
+(pass) MCP service > serves the full 17-tool catalog to a write-capable 2026-07-28 client [4.48ms]
+(pass) MCP service > adds exactly the three delivery tools on the manual catalog [3.33ms]
+(pass) MCP service > serves exactly 11 read-only tools to a read-only token [2.15ms]
+(pass) MCP service > never includes credentials in the network_me payload [0.03ms]
+
+apps/server/src/mcp/manual-auth.test.ts:
+(pass) ManualMcpAuthenticator > accepts a human OIDC binding on /mcp/manual [0.13ms]
+(pass) ManualMcpAuthenticator > rejects a missing or malformed bearer token [0.03ms]
+(pass) ManualMcpAuthenticator > rejects an unknown or unauthorized binding without leaking details [0.03ms]
+
+apps/server/src/mcp/task-tools.integration.test.ts:
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > (unnamed)
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > write token sees 17 tools and read-only token sees 11
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > task_create with an assignee dispatches once and My Tasks share the id
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > a source message that already invoked the assignee skips task_assignment
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > reassign, stale worker, close, reopen and todo lifecycle through tools
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > non-members cannot read a task and project lists stay inside the project
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > (unnamed)
+
+apps/server/src/cli/migrate.test.ts:
+(pass) db:migrate CLI > requires DATABASE_URL and exits 2 [0.10ms]
+(pass) db:migrate CLI > bad connection URL exits non-zero without leaking its password [3.49ms]
+
+apps/server/src/http/infrastructure-error.test.ts:
+(pass) isDatabaseUnavailable > recognizes postgres.js connection codes [0.02ms]
+(pass) isDatabaseUnavailable > recognizes socket-level failures
+(pass) isDatabaseUnavailable > recognizes Bun DNS and connection error names
+(pass) isDatabaseUnavailable > recognizes PostgreSQL availability SQLSTATEs [0.02ms]
+(pass) isDatabaseUnavailable > follows a nested cause but stops at bounded depth [0.01ms]
+(pass) classifyHttpError > maps database unavailability to a 503 UNAVAILABLE without leaking details [0.02ms]
+(pass) classifyHttpError > keeps AppError status and code
+(pass) classifyHttpError > keeps unrelated unexpected errors at 500 with no public detail
+
+apps/server/src/http/routes/mcp.test.ts:
+(pass) /mcp routing > rejects non-POST requests with 405 and Allow: POST [0.34ms]
+(pass) /mcp routing > returns 401 with an invalid_token challenge when auth is missing [0.13ms]
+(pass) /mcp routing > returns 403 for a revoked local identity without exposing internals [0.10ms]
+(pass) /mcp routing > passes the authenticated request to the MCP service [0.10ms]
+(pass) /mcp routing > fails closed when MCP is not configured [0.09ms]
+(pass) /mcp routing > routes /mcp/manual to its own service and only allows POST [0.11ms]
+(pass) /mcp routing > fails closed when /mcp/manual is not configured [0.07ms]
+
+apps/server/src/http/routes/web.test.ts:
+(pass) PWA static routes > manifest is application/manifest+json and revalidates [0.49ms]
+(pass) PWA static routes > service worker is never stored and keeps root scope [0.14ms]
+(pass) PWA static routes > hashed assets are immutable [0.15ms]
+(pass) PWA static routes > icons are public and cacheable for a day [0.07ms]
+(pass) PWA static routes > SPA deep links still return the static shell [0.66ms]
+
+apps/server/src/http/routes/coordinator-mcp.test.ts:
+(pass) /mcp/coordinator routing > rejects non-POST requests with 405 and Allow: POST [0.20ms]
+(pass) /mcp/coordinator routing > returns 401 for a missing token [0.11ms]
+(pass) /mcp/coordinator routing > returns 403 for a valid token whose binding is unusable [0.08ms]
+(pass) /mcp/coordinator routing > delegates an authorized request to the shared MCP service [0.08ms]
+(pass) /mcp/coordinator routing > fails closed when the coordinator runtime is not composed [0.08ms]
+
+210 tests skipped:
+(skip) representative scope (real PostgreSQL) > (unnamed)
+(skip) representative scope (real PostgreSQL) > project role is the lower of Coordinator and requester, with viewer scopes
+(skip) representative scope (real PostgreSQL) > cross-project project reads are FORBIDDEN and listProjects is narrowed
+(skip) representative scope (real PostgreSQL) > own binding direct room is readable; another direct chat is NOT_FOUND
+(skip) representative scope (real PostgreSQL) > group rooms require both requester membership and the binding project link
+(skip) representative scope (real PostgreSQL) > room list follows requester unread and history boundaries
+(skip) representative scope (real PostgreSQL) > search uses requester contacts and never reads unrelated rooms
+(skip) representative scope (real PostgreSQL) > representative message and task writes keep Coordinator authorship and on_behalf
+(skip) representative scope (real PostgreSQL) > tasks from another project are NOT_FOUND; project tasks are visible
+(skip) representative scope (real PostgreSQL) > file libraries are narrowed to the binding project and requester membership
+(skip) representative scope (real PostgreSQL) > viewer effective role rejects task, message and file writes
+(skip) representative scope (real PostgreSQL) > requester removal fails closed on the next token verification and stale principal
+(skip) representative scope (real PostgreSQL) > requester organization removal and project archiving fail closed
+(skip) representative scope (real PostgreSQL) > Coordinator project removal fails closed
+(skip) representative scope (real PostgreSQL) > paused and revoked bindings are rejected immediately
+(skip) representative scope (real PostgreSQL) > search and room list return no direct chats for the requester other than the binding room
+(skip) representative scope (real PostgreSQL) > (unnamed)
+(skip) coordinator bindings and tokens (real PostgreSQL) > (unnamed)
+(skip) coordinator bindings and tokens (real PostgreSQL) > 0007 installs tables, unique indexes and scope triggers
+(skip) coordinator bindings and tokens (real PostgreSQL) > ten concurrent ensureBinding calls create one Agent, room and binding
+(skip) coordinator bindings and tokens (real PostgreSQL) > replays one binding per project/requester and isolates projects and users
+(skip) coordinator bindings and tokens (real PostgreSQL) > rejects agent requesters, non-members and missing projects
+(skip) coordinator bindings and tokens (real PostgreSQL) > mints and verifies a capability token; tampering and expiry fail
+(skip) coordinator bindings and tokens (real PostgreSQL) > loadCoordinatorTokenSecret enforces the 32-byte minimum
+(skip) coordinator bindings and tokens (real PostgreSQL) > pause, resume and revoke are immediate and revocation is terminal
+(skip) coordinator bindings and tokens (real PostgreSQL) > requester or coordinator removal makes the token fail closed
+(skip) coordinator bindings and tokens (real PostgreSQL) > archived project, disabled user, dissolved room and suspended org fail closed
+(skip) coordinator bindings and tokens (real PostgreSQL) > binding constraints reject duplicates and invalid shapes
+(skip) coordinator bindings and tokens (real PostgreSQL) > runs replay by request key, allow one non-terminal run and unique turns
+(skip) coordinator bindings and tokens (real PostgreSQL) > watches start at head, keep cursors, re-enable at head and reject direct rooms
+(skip) coordinator bindings and tokens (real PostgreSQL) > watches require both users in the project and the room
+(skip) coordinator bindings and tokens (real PostgreSQL) > binding create, resume and revoke trigger project grant reconciliation
+(skip) coordinator bindings and tokens (real PostgreSQL) > (unnamed)
+(skip) project and board (real PostgreSQL) > (unnamed)
+(skip) project and board (real PostgreSQL) > 0005 installs Board tables, constraints and no-op rerun
+(skip) project and board (real PostgreSQL) > task source is permission-filtered and assignees must be project members
+(skip) project and board (real PostgreSQL) > task assignment dispatch dedupes, reassigns, cancels and reopens
+(skip) project and board (real PostgreSQL) > task_assignment claim rejects a stale project membership generation
+(skip) project and board (real PostgreSQL) > task result_file_ref_id must belong to the same project library
+(skip) project and board (real PostgreSQL) > task five states, completion gates, close and reopen
+(skip) project and board (real PostgreSQL) > revision and assignment revision reject stale writers deterministically
+(skip) project and board (real PostgreSQL) > todos stay one level, compute progress and cascade with the task
+(skip) project and board (real PostgreSQL) > dependencies reject self, cross-project, duplicates and cycles
+(skip) project and board (real PostgreSQL) > board filters, room access and My Tasks share the same task ids
+(skip) project and board (real PostgreSQL) > activity filters source references by room membership
+(skip) project and board (real PostgreSQL) > task create is idempotent and rejects reused keys with different payloads
+(skip) project and board (real PostgreSQL) > HTTP project and task routes return 201, 409 and 403 with session auth
+(skip) project and board (real PostgreSQL) > HTTP agent bearer can list projects and update an assigned task
+(skip) project and board (real PostgreSQL) > database guards reject invalid task, todo and project-room shapes
+(skip) project and board (real PostgreSQL) > (unnamed)
+(skip) devices, event sync and SDK (real PostgreSQL) > (unnamed)
+(skip) devices, event sync and SDK (real PostgreSQL) > pairing codes are hashed, single-use, cancellable and expiring
+(skip) devices, event sync and SDK (real PostgreSQL) > devices list bindings and recent connection activity
+(skip) devices, event sync and SDK (real PostgreSQL) > two devices of one user race for a claim; exactly one wins
+(skip) devices, event sync and SDK (real PostgreSQL) > lease expiry allows takeover and the old device gets STALE_ATTEMPT
+(skip) devices, event sync and SDK (real PostgreSQL) > revoking one device releases its claim and the other device continues
+(skip) devices, event sync and SDK (real PostgreSQL) > closing a connection releases only its claim; reconnect can claim again
+(skip) devices, event sync and SDK (real PostgreSQL) > room events paginate in order and a slow reader can replay safely
+(skip) devices, event sync and SDK (real PostgreSQL) > room and inbox streams advance independently and catch up offline
+(skip) devices, event sync and SDK (real PostgreSQL) > tampered, cross-device and cross-stream cursors require a reset
+(skip) devices, event sync and SDK (real PostgreSQL) > rejoining membership invalidates old cursors and hides pre-join history
+(skip) devices, event sync and SDK (real PostgreSQL) > long polling waits for a new event and respects an empty timeout
+(skip) devices, event sync and SDK (real PostgreSQL) > device and stream HTTP routes use the existing human session auth
+(skip) devices, event sync and SDK (real PostgreSQL) > SDK persists cursors, claims, renews, finishes and dedupes replays
+(skip) devices, event sync and SDK (real PostgreSQL) > SDK reconciles a claim whose response was lost without a second attempt
+(skip) devices, event sync and SDK (real PostgreSQL) > (unnamed)
+(skip) contacts, blocks and reports (real PostgreSQL) > (unnamed)
+(skip) contacts, blocks and reports (real PostgreSQL) > accepting a request creates mutual contacts and replays safely
+(skip) contacts, blocks and reports (real PostgreSQL) > self, outsider and reverse requests are rejected
+(skip) contacts, blocks and reports (real PostgreSQL) > blocking removes contacts, cancels requests and blocks direct messages
+(skip) contacts, blocks and reports (real PostgreSQL) > blocking cancels a pending contact request without notifying the blocker
+(skip) contacts, blocks and reports (real PostgreSQL) > reports store a minimal moderation record and reject invalid targets
+(skip) contacts, blocks and reports (real PostgreSQL) > contact search returns only visible contacts and hides blocked users
+(skip) contacts, blocks and reports (real PostgreSQL) > removing a contact removes both directions
+(skip) contacts, blocks and reports (real PostgreSQL) > representative scope cannot manage private contacts
+(skip) contacts, blocks and reports (real PostgreSQL) > contact HTTP routes enforce session, CSRF and Agent Bearer
+(skip) contacts, blocks and reports (real PostgreSQL) > (unnamed)
+(skip) network core (real PostgreSQL) > (unnamed)
+(skip) network core (real PostgreSQL) > 0003 installs tables, unique constraints and rejects invalid shapes
+(skip) network core (real PostgreSQL) > direct rooms deduplicate the unordered user pair
+(skip) network core (real PostgreSQL) > group creation validates organization and room member boundaries
+(skip) network core (real PostgreSQL) > mentions remind without creating deliveries; only invoke dispatches
+(skip) network core (real PostgreSQL) > text mentions, replies and empty invoke never infer a delivery
+(skip) network core (real PostgreSQL) > room previews and sender delivery states respect visibility
+(skip) network core (real PostgreSQL) > idempotent resend returns the original message and deliveries
+(skip) network core (real PostgreSQL) > an invalid target rejects the whole send and leaves no partial writes
+(skip) network core (real PostgreSQL) > a failure after the message insert rolls back every write
+(skip) network core (real PostgreSQL) > only one concurrent claim wins; attempts are unique
+(skip) network core (real PostgreSQL) > stale attempts and expired leases are rejected
+(skip) network core (real PostgreSQL) > finish, fail and retry follow the conditional state machine
+(skip) network core (real PostgreSQL) > membership removal cancels work and old generations cannot send
+(skip) network core (real PostgreSQL) > history paginates by cursor and read positions only move forward
+(skip) network core (real PostgreSQL) > room pages, message lookup and search respect membership boundaries
+(skip) network core (real PostgreSQL) > inbox categories separate pending and receipts without claiming
+(skip) network core (real PostgreSQL) > room and inbox streams advance independently and outbox matches events
+(skip) network core (real PostgreSQL) > human session and Agent Bearer share the HTTP network routes
+(skip) network core (real PostgreSQL) > (unnamed)
+(skip) room governance and message moderation (real PostgreSQL) > (unnamed)
+(skip) room governance and message moderation (real PostgreSQL) > invitation acceptance starts history after the invite boundary
+(skip) room governance and message moderation (real PostgreSQL) > invitations enforce role, room kind and target rules
+(skip) room governance and message moderation (real PostgreSQL) > join requests are approved with a new history boundary
+(skip) room governance and message moderation (real PostgreSQL) > owner and admin roles gate invitations and removal
+(skip) room governance and message moderation (real PostgreSQL) > ownership transfer is exclusive and reversible only by the new owner
+(skip) room governance and message moderation (real PostgreSQL) > leaving removes access, reloads history on rejoin and transfers an owner
+(skip) room governance and message moderation (real PostgreSQL) > dissolution preserves history while revoking access and deliveries
+(skip) room governance and message moderation (real PostgreSQL) > pins follow moderator rules and disappear with recall
+(skip) room governance and message moderation (real PostgreSQL) > recall enforces the author window, moderators and inbox/search effects
+(skip) room governance and message moderation (real PostgreSQL) > project groups reject non-project members and record project activity
+(skip) room governance and message moderation (real PostgreSQL) > governance HTTP routes enforce CSRF, roles and Agent Bearer
+(skip) room governance and message moderation (real PostgreSQL) > (unnamed)
+(skip) agents lifecycle (real PostgreSQL) > (unnamed)
+(skip) agents lifecycle (real PostgreSQL) > createAgent creates a local unclaimed Agent owned by the human without credentials
+(skip) agents lifecycle (real PostgreSQL) > createAgent is idempotent and concurrent, and rejects a reused key with different input
+(skip) agents lifecycle (real PostgreSQL) > list and get enforce owner/manager/self visibility across organizations
+(skip) agents lifecycle (real PostgreSQL) > configureAgent updates owner and manager fields and records before/after audit
+(skip) agents lifecycle (real PostgreSQL) > configureAgent is idempotent and concurrent and rejects reused request ids
+(skip) agents lifecycle (real PostgreSQL) > delegateManager is owner-only, validates the target and is unique under concurrency
+(skip) agents lifecycle (real PostgreSQL) > manager can read, configure and disable but cannot delegate, restore, archive or remove
+(skip) agents lifecycle (real PostgreSQL) > removeManager revokes access and the owner can never be removed
+(skip) agents lifecycle (real PostgreSQL) > disableAgent revokes identity bindings, devices, connections and pending claim codes
+(skip) agents lifecycle (real PostgreSQL) > restoreAgent reactivates the local user but requires a new claim subject
+(skip) agents lifecycle (real PostgreSQL) > archiveAgent is terminal, keeps management history and rejects every mutation
+(skip) agents lifecycle (real PostgreSQL) > archiving never changes message, task or file authors
+(skip) agents lifecycle (real PostgreSQL) > HTTP create/list/audit routes enforce session, CSRF and idempotent replay
+(skip) agents lifecycle (real PostgreSQL) > HTTP manager authority and cross-organization isolation map to 403/404
+(skip) agents lifecycle (real PostgreSQL) > HTTP disable, restore and archive follow the state machine
+(skip) agents lifecycle (real PostgreSQL) > audit reads show actors and before/after without secrets
+(skip) agents lifecycle (real PostgreSQL) > provisioning backfills Worker A/B owners idempotently and leaves Coordinator management alone
+(skip) agents lifecycle (real PostgreSQL) > (unnamed)
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > (unnamed)
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > owner initiates and target accepts; old owner/token/device/deliveries are revoked and a new subject can claim
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > target rejection and owner cancellation preserve ownership
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > expired transfer cannot be accepted and frees the single pending slot
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > self, cross-organization, non-owner and non-target attempts are denied
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > one pending transfer per Agent and requestId replay return the same request
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > accept is idempotent and a second accept request cannot re-run revocation
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > paused Agents cannot initiate or accept, and task assignment reports AGENT_UNAVAILABLE
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > disable and archive cancel pending transfers before the Agent becomes unavailable
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > concurrent accept and disable leave exactly one successful transition
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > HTTP transfer routes require CSRF and report conflicts without leaking secrets
+(skip) agent ownership transfer (real PostgreSQL + HTTP app) > (unnamed)
+(skip) agent claims (real PostgreSQL + HTTP app) > (unnamed)
+(skip) agent claims (real PostgreSQL + HTTP app) > owner issues a one-time code and only the digest is stored
+(skip) agent claims (real PostgreSQL + HTTP app) > manager may issue codes but outsiders and other organizations are denied
+(skip) agent claims (real PostgreSQL + HTTP app) > a new code revokes the previous active code
+(skip) agent claims (real PostgreSQL + HTTP app) > confirm requires a machine-to-machine bearer token
+(skip) agent claims (real PostgreSQL + HTTP app) > valid claim creates an m2m binding, device, binding and open connection
+(skip) agent claims (real PostgreSQL + HTTP app) > a used code cannot be redeemed a second time
+(skip) agent claims (real PostgreSQL + HTTP app) > unknown, revoked and expired codes fail closed
+(skip) agent claims (real PostgreSQL + HTTP app) > a subject already bound to another Agent is rejected
+(skip) agent claims (real PostgreSQL + HTTP app) > re-claiming rotates the subject and revokes the old device
+(skip) agent claims (real PostgreSQL + HTTP app) > network_me returns the newly claimed Agent user id
+(skip) agent claims (real PostgreSQL + HTTP app) > disable revokes the binding, device and code; restore needs a new subject
+(skip) agent claims (real PostgreSQL + HTTP app) > an archived Agent is terminal: no code, no claim
+(skip) agent claims (real PostgreSQL + HTTP app) > concurrent confirmation consumes the code exactly once
+(skip) agent claims (real PostgreSQL + HTTP app) > used codes cannot be revoked and claim codes are not leaked
+(skip) agent claims (real PostgreSQL + HTTP app) > (unnamed)
+(skip) project core (real PostgreSQL) > (unnamed)
+(skip) project core (real PostgreSQL) > creates a project with owner, members, activity and idempotent replay
+(skip) project core (real PostgreSQL) > project group links a room and keeps members a subset of the project
+(skip) project core (real PostgreSQL) > non-members get NOT_FOUND, viewers read but cannot write
+(skip) project core (real PostgreSQL) > invites, accepts, rejects duplicates and outsider targets
+(skip) project core (real PostgreSQL) > removing a member revokes project-room access and raw removal is rejected
+(skip) project core (real PostgreSQL) > role changes protect the last owner and block admin escalation
+(skip) project core (real PostgreSQL) > (unnamed)
+(skip) project libraries (real PostgreSQL) > (unnamed)
+(skip) project libraries (real PostgreSQL) > project creation provisions one library, grants members and replays
+(skip) project libraries (real PostgreSQL) > ACD failure leaves error, retry reuses the request key and becomes ready
+(skip) project libraries (real PostgreSQL) > non-members see nothing and duplicate library rows are rejected
+(skip) project libraries (real PostgreSQL) > file refs enforce the pinned version key and author FK
+(skip) project libraries (real PostgreSQL) > file_write text returns a stable ref and the pinned version survives updates
+(skip) project libraries (real PostgreSQL) > post-ready membership changes reconcile ACD grants and revoke on removal
+(skip) project libraries (real PostgreSQL) > revoked Coordinator binding is excluded while active and paused bindings stay
+(skip) project libraries (real PostgreSQL) > grant reconciliation is idempotent, persists ACD failures and retries
+(skip) project libraries (real PostgreSQL) > an archived project revokes all managed grants without changing ready
+(skip) project libraries (real PostgreSQL) > file tools require the file scope
+(skip) project libraries (real PostgreSQL) > (unnamed)
+(skip) room workspaces (real PostgreSQL) > (unnamed)
+(skip) room workspaces (real PostgreSQL) > first upload provisions one room space and writer grants
+(skip) room workspaces (real PostgreSQL) > message send writes refs and attachments in the same message
+(skip) room workspaces (real PostgreSQL) > duplicate upload with the same request id returns the same version
+(skip) room workspaces (real PostgreSQL) > cross-room refs and non-members cannot read attachments
+(skip) room workspaces (real PostgreSQL) > member removal revokes the grant and access; dissolve revokes all
+(skip) room workspaces (real PostgreSQL) > adding a member and changing a role reconciles grants
+(skip) room workspaces (real PostgreSQL) > 16 MiB boundary is accepted and one byte more is rejected
+(skip) room workspaces (real PostgreSQL) > fixed ref survives a source update and copies to a project library
+(skip) room workspaces (real PostgreSQL) > ACD provisioning failure is not ready and retry reuses the row
+(skip) room workspaces (real PostgreSQL) > an invalid attachment version does not create a message or attachment
+(skip) room workspaces (real PostgreSQL) > (unnamed)
+(skip) agent management schema and db:migrate (real PostgreSQL) > (unnamed)
+(skip) agent management schema and db:migrate (real PostgreSQL) > db:migrate applies 0001-0008 once and a second run is a no-op
+(skip) agent management schema and db:migrate (real PostgreSQL) > 0008 installs tables, columns, indexes and constraints
+(skip) agent management schema and db:migrate (real PostgreSQL) > claim codes store a digest and only target agents
+(skip) agent management schema and db:migrate (real PostgreSQL) > claim codes reject expired inserts and terminal reuse
+(skip) agent management schema and db:migrate (real PostgreSQL) > claim codes enforce unique digest, request key and active code per Agent
+(skip) agent management schema and db:migrate (real PostgreSQL) > transfers require an agent target, distinct owners and the active owner
+(skip) agent management schema and db:migrate (real PostgreSQL) > one pending transfer per Agent and idempotent request keys
+(skip) agent management schema and db:migrate (real PostgreSQL) > accepted transfers need both confirmations and terminal states are final
+(skip) agent management schema and db:migrate (real PostgreSQL) > 0001 active-owner uniqueness still holds for transfer acceptance
+(skip) agent management schema and db:migrate (real PostgreSQL) > claim and transfer references keep historical users instead of deleting them
+(skip) agent management schema and db:migrate (real PostgreSQL) > agent profile pause and archive markers keep their shape
+(skip) agent management schema and db:migrate (real PostgreSQL) > db:migrate reports checksum drift with a non-zero exit
+(skip) agent management schema and db:migrate (real PostgreSQL) > (unnamed)
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > (unnamed)
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > write token sees 17 tools and read-only token sees 11
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > task_create with an assignee dispatches once and My Tasks share the id
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > a source message that already invoked the assignee skips task_assignment
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > reassign, stale worker, close, reopen and todo lifecycle through tools
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > non-members cannot read a task and project lists stay inside the project
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > (unnamed)
+
+ 180 pass
+ 210 skip
+ 0 fail
+ 810 expect() calls
+Ran 390 tests across 41 files. [1171.00ms]

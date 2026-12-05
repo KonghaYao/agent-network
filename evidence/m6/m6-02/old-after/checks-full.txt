@@ -1,0 +1,26 @@
+== systemd ==
+ActiveState=active
+SubState=running
+MainPID=235233
+NRestarts=0
+ExecMainStartTimestamp=Fri 2026-12-04 15:47:04 CST
+== nginx ==
+ActiveState=active
+MainPID=4028072
+NRestarts=0
+== 8792 ==
+LISTEN 0      512        127.0.0.1:8792       0.0.0.0:*    users:(("bun",pid=235233,fd=12))
+== old health ==
+{"ok":true,"env":"production","drive":"enabled","stream":{"actors":29,"connections":30,"online":23}}
+== old version ==
+{"deploymentId":"r1796370424411-30e44935","buildId":"sha256:6cc88cf38f7af07fa47c86b47ad9fcf6338f4dc880c8e1a21ba6707d69178a11","minWebContract":1,"maxWebContract":1}
+== sqlite ==
+ok
+137
+-rw------- 1 agentnet agentnet 210706432 Dec  5 23:33 /var/lib/agent-network/data/agent-network.sqlite
+== nginx sha ==
+71cd4e4e1811bff3e8b2ae9e0238a9e21070f5e53ce77433107f3356e690ca1e  /etc/nginx/sites-available/webots-netbird-80
+73a525932c3ad56e05efa5c8476ee63fc497f056b238a2ffc8bf4d1f6287b226  /etc/nginx/sites-available/agent-network
+== old repo ==
+4cd02691648b06b0d3fc965e8ff0065240bcf0cc
+?? backups/

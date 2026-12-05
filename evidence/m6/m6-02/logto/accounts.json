@@ -1,0 +1,80 @@
+{
+  "admin": {
+    "user_id": "ux02w8ooe7g9",
+    "username": "webots_admin",
+    "credential_file": "/opt/webots-next-m6/logto-admin.env (0600 root)"
+  },
+  "humans": {
+    "m6_jia": {
+      "id": "m6_jia",
+      "username": "m6_jia",
+      "name": "甲",
+      "organization_id": "01j6jo4yvept",
+      "role": "Owner",
+      "password_env": "M6_HUMAN_M6_JIA_PASSWORD",
+      "credential_file": "/opt/webots-next-m6/logto-humans.env (0600 root)"
+    },
+    "m6_yi": {
+      "id": "m6_yi",
+      "username": "m6_yi",
+      "name": "乙",
+      "organization_id": "01j6jo4yvept",
+      "role": "Member",
+      "password_env": "M6_HUMAN_M6_YI_PASSWORD",
+      "credential_file": "/opt/webots-next-m6/logto-humans.env (0600 root)"
+    },
+    "m6_viewer": {
+      "id": "m6_viewer",
+      "username": "m6_viewer",
+      "name": "viewer",
+      "organization_id": "01j6jo4yvept",
+      "role": "Member",
+      "password_env": "M6_HUMAN_M6_VIEWER_PASSWORD",
+      "credential_file": "/opt/webots-next-m6/logto-humans.env (0600 root)",
+      "project_role": "viewer"
+    },
+    "m6_bing": {
+      "id": "m6_bing",
+      "username": "m6_bing",
+      "name": "丙",
+      "organization_id": "gcwbsibt3g6p",
+      "role": "Owner",
+      "password_env": "M6_HUMAN_M6_BING_PASSWORD",
+      "credential_file": "/opt/webots-next-m6/logto-humans.env (0600 root)"
+    }
+  },
+  "agents": {
+    "A": {
+      "name": "WeBots M6 Agent A",
+      "app_id": "4vtpbtwhll8y1fpo1huan",
+      "organization_key": "A",
+      "organization_id": "01j6jo4yvept",
+      "organization_ids": [
+        "01j6jo4yvept"
+      ]
+    },
+    "B": {
+      "name": "WeBots M6 Agent B",
+      "app_id": "2szp4ss47gvzl6ae584k1",
+      "organization_key": "B",
+      "organization_id": "gcwbsibt3g6p",
+      "organization_ids": [
+        "gcwbsibt3g6p",
+        "01j6jo4yvept"
+      ]
+    }
+  },
+  "web_app_id": "a6t01d4f65bxw509gscby",
+  "organizations": {
+    "A": "01j6jo4yvept",
+    "B": "gcwbsibt3g6p"
+  },
+  "api_resource": "https://v2.net.peri-code.dev/api",
+  "issuer": "https://webots.hpxing.com.cn:18444/oidc",
+  "management_app": {
+    "name": "WeBots M6 Automation",
+    "id": "qsxdbovajemf161fmo6ch",
+    "credential_file": "/opt/webots-next-m6/logto-m2m.env (0600 root)"
+  },
+  "api_resource_id": "45a636ytaln6jigwf5vqw"
+}

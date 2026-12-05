@@ -1,0 +1,106 @@
+{
+  "checked_at": "2026-12-05T15:39:19.929Z",
+  "logins": {
+    "m6_jia": {
+      "user_id": "b3c435d1-7805-4b2b-bae2-1b26b120e78f",
+      "display_name": "甲",
+      "organizations": [
+        {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        }
+      ],
+      "scopes": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ],
+      "projects": [
+        "内部成本",
+        "新产品调研"
+      ]
+    },
+    "m6_yi": {
+      "user_id": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "display_name": "乙",
+      "organizations": [
+        {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        }
+      ],
+      "scopes": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ],
+      "projects": [
+        "内部成本",
+        "新产品调研"
+      ]
+    },
+    "m6_viewer": {
+      "user_id": "5bebb670-c9c2-407a-beb8-793745359014",
+      "display_name": "viewer",
+      "organizations": [
+        {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        }
+      ],
+      "scopes": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ],
+      "projects": [
+        "新产品调研"
+      ]
+    },
+    "m6_bing": {
+      "user_id": "90a935b7-9fb3-415f-a2c1-0cccc1e82eb0",
+      "display_name": "丙",
+      "organizations": [
+        {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation",
+          "roles": [
+            "Owner"
+          ]
+        }
+      ],
+      "scopes": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ],
+      "projects": []
+    }
+  },
+  "permissions": {
+    "viewer_read_status": 200,
+    "viewer_write_status": 403,
+    "owner_task_count": 2
+  }
+}

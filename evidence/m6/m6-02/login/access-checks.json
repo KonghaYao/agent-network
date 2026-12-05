@@ -1,0 +1,11 @@
+{
+  "checked_at": "2026-12-05T15:34:00Z",
+  "viewer_project_a_read": 200,
+  "viewer_project_a_write": 403,
+  "viewer_project_cost_read": 404,
+  "bing_project_a_read": 404,
+  "bing_project_cost_read": 404,
+  "yi_project_cost_read": 200,
+  "note": "Projects are 新产品调研 (A) and 内部成本 (A); viewer is a local project viewer and not a member of 内部成本; 丙 is only in organization B.",
+  "viewer_project_a_file_write": 403
+}

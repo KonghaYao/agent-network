@@ -1,0 +1,13 @@
+   user_id    |     name      | type | tenant_id
+--------------+---------------+------+-----------
+ ux02w8ooe7g9 | user          | User | admin
+ ux02w8ooe7g9 | default:admin | User | admin
+(2 rows)
+
+    application_id     |            name             |       type       | tenant_id
+-----------------------+-----------------------------+------------------+-----------
+ a8id6rx593aycstr3okts | tenantApplication           | MachineToMachine | admin
+ m-admin               | machine:mapi:admin          | MachineToMachine | admin
+ m-default             | machine:mapi:default        | MachineToMachine | admin
+ qsxdbovajemf161fmo6ch | Logto Management API access | MachineToMachine | default
+(4 rows)

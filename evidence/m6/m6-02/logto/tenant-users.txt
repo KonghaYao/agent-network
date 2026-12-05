@@ -1,0 +1,8 @@
+      id      |   username   |  name  | tenant_id
+--------------+--------------+--------+-----------
+ ux02w8ooe7g9 | webots_admin |        | admin
+ m6_jia       | m6_jia       | 甲     | default
+ m6_yi        | m6_yi        | 乙     | default
+ m6_viewer    | m6_viewer    | viewer | default
+ m6_bing      | m6_bing      | 丙     | default
+(5 rows)

@@ -1,0 +1,161 @@
+{
+  "checked_at": "2026-12-05T15:39:19.929Z",
+  "management_api": {
+    "organizations": {
+      "status": 200,
+      "values": [
+        {
+          "id": "01j6jo4yvept",
+          "name": "WeBots V2 Demo"
+        },
+        {
+          "id": "gcwbsibt3g6p",
+          "name": "WeBots V2 Isolation"
+        }
+      ]
+    },
+    "applications": {
+      "status": 200,
+      "values": [
+        {
+          "id": "a6t01d4f65bxw509gscby",
+          "name": "WeBots V2 Web M6",
+          "type": "Traditional"
+        },
+        {
+          "id": "2szp4ss47gvzl6ae584k1",
+          "name": "WeBots M6 Agent B",
+          "type": "MachineToMachine"
+        },
+        {
+          "id": "4vtpbtwhll8y1fpo1huan",
+          "name": "WeBots M6 Agent A",
+          "type": "MachineToMachine"
+        },
+        {
+          "id": "qsxdbovajemf161fmo6ch",
+          "name": "WeBots M6 Automation",
+          "type": "MachineToMachine"
+        }
+      ]
+    },
+    "users": {
+      "status": 200,
+      "values": [
+        {
+          "id": "m6_bing",
+          "username": "m6_bing",
+          "name": "丙"
+        },
+        {
+          "id": "m6_viewer",
+          "username": "m6_viewer",
+          "name": "viewer"
+        },
+        {
+          "id": "m6_yi",
+          "username": "m6_yi",
+          "name": "乙"
+        },
+        {
+          "id": "m6_jia",
+          "username": "m6_jia",
+          "name": "甲"
+        }
+      ]
+    },
+    "organization_roles": {
+      "status": 200,
+      "values": [
+        {
+          "id": "5ytpuayux2rp7ouo4vwl2",
+          "name": "Admin",
+          "type": "User",
+          "resource_scopes": [
+            "file:write",
+            "file:read",
+            "task:write",
+            "task:read",
+            "network:write",
+            "network:read"
+          ]
+        },
+        {
+          "id": "jb64wu70m20kui45wzzoo",
+          "name": "Agent",
+          "type": "MachineToMachine",
+          "resource_scopes": [
+            "file:write",
+            "file:read",
+            "task:write",
+            "task:read",
+            "network:write",
+            "network:read"
+          ]
+        },
+        {
+          "id": "288t9ctul1y3otlpszg32",
+          "name": "Member",
+          "type": "User",
+          "resource_scopes": [
+            "file:write",
+            "file:read",
+            "task:write",
+            "task:read",
+            "network:write",
+            "network:read"
+          ]
+        },
+        {
+          "id": "vemokjl1gnsof1aqa5u52",
+          "name": "Owner",
+          "type": "User",
+          "resource_scopes": [
+            "file:write",
+            "file:read",
+            "task:write",
+            "task:read",
+            "network:write",
+            "network:read"
+          ]
+        },
+        {
+          "id": "2ehasf9f1mjyia77aa9ac",
+          "name": "Viewer",
+          "type": "User",
+          "resource_scopes": [
+            "file:read",
+            "task:read",
+            "network:read"
+          ]
+        }
+      ]
+    },
+    "resources": {
+      "status": 200,
+      "values": [
+        {
+          "id": "management-api",
+          "name": "Logto Management API",
+          "indicator": "https://default.logto.app/api",
+          "scopes": [
+            "all"
+          ]
+        },
+        {
+          "id": "45a636ytaln6jigwf5vqw",
+          "name": "WeBots API",
+          "indicator": "https://v2.net.peri-code.dev/api",
+          "scopes": [
+            "file:write",
+            "file:read",
+            "task:write",
+            "task:read",
+            "network:write",
+            "network:read"
+          ]
+        }
+      ]
+    }
+  }
+}

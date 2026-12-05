@@ -1,0 +1,17 @@
+SET
+                  id                  |    name    | platform | display_name | kind
+--------------------------------------+------------+----------+--------------+-------
+ b973c582-4d1d-4160-97e7-cfb046d802e1 | worker-a   | linux    | Worker A     | agent
+ 3360bc07-ec63-4451-bd27-3e4cf0c079c5 | worker-b   | linux    | Worker B     | agent
+ fefff541-c5b1-4061-8403-e647130dc37f | MacBook-甲 |          | 甲           | human
+ 7f57493b-92f1-4045-a271-d7ff23880629 | webots-甲  |          | 甲           | human
+(4 rows)
+
+   name   |            connection_id             | generation | open
+----------+--------------------------------------+------------+------
+ worker-a | a8356bf2-a012-4fc4-87a2-c02cae90d7b4 |          1 | f
+ worker-a | 00da36de-d2d1-4af6-b938-dff9f0e4b82e |          2 | f
+ worker-a | 46614b4c-dedd-4680-8c19-d15d2c7d0d12 |          3 | f
+ worker-a | b70c4be2-8253-4686-b36a-c36435c7e58a |          4 | f
+ worker-b | d599c290-7cfb-44f3-929e-18554060f316 |          1 | f
+(5 rows)

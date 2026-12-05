@@ -1,0 +1,11 @@
+LOGTO_ISSUER=https://webots.hpxing.com.cn:18444
+APP_ORIGIN=https://webots.hpxing.com.cn:18443
+LOGTO_REDIRECT_URI=https://webots.hpxing.com.cn:18443/auth/callback
+LOGTO_POST_LOGOUT_REDIRECT_URI=https://webots.hpxing.com.cn:18443/
+LOGTO_API_RESOURCE=https://v2.net.peri-code.dev/api
+LOGTO_API_SCOPES=network:read network:write task:read task:write file:read file:write
+LOGTO_DEFAULT_ORGANIZATION_ID=01j6jo4yvept
+MCP_ORGANIZATION_ID=01j6jo4yvept
+WEBOTS_APP_IMAGE=webots-next-app:m6
+ACD_URL=http://acd:8090
+SWARM_URL=http://swarm:8080

@@ -1,0 +1,4 @@
+provider deepseek anthropic https://api.deepseek.com/anthropic api_key_set True
+active_alias sonnet
+sonnet_profile {"provider": "deepseek", "model": "deepseek-v4-flash", "effort": "max", "max_tokens": 64000, "context_1m": true}
+haiku_profile {"provider": "deepseek", "model": "deepseek-v4-flash", "effort": "low"}

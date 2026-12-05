@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "url": "https://webots.hpxing.com.cn:18443/",
+  "heading": "你的工作空间",
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 ()"
+  ],
+  "screenshot": "/tmp/m6-browser-login.png"
+}

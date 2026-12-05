@@ -1,0 +1,16 @@
+wbnext-m1-acd-1	Up 5 hours (healthy)	127.0.0.1:18082->8090/tcp
+wbnext-m1-app-1	Up 52 minutes (healthy)	127.0.0.1:18090->18090/tcp
+wbnext-m1-logto-1	Up 10 hours (healthy)	127.0.0.1:18081->3001/tcp, 127.0.0.1:18083->3002/tcp
+wbnext-m1-postgres-1	Up 10 hours (healthy)	5432/tcp
+wbnext-m1-swarm-nginx-1	Up 7 hours (healthy)	127.0.0.1:18084->80/tcp
+wbnext-m1-swarm-peri-swarm-1	Up 7 hours (healthy)	127.0.0.1:18109->8080/tcp
+wbnext-m1-swarm-postgres-1	Up 8 hours (healthy)	5432/tcp
+wbnext-m1-swarm-rivet-engine-1	Up 8 hours
+wbnext-m6-acd-1	Up 35 minutes (healthy)	127.0.0.1:18087->8090/tcp
+wbnext-m6-app-1	Up 19 minutes (healthy)	127.0.0.1:18091->18090/tcp
+wbnext-m6-logto-1	Up 35 minutes (healthy)	127.0.0.1:18085->3001/tcp, 127.0.0.1:18086->3002/tcp
+wbnext-m6-postgres-1	Up 35 minutes (healthy)	5432/tcp
+wbnext-m6-swarm-nginx-1	Up 34 minutes (healthy)	127.0.0.1:18088->80/tcp
+wbnext-m6-swarm-peri-swarm-1	Up 12 minutes (healthy)	127.0.0.1:18115->8080/tcp
+wbnext-m6-swarm-postgres-1	Up 35 minutes (healthy)	5432/tcp
+wbnext-m6-swarm-rivet-engine-1	Up 35 minutes
