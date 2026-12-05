@@ -8,6 +8,7 @@
       "@webots/acd": ["./adapters/acd/src/index.ts"],
       "@webots/board": ["./packages/board/src/index.ts"],
       "@webots/contracts": ["./packages/contracts/src/index.ts"],
+      "@webots/coordinator": ["./packages/coordinator/src/index.ts"],
       "@webots/db": ["./packages/db/src/index.ts"],
       "@webots/files": ["./packages/files/src/index.ts"],
       "@webots/identity": ["./packages/identity/src/index.ts"],

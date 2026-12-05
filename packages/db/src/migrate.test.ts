@@ -59,6 +59,8 @@ const BOARD_TABLES = [
 
 const FILE_TABLES = ['file_spaces', 'file_refs', 'file_shares'];
 
+const COORDINATOR_TABLES = ['coordinator_bindings', 'coordinator_runs', 'coordinator_watches'];
+
 async function withSqlDirectory(
   files: Record<string, string>,
   run: (directory: string) => Promise<void>,
@@ -93,6 +95,7 @@ describe('loadMigrations', () => {
       '0004_device_connections.sql',
       '0005_project_board.sql',
       '0006_file_refs_foreign_keys.sql',
+      '0007_coordinator.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -199,6 +202,32 @@ describe('loadMigrations', () => {
     expect(foreignKeys?.checksum).toMatch(/^[0-9a-f]{64}$/);
     expect(foreignKeys?.sql).toContain('message_attachments_file_ref_fkey');
     expect(foreignKeys?.sql).toContain('tasks_result_file_ref_fkey');
+  });
+
+
+  test('loads 0007 with coordinator bindings, runs and watches', async () => {
+    const migrations = await loadMigrations();
+    const coordinator = migrations.find((item) => item.version === '0007_coordinator.sql');
+
+    expect(coordinator?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    for (const table of COORDINATOR_TABLES) {
+      expect(coordinator?.sql).toContain(`CREATE TABLE ${table} `);
+    }
+    for (const fragment of [
+      'coordinator_bindings_active_requester_key',
+      'coordinator_bindings_active_coordinator_key',
+      'coordinator_bindings_direct_room_key',
+      'coordinator_bindings_revoked_terminal',
+      'coordinator_runs_one_active_per_binding',
+      'coordinator_runs_swarm_turn_key',
+      'coordinator_runs_request_key',
+      'coordinator_watches_group_room_required',
+      'coordinator_watches_project_room_required',
+      'coordinator_watches_project_member_required',
+      'coordinator_watches_room_member_required',
+    ]) {
+      expect(coordinator?.sql).toContain(fragment);
+    }
   });
 
 

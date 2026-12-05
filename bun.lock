@@ -73,6 +73,17 @@
       "name": "@webots/contracts",
       "version": "0.1.0",
     },
+    "packages/coordinator": {
+      "name": "@webots/coordinator",
+      "version": "0.1.0",
+      "dependencies": {
+        "@webots/contracts": "workspace:*",
+        "@webots/db": "workspace:*",
+        "@webots/kernel": "workspace:*",
+        "@webots/network": "workspace:*",
+        "@webots/project": "workspace:*",
+      },
+    },
     "packages/db": {
       "name": "@webots/db",
       "version": "0.1.0",
@@ -353,6 +364,8 @@
     "@webots/board": ["@webots/board@workspace:packages/board"],
 
     "@webots/contracts": ["@webots/contracts@workspace:packages/contracts"],
+
+    "@webots/coordinator": ["@webots/coordinator@workspace:packages/coordinator"],
 
     "@webots/db": ["@webots/db@workspace:packages/db"],
 

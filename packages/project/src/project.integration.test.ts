@@ -28,6 +28,7 @@ describeDb('project core (real PostgreSQL)', () => {
       '0004_device_connections.sql',
       '0005_project_board.sql',
       '0006_file_refs_foreign_keys.sql',
+      '0007_coordinator.sql',
     ]);
     const second = await runMigrations(db);
     expect(second.applied).toEqual([]);

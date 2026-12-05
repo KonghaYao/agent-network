@@ -1,0 +1,92 @@
+import type { Db } from '@webots/db';
+import type { Clock } from '@webots/kernel';
+import type { NetworkService } from '@webots/network';
+import { BindingService } from './bindings.ts';
+import {
+  COORDINATOR_SWARM_MODEL,
+  type CoordinatorBinding,
+  type EnsureBindingResult,
+} from './contracts.ts';
+import { RunRepository } from './runs.ts';
+import {
+  loadCoordinatorTokenSecret,
+  TokenService,
+  type CoordinatorTokenContext,
+} from './token.ts';
+import { WatchRepository } from './watches.ts';
+
+export interface CoordinatorServiceOptions {
+  /** Defaults to COORDINATOR_TOKEN_SECRET from the process environment. */
+  readonly tokenSecret?: string;
+  readonly tokenTtlSeconds?: number;
+  readonly clock?: Clock;
+  readonly model?: string;
+}
+
+export class CoordinatorService {
+  readonly bindings: BindingService;
+  readonly token: TokenService;
+  readonly runs: RunRepository;
+  readonly watches: WatchRepository;
+
+  constructor(db: Db, network: NetworkService, options: CoordinatorServiceOptions = {}) {
+    this.bindings = new BindingService(db, network, options.model ?? COORDINATOR_SWARM_MODEL);
+    this.token = new TokenService({
+      db,
+      secret: options.tokenSecret ?? loadCoordinatorTokenSecret(),
+      ...(options.tokenTtlSeconds === undefined
+        ? {}
+        : { ttlSeconds: options.tokenTtlSeconds }),
+      ...(options.clock === undefined ? {} : { clock: options.clock }),
+    });
+    this.runs = new RunRepository(db);
+    this.watches = new WatchRepository(db);
+  }
+
+  ensureBinding(
+    projectId: string,
+    requestingUserId: string,
+  ): Promise<EnsureBindingResult> {
+    return this.bindings.ensureBinding(projectId, requestingUserId);
+  }
+
+  getBinding(bindingId: string): Promise<CoordinatorBinding> {
+    return this.bindings.getBinding(bindingId);
+  }
+
+  pauseBinding(
+    bindingId: string,
+    actorUserId: string,
+    reason?: string | null,
+  ): Promise<CoordinatorBinding> {
+    return this.bindings.pauseBinding(bindingId, actorUserId, reason);
+  }
+
+  resumeBinding(bindingId: string, actorUserId: string): Promise<CoordinatorBinding> {
+    return this.bindings.resumeBinding(bindingId, actorUserId);
+  }
+
+  revokeBinding(
+    bindingId: string,
+    actorUserId: string,
+    reason?: string | null,
+  ): Promise<CoordinatorBinding> {
+    return this.bindings.revokeBinding(bindingId, actorUserId, reason);
+  }
+
+  mintToken(binding: CoordinatorBinding): string {
+    return this.token.mintToken(binding);
+  }
+
+  verifyToken(token: string): Promise<CoordinatorTokenContext> {
+    return this.token.verifyToken(token);
+  }
+}
+
+export function createCoordinatorService(
+  db: Db,
+  network: NetworkService,
+  options: CoordinatorServiceOptions = {},
+): CoordinatorService {
+  return new CoordinatorService(db, network, options);
+}

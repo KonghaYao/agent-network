@@ -61,72 +61,96 @@ export class RoomService {
     input: CreateDirectRoomInput,
   ): Promise<RoomDetail> {
     const peerUserId = parseUuid(input.peerUserId, 'peerUserId');
+    return this.#db.begin(async (tx) => {
+      const roomId = await this.#insertDirectRoom(tx, principal, peerUserId);
+      const access = await loadRoomAccess(tx, principal, roomId);
+      return this.#detail(tx, principal, access);
+    });
+  }
+
+  /**
+   * Same direct-room rules inside a caller-owned transaction. Coordinator uses
+   * this to create its Agent room and binding atomically.
+   */
+  async createDirectInTransaction(
+    tx: DbExecutor,
+    principal: NetworkPrincipal,
+    input: CreateDirectRoomInput,
+  ): Promise<RoomDetail> {
+    const peerUserId = parseUuid(input.peerUserId, 'peerUserId');
+    const roomId = await this.#insertDirectRoom(tx, principal, peerUserId);
+    const access = await loadRoomAccess(tx, principal, roomId);
+    return this.#detail(tx, principal, access);
+  }
+
+  async #insertDirectRoom(
+    tx: DbExecutor,
+    principal: NetworkPrincipal,
+    peerUserId: string,
+  ): Promise<string> {
     if (peerUserId === principal.userId) {
       throw new AppError('INVALID_ARGUMENT', 'A direct room needs two different users');
     }
     const [low, high] = orderPair(principal.userId, peerUserId);
 
-    return this.#db.begin(async (tx) => {
-      await ensureActiveOrganizationUsers(
-        tx,
-        principal.organizationId,
-        [principal.userId],
-        'FORBIDDEN',
-      );
-      await ensureActiveOrganizationUsers(
-        tx,
-        principal.organizationId,
-        [peerUserId],
-        'TARGET_INVALID',
-      );
+    await ensureActiveOrganizationUsers(
+      tx,
+      principal.organizationId,
+      [principal.userId],
+      'FORBIDDEN',
+    );
+    await ensureActiveOrganizationUsers(
+      tx,
+      principal.organizationId,
+      [peerUserId],
+      'TARGET_INVALID',
+    );
 
-      const inserted = (await tx`
-        insert into rooms (
-          organization_id, kind, created_by, status, head_seq,
-          membership_generation, direct_user_low, direct_user_high
-        ) values (
-          ${principal.organizationId}, 'direct', ${principal.userId}, 'active', 0,
-          1, ${low}, ${high}
-        )
-        on conflict (organization_id, direct_user_low, direct_user_high)
-          where kind = 'direct'
-        do nothing
-        returning id
+    const inserted = (await tx`
+      insert into rooms (
+        organization_id, kind, created_by, status, head_seq,
+        membership_generation, direct_user_low, direct_user_high
+      ) values (
+        ${principal.organizationId}, 'direct', ${principal.userId}, 'active', 0,
+        1, ${low}, ${high}
+      )
+      on conflict (organization_id, direct_user_low, direct_user_high)
+        where kind = 'direct'
+      do nothing
+      returning id
+    `) as unknown as { id: string }[];
+
+    let roomId = inserted[0]?.id;
+    if (roomId !== undefined) {
+      await this.#insertMembership(tx, roomId, principal.userId, 1, 'member', 0);
+      await this.#insertMembership(tx, roomId, peerUserId, 1, 'member', 0);
+      await appendEvent(tx, {
+        streamKey: roomStreamKey(roomId),
+        type: 'room.created',
+        actorUserId: principal.userId,
+        entityType: 'room',
+        entityId: roomId,
+        payload: {
+          roomId,
+          kind: 'direct',
+          memberUserIds: [principal.userId, peerUserId].sort(),
+          membershipGeneration: '1',
+        },
+      });
+    } else {
+      const existing = (await tx`
+        select id from rooms
+        where organization_id = ${principal.organizationId}
+          and kind = 'direct'
+          and direct_user_low = ${low}
+          and direct_user_high = ${high}
+        limit 1
       `) as unknown as { id: string }[];
+      roomId = existing[0]?.id;
+    }
 
-      let roomId = inserted[0]?.id;
-      if (roomId !== undefined) {
-        await this.#insertMembership(tx, roomId, principal.userId, 1, 'member', 0);
-        await this.#insertMembership(tx, roomId, peerUserId, 1, 'member', 0);
-        await appendEvent(tx, {
-          streamKey: roomStreamKey(roomId),
-          type: 'room.created',
-          actorUserId: principal.userId,
-          entityType: 'room',
-          entityId: roomId,
-          payload: {
-            roomId,
-            kind: 'direct',
-            memberUserIds: [principal.userId, peerUserId].sort(),
-            membershipGeneration: '1',
-          },
-        });
-      } else {
-        const existing = (await tx`
-          select id from rooms
-          where organization_id = ${principal.organizationId}
-            and kind = 'direct'
-            and direct_user_low = ${low}
-            and direct_user_high = ${high}
-          limit 1
-        `) as unknown as { id: string }[];
-        roomId = existing[0]?.id;
-      }
-
-      if (roomId === undefined) throw roomNotFound();
-      const access = await loadRoomAccess(tx, principal, roomId);
-      return this.#detail(tx, principal, access);
-    });
+    if (roomId === undefined) throw roomNotFound();
+    return roomId;
   }
 
   async createGroup(

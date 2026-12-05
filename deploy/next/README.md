@@ -59,11 +59,12 @@ chmod 0600 /opt/webots-next-runtime/.env
 # app 运行凭据（0600）：
 #   logto-web.env       LOGTO_CLIENT_ID / LOGTO_CLIENT_SECRET / redirect
 #   logto-m2m.env       LOGTO_M2M_*
-#   app-secrets.env     SESSION_SECRET
+#   app-secrets.env     SESSION_SECRET / COORDINATOR_TOKEN_SECRET
 #   logto-web-user.env  仅浏览器验收用的 demo 用户，不注入 app
 ```
 
-`SESSION_SECRET` 可使用 `openssl rand -hex 32` 生成。Logto Web app / demo 用户由
+`SESSION_SECRET` 与 `COORDINATOR_TOKEN_SECRET` 均可使用 `openssl rand -hex 32` 生成；
+后者必须至少 32 字节，只写入 0600 运行目录，不进入仓库或日志。Logto Web app / demo 用户由
 `scripts/logto-web-bootstrap.mjs` 幂等创建并写入 env，详见
 `docs/next/M1-04-bff.md`。
 

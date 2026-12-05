@@ -1,0 +1,19 @@
+{
+  "name": "@webots/coordinator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "@webots/contracts": "workspace:*",
+    "@webots/db": "workspace:*",
+    "@webots/kernel": "workspace:*",
+    "@webots/network": "workspace:*",
+    "@webots/project": "workspace:*"
+  }
+}

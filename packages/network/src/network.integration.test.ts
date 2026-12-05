@@ -50,6 +50,7 @@ describeDb('network core (real PostgreSQL)', () => {
       '0004_device_connections.sql',
       '0005_project_board.sql',
       '0006_file_refs_foreign_keys.sql',
+      '0007_coordinator.sql',
     ]);
     const again = await runMigrations(db);
     expect(again.applied).toEqual([]);
