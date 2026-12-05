@@ -9,6 +9,8 @@ import type { AppEnv } from '../types.ts';
 export interface ApiRouteOptions {
   readonly config: AuthConfig;
   readonly auth: AuthService;
+  /** Project routes own GET /api/projects when the service is composed. */
+  readonly projectRoutesRegistered?: boolean;
 }
 
 export function registerApiRoutes(app: Hono<AppEnv>, options: ApiRouteOptions): void {
@@ -27,16 +29,18 @@ export function registerApiRoutes(app: Hono<AppEnv>, options: ApiRouteOptions): 
     return c.json(me);
   });
 
-  app.get('/api/projects', async (c) => {
-    const sessionId = requireSessionId(c);
-    const me = await auth.getMe(sessionId);
-    if (me === null) throw new AppError('UNAUTHORIZED', 'Authentication required');
-    const projects = await auth.listProjects(sessionId);
-    return c.json({
-      organizationId: me.organization?.id ?? null,
-      projects,
+  if (!options.projectRoutesRegistered) {
+    app.get('/api/projects', async (c) => {
+      const sessionId = requireSessionId(c);
+      const me = await auth.getMe(sessionId);
+      if (me === null) throw new AppError('UNAUTHORIZED', 'Authentication required');
+      const projects = await auth.listProjects(sessionId);
+      return c.json({
+        organizationId: me.organization?.id ?? null,
+        projects,
+      });
     });
-  });
+  }
 
   app.post('/api/org/switch', async (c) => {
     requireCsrf(c, config);

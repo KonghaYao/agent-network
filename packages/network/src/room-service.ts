@@ -133,78 +133,80 @@ export class RoomService {
     principal: NetworkPrincipal,
     input: CreateGroupRoomInput,
   ): Promise<RoomDetail> {
-    if (!Array.isArray(input.memberUserIds)) {
-      throw new AppError('INVALID_ARGUMENT', 'memberUserIds must be an array');
-    }
-    const memberIds = new Set<string>();
-    for (const value of input.memberUserIds) {
-      memberIds.add(parseUuid(value, 'memberUserIds'));
-    }
-    memberIds.delete(principal.userId);
-    if (memberIds.size === 0) {
-      throw new AppError('INVALID_ARGUMENT', 'A group needs at least one other member');
-    }
-    if (memberIds.size + 1 > NETWORK_LIMITS.groupMembersMax) {
-      throw new AppError(
-        'LIMIT',
-        `A group can have at most ${NETWORK_LIMITS.groupMembersMax} members`,
-      );
-    }
-
-    const rawTitle = optionalString(input.title, 'title', NETWORK_LIMITS.titleMax);
-    const title = rawTitle === null || rawTitle.trim() === '' ? null : rawTitle.trim();
-    const members = [principal.userId, ...memberIds];
-    const sortedMembers = [...members].sort();
+    const normalized = normalizeGroupInput(principal.userId, input);
 
     return this.#db.begin(async (tx) => {
-      await ensureActiveOrganizationUsers(
-        tx,
-        principal.organizationId,
-        sortedMembers,
-        'TARGET_INVALID',
-      );
-
-      const rooms = (await tx`
-        insert into rooms (
-          organization_id, kind, title, created_by, status, head_seq,
-          membership_generation
-        ) values (
-          ${principal.organizationId}, 'group', ${title}, ${principal.userId},
-          'active', 0, 1
-        )
-        returning id
-      `) as unknown as { id: string }[];
-      const roomId = rooms[0]?.id;
-      if (roomId === undefined) throw new Error('room insert failed');
-
-      for (const userId of sortedMembers) {
-        await this.#insertMembership(
-          tx,
-          roomId,
-          userId,
-          1,
-          userId === principal.userId ? 'owner' : 'member',
-          0,
-        );
-      }
-      await appendEvent(tx, {
-        streamKey: roomStreamKey(roomId),
-        type: 'room.created',
-        actorUserId: principal.userId,
-        entityType: 'room',
-        entityId: roomId,
-        payload: {
-          roomId,
-          kind: 'group',
-          title,
-          memberUserIds: sortedMembers,
-          membershipGeneration: '1',
-        },
-      });
-
+      const roomId = await this.#insertGroupRoom(tx, principal, normalized);
       const access = await loadRoomAccess(tx, principal, roomId);
       return this.#detail(tx, principal, access);
     });
+  }
+
+  /**
+   * Same group creation rules inside a caller-owned transaction. Project uses
+   * this to create the project room and its project_rooms link atomically.
+   */
+  async createGroupInTransaction(
+    tx: DbExecutor,
+    principal: NetworkPrincipal,
+    input: CreateGroupRoomInput,
+  ): Promise<RoomDetail> {
+    const normalized = normalizeGroupInput(principal.userId, input);
+    const roomId = await this.#insertGroupRoom(tx, principal, normalized);
+    const access = await loadRoomAccess(tx, principal, roomId);
+    return this.#detail(tx, principal, access);
+  }
+
+  async #insertGroupRoom(
+    tx: DbExecutor,
+    principal: NetworkPrincipal,
+    normalized: NormalizedGroupInput,
+  ): Promise<string> {
+    await ensureActiveOrganizationUsers(
+      tx,
+      principal.organizationId,
+      normalized.sortedMembers,
+      'TARGET_INVALID',
+    );
+
+    const rooms = (await tx`
+      insert into rooms (
+        organization_id, kind, title, created_by, status, head_seq,
+        membership_generation
+      ) values (
+        ${principal.organizationId}, 'group', ${normalized.title}, ${principal.userId},
+        'active', 0, 1
+      )
+      returning id
+    `) as unknown as { id: string }[];
+    const roomId = rooms[0]?.id;
+    if (roomId === undefined) throw new Error('room insert failed');
+
+    for (const userId of normalized.sortedMembers) {
+      await this.#insertMembership(
+        tx,
+        roomId,
+        userId,
+        1,
+        userId === principal.userId ? 'owner' : 'member',
+        0,
+      );
+    }
+    await appendEvent(tx, {
+      streamKey: roomStreamKey(roomId),
+      type: 'room.created',
+      actorUserId: principal.userId,
+      entityType: 'room',
+      entityId: roomId,
+      payload: {
+        roomId,
+        kind: 'group',
+        title: normalized.title,
+        memberUserIds: normalized.sortedMembers,
+        membershipGeneration: '1',
+      },
+    });
+    return roomId;
   }
 
   async listRooms(
@@ -452,88 +454,125 @@ export class RoomService {
       }
       if (!isSelf) requireRoomRole(access.membership, ['owner', 'admin']);
 
-      await tx`
-        update room_memberships
-        set left_at = now(), left_reason = ${isSelf ? 'left' : 'removed'}
-        where id = ${target.id}
-      `;
-      const generations = (await tx`
-        update rooms
-        set membership_generation = membership_generation + 1, updated_at = now()
-        where id = ${roomId}
-        returning membership_generation
-      `) as unknown as { membership_generation: string | number | bigint }[];
-      const generation = BigInt(generations[0]?.membership_generation ?? 0);
-
-      const open = (await tx`
-        select id, status, source_message_id, attempt
-        from deliveries
-        where room_id = ${roomId}
-          and recipient_user_id = ${userId}
-          and status in ('pending', 'claimed')
-        for update
-      `) as unknown as {
-        id: string;
-        status: 'pending' | 'claimed';
-        source_message_id: string | null;
-        attempt: number;
-      }[];
-
-      for (const delivery of open) {
-        await tx`
-          update deliveries
-          set status = 'cancelled',
-              cancelled_at = clock_timestamp(),
-              updated_at = clock_timestamp(),
-              last_error = 'room_membership_removed'
-          where id = ${delivery.id}
-        `;
-        if (delivery.status === 'pending') {
-          await adjustInboxPendingCount(tx, userId, -1);
-        } else if (delivery.attempt > 0) {
-          await tx`
-            update delivery_attempts
-            set outcome = 'cancelled',
-                finished_at = clock_timestamp(),
-                report = 'room_membership_removed'
-            where delivery_id = ${delivery.id}
-              and attempt = ${delivery.attempt}
-              and outcome is null
-          `;
-        }
-      }
-
-      await appendEvent(tx, {
-        streamKey: roomStreamKey(roomId),
-        type: 'room.membership.removed',
+      await this.revokeMembershipInTransaction(tx, {
+        roomId,
+        userId,
         actorUserId: principal.userId,
-        entityType: 'room',
-        entityId: roomId,
+        reason: isSelf ? 'left' : 'removed',
+      });
+    });
+  }
+
+  /**
+   * Revokes one active room membership without permission checks. Project uses
+   * it to retract project-room access when a project member is removed, so the
+   * delivery and event rules stay in one place.
+   */
+  async revokeMembershipInTransaction(
+    tx: DbExecutor,
+    input: {
+      readonly roomId: string;
+      readonly userId: string;
+      readonly actorUserId: string;
+      readonly reason: string;
+      readonly deliveryReason?: string;
+    },
+  ): Promise<{ generation: string; cancelledDeliveryIds: readonly string[] }> {
+    const deliveryReason = input.deliveryReason ?? 'room_membership_removed';
+    const rows = (await tx`
+      select * from room_memberships
+      where room_id = ${input.roomId} and user_id = ${input.userId} and left_at is null
+      for update
+    `) as unknown as MembershipRow[];
+    const target = rows[0];
+    if (!target) throw new AppError('NOT_FOUND', 'Room member not found');
+
+    await tx`
+      update room_memberships
+      set left_at = now(), left_reason = ${input.reason}
+      where id = ${target.id}
+    `;
+    const generations = (await tx`
+      update rooms
+      set membership_generation = membership_generation + 1, updated_at = now()
+      where id = ${input.roomId}
+      returning membership_generation
+    `) as unknown as { membership_generation: string | number | bigint }[];
+    const generation = BigInt(generations[0]?.membership_generation ?? 0);
+
+    const open = (await tx`
+      select id, status, source_message_id, attempt
+      from deliveries
+      where room_id = ${input.roomId}
+        and recipient_user_id = ${input.userId}
+        and status in ('pending', 'claimed')
+      for update
+    `) as unknown as {
+      id: string;
+      status: 'pending' | 'claimed';
+      source_message_id: string | null;
+      attempt: number;
+    }[];
+
+    for (const delivery of open) {
+      await tx`
+        update deliveries
+        set status = 'cancelled',
+            cancelled_at = clock_timestamp(),
+            updated_at = clock_timestamp(),
+            last_error = ${deliveryReason}
+        where id = ${delivery.id}
+      `;
+      if (delivery.status === 'pending') {
+        await adjustInboxPendingCount(tx, input.userId, -1);
+      } else if (delivery.attempt > 0) {
+        await tx`
+          update delivery_attempts
+          set outcome = 'cancelled',
+              finished_at = clock_timestamp(),
+              report = ${deliveryReason}
+          where delivery_id = ${delivery.id}
+            and attempt = ${delivery.attempt}
+            and outcome is null
+        `;
+      }
+    }
+
+    await appendEvent(tx, {
+      streamKey: roomStreamKey(input.roomId),
+      type: 'room.membership.removed',
+      actorUserId: input.actorUserId,
+      entityType: 'room',
+      entityId: input.roomId,
+      payload: {
+        roomId: input.roomId,
+        userId: input.userId,
+        membershipGeneration: generation.toString(),
+        cancelledDeliveryIds: open.map((delivery) => delivery.id),
+      },
+    });
+
+    for (const delivery of open) {
+      await appendEvent(tx, {
+        streamKey: inboxStreamKey(input.userId),
+        type: 'delivery.cancelled',
+        actorUserId: input.actorUserId,
+        entityType: 'delivery',
+        entityId: delivery.id,
         payload: {
-          roomId,
-          userId,
-          membershipGeneration: generation.toString(),
-          cancelledDeliveryIds: open.map((delivery) => delivery.id),
+          deliveryId: delivery.id,
+          roomId: input.roomId,
+          sourceMessageId: delivery.source_message_id,
+          status: 'cancelled',
+          reason: deliveryReason,
         },
       });
+    }
 
-      for (const delivery of open) {
-        await appendEvent(tx, {
-          streamKey: inboxStreamKey(userId),
-          type: 'delivery.cancelled',
-          actorUserId: principal.userId,
-          entityType: 'delivery',
-          entityId: delivery.id,
-          payload: {
-            deliveryId: delivery.id,
-            roomId,
-            sourceMessageId: delivery.source_message_id,
-            status: 'cancelled',
-            reason: 'room_membership_removed',
-          },
-        });
-      }
-    });
+    return {
+      generation: generation.toString(),
+      cancelledDeliveryIds: open.map((delivery) => delivery.id),
+    };
   }
 
   async #insertMembership(
@@ -603,4 +642,37 @@ export class RoomService {
       readableFromSeq: seqString(access.membership.readable_from_seq),
     };
   }
+}
+
+interface NormalizedGroupInput {
+  readonly title: string | null;
+  readonly sortedMembers: readonly string[];
+}
+
+function normalizeGroupInput(
+  principalUserId: string,
+  input: CreateGroupRoomInput,
+): NormalizedGroupInput {
+  if (!Array.isArray(input.memberUserIds)) {
+    throw new AppError('INVALID_ARGUMENT', 'memberUserIds must be an array');
+  }
+  const memberIds = new Set<string>();
+  for (const value of input.memberUserIds) {
+    memberIds.add(parseUuid(value, 'memberUserIds'));
+  }
+  memberIds.delete(principalUserId);
+  if (memberIds.size === 0) {
+    throw new AppError('INVALID_ARGUMENT', 'A group needs at least one other member');
+  }
+  if (memberIds.size + 1 > NETWORK_LIMITS.groupMembersMax) {
+    throw new AppError(
+      'LIMIT',
+      `A group can have at most ${NETWORK_LIMITS.groupMembersMax} members`,
+    );
+  }
+
+  const rawTitle = optionalString(input.title, 'title', NETWORK_LIMITS.titleMax);
+  const title = rawTitle === null || rawTitle.trim() === '' ? null : rawTitle.trim();
+  const members = [principalUserId, ...memberIds];
+  return { title, sortedMembers: members.sort() };
 }

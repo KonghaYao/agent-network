@@ -18,6 +18,7 @@ describe('error contract', () => {
       'STALE_ATTEMPT',
       'DELIVERY_STATE_INVALID',
       'RESET_REQUIRED',
+      'STALE_REVISION',
     ]);
   });
 
@@ -37,6 +38,7 @@ describe('error contract', () => {
       STALE_ATTEMPT: 409,
       DELIVERY_STATE_INVALID: 409,
       RESET_REQUIRED: 409,
+      STALE_REVISION: 409,
     });
   });
 

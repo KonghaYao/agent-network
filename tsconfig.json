@@ -5,10 +5,13 @@
     "jsx": "react-jsx",
     "types": ["bun"],
     "paths": {
+      "@webots/board": ["./packages/board/src/index.ts"],
       "@webots/contracts": ["./packages/contracts/src/index.ts"],
       "@webots/db": ["./packages/db/src/index.ts"],
+      "@webots/identity": ["./packages/identity/src/index.ts"],
       "@webots/kernel": ["./packages/kernel/src/index.ts"],
       "@webots/network": ["./packages/network/src/index.ts"],
+      "@webots/project": ["./packages/project/src/index.ts"],
       "@webots/sdk": ["./packages/sdk/src/index.ts"]
     }
   },

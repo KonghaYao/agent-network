@@ -11,6 +11,8 @@ COPY packages/db/package.json packages/db/package.json
 COPY packages/identity/package.json packages/identity/package.json
 COPY packages/kernel/package.json packages/kernel/package.json
 COPY packages/network/package.json packages/network/package.json
+COPY packages/project/package.json packages/project/package.json
+COPY packages/board/package.json packages/board/package.json
 COPY packages/sdk/package.json packages/sdk/package.json
 RUN bun install --frozen-lockfile
 

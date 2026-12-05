@@ -1,6 +1,8 @@
 import { AppError, toErrorBody } from '@webots/contracts';
+import type { BoardService } from '@webots/board';
 import { createLogger, type Logger } from '@webots/kernel';
 import type { NetworkService } from '@webots/network';
+import type { ProjectService } from '@webots/project';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { join } from 'node:path';
@@ -17,6 +19,7 @@ import {
   registerUnavailableMcpRoutes,
 } from './http/routes/mcp.ts';
 import { registerNetworkRoutes } from './http/routes/network.ts';
+import { registerProjectRoutes } from './http/routes/projects.ts';
 import { registerWebRoutes } from './http/routes/web.ts';
 import type { AppEnv } from './http/types.ts';
 import type { McpAuthService } from './mcp/auth.ts';
@@ -34,6 +37,9 @@ export interface CreateAppOptions {
   readonly mcp?: { readonly authenticator: McpAuthService; readonly service: McpService } | null;
   /** Network use cases; omitted leaves `/api/network/*` unregistered. */
   readonly network?: NetworkService | null;
+  /** Project and Board use cases; both are required for `/api/projects` and `/api/tasks`. */
+  readonly project?: ProjectService | null;
+  readonly board?: BoardService | null;
   /** `null` disables static Web serving (tests and API-only deployments). */
   readonly webDistDir?: string | null;
 }
@@ -88,7 +94,25 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
       auth: options.auth,
       logger,
     });
-    registerApiRoutes(app, { config: config.auth, auth: options.auth });
+    const projectRoutes =
+      options.project != null && options.board != null
+        ? { project: options.project, board: options.board }
+        : null;
+    if (projectRoutes !== null) {
+      registerProjectRoutes(app, {
+        config: config.auth,
+        auth: options.auth,
+        agentAuthenticator: options.mcp?.authenticator ?? null,
+        project: projectRoutes.project,
+        board: projectRoutes.board,
+        logger,
+      });
+    }
+    registerApiRoutes(app, {
+      config: config.auth,
+      auth: options.auth,
+      projectRoutesRegistered: projectRoutes !== null,
+    });
     if (options.network) {
       registerNetworkRoutes(app, {
         config: config.auth,

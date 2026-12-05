@@ -11,8 +11,8 @@ import type {
 import type { Context, Hono } from 'hono';
 import type { AuthConfig } from '../../config.ts';
 import type { AuthService } from '../../auth/types.ts';
-import { requireCsrf, readSessionId } from '../../auth/cookies.ts';
 import type { McpAuthService } from '../../mcp/auth.ts';
+import { resolveApiPrincipal } from '../principal.ts';
 import type { AppEnv } from '../types.ts';
 
 export interface NetworkRouteOptions {
@@ -34,47 +34,15 @@ export function registerNetworkRoutes(
 
   app.use('/api/network/*', async (c, next) => {
     c.header('cache-control', 'no-store');
-    const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method);
-    const authorization = c.req.header('authorization');
-    let principal: NetworkPrincipal;
-
-    if (authorization !== undefined) {
-      if (agentAuthenticator === null) {
-        throw new AppError('UNAUTHORIZED', 'Agent authentication is not configured');
-      }
-      const outcome = await agentAuthenticator.authenticate(authorization);
-      if (!outcome.ok) {
-        logger.warn('network_agent_auth_denied', {
-          request_id: c.get('requestId'),
-          reason: outcome.reason,
-        });
-        throw outcome.appError;
-      }
-      principal = {
-        userId: outcome.principal.userId,
-        organizationId: outcome.principal.organization.id,
-        kind: 'agent',
-        scopes: outcome.principal.scopes,
-      };
-    } else {
-      const sessionId = readSessionId(c);
-      const me = sessionId === undefined ? null : await auth.getMe(sessionId);
-      if (me === null) {
-        throw new AppError('UNAUTHORIZED', 'Authentication required');
-      }
-      if (me.organization === null) {
-        throw new AppError('FORBIDDEN', 'An active organization is required');
-      }
-      if (mutating) requireCsrf(c, config);
-      principal = {
-        userId: me.user.id,
-        organizationId: me.organization.id,
-        kind: 'human',
-        scopes: me.scopes,
-      };
-    }
-
-    requireScope(principal, mutating ? WRITE_SCOPE : READ_SCOPE);
+    const principal = await resolveApiPrincipal(c, {
+      config,
+      auth,
+      agentAuthenticator,
+      readScope: READ_SCOPE,
+      writeScope: WRITE_SCOPE,
+      logger,
+      deniedLogEvent: 'network_agent_auth_denied',
+    });
     c.set('networkPrincipal', principal);
     await next();
   });
@@ -416,12 +384,6 @@ export function registerNetworkRoutes(
 
 function principalOf(c: Context<AppEnv>): NetworkPrincipal {
   return c.get('networkPrincipal');
-}
-
-function requireScope(principal: NetworkPrincipal, scope: string): void {
-  if (!principal.scopes.includes(scope)) {
-    throw new AppError('FORBIDDEN', `Missing required scope: ${scope}`);
-  }
 }
 
 async function readBody(c: Context<AppEnv>): Promise<Record<string, unknown>> {

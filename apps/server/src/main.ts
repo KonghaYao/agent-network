@@ -1,7 +1,9 @@
+import { createBoardService } from '@webots/board';
 import { createDb } from '@webots/db';
 import { LogtoClient, LogtoResourceVerifier } from '@webots/identity';
 import { createLogger } from '@webots/kernel';
 import { createNetworkService } from '@webots/network';
+import { createProjectService } from '@webots/project';
 import { createApp } from './app.ts';
 import { AuthServiceImpl } from './auth/service.ts';
 import { SessionStore } from './auth/store.ts';
@@ -49,6 +51,9 @@ if (config.auth !== null && auth === null) {
 }
 
 const network = db === undefined ? null : createNetworkService(db);
+const project =
+  db === undefined || network === null ? null : createProjectService(db, network);
+const board = db === undefined ? null : createBoardService(db);
 
 const mcp =
   config.mcp !== null && db !== undefined && network !== null
@@ -94,6 +99,8 @@ const app = createApp({
   auth,
   mcp,
   network,
+  project,
+  board,
   ...(Object.keys(probes).length === 0 ? {} : { readiness: { probes } }),
 });
 

@@ -49,6 +49,14 @@ const NETWORK_TABLES = [
   'inbox_state',
 ];
 
+const BOARD_TABLES = [
+  'project_rooms',
+  'tasks',
+  'todos',
+  'task_dependencies',
+  'activity',
+];
+
 async function withSqlDirectory(
   files: Record<string, string>,
   run: (directory: string) => Promise<void>,
@@ -80,6 +88,7 @@ describe('loadMigrations', () => {
       '0001_identity_project.sql',
       '0003_network_core.sql',
       '0004_device_connections.sql',
+      '0005_project_board.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -124,6 +133,38 @@ describe('loadMigrations', () => {
       expect(network?.sql).toContain(fragment);
     }
   });
+
+  test('loads 0005 with the project room and Board tables', async () => {
+    const migrations = await loadMigrations();
+    const board = migrations.find((item) => item.version === '0005_project_board.sql');
+
+    expect(board?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    for (const table of BOARD_TABLES) {
+      expect(board?.sql).toContain(`CREATE TABLE ${table} `);
+    }
+    for (const fragment of [
+      'project_rooms_room_key',
+      'project_room_members_not_subset',
+      'project_room_member_not_project_member',
+      'project_member_still_in_project_room',
+      'tasks_status_check',
+      'tasks_revision_check',
+      'tasks_assignment_revision_check',
+      'tasks_blocked_reason_check',
+      'tasks_closed_reason_check',
+      'tasks_id_project_key',
+      'task_assignee_project_member',
+      'todo_assignee_project_member',
+      'task_dependencies_not_self_check',
+      'task_dependencies_no_cycle',
+      'ON DELETE CASCADE',
+    ]) {
+      expect(board?.sql).toContain(fragment);
+    }
+    // One level only: no parent_todo_id column may reappear.
+    expect(board?.sql).not.toContain('parent_todo_id');
+  });
+
 
   test('orders migrations by file name, not directory order', async () => {
     await withSqlDirectory(
