@@ -2,8 +2,11 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/client';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createLogger } from '@webots/kernel';
+import type { NetworkService } from '@webots/network';
 import type { AgentPrincipal } from './agent-identity.ts';
 import { createMcpService, networkMePayload, type McpService } from './service.ts';
+
+const NETWORK = {} as NetworkService;
 
 const PRINCIPAL: AgentPrincipal = {
   userId: '11111111-1111-4111-8111-111111111111',
@@ -34,11 +37,12 @@ afterEach(async () => {
 });
 
 describe('MCP service', () => {
-  test('serves network_me to a 2026-07-28 client and lists no fake tools', async () => {
+  test('serves the six implemented Network tools to a 2026-07-28 client', async () => {
     const service = createMcpService({
       name: 'webots-server-mcp',
       version: '0.1.0',
       logger: createLogger({ service: 'test', sink: () => undefined }),
+      network: NETWORK,
     });
     services.push(service);
 
@@ -60,8 +64,19 @@ describe('MCP service', () => {
     await client.connect(transport);
 
     const tools = await client.listTools();
-    expect(tools.tools.map((tool) => tool.name)).toEqual(['network_me']);
+    expect(tools.tools.map((tool) => tool.name)).toEqual([
+      'network_me',
+      'network_rooms',
+      'network_search',
+      'network_read',
+      'network_send',
+      'network_inbox',
+    ]);
     expect(tools.tools[0]?.description).toContain('authenticated agent identity');
+    for (const tool of tools.tools.slice(1)) {
+      expect(tool.description?.length).toBeGreaterThan(0);
+      expect(tool.inputSchema.type).toBe('object');
+    }
 
     const result = await client.callTool({ name: 'network_me', arguments: {} });
     expect(result.isError).toBeFalsy();

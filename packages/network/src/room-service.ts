@@ -4,9 +4,11 @@ import type {
   CreateDirectRoomInput,
   CreateGroupRoomInput,
   ListRoomsInput,
+  ListRoomsPageInput,
   NetworkPrincipal,
   RoomDetail,
   RoomMemberView,
+  RoomPage,
   RoomSummary,
 } from './contracts.ts';
 import {
@@ -29,6 +31,7 @@ import {
   optionalString,
   parseUuid,
   roomNotFound,
+  seqString,
 } from './sql.ts';
 import {
   memberView,
@@ -40,6 +43,11 @@ import {
 import { orderPair } from './ordering.ts';
 
 const ROOM_LIST_DEFAULT = 50;
+const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
+
+interface RoomPageRow extends RoomListRow {
+  readonly sort_micros: string | number | bigint;
+}
 
 export class RoomService {
   readonly #db: Db;
@@ -239,6 +247,81 @@ export class RoomService {
       limit ${limit}
     `) as unknown as RoomListRow[];
     return rows.map(roomSummaryFromRow);
+  }
+
+  /**
+   * Keyset pagination for agent-facing room lists. Ordering includes the
+   * room id so rooms that share a timestamp cannot repeat or vanish between
+   * pages. The cursor is decoded and validated by the MCP layer.
+   */
+  async listRoomsPage(
+    principal: NetworkPrincipal,
+    input: ListRoomsPageInput = {},
+  ): Promise<RoomPage> {
+    const limit = normalizePageLimit(
+      input.limit,
+      ROOM_LIST_DEFAULT,
+      NETWORK_LIMITS.roomListMax,
+    );
+    let cursorMicros = '0';
+    let cursorId = ZERO_UUID;
+    if (input.cursor !== undefined && input.cursor !== null) {
+      if (!/^\d{1,19}$/.test(input.cursor.sortMicros)) {
+        throw new AppError('INVALID_ARGUMENT', 'cursor.sortMicros is invalid');
+      }
+      cursorMicros = input.cursor.sortMicros;
+      cursorId = parseUuid(input.cursor.id, 'cursor.id');
+    }
+
+    const rows = (await this.#db`
+      with visible as (
+        select
+          r.*,
+          rp.last_read_seq,
+          (
+            select count(*) from room_memberships mm
+            where mm.room_id = r.id and mm.left_at is null
+          ) as member_count,
+          peer.user_id as peer_user_id,
+          peer.display_name as peer_display_name,
+          peer.kind as peer_kind,
+          floor(
+            extract(epoch from coalesce(r.last_message_at, r.created_at)) * 1000000
+          )::bigint as sort_micros
+        from rooms r
+        join room_memberships m
+          on m.room_id = r.id and m.user_id = ${principal.userId} and m.left_at is null
+        left join read_positions rp
+          on rp.room_id = r.id and rp.user_id = ${principal.userId}
+        left join lateral (
+          select u.id as user_id, u.display_name, u.kind
+          from room_memberships pm
+          join users u on u.id = pm.user_id
+          where pm.room_id = r.id
+            and pm.left_at is null
+            and pm.user_id <> ${principal.userId}
+          limit 1
+        ) peer on r.kind = 'direct'
+        where r.organization_id = ${principal.organizationId}
+          and r.status = 'active'
+      )
+      select * from visible
+      where ${cursorMicros}::bigint = 0
+        or (sort_micros, id) < (${cursorMicros}::bigint, ${cursorId}::uuid)
+      order by sort_micros desc, id desc
+      limit ${limit + 1}
+    `) as unknown as RoomPageRow[];
+
+    const hasMore = rows.length > limit;
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return {
+      rooms: page.map(roomSummaryFromRow),
+      nextCursor: hasMore && last !== undefined
+        ? { sortMicros: String(last.sort_micros), id: last.id }
+        : null,
+      hasMore,
+    };
   }
 
   async getRoom(principal: NetworkPrincipal, roomIdInput: string): Promise<RoomDetail> {
@@ -475,6 +558,7 @@ export class RoomService {
     return {
       ...roomSummaryFromRow(summaryRow),
       members: members.map((member: MemberRow) => memberView(member)),
+      readableFromSeq: seqString(access.membership.readable_from_seq),
     };
   }
 }

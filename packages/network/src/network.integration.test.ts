@@ -682,6 +682,151 @@ describeDb('network core (real PostgreSQL)', () => {
     );
   });
 
+  test('room pages, message lookup and search respect membership boundaries', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const direct = await network.rooms.createDirect(principal(fixture.human1), {
+      peerUserId: fixture.human2,
+    });
+    for (let index = 1; index <= 3; index += 1) {
+      await network.messages.sendMessage(principal(fixture.human1), group.id, {
+        clientMessageId: `search-${index}`,
+        body: `unique needle ${index}`,
+      });
+    }
+
+    const firstPage = await network.rooms.listRoomsPage(principal(fixture.human1), {
+      limit: 1,
+    });
+    expect(firstPage.rooms).toHaveLength(1);
+    expect(firstPage.nextCursor).not.toBeNull();
+    const secondPage = await network.rooms.listRoomsPage(principal(fixture.human1), {
+      limit: 1,
+      cursor: firstPage.nextCursor,
+    });
+    expect(secondPage.rooms).toHaveLength(1);
+    expect(secondPage.rooms[0]?.id).not.toBe(firstPage.rooms[0]?.id);
+    expect(secondPage.hasMore).toBe(false);
+
+    const detail = await network.rooms.getRoom(principal(fixture.human1), group.id);
+    expect(detail.readableFromSeq).toBe('0');
+
+    const located = await network.messages.getMessage(
+      principal(fixture.agentA, 'agent'),
+      group.id,
+      (await network.messages.listMessages(principal(fixture.human1), group.id)).messages[0]
+        ?.id ?? '',
+    );
+    expect(located.roomSeq).toBe('1');
+
+    // A member added after history starts cannot read pre-join messages.
+    await network.rooms.addMember(principal(fixture.human1), group.id, fixture.agentB);
+    const newest = await network.messages.sendMessage(principal(fixture.human1), group.id, {
+      clientMessageId: 'post-join',
+      body: 'post join needle',
+    });
+    await expectAppError(
+      network.messages.getMessage(
+        principal(fixture.agentB, 'agent'),
+        group.id,
+        located.id,
+      ),
+      'NOT_FOUND',
+    );
+    expect(
+      (await network.messages.getMessage(
+        principal(fixture.agentB, 'agent'),
+        group.id,
+        newest.message.id,
+      )).id,
+    ).toBe(newest.message.id);
+
+    await db`
+      insert into contact_links (owner_user_id, contact_user_id)
+      values (${fixture.human1}, ${fixture.human2})
+    `;
+    const contacts = await network.search.search(principal(fixture.human1), {
+      query: 'Human Two',
+      scopes: ['contacts'],
+    });
+    expect(contacts.contacts.map((hit) => hit.userId)).toContain(fixture.human2);
+    const notOwner = await network.search.search(principal(fixture.human2), {
+      query: 'Human Two',
+      scopes: ['contacts'],
+    });
+    expect(notOwner.contacts).toHaveLength(0);
+
+    const visible = await network.search.search(principal(fixture.agentB, 'agent'), {
+      query: 'post join needle',
+      scopes: ['messages'],
+    });
+    expect(visible.messages.map((hit) => hit.messageId)).toContain(newest.message.id);
+    const hidden = await network.search.search(principal(fixture.agentB, 'agent'), {
+      query: 'unique needle 1',
+      scopes: ['messages'],
+    });
+    expect(hidden.messages).toHaveLength(0);
+
+    const roomHit = await network.search.search(principal(fixture.human1), {
+      query: 'unique needle',
+      scopes: ['rooms', 'messages'],
+    });
+    expect(roomHit.messages).toHaveLength(3);
+    expect(direct.id).not.toBe(group.id);
+  });
+
+  test('inbox categories separate pending and receipts without claiming', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const first = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'inbox-1',
+      body: 'first',
+    });
+    const second = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'inbox-2',
+      body: 'second',
+    });
+    const firstDelivery = first.deliveries[0];
+    const secondDelivery = second.deliveries[0];
+    if (!firstDelivery || !secondDelivery) throw new Error('delivery missing');
+    await network.deliveries.claim(principal(fixture.agentA, 'agent'), firstDelivery.id, {});
+
+    const notifications = await network.deliveries.listInbox(
+      principal(fixture.agentA, 'agent'),
+      { category: 'notification', limit: 1 },
+    );
+    expect(notifications.events).toHaveLength(1);
+    expect(notifications.events[0]?.type).toBe('delivery.created');
+    expect(notifications.hasMore).toBe(true);
+
+    const moreNotifications = await network.deliveries.listInbox(
+      principal(fixture.agentA, 'agent'),
+      { category: 'notification', afterSeq: notifications.nextCursor ?? undefined },
+    );
+    expect(moreNotifications.events).toHaveLength(1);
+
+    const pending = await network.deliveries.listInbox(
+      principal(fixture.agentA, 'agent'),
+      { category: 'pending' },
+    );
+    expect(pending.events).toHaveLength(2);
+
+    const receipts = await network.deliveries.listInbox(
+      principal(fixture.agentA, 'agent'),
+      { category: 'receipt' },
+    );
+    expect(receipts.events.map((event) => event.type)).toEqual(['delivery.claimed']);
+
+    const statuses = (await db`
+      select id, status from deliveries where id = any(${[firstDelivery.id, secondDelivery.id]}::uuid[])
+    `) as unknown as { id: string; status: string }[];
+    const statusById = new Map(statuses.map((row) => [row.id, row.status]));
+    expect(statusById.get(firstDelivery.id)).toBe('claimed');
+    expect(statusById.get(secondDelivery.id)).toBe('pending');
+  });
+
   test('room and inbox streams advance independently and outbox matches events', async () => {
     const { network, db } = requireHandle();
     const fixture = await seedFixture(db, false);

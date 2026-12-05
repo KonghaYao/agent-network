@@ -261,6 +261,7 @@ export function buildTestApp(db: Db, network: NetworkService) {
         name: 'network-test-mcp',
         version: '0.1.0',
         logger,
+        network,
       }),
     },
     network,

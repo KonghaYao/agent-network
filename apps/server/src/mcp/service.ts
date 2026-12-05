@@ -5,7 +5,9 @@ import {
   type CallToolResult,
 } from '@modelcontextprotocol/server';
 import type { Logger } from '@webots/kernel';
+import type { NetworkPrincipal, NetworkService } from '@webots/network';
 import type { AgentPrincipal } from './agent-identity.ts';
+import { registerNetworkTools } from './network-tools.ts';
 
 export interface McpService {
   handle(request: Request, authInfo: AuthInfo): Promise<Response>;
@@ -16,14 +18,16 @@ export interface CreateMcpServiceOptions {
   readonly name: string;
   readonly version: string;
   readonly logger: Logger;
+  /** Network use cases for the five tools beyond `network_me`. */
+  readonly network: NetworkService;
 }
 
 const NETWORK_ME_TOOL = 'network_me';
 
 /**
- * M1 exposes only the implemented tool. The 17-tool catalog is registered
- * when its use cases exist; hidden or stubbed tools are not authorization and
- * would falsely advertise behavior.
+ * M2-04a advertises the six implemented Network tools. The remaining catalog
+ * entries are registered only when their use cases exist; hidden or stubbed
+ * tools are not authorization and would falsely advertise behavior.
  */
 export function createMcpService(options: CreateMcpServiceOptions): McpService {
   const handler = createMcpHandler(
@@ -31,6 +35,11 @@ export function createMcpService(options: CreateMcpServiceOptions): McpService {
       const principal = readPrincipal(context.authInfo);
       const server = new McpServer({ name: options.name, version: options.version });
       registerNetworkMe(server, principal);
+      registerNetworkTools(server, {
+        principal: networkPrincipal(principal),
+        network: options.network,
+        logger: options.logger,
+      });
       return server;
     },
     {
@@ -44,6 +53,15 @@ export function createMcpService(options: CreateMcpServiceOptions): McpService {
   return {
     handle: (request, authInfo) => handler.fetch(request, { authInfo }),
     close: () => handler.close(),
+  };
+}
+
+function networkPrincipal(principal: AgentPrincipal): NetworkPrincipal {
+  return {
+    userId: principal.userId,
+    organizationId: principal.organization.id,
+    kind: 'agent',
+    scopes: [...principal.scopes],
   };
 }
 

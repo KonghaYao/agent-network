@@ -44,6 +44,25 @@ export interface RoomSummary {
 
 export interface RoomDetail extends RoomSummary {
   readonly members: readonly RoomMemberView[];
+  /** First room sequence this member may read; earlier history is not visible. */
+  readonly readableFromSeq: string;
+}
+
+export interface RoomListCursor {
+  /** Microseconds since epoch for `coalesce(last_message_at, created_at)`. */
+  readonly sortMicros: string;
+  readonly id: string;
+}
+
+export interface ListRoomsPageInput {
+  readonly limit?: number;
+  readonly cursor?: RoomListCursor | null;
+}
+
+export interface RoomPage {
+  readonly rooms: readonly RoomSummary[];
+  readonly nextCursor: RoomListCursor | null;
+  readonly hasMore: boolean;
 }
 
 export interface CreateDirectRoomInput {
@@ -293,11 +312,55 @@ export interface ListMessagesInput {
   readonly limit?: number;
 }
 
+export type InboxCategory = 'all' | 'notification' | 'pending' | 'receipt';
+
 export interface ListInboxInput {
   readonly afterSeq?: string | number;
   readonly limit?: number;
+  readonly category?: InboxCategory;
 }
 
 export interface ListRoomsInput {
   readonly limit?: number;
+}
+
+export type SearchScope = 'contacts' | 'rooms' | 'messages';
+
+export interface SearchInput {
+  readonly query: string;
+  readonly scopes?: readonly SearchScope[];
+  readonly limit?: number;
+  /** Number of already returned hits per category; opaque to callers. */
+  readonly offset?: number;
+}
+
+export interface ContactSearchHit {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly kind: 'human' | 'agent';
+}
+
+export interface RoomSearchHit {
+  readonly roomId: string;
+  readonly kind: RoomKind;
+  readonly title: string | null;
+  readonly directPeer: DirectPeerView | null;
+  readonly lastMessageAt: string | null;
+}
+
+export interface MessageSearchHit {
+  readonly messageId: string;
+  readonly roomId: string;
+  readonly roomSeq: string;
+  readonly senderUserId: string;
+  readonly senderDisplayName: string;
+  readonly createdAt: string;
+  readonly snippet: string;
+}
+
+export interface SearchPage {
+  readonly contacts: readonly ContactSearchHit[];
+  readonly rooms: readonly RoomSearchHit[];
+  readonly messages: readonly MessageSearchHit[];
+  readonly hasMore: boolean;
 }

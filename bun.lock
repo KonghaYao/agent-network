@@ -21,6 +21,7 @@
         "@webots/kernel": "workspace:*",
         "@webots/network": "workspace:*",
         "hono": "^4.13.13",
+        "zod": "^4.2.0",
       },
     },
     "apps/web": {

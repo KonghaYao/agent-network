@@ -48,8 +48,10 @@ if (config.auth !== null && auth === null) {
   logger.warn('auth_configuration_incomplete');
 }
 
+const network = db === undefined ? null : createNetworkService(db);
+
 const mcp =
-  config.mcp !== null && db !== undefined
+  config.mcp !== null && db !== undefined && network !== null
     ? {
         authenticator: new McpAuthenticator({
           config: config.mcp,
@@ -67,6 +69,7 @@ const mcp =
           name: `${config.service}-mcp`,
           version: config.version,
           logger,
+          network,
         }),
       }
     : null;
@@ -90,7 +93,7 @@ const app = createApp({
   logger,
   auth,
   mcp,
-  network: db === undefined ? null : createNetworkService(db),
+  network,
   ...(Object.keys(probes).length === 0 ? {} : { readiness: { probes } }),
 });
 

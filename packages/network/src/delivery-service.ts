@@ -6,6 +6,7 @@ import type {
   DeliveryFinishInput,
   DeliveryProgressInput,
   DeliveryView,
+  InboxCategory,
   InboxPage,
   ListDeliveriesInput,
   ListInboxInput,
@@ -56,6 +57,7 @@ export class DeliveryService {
       NETWORK_LIMITS.inboxPageMax,
     );
     const streamKey = inboxStreamKey(principal.userId);
+    const category = input.category ?? 'all';
 
     return this.#db.begin(async (tx) => {
       const streams = (await tx`
@@ -63,12 +65,14 @@ export class DeliveryService {
       `) as unknown as { head_seq: string | number | bigint }[];
       const head = BigInt(streams[0]?.head_seq ?? 0);
 
-      const rows = (await tx`
-        select * from events
-        where stream_key = ${streamKey} and stream_seq > ${after.toString()}
-        order by stream_seq asc
-        limit ${limit + 1}
-      `) as unknown as EventRow[];
+      const rows = await this.#inboxRows(
+        tx,
+        streamKey,
+        after,
+        limit,
+        category,
+        principal.userId,
+      );
       const hasMore = rows.length > limit;
       const page = rows.slice(0, limit);
 
@@ -93,6 +97,61 @@ export class DeliveryService {
         pendingCount: states[0]?.pending_count ?? 0,
       };
     });
+  }
+
+  async #inboxRows(
+    tx: DbExecutor,
+    streamKey: string,
+    after: bigint,
+    limit: number,
+    category: InboxCategory,
+    userId: string,
+  ): Promise<EventRow[]> {
+    if (category === 'notification') {
+      return (await tx`
+        select * from events
+        where stream_key = ${streamKey}
+          and stream_seq > ${after.toString()}
+          and type = 'delivery.created'
+        order by stream_seq asc
+        limit ${limit + 1}
+      `) as unknown as EventRow[];
+    }
+    if (category === 'receipt') {
+      return (await tx`
+        select * from events
+        where stream_key = ${streamKey}
+          and stream_seq > ${after.toString()}
+          and type in (
+            'delivery.claimed', 'delivery.completed', 'delivery.failed',
+            'delivery.retried', 'delivery.cancelled', 'delivery.released'
+          )
+        order by stream_seq asc
+        limit ${limit + 1}
+      `) as unknown as EventRow[];
+    }
+    if (category === 'pending') {
+      return (await tx`
+        select e.* from events e
+        where e.stream_key = ${streamKey}
+          and e.stream_seq > ${after.toString()}
+          and e.type = 'delivery.created'
+          and exists (
+            select 1 from deliveries d
+            where d.id = e.entity_id
+              and d.recipient_user_id = ${userId}
+              and d.status in ('pending', 'claimed')
+          )
+        order by e.stream_seq asc
+        limit ${limit + 1}
+      `) as unknown as EventRow[];
+    }
+    return (await tx`
+      select * from events
+      where stream_key = ${streamKey} and stream_seq > ${after.toString()}
+      order by stream_seq asc
+      limit ${limit + 1}
+    `) as unknown as EventRow[];
   }
 
   async getDelivery(

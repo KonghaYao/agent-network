@@ -3,6 +3,7 @@ import { DeliveryService } from './delivery-service.ts';
 import { DeviceService } from './device-service.ts';
 import { MessageService } from './message-service.ts';
 import { RoomService } from './room-service.ts';
+import { SearchService } from './search-service.ts';
 import { StreamService } from './stream-service.ts';
 
 export class NetworkService {
@@ -11,6 +12,7 @@ export class NetworkService {
   readonly deliveries: DeliveryService;
   readonly devices: DeviceService;
   readonly streams: StreamService;
+  readonly search: SearchService;
 
   constructor(db: Db) {
     this.rooms = new RoomService(db);
@@ -18,6 +20,7 @@ export class NetworkService {
     this.deliveries = new DeliveryService(db);
     this.devices = new DeviceService(db);
     this.streams = new StreamService(db);
+    this.search = new SearchService(db);
   }
 }
 

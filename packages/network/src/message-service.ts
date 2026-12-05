@@ -8,6 +8,7 @@ import type {
   MessageBodyFormat,
   MessagePage,
   MessageTargetInput,
+  MessageView,
   NetworkPrincipal,
   SendMessageInput,
   SendMessageResult,
@@ -346,6 +347,39 @@ export class MessageService {
         hasMore,
         ...base,
       };
+    });
+  }
+
+  /**
+   * Locate one message inside a room the caller can still read. Messages that
+   * predate the caller's membership boundary are reported as NOT_FOUND so the
+   * room's earlier history is not disclosed.
+   */
+  async getMessage(
+    principal: NetworkPrincipal,
+    roomIdInput: string,
+    messageIdInput: string,
+  ): Promise<MessageView> {
+    const roomId = parseUuid(roomIdInput, 'roomId');
+    const messageId = parseUuid(messageIdInput, 'messageId');
+
+    return this.#db.begin(async (tx) => {
+      const access = await loadRoomAccess(tx, principal, roomId);
+      const rows = (await tx`
+        select m.*, u.display_name as sender_display_name, u.kind as sender_kind
+        from messages m
+        join users u on u.id = m.sender_user_id
+        where m.room_id = ${roomId}
+          and m.id = ${messageId}
+          and m.room_seq >= ${BigInt(access.membership.readable_from_seq).toString()}
+        limit 1
+      `) as unknown as MessageRow[];
+      const row = rows[0];
+      if (!row) throw new AppError('NOT_FOUND', 'Message not found');
+      const views = await loadMessageViews(tx, [row]);
+      const view = views[0];
+      if (!view) throw new AppError('NOT_FOUND', 'Message not found');
+      return view;
     });
   }
 
