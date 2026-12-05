@@ -61,6 +61,8 @@ const FILE_TABLES = ['file_spaces', 'file_refs', 'file_shares'];
 
 const COORDINATOR_TABLES = ['coordinator_bindings', 'coordinator_runs', 'coordinator_watches'];
 
+const AGENT_MANAGEMENT_TABLES = ['agent_claim_codes', 'agent_transfer_requests'];
+
 async function withSqlDirectory(
   files: Record<string, string>,
   run: (directory: string) => Promise<void>,
@@ -96,6 +98,7 @@ describe('loadMigrations', () => {
       '0005_project_board.sql',
       '0006_file_refs_foreign_keys.sql',
       '0007_coordinator.sql',
+      '0008_agent_management.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -227,6 +230,42 @@ describe('loadMigrations', () => {
       'coordinator_watches_room_member_required',
     ]) {
       expect(coordinator?.sql).toContain(fragment);
+    }
+  });
+
+
+  test('loads 0008 with claim codes, transfers and profile lifecycle columns', async () => {
+    const migrations = await loadMigrations();
+    const agentManagement = migrations.find(
+      (item) => item.version === '0008_agent_management.sql',
+    );
+
+    expect(agentManagement?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    for (const table of AGENT_MANAGEMENT_TABLES) {
+      expect(agentManagement?.sql).toContain(`CREATE TABLE ${table} `);
+    }
+    for (const fragment of [
+      'agent_claim_codes_code_hash_key',
+      'agent_claim_codes_request_key',
+      'agent_claim_codes_active_agent_key',
+      'agent_claim_codes_guard',
+      'agent_claim_codes_agent_only',
+      'agent_claim_codes_expired',
+      'agent_claim_codes_terminal',
+      'agent_transfer_requests_request_key',
+      'agent_transfer_requests_pending_agent_key',
+      'agent_transfer_requests_distinct_owners_check',
+      'agent_transfer_requests_pending_confirmation_check',
+      'agent_transfer_requests_accepted_shape_check',
+      'agent_transfer_requests_guard',
+      'agent_transfer_requests_owner_mismatch',
+      'agent_transfer_requests_terminal',
+      'ADD COLUMN suspended_at timestamptz',
+      'ADD COLUMN suspended_reason text',
+      'ADD COLUMN archived_at timestamptz',
+      'agent_profiles_suspended_shape_check',
+    ]) {
+      expect(agentManagement?.sql).toContain(fragment);
     }
   });
 

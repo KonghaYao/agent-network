@@ -1,0 +1,104 @@
+{
+  "task": "M5-01",
+  "status": "PASS",
+  "date": "2026-11-04",
+  "scope": [
+    "packages/db/src/sql/0008_agent_management.sql",
+    "apps/server/src/cli/migrate.ts",
+    "bun run db:migrate",
+    "real PostgreSQL schema and constraint tests"
+  ],
+  "schema": {
+    "tables": ["agent_claim_codes", "agent_transfer_requests"],
+    "profile_columns": ["suspended_at", "suspended_reason", "archived_at"],
+    "claim_constraints": [
+      "code_hash is a 64-char SHA-256 digest; plaintext code column does not exist",
+      "one active claim code per agent",
+      "request key unique per creator",
+      "used/revoked codes are terminal",
+      "expired active codes are rejected on insert/update"
+    ],
+    "transfer_constraints": [
+      "target agent_user_id must be a users.kind='agent' row",
+      "from_owner must be the current active owner",
+      "from_owner <> to_owner",
+      "one pending transfer per agent",
+      "accepted requires from_confirmed_at and to_confirmed_at",
+      "terminal statuses are immutable"
+    ],
+    "existing_invariants": [
+      "agent_managements_active_owner_key from 0001 still enforced",
+      "users referenced by claim/transfer rows cannot be deleted (no cascade)"
+    ]
+  },
+  "real_postgres": {
+    "database": "webots_agent_management_test",
+    "engine": "PostgreSQL 17.11",
+    "command": "TEST_DATABASE_URL=<isolated test database> bun test packages/db/src/agent-management.integration.test.ts",
+    "pass": 12,
+    "fail": 0
+  },
+  "db_migrate": {
+    "fresh_database": "webots_migrate_cli_test",
+    "first_run": {
+      "applied": [
+        "0001_identity_project.sql",
+        "0002_files.sql",
+        "0003_network_core.sql",
+        "0004_device_connections.sql",
+        "0005_project_board.sql",
+        "0006_file_refs_foreign_keys.sql",
+        "0007_coordinator.sql",
+        "0008_agent_management.sql"
+      ],
+      "skipped": []
+    },
+    "second_run": {
+      "applied": [],
+      "skipped": [
+        "0001_identity_project.sql",
+        "0002_files.sql",
+        "0003_network_core.sql",
+        "0004_device_connections.sql",
+        "0005_project_board.sql",
+        "0006_file_refs_foreign_keys.sql",
+        "0007_coordinator.sql",
+        "0008_agent_management.sql"
+      ]
+    },
+    "checksum_mismatch_exit_code": 1,
+    "bad_url_exit_code": 1,
+    "missing_database_url_exit_code": 2,
+    "secret_redaction_verified": true
+  },
+  "target": {
+    "compose_project": "wbnext-m1",
+    "database": "webots",
+    "applied": ["0008_agent_management.sql"],
+    "second_run_noop": true,
+    "schema_migrations_rows": 8,
+    "checksum_matches_local": true,
+    "healthz": 200,
+    "readyz": 200,
+    "app_rebuilt": false,
+    "note": "Migration ran in a one-off container with the new SQL/CLI/client files mounted; the running app image was not replaced."
+  },
+  "checks": {
+    "typecheck": "bun run typecheck: pass",
+    "test": "bun run test: 145 pass, 127 skip, 0 fail",
+    "existing_integration": {
+      "board": "15 pass",
+      "project": "6 pass",
+      "network": "32 pass",
+      "coordinator": "14 pass"
+    },
+    "git_diff_check": "pass"
+  },
+  "boundaries": {
+    "committed": false,
+    "pushed": false,
+    "deployed": false,
+    "old_service_or_database_changed": false,
+    "agent_service_ui_pwa": false
+  }
+}

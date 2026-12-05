@@ -15,6 +15,7 @@
     "dev:web": "bun run --cwd apps/web dev",
     "build:web": "bun run --cwd apps/web build",
     "provision:agents": "bun run --cwd apps/server provision:agents",
+    "db:migrate": "bun apps/server/src/cli/migrate.ts",
     "worker": "bun apps/worker/src/main.ts",
     "worker:once": "bun apps/worker/src/main.ts --once",
     "typecheck": "tsc --noEmit -p tsconfig.json",

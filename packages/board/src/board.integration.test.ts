@@ -38,6 +38,7 @@ describeDb('project and board (real PostgreSQL)', () => {
       '0005_project_board.sql',
       '0006_file_refs_foreign_keys.sql',
       '0007_coordinator.sql',
+      '0008_agent_management.sql',
     ]);
     const second = await runMigrations(db);
     expect(second.applied).toEqual([]);
@@ -114,6 +115,7 @@ describeDb('project and board (real PostgreSQL)', () => {
       '0005_project_board.sql',
       '0006_file_refs_foreign_keys.sql',
       '0007_coordinator.sql',
+      '0008_agent_management.sql',
     ]);
     expect(migrations.every((row) => /^[0-9a-f]{64}$/.test(row.checksum))).toBe(true);
   });
