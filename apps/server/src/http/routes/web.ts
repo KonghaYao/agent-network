@@ -8,6 +8,12 @@ export function registerWebRoutes(app: Hono<AppEnv>, webDistDir: string): void {
   // `/api/network/*`, so the HTML never discloses room existence.
   app.get('/messages', serveStatic({ root: webDistDir, path: 'index.html' }));
   app.get('/messages/*', serveStatic({ root: webDistDir, path: 'index.html' }));
+  // Project and task shells are also static. Membership and task permissions
+  // stay in `/api/projects/*` and `/api/tasks/*`; the HTML never confirms
+  // whether a project or task exists.
+  for (const path of ['/projects', '/projects/*', '/tasks', '/tasks/*']) {
+    app.get(path, serveStatic({ root: webDistDir, path: 'index.html' }));
+  }
   app.get('/assets/*', serveStatic({ root: webDistDir }));
   app.get('/favicon.svg', serveStatic({ root: webDistDir }));
   app.get('/favicon.ico', serveStatic({ root: webDistDir }));

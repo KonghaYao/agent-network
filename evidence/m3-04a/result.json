@@ -1,0 +1,156 @@
+{
+  "milestone": "M3-04a",
+  "startedAt": "2026-12-05T07:23:34.795Z",
+  "baseUrl": "http://127.0.0.1:18090",
+  "passed": 28,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "owner 使用真实 Logto 登录",
+      "ok": true
+    },
+    {
+      "name": "member 使用第二个真实 Logto 身份登录且 user_id 不同",
+      "ok": true
+    },
+    {
+      "name": "创建项目表单支持名称、成员与项目群，并显示加载/空态",
+      "ok": true
+    },
+    {
+      "name": "项目壳包含固定导航，Coordinator/Library 为明确占位而非假功能",
+      "ok": true
+    },
+    {
+      "name": "Groups 入口显示项目群并可跳转消息",
+      "ok": true
+    },
+    {
+      "name": "项目列表搜索、无匹配空态与最近访问",
+      "ok": true
+    },
+    {
+      "name": "Board 空态、五态筛选与来源群选择可见",
+      "ok": true
+    },
+    {
+      "name": "创建 Task（标题/负责人/来源群）并打开同一 task_id",
+      "ok": true
+    },
+    {
+      "name": "Todo 增删改与进度计算（两层、无 Todo 为空）",
+      "ok": true
+    },
+    {
+      "name": "五态切换：running → blocked（必填原因）→ running → done → 重开",
+      "ok": true
+    },
+    {
+      "name": "改派任务给第二个成员并持久化",
+      "ok": true
+    },
+    {
+      "name": "创建受阻/已完成任务用于筛选与依赖",
+      "ok": true
+    },
+    {
+      "name": "依赖增删与环拒绝（服务端返回 cycle）",
+      "ok": true
+    },
+    {
+      "name": "revision 409 显示最新值、保留未提交输入并可重试",
+      "ok": true
+    },
+    {
+      "name": "项目 Activity 展示任务/依赖/改派事件",
+      "ok": true
+    },
+    {
+      "name": "My Tasks 四类筛选、跨项目与同一 task_id",
+      "ok": true
+    },
+    {
+      "name": "成员 My Tasks 打开同一 task_id",
+      "ok": true
+    },
+    {
+      "name": "移除群成员后：任务与 Activity 隐藏来源会话，不泄露群名",
+      "ok": true
+    },
+    {
+      "name": "项目角色改为 viewer 后 Board/Task 只读，改回 member 恢复",
+      "ok": true
+    },
+    {
+      "name": "移除项目成员后访问 404；通过真实邀请链接接受后恢复成员资格",
+      "ok": true
+    },
+    {
+      "name": "非成员项目深链接与任务深链接返回 404，不泄露标题",
+      "ok": true
+    },
+    {
+      "name": "Board 加载失败显示错误并可重试",
+      "ok": true
+    },
+    {
+      "name": "创建项目重复点击只发起一次请求、只生成一个项目",
+      "ok": true
+    },
+    {
+      "name": "创建项目弹窗键盘可达：焦点进入、Escape 关闭",
+      "ok": true
+    },
+    {
+      "name": "390×844 单栏、无横向溢出（项目/Board/My Tasks/任务）",
+      "ok": true
+    },
+    {
+      "name": "未登录深链接登录后恢复目标页面",
+      "ok": true
+    },
+    {
+      "name": "M2 消息页未退化：房间列表与会话可打开",
+      "ok": true
+    },
+    {
+      "name": "M1 登录/退出回归：匿名 401、退出后 401、登录页可达",
+      "ok": true
+    },
+    {
+      "name": "console errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "screenshots": [
+    "evidence/m3-04a/screenshots/01-create-project-dialog-1440.png",
+    "evidence/m3-04a/screenshots/02-task-detail-todos-1440.png",
+    "evidence/m3-04a/screenshots/03-task-five-states-1440.png",
+    "evidence/m3-04a/screenshots/15-board-filters-1440.png",
+    "evidence/m3-04a/screenshots/04-task-revision-conflict-1440.png",
+    "evidence/m3-04a/screenshots/05-project-activity-1440.png",
+    "evidence/m3-04a/screenshots/06-my-tasks-1440.png",
+    "evidence/m3-04a/screenshots/07-member-activity-hidden-source-1440.png",
+    "evidence/m3-04a/screenshots/08-members-invite-1440.png",
+    "evidence/m3-04a/screenshots/09-member-project-after-accept-1440.png",
+    "evidence/m3-04a/screenshots/10-member-projects-390.png",
+    "evidence/m3-04a/screenshots/11-member-board-390.png",
+    "evidence/m3-04a/screenshots/12-member-my-tasks-390.png",
+    "evidence/m3-04a/screenshots/13-member-task-390.png",
+    "evidence/m3-04a/screenshots/14-logged-out-1440.png",
+    "evidence/m3-04a/screenshots/16-m2-mobile-chat-390.png",
+    "evidence/m3-04a/screenshots/17-m2-regression-chat-1440.png"
+  ],
+  "consoleErrors": [],
+  "ids": {
+    "owner": "37645266…",
+    "member": "047a4641…",
+    "project": "046f8725…",
+    "room": "ff34980a…",
+    "taskA": "6fdd8e42…",
+    "taskB": "0a57fa67…",
+    "taskC": "f3e6c38c…"
+  },
+  "note": "Real Logto login for two humans, real PostgreSQL/Project/Board APIs. Screenshots are synthetic data; no tokens, cookies, passwords or credentials are recorded."
+}

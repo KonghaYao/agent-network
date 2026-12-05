@@ -78,6 +78,16 @@
 - 验证：typecheck PASS；`bun run test` 107 pass/65 skip/0 fail；隔离 PostgreSQL 集成 Files 5、Network 18、Project 6、Board 12；app/ACD healthz/readyz 200；旧 8792 未动。
 - 未提交、未推送、未部署旧服务；未 `down -v`。
 
+## M3-04a · 项目、Board 与 My Tasks Web（工作区，未提交）
+
+- 状态：**PASS（本任务范围）**；详见 `docs/next/M3-04a-project-board-web.md`。
+- 路由：`/projects`、`/projects/:id`（Coordinator/Groups/Board/Library）、`/projects/:id/{board,activity,members,groups}`、`/tasks`、`/tasks/:id`；服务端只为这些深链接返回静态 SPA 壳。
+- 项目：列表/搜索/最近访问、创建（名称、成员、项目群）、邀请链接接受、角色变更、移除；Coordinator/Library 明确占位。
+- Board：五态分组与筛选、Task 创建/编辑、Todo 两层增删改、负责人/状态/进度、依赖增删与环拒绝、改派/完成/关闭/重开、revision 冲突保留输入；My Tasks 跨项目四类筛选共用 task_id；Activity 按权限隐藏来源。
+- 真实验收：真实 Logto 两个人类、PostgreSQL；Playwright 28/28、0 控制台错误、15 张脱敏截图；1440/390 无横向溢出、390 Board 单列；M1/M2 回归通过。
+- 验证：typecheck PASS；本地 `bun run test` 108 pass/65 skip/0 fail；目标机隔离测试库 Project 6、Board 12、Network 32、Files 5（共 55 pass/0 fail）；`build:web` PASS；app 重建/重启 healthz/readyz 200；旧 8792 未动。
+- 未提交、未推送、未部署旧服务；未新增后端契约或迁移，未 `down -v`。
+
 ## M2-05 · 万条消息与故障验收（工作区，未提交）
 
 - 结果：**PASS（本任务范围）**；真实验收细节见 `docs/next/M2-05-load-fault.md`。

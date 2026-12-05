@@ -1,6 +1,6 @@
 import type { MeResponse } from '../lib/api.ts';
 
-export type AppSection = 'projects' | 'messages';
+export type AppSection = 'projects' | 'tasks' | 'messages';
 
 interface AppHeaderProps {
   readonly me: MeResponse;
@@ -39,8 +39,11 @@ export function AppHeader({ me, current }: AppHeaderProps) {
       <div className="topbar-inner">
         <Brand link />
         <nav className="app-nav" aria-label="主导航">
-          <a href="/" aria-current={current === 'projects' ? 'page' : undefined}>
+          <a href="/projects" aria-current={current === 'projects' ? 'page' : undefined}>
             项目
+          </a>
+          <a href="/tasks" aria-current={current === 'tasks' ? 'page' : undefined}>
+            我的任务
           </a>
           <a
             href="/messages"

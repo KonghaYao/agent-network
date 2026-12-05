@@ -1,0 +1,4 @@
+M2 mobile regression (Playwright 1.64.1, Chromium, 390x844, real Logto):
+PASS: /messages room list loaded (9 rooms), no horizontal overflow.
+PASS: opened a room, chat header, mobile back button and composer visible, no horizontal overflow.
+Screenshot: screenshots/16-m2-mobile-chat-390.png

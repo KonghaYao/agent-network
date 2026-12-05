@@ -1,0 +1,19 @@
+$ bun run typecheck
+tsc --noEmit -p tsconfig.json  (exit 0)
+
+$ bun run test
+108 pass
+65 skip
+0 fail
+457 expect() calls
+Ran 173 tests across 18 files. (exit 0; integration suites need TEST_DATABASE_URL)
+
+$ bun run build:web
+✓ 69 modules transformed.
+dist/index.html                   0.45 kB
+dist/assets/index-Dm3BCHQZ.css   53.10 kB
+dist/assets/index-BxUVT2hG.js   339.20 kB
+✓ built in 286ms (exit 0)
+
+$ git diff --check
+(exit 0, no output)

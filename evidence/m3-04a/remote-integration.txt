@@ -1,0 +1,8 @@
+Isolated test databases on the target PostgreSQL (not the app database):
+- webots_project_test: 6 pass / 0 fail, 30 expect()
+- webots_project_board_test: 12 pass / 0 fail, 116 expect()
+- webots_network_test: 32 pass / 0 fail, 217 expect() (network + device stream)
+- webots_files_test: 5 pass / 0 fail, 27 expect()
+Total: 55 pass / 0 fail.
+
+The app database was not used by these suites; demo users/organizations/projects remained present.

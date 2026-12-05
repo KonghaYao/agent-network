@@ -1,0 +1,355 @@
+/* My Tasks and task detail. */
+
+.task-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.task-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 7px 15px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.task-tab[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--accent-strong);
+  box-shadow: 0 1px 4px rgba(18, 45, 33, 0.08);
+}
+
+.task-list-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.my-task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.my-task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.my-task-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.my-task-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.my-task-title {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.my-task-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.my-task-project {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.my-task-side {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  flex: 0 0 auto;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.my-task-progress {
+  white-space: nowrap;
+}
+
+.my-task-updated {
+  white-space: nowrap;
+}
+
+.task-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.task-detail-head h1 {
+  font-size: clamp(1.5rem, 3.2vw, 2.1rem);
+  letter-spacing: -0.03em;
+  line-height: 1.18;
+  margin: 3px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.task-head-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.task-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.close-panel {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  max-width: 620px;
+}
+
+.close-panel h2 {
+  font-size: 1.05rem;
+}
+
+.task-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.task-primary,
+.task-side {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.task-panel {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.task-panel .section-heading {
+  margin-bottom: 0;
+}
+
+.task-panel .section-heading h2 {
+  font-size: 1rem;
+}
+
+.todo-progress-text {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.todo-item {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--surface-muted);
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.todo-view {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.todo-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.todo-assignee {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.todo-reason {
+  font-size: 0.78rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.todo-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+}
+
+.todo-revision {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.todo-hint {
+  font-size: 0.82rem;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.todo-add-form,
+.todo-edit-form {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.todo-add-form > .secondary {
+  justify-self: start;
+}
+
+.todo-add-form h3 {
+  font-size: 0.92rem;
+}
+
+.dependency-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.dependency-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  font-size: 0.85rem;
+  min-width: 0;
+}
+
+.dependency-title {
+  color: var(--accent-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dependency-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1080px) {
+  .task-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .task-side {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    align-items: start;
+  }
+}
+
+@media (max-width: 760px) {
+  .my-task-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .my-task-side {
+    justify-items: start;
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .task-tabs {
+    width: 100%;
+  }
+
+  .task-tab {
+    flex: 1;
+    padding: 7px 8px;
+    font-size: 0.8rem;
+  }
+
+  .task-head-actions {
+    width: 100%;
+  }
+
+  .task-head-actions .secondary,
+  .task-head-actions .ghost {
+    width: 100%;
+  }
+
+  .task-side {
+    grid-template-columns: 1fr;
+  }
+}

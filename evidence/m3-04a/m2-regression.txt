@@ -1,0 +1,6 @@
+M2 desktop regression (Playwright 1.64.1, Chromium, 1440x900, real Logto):
+PASS: /messages room list and group chat open.
+PASS: message sent through the composer and rendered in the timeline.
+PASS: inbox panel opens and closes.
+PASS: no console errors and no horizontal overflow.
+Screenshot: screenshots/17-m2-regression-chat-1440.png

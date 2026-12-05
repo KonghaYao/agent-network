@@ -31,15 +31,27 @@ export interface ProjectsResponse {
   readonly projects: readonly ProjectSummary[];
 }
 
+export interface ApiErrorDetail {
+  readonly field?: string;
+  readonly reason: string;
+}
+
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
+  readonly details: readonly ApiErrorDetail[];
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details: readonly ApiErrorDetail[] = [],
+  ) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -56,12 +68,19 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as
-      | { error?: { code?: string; message?: string } }
+      | {
+          error?: {
+            code?: string;
+            message?: string;
+            details?: readonly ApiErrorDetail[];
+          };
+        }
       | null;
     throw new ApiError(
       response.status,
       body?.error?.code ?? 'UNAVAILABLE',
       body?.error?.message ?? '请求失败',
+      body?.error?.details ?? [],
     );
   }
   return (await response.json()) as T;
