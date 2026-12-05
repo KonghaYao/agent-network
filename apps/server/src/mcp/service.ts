@@ -6,11 +6,13 @@ import {
 } from '@modelcontextprotocol/server';
 import type { ActorPrincipal } from '@webots/contracts';
 import type { Logger } from '@webots/kernel';
+import type { BoardService } from '@webots/board';
 import type { FileService } from '@webots/files';
 import type { NetworkPrincipal, NetworkService } from '@webots/network';
 import type { AgentPrincipal } from './agent-identity.ts';
 import { registerFileTools } from './file-tools.ts';
 import { registerNetworkTools } from './network-tools.ts';
+import { registerTaskTools } from './task-tools.ts';
 
 export interface McpService {
   handle(request: Request, authInfo: AuthInfo): Promise<Response>;
@@ -23,6 +25,8 @@ export interface CreateMcpServiceOptions {
   readonly logger: Logger;
   /** Network use cases for the five tools beyond `network_me`. */
   readonly network: NetworkService;
+  /** Board use cases; omitted leaves the five Task tools unregistered. */
+  readonly board?: BoardService | null;
   /** Files use cases; omitted leaves the six file tools unregistered. */
   readonly files?: FileService | null;
 }
@@ -30,9 +34,9 @@ export interface CreateMcpServiceOptions {
 const NETWORK_ME_TOOL = 'network_me';
 
 /**
- * M2-04a advertises the six implemented Network tools. The remaining catalog
- * entries are registered only when their use cases exist; hidden or stubbed
- * tools are not authorization and would falsely advertise behavior.
+ * Advertises only implemented use cases: Network always, Board and Files when
+ * composed, and each tool family only when the token carries its scope. The
+ * full catalog is 17 tools (6 network + 5 task + 6 file), or 11 read-only.
  */
 export function createMcpService(options: CreateMcpServiceOptions): McpService {
   const handler = createMcpHandler(
@@ -45,6 +49,14 @@ export function createMcpService(options: CreateMcpServiceOptions): McpService {
         network: options.network,
         logger: options.logger,
       });
+      if (options.board) {
+        registerTaskTools(server, {
+          principal: filePrincipal(principal),
+          board: options.board,
+          files: options.files ?? null,
+          logger: options.logger,
+        });
+      }
       if (options.files) {
         registerFileTools(server, {
           principal: filePrincipal(principal),

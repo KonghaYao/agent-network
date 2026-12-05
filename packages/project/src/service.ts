@@ -1,6 +1,6 @@
 import { AppError, type ActorPrincipal } from '@webots/contracts';
 import type { Db, DbExecutor } from '@webots/db';
-import { appendEvent, type NetworkService } from '@webots/network';
+import { appendEvent, cancelTaskAssignmentsForRecipient, type NetworkService } from '@webots/network';
 import {
   countActiveOwners,
   ensureActiveOrganizationMembers,
@@ -677,6 +677,13 @@ export class ProjectService {
         set membership_generation = membership_generation + 1, updated_at = now()
         where id = ${projectId}
       `;
+      await cancelTaskAssignmentsForRecipient(tx, {
+        projectId,
+        userId,
+        reason: 'project_member_removed',
+        actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
+      });
 
       const event = await appendEvent(tx, {
         streamKey: projectStreamKey(projectId),

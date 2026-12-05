@@ -322,19 +322,18 @@ describe('Network MCP tools', () => {
     });
 
     const readonly = { ...PRINCIPAL, scopes: ['network:read'] };
-    const denied = await withClient(fakeNetwork({}), async (client) =>
-      client.callTool({
-        name: 'network_send',
-        arguments: {
-          room_id: ROOM_ID,
-          client_message_id: 'client-2',
-          invoke: [AGENT_B],
-        },
-      }),
+    const readonlyTools = await withClient(
+      fakeNetwork({}),
+      async (client) => (await client.listTools()).tools.map((tool) => tool.name),
       readonly,
     );
-    expect(denied.isError).toBe(true);
-    expect(errorCode(denied)).toBe('FORBIDDEN');
+    expect(readonlyTools).toEqual([
+      'network_me',
+      'network_rooms',
+      'network_search',
+      'network_read',
+      'network_inbox',
+    ]);
   });
 
   test('filters inbox categories, paginates and never claims', async () => {

@@ -1,10 +1,10 @@
 import { createAcdAdapter, type AcdAdapter } from '@webots/acd';
 import { createBoardService } from '@webots/board';
 import { createDb } from '@webots/db';
-import { createFileService } from '@webots/files';
+import { createFileService, taskFileRefPort } from '@webots/files';
 import { LogtoClient, LogtoResourceVerifier } from '@webots/identity';
 import { createLogger } from '@webots/kernel';
-import { createNetworkService } from '@webots/network';
+import { createNetworkService, createTaskAssignmentPort } from '@webots/network';
 import { createProjectService } from '@webots/project';
 import { readFileSync } from 'node:fs';
 import { createApp } from './app.ts';
@@ -90,7 +90,13 @@ const project =
   db === undefined || network === null
     ? null
     : createProjectService(db, network, { library: files?.spaces ?? null });
-const board = db === undefined ? null : createBoardService(db);
+const board =
+  db === undefined
+    ? null
+    : createBoardService(db, {
+        assignments: createTaskAssignmentPort(),
+        fileRefs: files === null ? null : taskFileRefPort,
+      });
 
 const mcp =
   config.mcp !== null && db !== undefined && network !== null
@@ -112,6 +118,7 @@ const mcp =
           version: config.version,
           logger,
           network,
+          board,
           files,
         }),
       }

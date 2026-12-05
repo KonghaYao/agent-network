@@ -2,7 +2,7 @@ import { AppError, type ActorPrincipal, type ErrorCode } from '@webots/contracts
 import { createDb, type Db } from '@webots/db';
 import { LogtoClient, LogtoResourceVerifier } from '@webots/identity';
 import { createLogger } from '@webots/kernel';
-import { createNetworkService, type NetworkService } from '@webots/network';
+import { createNetworkService, createTaskAssignmentPort, type NetworkService } from '@webots/network';
 import { createBoardService, type BoardService } from '@webots/board';
 import { createProjectService, type ProjectService } from '@webots/project';
 import { createApp } from '../../../apps/server/src/app.ts';
@@ -52,7 +52,7 @@ export function createServices(db: Db): Services {
     db,
     network,
     project: createProjectService(db, network),
-    board: createBoardService(db),
+    board: createBoardService(db, { assignments: createTaskAssignmentPort() }),
   };
 }
 
@@ -188,6 +188,7 @@ export function buildTestApp(services: Services) {
         version: '0.1.0',
         logger,
         network: services.network,
+        board: services.board,
       }),
     },
     network: services.network,

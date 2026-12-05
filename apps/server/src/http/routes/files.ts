@@ -86,6 +86,15 @@ export function registerFileRoutes(app: Hono<AppEnv>, options: FileRouteOptions)
     ),
   );
 
+  app.get('/api/files/projects/:projectId/refs/:fileRefId', async (c) =>
+    c.json(
+      await files.readRef(principalOf(c), {
+        projectId: c.req.param('projectId'),
+        fileRefId: c.req.param('fileRefId'),
+      }),
+    ),
+  );
+
   app.post('/api/files/projects/:projectId/writes', async (c) => {
     const body = await readBody(c);
     const source = readSource(body.source);
@@ -100,6 +109,7 @@ export function registerFileRoutes(app: Hono<AppEnv>, options: FileRouteOptions)
       ...(body.data_base64 === undefined
         ? {}
         : { dataBase64: body.data_base64 as string }),
+      ...(body.text === undefined ? {} : { text: body.text as string }),
       ...(source === undefined ? {} : { source }),
       ...(body.metadata === undefined
         ? {}

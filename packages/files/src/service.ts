@@ -24,6 +24,8 @@ import type {
   FileMoveResult,
   FileReadInput,
   FileReadResult,
+  FileRefReadInput,
+  FileRefView,
   FileSearchInput,
   FileSearchResult,
   FileShareInput,
@@ -48,6 +50,7 @@ import {
 import { FILE_LIMITS } from './limits.ts';
 import {
   findFileRef,
+  findFileRefById,
   insertShare,
   loadShareAccess,
   markShareRevoked,
@@ -58,8 +61,11 @@ import {
   acdSpaceId,
   canInlineText,
   decodeBase64,
+  encodeText,
   entryView,
   entryViewForVersion,
+  fileRefReadResult,
+  fileRefView,
   isNotFound,
   isTimeout,
   mapAcdError,
@@ -236,7 +242,22 @@ export class FileService {
   async read(principal: ActorPrincipal, input: FileReadInput): Promise<FileReadResult> {
     requireScope(principal, 'file:read');
     const projectId = parseUuid(input.projectId, 'project_id');
-    const fileId = requireId(input.fileId, 'file_id');
+    if ((input.fileId === undefined) === (input.fileRefId === undefined)) {
+      throw new AppError(
+        'INVALID_ARGUMENT',
+        'exactly one of file_id or file_ref_id is required',
+      );
+    }
+    if (input.fileRefId !== undefined) {
+      if (input.versionId !== undefined) {
+        throw new AppError('INVALID_ARGUMENT', 'version_id requires file_id');
+      }
+      return this.readRef(principal, {
+        projectId,
+        fileRefId: parseUuid(input.fileRefId, 'file_ref_id'),
+      });
+    }
+    const fileId = requireId(input.fileId as string, 'file_id');
     const requestedVersion =
       input.versionId === undefined ? null : requireId(input.versionId, 'version_id');
     const access = await this.#spaces.ensureReady(principal, projectId);
@@ -320,14 +341,105 @@ export class FileService {
     return { ...base, encoding: 'ticket', contentText: null, download };
   }
 
+  /**
+   * Reads the exact version pinned by a delivery ref. The summary, path, name,
+   * author and hash come from the immutable ref row, so later updates or moves
+   * of the same ACD file cannot change what the Task delivered.
+   */
+  async readRef(
+    principal: ActorPrincipal,
+    input: FileRefReadInput,
+  ): Promise<FileReadResult> {
+    requireScope(principal, 'file:read');
+    const projectId = parseUuid(input.projectId, 'project_id');
+    const fileRefId = parseUuid(input.fileRefId, 'file_ref_id');
+    const access = await this.#spaces.ensureReady(principal, projectId);
+    const ref = await this.#db.begin((tx) =>
+      findFileRefById(tx, access.space.id, fileRefId),
+    );
+    if (ref === null) throw new AppError('NOT_FOUND', 'File reference not found');
+
+    const spaceId = acdSpaceId(access);
+    const file = await this.#getFileWithRetry(principal, spaceId, ref.acd_file_id);
+    const version = await this.#call(async () => {
+      const found = await this.#acd.getVersion(
+        principal.userId,
+        spaceId,
+        ref.acd_version_id,
+      );
+      if (found.fileId !== ref.acd_file_id) {
+        throw new AppError('NOT_FOUND', 'File reference version not found');
+      }
+      return found;
+    });
+    const content = await this.#call(() =>
+      this.#acd.readVersion(principal.userId, spaceId, version.id),
+    );
+    if (
+      content.data.byteLength !== version.size ||
+      sha256(content.data) !== version.hash ||
+      version.hash !== ref.sha256 ||
+      version.size !== Number(ref.size_bytes)
+    ) {
+      throw new AppError('UNAVAILABLE', 'File reference content did not match its metadata');
+    }
+
+    await this.#assertStillMember(principal, access);
+    const names = await this.#db.begin((tx) =>
+      loadUserNames(tx, [ref.author_user_id]),
+    );
+    const base = fileRefReadResult(access, ref, file, version, names);
+
+    if (canInlineText(ref.mime_type, ref.name, content.data)) {
+      return {
+        ...base,
+        encoding: 'utf8',
+        contentText: new TextDecoder('utf-8', { fatal: false }).decode(content.data),
+      };
+    }
+    const download = await this.#createDownloadTicket(
+      principal,
+      access,
+      ref.id,
+      ref.acd_file_id,
+      ref.acd_version_id,
+    );
+    return { ...base, download };
+  }
+
+  /** Metadata-only lookup used by `task_read`; never reads content or ACD. */
+  async describeRef(
+    principal: ActorPrincipal,
+    input: FileRefReadInput,
+  ): Promise<FileRefView | null> {
+    requireScope(principal, 'file:read');
+    const projectId = parseUuid(input.projectId, 'project_id');
+    const fileRefId = parseUuid(input.fileRefId, 'file_ref_id');
+    const access = await this.#spaces.ensureReady(principal, projectId);
+    const ref = await this.#db.begin((tx) =>
+      findFileRefById(tx, access.space.id, fileRefId),
+    );
+    if (ref === null) return null;
+    await this.#assertStillMember(principal, access);
+    const names = await this.#db.begin((tx) =>
+      loadUserNames(tx, [ref.author_user_id]),
+    );
+    return fileRefView(ref, names);
+  }
+
   async write(principal: ActorPrincipal, input: FileWriteInput): Promise<FileWriteResult> {
     requireScope(principal, 'file:write');
     const projectId = parseUuid(input.projectId, 'project_id');
     const requestId = normalizeRequestId(input.requestId);
-    if ((input.dataBase64 === undefined) === (input.source === undefined)) {
+    const payloads = [
+      input.dataBase64 !== undefined,
+      input.text !== undefined,
+      input.source !== undefined,
+    ].filter(Boolean).length;
+    if (payloads !== 1) {
       throw new AppError(
         'INVALID_ARGUMENT',
-        'exactly one of data_base64 or source is required',
+        'exactly one of data_base64, text or source is required',
       );
     }
     const hasPath = input.path !== undefined;
@@ -355,6 +467,9 @@ export class FileService {
     let expectedHash: string;
     if (input.dataBase64 !== undefined) {
       data = decodeBase64(input.dataBase64);
+      expectedHash = sha256(data);
+    } else if (input.text !== undefined) {
+      data = encodeText(input.text);
       expectedHash = sha256(data);
     } else {
       source = await this.#resolveSource(

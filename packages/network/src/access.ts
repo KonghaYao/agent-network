@@ -483,6 +483,38 @@ export async function ensureDeliveryMembership(
   principal: NetworkPrincipal,
   delivery: DeliveryRow,
 ): Promise<void> {
+  if (delivery.origin_kind === 'task_assignment') {
+    const rows = (await tx`
+      select p.membership_generation
+      from projects p
+      join tasks t on t.project_id = p.id
+      join project_members pm
+        on pm.project_id = p.id
+       and pm.user_id = ${principal.userId}
+       and pm.removed_at is null
+      where t.id = ${delivery.origin_id}
+        and p.organization_id = ${principal.organizationId}
+        and p.status = 'active'
+      limit 1
+    `) as unknown as { membership_generation: string | number | bigint }[];
+    const membership = rows[0];
+    const expected =
+      delivery.recipient_project_generation === null
+        ? null
+        : String(delivery.recipient_project_generation);
+    if (
+      !membership ||
+      expected === null ||
+      String(membership.membership_generation) !== expected
+    ) {
+      throw new AppError(
+        'MEMBERSHIP_GENERATION_STALE',
+        'Delivery was created for a different project membership generation',
+      );
+    }
+    return;
+  }
+
   if (delivery.room_id === null) return;
 
   const rows = (await tx`

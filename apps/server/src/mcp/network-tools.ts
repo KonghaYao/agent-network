@@ -48,11 +48,12 @@ export function registerNetworkTools(
   server: McpServer,
   options: NetworkToolOptions,
 ): void {
-  registerRooms(server, options);
-  registerSearch(server, options);
-  registerRead(server, options);
-  registerSend(server, options);
-  registerInbox(server, options);
+  const scopes = new Set(options.principal.scopes);
+  if (scopes.has('network:read')) registerRooms(server, options);
+  if (scopes.has('network:read')) registerSearch(server, options);
+  if (scopes.has('network:read')) registerRead(server, options);
+  if (scopes.has('network:write')) registerSend(server, options);
+  if (scopes.has('network:read')) registerInbox(server, options);
 }
 
 type RoomsInput = {

@@ -111,6 +111,8 @@ export interface FileWriteInput {
   readonly fileId?: string;
   readonly baseVersion?: string;
   readonly dataBase64?: string;
+  /** UTF-8 text alternative to data_base64; exactly one payload is allowed. */
+  readonly text?: string;
   readonly source?: FileSourceInput;
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
@@ -172,8 +174,33 @@ export interface FileSearchInput {
 
 export interface FileReadInput {
   readonly projectId: string;
-  readonly fileId: string;
+  /** Exactly one of fileId or fileRefId identifies the file. */
+  readonly fileId?: string;
   readonly versionId?: string;
+  readonly fileRefId?: string;
+}
+
+export interface FileRefReadInput {
+  readonly projectId: string;
+  readonly fileRefId: string;
+}
+
+/** Immutable delivery reference metadata; no content is read or decrypted. */
+export interface FileRefView {
+  readonly fileRefId: string;
+  readonly fileId: string;
+  readonly versionId: string;
+  readonly versionSeq: number;
+  readonly path: string;
+  readonly name: string;
+  readonly mediaType: string;
+  readonly sizeBytes: number;
+  readonly hash: string;
+  readonly authorUserId: string;
+  readonly authorActorId: string;
+  readonly authorName: string | null;
+  readonly metadata: Readonly<Record<string, unknown>>;
+  readonly createdAt: string;
 }
 
 export interface FileHistoryInput {

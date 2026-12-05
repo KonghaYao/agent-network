@@ -109,6 +109,7 @@ export interface UpdateTaskInput {
   readonly blockedReason?: string | null;
   readonly closedReason?: string | null;
   readonly resultSummary?: string | null;
+  readonly resultFileRefId?: string | null;
   readonly expectedAssignmentRevision?: string | number;
 }
 
@@ -117,12 +118,16 @@ export interface ListTasksInput {
   readonly assigneeUserId?: string;
   readonly roomId?: string;
   readonly limit?: number;
+  /** Zero-based page offset; omitted starts at the first row. */
+  readonly offset?: number;
 }
 
 export interface MyTasksInput {
   readonly status?: TaskStatus;
   readonly filter?: 'assigned' | 'created';
   readonly limit?: number;
+  /** Zero-based page offset; omitted starts at the first row. */
+  readonly offset?: number;
 }
 
 export interface UpdateTodoInput {
@@ -133,6 +138,11 @@ export interface UpdateTodoInput {
   readonly sortKey?: string;
   readonly blockedReason?: string | null;
   readonly closedReason?: string | null;
+}
+
+export interface DeleteTodoInput {
+  /** MCP callers must pass the revision they read; HTTP may omit it. */
+  readonly revision?: string | number;
 }
 
 export interface ActivityView {

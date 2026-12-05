@@ -3,17 +3,22 @@ import { createHash } from 'node:crypto';
 import type { AcdEntry, AcdFile, AcdSearchHit, AcdVersion } from './acd-port.ts';
 import { AcdError } from './acd-port.ts';
 import type { FileSpaceAccess } from './access.ts';
+import { spaceView } from './access.ts';
 import type {
   FileEntryView,
+  FileReadResult,
+  FileRefView,
   FileSearchHitView,
   FileVersionView,
 } from './contracts.ts';
 import {
+  acdActorForUser,
   dateString,
   requiredDateString,
   userIdFromAcdActor,
 } from './helpers.ts';
 import { FILE_LIMITS } from './limits.ts';
+import type { FileRefRow } from './repository.ts';
 
 export function acdSpaceId(access: FileSpaceAccess): string {
   if (access.space.acd_space_id === null) {
@@ -110,6 +115,50 @@ export function versionView(
     authorActorId: version.author,
     authorName: authorUserId === null ? null : (names.get(authorUserId) ?? null),
     createdAt: requiredDateString(version.createdAt),
+  };
+}
+
+/**
+ * Maps the immutable ref row without reading bytes. The sha, size, path and
+ * name are the snapshot a Task accepted, not the file's current head.
+ */
+export function fileRefView(
+  ref: FileRefRow,
+  names: ReadonlyMap<string, string>,
+): FileRefView {
+  return {
+    fileRefId: ref.id,
+    fileId: ref.acd_file_id,
+    versionId: ref.acd_version_id,
+    versionSeq: Number(ref.version_seq),
+    path: ref.path,
+    name: ref.name,
+    mediaType: ref.mime_type,
+    sizeBytes: Number(ref.size_bytes),
+    hash: ref.sha256,
+    authorUserId: ref.author_user_id,
+    authorActorId: acdActorForUser(ref.author_user_id),
+    authorName: names.get(ref.author_user_id) ?? null,
+    metadata: ref.metadata,
+    createdAt: requiredDateString(ref.created_at),
+  };
+}
+
+export function fileRefReadResult(
+  access: FileSpaceAccess,
+  ref: FileRefRow,
+  file: AcdFile,
+  version: AcdVersion,
+  names: ReadonlyMap<string, string>,
+): FileReadResult {
+  return {
+    ...fileRefView(ref, names),
+    space: spaceView(access.space),
+    revision: file.revision,
+    createdAt: requiredDateString(version.createdAt),
+    encoding: 'ticket',
+    contentText: null,
+    download: null,
   };
 }
 
@@ -283,6 +332,18 @@ export function decodeBase64(value: string): Uint8Array {
     );
   }
   return new Uint8Array(data);
+}
+
+export function encodeText(value: string): Uint8Array {
+  const data = new TextEncoder().encode(value);
+  if (data.byteLength > FILE_LIMITS.uploadMaxBytes) {
+    throw new AppError(
+      'INVALID_ARGUMENT',
+      `content exceeds ${FILE_LIMITS.uploadMaxBytes} bytes`,
+      { httpStatus: 413 },
+    );
+  }
+  return data;
 }
 
 export function sha256(data: Uint8Array): string {

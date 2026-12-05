@@ -4,8 +4,10 @@ import { createDb, runMigrations, type Db } from '@webots/db';
 import { createLogger } from '@webots/kernel';
 import { createNetworkService, type NetworkService } from '@webots/network';
 import { createProjectService, type ProjectService } from '@webots/project';
+import { createHash } from 'node:crypto';
 import {
   AcdError,
+  assertTaskFileRefBelongsToProject,
   createFileService,
   type AcdEntry,
   type AcdEntryPage,
@@ -27,10 +29,22 @@ const DB_ENABLED =
 const describeDb = DB_ENABLED ? describe : describe.skip;
 const ORG_ID = 'files-test-org';
 
+interface StoredVersion {
+  readonly fileId: string;
+  readonly version: AcdVersion;
+  readonly data: Uint8Array;
+}
+
+interface StoredFile {
+  file: AcdFile;
+  readonly versions: StoredVersion[];
+}
+
 class FakeAcd implements AcdPort {
   readonly spaces = new Map<string, AcdSpace>();
   readonly requests = new Map<string, AcdSpace>();
   readonly grants: { spaceId: string; userId: string; role: string }[] = [];
+  readonly files = new Map<string, StoredFile>();
   failCreate = false;
 
   async createSpace(input: {
@@ -78,14 +92,34 @@ class FakeAcd implements AcdPort {
   async readShared(): Promise<never> {
     throw new Error('not used');
   }
-  async getFile(): Promise<AcdFile> {
-    throw new Error('not used');
+  async getFile(_userId: string, _spaceId: string, fileId: string): Promise<AcdFile> {
+    const stored = this.files.get(fileId);
+    if (stored === undefined) throw new AcdError('file not found', { kind: 'http', status: 404 });
+    return stored.file;
   }
-  async getVersion(): Promise<AcdVersion> {
-    throw new Error('not used');
+
+  async getVersion(
+    _userId: string,
+    _spaceId: string,
+    versionId: string,
+  ): Promise<AcdVersion> {
+    for (const stored of this.files.values()) {
+      const version = stored.versions.find((item) => item.version.id === versionId);
+      if (version !== undefined) return version.version;
+    }
+    throw new AcdError('version not found', { kind: 'http', status: 404 });
   }
-  async readVersion(): Promise<never> {
-    throw new Error('not used');
+
+  async readVersion(
+    _userId: string,
+    _spaceId: string,
+    versionId: string,
+  ): Promise<{ readonly data: Uint8Array; readonly etag: string | null }> {
+    for (const stored of this.files.values()) {
+      const version = stored.versions.find((item) => item.version.id === versionId);
+      if (version !== undefined) return { data: version.data, etag: version.version.hash };
+    }
+    throw new AcdError('version not found', { kind: 'http', status: 404 });
   }
   async listEntries(): Promise<AcdEntryPage> {
     throw new Error('not used');
@@ -99,8 +133,67 @@ class FakeAcd implements AcdPort {
   async search(): Promise<AcdSearchPage> {
     throw new Error('not used');
   }
-  async write(_userId: string, _spaceId: string, _input: AcdWriteInput): Promise<AcdWriteResult> {
-    throw new Error('not used');
+  async write(
+    userId: string,
+    spaceId: string,
+    input: AcdWriteInput,
+  ): Promise<AcdWriteResult> {
+    const existing = input.fileId === undefined ? undefined : this.files.get(input.fileId);
+    if (input.fileId !== undefined && existing === undefined) {
+      throw new AcdError('file not found', { kind: 'http', status: 404 });
+    }
+    if (existing !== undefined && input.baseVersion !== existing.file.head.id) {
+      throw new AcdError('version conflict', {
+        kind: 'http',
+        status: 409,
+        code: 'version_conflict',
+      });
+    }
+    const data = input.data ?? new Uint8Array();
+    const hash = createHash('sha256').update(data).digest('hex');
+    const fileId = existing?.file.id ?? input.fileId ?? crypto.randomUUID();
+    const path = input.path ?? existing?.file.path ?? `/${fileId}`;
+    const name = path.split('/').filter(Boolean).at(-1) ?? fileId;
+    const version: AcdVersion = {
+      id: crypto.randomUUID(),
+      spaceId,
+      fileId,
+      seq: (existing?.versions.length ?? 0) + 1,
+      hash,
+      size: data.byteLength,
+      mediaType: name.endsWith('.md') ? 'text/markdown' : 'text/plain',
+      author: `wb_${userId}`,
+      createdAt: new Date().toISOString(),
+    };
+    const createdAt = existing?.file.createdAt ?? new Date().toISOString();
+    const file: AcdFile = {
+      id: fileId,
+      spaceId,
+      parentId: null,
+      name,
+      path,
+      revision: (existing?.file.revision ?? 0) + 1,
+      metadata: input.metadata ?? {},
+      expiresAt: null,
+      createdAt,
+      updatedAt: new Date().toISOString(),
+      head: version,
+      mediaType: version.mediaType,
+      indexed: false,
+      indexState: 'pending',
+    };
+    const versions = existing?.versions ?? [];
+    versions.push({ fileId, version, data });
+    this.files.set(fileId, { file, versions });
+    return {
+      spaceId,
+      fileId,
+      versionId: version.id,
+      path,
+      seq: version.seq,
+      hash,
+      size: version.size,
+    };
   }
   async patchFile(): Promise<AcdFile> {
     throw new Error('not used');
@@ -318,6 +411,99 @@ describeDb('project libraries (real PostgreSQL)', () => {
       `,
       '23503',
     );
+  });
+
+  test('file_write text returns a stable ref and the pinned version survives updates', async () => {
+    const created = await project.createProject(actor(human1), {
+      name: 'Refs',
+      memberUserIds: [human2],
+      requestId: 'files-create-refs',
+    });
+    const projectId = created.project.project.id;
+    const written = await files.write(actor(human1), {
+      projectId,
+      requestId: 'files-refs-write-1',
+      path: '/Deliverables/report.md',
+      text: '第一版',
+    });
+    expect(written.created).toBe(true);
+    expect(written.fileRefId).toMatch(/^[0-9a-f-]{36}$/);
+    const fileId = written.entry.fileId;
+    const versionId = written.entry.versionId;
+    if (fileId === null || versionId === null) throw new Error('written entry is not a file');
+
+    const pinnedFirst = await files.read(actor(human1), {
+      projectId,
+      fileRefId: written.fileRefId,
+    });
+    expect(pinnedFirst.encoding).toBe('utf8');
+    expect(pinnedFirst.contentText).toBe('第一版');
+    expect(pinnedFirst.versionId).toBe(versionId);
+    expect(pinnedFirst.hash).toBe(written.entry.hash as string);
+
+    const updated = await files.write(actor(human1), {
+      projectId,
+      requestId: 'files-refs-write-2',
+      fileId,
+      baseVersion: versionId,
+      text: '第二版',
+    });
+    expect(updated.fileRefId).not.toBe(written.fileRefId);
+
+    const pinnedAfterUpdate = await files.readRef(actor(human1), {
+      projectId,
+      fileRefId: written.fileRefId,
+    });
+    expect(pinnedAfterUpdate.contentText).toBe('第一版');
+    expect(pinnedAfterUpdate.versionId).toBe(versionId);
+    const head = await files.read(actor(human1), {
+      projectId,
+      fileId,
+    });
+    expect(head.contentText).toBe('第二版');
+    expect(head.versionId).toBe(updated.entry.versionId as string);
+
+    const described = await files.describeRef(actor(human1), {
+      projectId,
+      fileRefId: written.fileRefId,
+    });
+    expect(described).toMatchObject({
+      versionId,
+      name: 'report.md',
+      path: '/Deliverables/report.md',
+      sizeBytes: Buffer.byteLength('第一版'),
+    });
+
+    const other = await project.createProject(actor(human1), {
+      name: 'Refs Other',
+      requestId: 'files-create-refs-other',
+    });
+    const otherProjectId = other.project.project.id;
+    await expectCode(
+      files.readRef(actor(human1), { projectId: otherProjectId, fileRefId: written.fileRefId }),
+      'NOT_FOUND',
+    );
+    await expectCode(
+      db.begin((tx) =>
+        assertTaskFileRefBelongsToProject(tx, {
+          projectId: otherProjectId,
+          organizationId: ORG_ID,
+          userId: human1,
+          fileRefId: written.fileRefId,
+        }),
+      ),
+      'TARGET_INVALID',
+    );
+    await expect(
+      db.begin((tx) =>
+        assertTaskFileRefBelongsToProject(tx, {
+          projectId,
+          organizationId: ORG_ID,
+          userId: human1,
+          fileRefId: written.fileRefId,
+        }),
+      ),
+    ).resolves.toBeUndefined();
   });
 
   test('file tools require the file scope', async () => {

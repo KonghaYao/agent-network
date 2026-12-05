@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { createBoardService } from '@webots/board';
 import { AppError } from '@webots/contracts';
 import { runMigrations } from '@webots/db';
+import { createTaskAssignmentPort } from '@webots/network';
 import {
   buildTestApp,
   createServices,
@@ -167,6 +169,300 @@ describeDb('project and board (real PostgreSQL)', () => {
       'INVALID_ARGUMENT',
     );
     expect(other.project.project.id).not.toBe(projectId);
+  });
+
+  test('task assignment dispatch dedupes, reassigns, cancels and reopens', async () => {
+    const fixture = await seedFixture(services.db);
+    const created = await services.project.createProject(actor(fixture.human1), {
+      name: 'Dispatch',
+      memberUserIds: [fixture.human2, fixture.agentA],
+      createGroup: { title: 'Dispatch room', memberUserIds: [fixture.agentA, fixture.human2] },
+    });
+    const projectId = created.project.project.id;
+    const roomId = created.project.rooms[0]?.roomId;
+    if (roomId === undefined) throw new Error('room missing');
+
+    const mentioned = await services.network.messages.sendMessage(
+      actor(fixture.human1),
+      roomId,
+      {
+        clientMessageId: crypto.randomUUID(),
+        body: 'mention only',
+        targets: [{ userId: fixture.agentA, mention: true }],
+      },
+    );
+    const task = await services.board.tasks.createTask(actor(fixture.human1), projectId, {
+      requestId: 'dispatch-task-1',
+      title: 'Dispatch me',
+      assigneeUserId: fixture.agentA,
+      sourceRoomId: roomId,
+      sourceMessageId: mentioned.message.id,
+    });
+    const taskId = task.task.id;
+
+    const first = (await services.db`
+      select id, origin_kind, origin_revision, recipient_user_id, status, dedupe_key,
+             room_id, source_message_id, recipient_project_generation
+      from deliveries where origin_id = ${taskId}
+    `) as unknown as {
+      id: string;
+      origin_kind: string;
+      origin_revision: string;
+      recipient_user_id: string;
+      status: string;
+      dedupe_key: string;
+      room_id: string | null;
+      source_message_id: string | null;
+      recipient_project_generation: string | null;
+    }[];
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatchObject({
+      origin_kind: 'task_assignment',
+      origin_revision: '1',
+      recipient_user_id: fixture.agentA,
+      status: 'pending',
+      room_id: null,
+      source_message_id: null,
+    });
+    expect(first[0]?.dedupe_key).toBe(`task:${taskId}:1:${fixture.agentA}`);
+    expect(first[0]?.recipient_project_generation).not.toBeNull();
+    const inbox = (await services.db`
+      select payload from events
+      where stream_key = ${`inbox:${fixture.agentA}`} and type = 'delivery.created'
+      order by stream_seq desc limit 1
+    `) as unknown as { payload: Record<string, unknown> }[];
+    expect(inbox[0]?.payload).toEqual({
+      taskId,
+      projectId,
+      assignmentRevision: '1',
+      sourceRoomId: roomId,
+      sourceMessageId: mentioned.message.id,
+    });
+    expect(JSON.stringify(inbox[0]?.payload)).not.toContain('Dispatch me');
+    const pending = (await services.db`
+      select pending_count from inbox_state where user_id = ${fixture.agentA}
+    `) as unknown as { pending_count: number }[];
+    expect(pending[0]?.pending_count).toBe(1);
+
+    // Reassignment cancels the old generation and dispatches the new one.
+    const reassigned = await services.board.tasks.updateTask(
+      actor(fixture.human1),
+      taskId,
+      {
+        revision: 1,
+        expectedAssignmentRevision: 1,
+        assigneeUserId: fixture.human2,
+      },
+    );
+    expect(reassigned.assignmentRevision).toBe('2');
+    const afterReassign = (await services.db`
+      select id, origin_revision, recipient_user_id, status, last_error
+      from deliveries where origin_id = ${taskId} order by origin_revision
+    `) as unknown as {
+      id: string;
+      origin_revision: string;
+      recipient_user_id: string;
+      status: string;
+      last_error: string | null;
+    }[];
+    expect(afterReassign).toHaveLength(2);
+    expect(afterReassign[0]).toMatchObject({
+      origin_revision: '1',
+      recipient_user_id: fixture.agentA,
+      status: 'cancelled',
+      last_error: 'task_reassigned',
+    });
+    expect(afterReassign[1]).toMatchObject({
+      origin_revision: '2',
+      recipient_user_id: fixture.human2,
+      status: 'pending',
+    });
+    const pendingAfterReassign = (await services.db`
+      select user_id, pending_count from inbox_state
+      where user_id in (${fixture.agentA}, ${fixture.human2})
+      order by user_id
+    `) as unknown as { user_id: string; pending_count: number }[];
+    expect(pendingAfterReassign.find((row) => row.user_id === fixture.agentA)?.pending_count).toBe(0);
+    expect(pendingAfterReassign.find((row) => row.user_id === fixture.human2)?.pending_count).toBe(1);
+
+    // An old Worker cannot update using the previous dispatch generation.
+    await expectAppError(
+      services.board.tasks.updateTask(actor(fixture.agentA), taskId, {
+        revision: 2,
+        expectedAssignmentRevision: 1,
+        status: 'running',
+      }),
+      'STALE_REVISION',
+    );
+
+    const closed = await services.board.tasks.updateTask(actor(fixture.human1), taskId, {
+      revision: 2,
+      expectedAssignmentRevision: 2,
+      status: 'closed',
+      closedReason: 'cancelled by requester',
+    });
+    expect(closed.assignmentRevision).toBe('3');
+    expect(closed.status).toBe('closed');
+    const openAfterClose = (await services.db`
+      select status, last_error from deliveries
+      where origin_id = ${taskId} and status in ('pending', 'claimed')
+    `) as unknown as { status: string; last_error: string | null }[];
+    expect(openAfterClose).toHaveLength(0);
+    const closedRow = (await services.db`
+      select status, last_error from deliveries
+      where origin_id = ${taskId} and origin_revision = 2
+    `) as unknown as { status: string; last_error: string | null }[];
+    expect(closedRow[0]).toMatchObject({ status: 'cancelled', last_error: 'task_terminal' });
+
+    const reopened = await services.board.tasks.updateTask(actor(fixture.human1), taskId, {
+      revision: 3,
+      status: 'pending',
+    });
+    expect(reopened.assignmentRevision).toBe('4');
+    const reopenedRows = (await services.db`
+      select status, recipient_user_id from deliveries
+      where origin_id = ${taskId} and origin_revision = 4
+    `) as unknown as { status: string; recipient_user_id: string }[];
+    expect(reopenedRows).toEqual([
+      { status: 'pending', recipient_user_id: fixture.human2 },
+    ]);
+
+    // A source message that already invoked the assignee wins; no second dispatch.
+    const invoked = await services.network.messages.sendMessage(
+      actor(fixture.human1),
+      roomId,
+      {
+        clientMessageId: crypto.randomUUID(),
+        body: 'invoke once',
+        targets: [{ userId: fixture.agentA, invoke: true }],
+      },
+    );
+    const invokedTask = await services.board.tasks.createTask(
+      actor(fixture.human1),
+      projectId,
+      {
+        title: 'No double dispatch',
+        assigneeUserId: fixture.agentA,
+        sourceRoomId: roomId,
+        sourceMessageId: invoked.message.id,
+      },
+    );
+    const duplicated = (await services.db`
+      select id from deliveries
+      where origin_id = ${invokedTask.task.id} and origin_kind = 'task_assignment'
+    `) as unknown as { id: string }[];
+    expect(duplicated).toHaveLength(0);
+    const invokeDeliveries = (await services.db`
+      select origin_kind from deliveries
+      where source_message_id = ${invoked.message.id}
+    `) as unknown as { origin_kind: string }[];
+    expect(invokeDeliveries).toEqual([{ origin_kind: 'message' }]);
+
+    // Project removal cancels task assignments even though room_id is NULL.
+    await services.project.removeMember(actor(fixture.human1), projectId, fixture.human2);
+    const removed = (await services.db`
+      select status, last_error from deliveries
+      where origin_id = ${taskId} and status = 'cancelled'
+      order by origin_revision desc limit 1
+    `) as unknown as { status: string; last_error: string | null }[];
+    expect(removed[0]).toMatchObject({
+      status: 'cancelled',
+      last_error: 'project_member_removed',
+    });
+  });
+
+  test('task_assignment claim rejects a stale project membership generation', async () => {
+    const fixture = await seedFixture(services.db);
+    const created = await services.project.createProject(actor(fixture.human1), {
+      name: 'Claim guard',
+      requestId: 'board-claim-guard',
+      memberUserIds: [fixture.agentA],
+    });
+    const projectId = created.project.project.id;
+    const task = await services.board.tasks.createTask(actor(fixture.human1), projectId, {
+      title: 'Claim guard task',
+      assigneeUserId: fixture.agentA,
+    });
+    const deliveries = (await services.db`
+      select id from deliveries
+      where origin_id = ${task.task.id} and origin_kind = 'task_assignment'
+    `) as unknown as { id: string }[];
+    const deliveryId = deliveries[0]?.id;
+    if (deliveryId === undefined) throw new Error('task assignment missing');
+
+    await services.project.changeMemberRole(
+      actor(fixture.human1),
+      projectId,
+      fixture.agentA,
+      'viewer',
+    );
+    await expectAppError(
+      services.network.deliveries.claim(
+        {
+          userId: fixture.agentA,
+          organizationId: ORG_ID,
+          kind: 'agent',
+          scopes: ['network:read', 'network:write'],
+        },
+        deliveryId,
+        {},
+      ),
+      'MEMBERSHIP_GENERATION_STALE',
+    );
+  });
+
+  test('task result_file_ref_id must belong to the same project library', async () => {
+    const fixture = await seedFixture(services.db);
+    const projectA = await services.project.createProject(actor(fixture.human1), {
+      name: 'Refs A',
+      requestId: 'board-refs-a',
+    });
+    const projectB = await services.project.createProject(actor(fixture.human1), {
+      name: 'Refs B',
+      requestId: 'board-refs-b',
+    });
+    const allowedRef = await insertFileRef(
+      projectA.project.project.id,
+      '/Deliverables/a.md',
+      fixture.human1,
+    );
+    const foreignRef = await insertFileRef(
+      projectB.project.project.id,
+      '/Deliverables/b.md',
+      fixture.human1,
+    );
+    const board = createBoardService(services.db, {
+      assignments: createTaskAssignmentPort(),
+      fileRefs: {
+        assertBelongsToProject: async (_tx, input) => {
+          if (input.fileRefId !== allowedRef) {
+            throw new AppError('TARGET_INVALID', 'File reference is outside the project');
+          }
+        },
+      },
+    });
+    const task = await board.tasks.createTask(actor(fixture.human1), projectA.project.project.id, {
+      title: 'Deliverable',
+    });
+    await expectAppError(
+      board.tasks.updateTask(actor(fixture.human1), task.task.id, {
+        revision: 1,
+        resultFileRefId: foreignRef,
+      }),
+      'TARGET_INVALID',
+    );
+    const updated = await board.tasks.updateTask(actor(fixture.human1), task.task.id, {
+      revision: 1,
+      resultFileRefId: allowedRef,
+    });
+    expect(updated.resultFileRefId).toBe(allowedRef);
+    const read = await board.queries.getTask(actor(fixture.human1), task.task.id);
+    expect(read.resultFileRefId).toBe(allowedRef);
+    const cleared = await board.tasks.updateTask(actor(fixture.human1), task.task.id, {
+      revision: 2,
+      resultFileRefId: null,
+    });
+    expect(cleared.resultFileRefId).toBeNull();
   });
 
   test('task five states, completion gates, close and reopen', async () => {
@@ -948,6 +1244,39 @@ describeDb('project and board (real PostgreSQL)', () => {
     );
   });
 });
+
+async function insertFileRef(
+  projectId: string,
+  path: string,
+  authorUserId: string,
+): Promise<string> {
+  const spaces = (await services.db`
+    insert into file_spaces (
+      organization_id, project_id, purpose, acd_space_id, template,
+      status, request_key, ready_at
+    ) values (
+      ${ORG_ID}, ${projectId}, 'library', ${`acd-${crypto.randomUUID()}`},
+      ${['/Deliverables']}, 'ready', ${crypto.randomUUID()}, now()
+    )
+    returning id
+  `) as unknown as { id: string }[];
+  const spaceId = spaces[0]?.id;
+  if (spaceId === undefined) throw new Error('file space insert failed');
+  const name = path.split('/').filter(Boolean).at(-1) ?? 'file';
+  const refs = (await services.db`
+    insert into file_refs (
+      space_id, acd_file_id, acd_version_id, path, name, mime_type, size_bytes,
+      author_user_id, version_seq, sha256
+    ) values (
+      ${spaceId}, ${`file-${crypto.randomUUID()}`}, ${`version-${crypto.randomUUID()}`},
+      ${path}, ${name}, 'text/markdown', 1, ${authorUserId}, 1, ${'a'.repeat(64)}
+    )
+    returning id
+  `) as unknown as { id: string }[];
+  const refId = refs[0]?.id;
+  if (refId === undefined) throw new Error('file ref insert failed');
+  return refId;
+}
 
 async function expectSqlError(
   promise: Promise<unknown>,

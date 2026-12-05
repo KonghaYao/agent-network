@@ -93,6 +93,20 @@ export async function findFileRef(
   return rows[0] ?? null;
 }
 
+/** Fixed delivery refs are read by id inside one project library space. */
+export async function findFileRefById(
+  tx: DbExecutor,
+  spaceId: string,
+  fileRefId: string,
+): Promise<FileRefRow | null> {
+  const rows = (await tx`
+    select * from file_refs
+    where id = ${fileRefId} and space_id = ${spaceId}
+    limit 1
+  `) as unknown as FileRefRow[];
+  return rows[0] ?? null;
+}
+
 export async function insertShare(
   tx: DbExecutor,
   input: {

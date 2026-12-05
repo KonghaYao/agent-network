@@ -39,12 +39,15 @@ export interface FileToolOptions {
  * ACD grants; these handlers only shape input/output and scopes.
  */
 export function registerFileTools(server: McpServer, options: FileToolOptions): void {
-  registerList(server, options);
-  registerSearch(server, options);
-  registerRead(server, options);
-  registerWrite(server, options);
-  registerMove(server, options);
-  registerHistory(server, options);
+  const scopes = new Set(options.principal.scopes);
+  const canRead = scopes.has('file:read');
+  const canWrite = scopes.has('file:write');
+  if (canRead) registerList(server, options);
+  if (canRead) registerSearch(server, options);
+  if (canRead) registerRead(server, options);
+  if (canWrite) registerWrite(server, options);
+  if (canWrite) registerMove(server, options);
+  if (canRead) registerHistory(server, options);
 }
 
 function registerList(server: McpServer, options: FileToolOptions): void {
@@ -138,30 +141,49 @@ function registerRead(server: McpServer, options: FileToolOptions): void {
     {
       title: 'Files read',
       description:
-        'Read the current head or a pinned version. UTF-8 text up to 256 KiB is returned inline; larger or binary content returns a short-lived download URL plus version/hash. Reading an old version never bypasses current permissions.',
+        'Read the current head, a pinned version, or a fixed delivery ref. Pass exactly one of file_id or file_ref_id; version_id only applies to file_id. UTF-8 text up to 256 KiB is returned inline; larger or binary content returns a short-lived download URL plus version/hash. A fixed ref keeps returning the version a Task accepted even after the source file is updated.',
       inputSchema: z
         .object({
           project_id: UUID,
-          file_id: FILE_ID,
+          file_id: FILE_ID.optional(),
           version_id: FILE_ID.optional(),
+          file_ref_id: UUID.optional(),
         })
         .strict(),
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (input: {
       project_id: string;
-      file_id: string;
+      file_id?: string;
       version_id?: string;
+      file_ref_id?: string;
     }): Promise<CallToolResult> =>
-      runTool('file_read', options, async () =>
-        readPayload(
+      runTool('file_read', options, async () => {
+        if ((input.file_id === undefined) === (input.file_ref_id === undefined)) {
+          throw new AppError(
+            'INVALID_ARGUMENT',
+            'exactly one of file_id or file_ref_id is required',
+          );
+        }
+        if (input.file_ref_id !== undefined) {
+          if (input.version_id !== undefined) {
+            throw new AppError('INVALID_ARGUMENT', 'version_id requires file_id');
+          }
+          return readPayload(
+            await options.files.read(options.principal, {
+              projectId: input.project_id,
+              fileRefId: input.file_ref_id,
+            }),
+          );
+        }
+        return readPayload(
           await options.files.read(options.principal, {
             projectId: input.project_id,
-            fileId: input.file_id,
+            fileId: input.file_id as string,
             ...(input.version_id === undefined ? {} : { versionId: input.version_id }),
           }),
-        ),
-      ),
+        );
+      }),
   );
 }
 
@@ -171,7 +193,7 @@ function registerWrite(server: McpServer, options: FileToolOptions): void {
     {
       title: 'Files write',
       description:
-        'Create a file by path or append an immutable version using file_id + base_version. Supply exactly one of data_base64 or source. request_id is idempotent per actor; a stale base_version returns STALE_REVISION with the current head id so the caller can re-read and merge.',
+        'Create a file by path or append an immutable version using file_id + base_version. Supply exactly one of text (UTF-8), data_base64 or source. request_id is idempotent per actor; a stale base_version returns STALE_REVISION with the current head id so the caller can re-read and merge. Returns a stable file_ref_id for the written version.',
       inputSchema: z
         .object({
           project_id: UUID,
@@ -179,6 +201,7 @@ function registerWrite(server: McpServer, options: FileToolOptions): void {
           path: PATH.optional(),
           file_id: FILE_ID.optional(),
           base_version: FILE_ID.optional(),
+          text: z.string().max(16 * 1024 * 1024).optional(),
           data_base64: z.string().optional(),
           source: z
             .object({
@@ -199,6 +222,7 @@ function registerWrite(server: McpServer, options: FileToolOptions): void {
       path?: string;
       file_id?: string;
       base_version?: string;
+      text?: string;
       data_base64?: string;
       source?: { project_id?: string; file_id: string; version_id: string };
       metadata?: Record<string, unknown>;
@@ -211,6 +235,7 @@ function registerWrite(server: McpServer, options: FileToolOptions): void {
             ...(input.path === undefined ? {} : { path: input.path }),
             ...(input.file_id === undefined ? {} : { fileId: input.file_id }),
             ...(input.base_version === undefined ? {} : { baseVersion: input.base_version }),
+            ...(input.text === undefined ? {} : { text: input.text }),
             ...(input.data_base64 === undefined ? {} : { dataBase64: input.data_base64 }),
             ...(input.source === undefined
               ? {}

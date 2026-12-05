@@ -5,3 +5,8 @@ export { FileService, createFileService, type FileServiceOptions } from './servi
 export { FileSpaceService, spaceName, type FileSpaceServiceOptions, type ProvisioningInput } from './space-service.ts';
 export { userIdFromAcdActor, acdActorForUser } from './helpers.ts';
 export { spaceView, type FileSpaceAccess, type FileSpaceRow } from './access.ts';
+export {
+  assertTaskFileRefBelongsToProject,
+  taskFileRefPort,
+  type TaskFileRefAssertInput,
+} from './task-file-ref-port.ts';

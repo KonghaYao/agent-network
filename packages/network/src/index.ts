@@ -9,3 +9,12 @@ export {
   type AppendedEvent,
   type AppendEventInput,
 } from './events.ts';
+export {
+  cancelTaskAssignmentForTask,
+  cancelTaskAssignmentsForRecipient,
+  createTaskAssignmentForTask,
+  createTaskAssignmentPort,
+  type CancelTaskAssignmentInput,
+  type CancelTaskAssignmentsForRecipientInput,
+  type CreateTaskAssignmentInput,
+} from './task-assignment.ts';

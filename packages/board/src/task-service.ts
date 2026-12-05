@@ -42,9 +42,10 @@ import type {
 } from './contracts.ts';
 import { parseTaskStatus } from './contracts.ts';
 import { BOARD_LIMITS } from './limits.ts';
-import { assertStatusTransition, isReopen } from './status.ts';
+import { assertStatusTransition, isReopen, isTerminal } from './status.ts';
 import { insertTodoRow, normalizeTodoInput, type NormalizedTodoInput } from './todo-service.ts';
 import { taskDetail } from './views.ts';
+import type { TaskAssignmentPort, TaskFileRefPort } from './ports.ts';
 
 interface NormalizedCreateTask {
   readonly requestId: string | null;
@@ -68,6 +69,7 @@ interface NormalizedTaskUpdate {
   readonly blockedReason: string | null | undefined;
   readonly closedReason: string | null | undefined;
   readonly resultSummary: string | null | undefined;
+  readonly resultFileRefId: string | null | undefined;
 }
 
 interface DependencyRow {
@@ -80,9 +82,19 @@ interface DependencyRow {
 
 export class TaskService {
   readonly #db: Db;
+  readonly #assignments: TaskAssignmentPort | null;
+  readonly #fileRefs: TaskFileRefPort | null;
 
-  constructor(db: Db) {
+  constructor(
+    db: Db,
+    options: {
+      readonly assignments?: TaskAssignmentPort | null;
+      readonly fileRefs?: TaskFileRefPort | null;
+    } = {},
+  ) {
     this.#db = db;
+    this.#assignments = options.assignments ?? null;
+    this.#fileRefs = options.fileRefs ?? null;
   }
 
   async createTask(
@@ -186,6 +198,20 @@ export class TaskService {
         });
       }
 
+      // The Task row and its first dispatch commit or roll back together.
+      if (task.assignee_user_id !== null && this.#assignments !== null) {
+        await this.#assignments.createForTask(tx, {
+          taskId: task.id,
+          projectId,
+          assignmentRevision: String(task.assignment_revision),
+          assigneeUserId: task.assignee_user_id,
+          actorUserId: principal.userId,
+          onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
+          sourceRoomId: task.source_room_id,
+          sourceMessageId: task.source_message_id,
+        });
+      }
+
       const action = 'board.task.created';
       const event = await appendEvent(tx, {
         streamKey: projectStreamKey(projectId),
@@ -258,17 +284,19 @@ export class TaskService {
         true,
         principal.representative ?? null,
       );
-      requireTaskWriter(access, principal.userId);
 
       const task = access.task;
-      if (normalized.revision !== BigInt(task.revision)) {
-        throw staleRevision();
-      }
+      // A reassigned Worker may no longer be a writer, but the old dispatch
+      // generation must still produce the documented STALE_REVISION answer.
       if (
         normalized.expectedAssignmentRevision !== null &&
         normalized.expectedAssignmentRevision !== BigInt(task.assignment_revision)
       ) {
         throw staleRevision('assignmentRevision');
+      }
+      requireTaskWriter(access, principal.userId);
+      if (normalized.revision !== BigInt(task.revision)) {
+        throw staleRevision();
       }
 
       const nextStatus: TaskStatus =
@@ -305,6 +333,31 @@ export class TaskService {
           : trimmedOrNull(
               optionalString(normalized.resultSummary, 'resultSummary', BOARD_LIMITS.resultMax),
             );
+      let resultFileRefId = task.result_file_ref_id;
+      if (normalized.resultFileRefId !== undefined) {
+        resultFileRefId =
+          normalized.resultFileRefId === null
+            ? null
+            : parseUuid(normalized.resultFileRefId, 'resultFileRefId');
+        const fileRefs = this.#fileRefs;
+        if (resultFileRefId !== null && fileRefs === null) {
+          throw new AppError(
+            'UNAVAILABLE',
+            'File references cannot be validated without the Files service',
+          );
+        }
+        if (resultFileRefId !== null && fileRefs !== null) {
+          await fileRefs.assertBelongsToProject(tx, {
+            projectId: task.project_id,
+            organizationId: principal.organizationId,
+            userId: principal.userId,
+            fileRefId: resultFileRefId,
+            ...(principal.representative === undefined
+              ? {}
+              : { representative: principal.representative }),
+          });
+        }
+      }
 
       let assignee = task.assignee_user_id;
       if (normalized.assigneeUserId !== undefined) {
@@ -317,6 +370,9 @@ export class TaskService {
         }
       }
       const assigneeChanged = assignee !== task.assignee_user_id;
+      const enteringTerminal = isTerminal(nextStatus) && !isTerminal(task.status);
+      const reopened = isReopen(task.status, nextStatus);
+      const dispatchChanged = assigneeChanged || enteringTerminal || reopened;
 
       const blockedReason = nextStatus === 'blocked'
         ? normalizeReason(
@@ -347,7 +403,8 @@ export class TaskService {
         assignee === task.assignee_user_id &&
         blockedReason === task.blocked_reason &&
         closedReason === task.closed_reason &&
-        resultSummary === task.result_summary;
+        resultSummary === task.result_summary &&
+        resultFileRefId === task.result_file_ref_id;
       if (unchanged) {
         return taskDetail(tx, representativeViewerId(principal), access);
       }
@@ -363,14 +420,41 @@ export class TaskService {
             closed_reason = ${closedReason},
             closed_at = ${closedAt},
             result_summary = ${resultSummary},
+            result_file_ref_id = ${resultFileRefId},
             revision = revision + 1,
-            assignment_revision = assignment_revision + ${assigneeChanged ? 1 : 0},
+            assignment_revision = assignment_revision + ${dispatchChanged ? 1 : 0},
             updated_at = clock_timestamp()
         where id = ${taskId} and revision = ${String(normalized.revision)}
         returning *
       `) as unknown as TaskRow[];
       const updatedTask = updated[0];
       if (!updatedTask) throw staleRevision();
+
+      if (dispatchChanged && this.#assignments !== null) {
+        await this.#assignments.cancelForTask(tx, {
+          taskId,
+          reason: enteringTerminal
+            ? 'task_terminal'
+            : reopened
+              ? 'task_reopened'
+              : 'task_reassigned',
+          exceptRevision: String(updatedTask.assignment_revision),
+          actorUserId: principal.userId,
+          onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
+        });
+        if (!isTerminal(nextStatus) && updatedTask.assignee_user_id !== null) {
+          await this.#assignments.createForTask(tx, {
+            taskId,
+            projectId: task.project_id,
+            assignmentRevision: String(updatedTask.assignment_revision),
+            assigneeUserId: updatedTask.assignee_user_id,
+            actorUserId: principal.userId,
+            onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
+            sourceRoomId: task.source_room_id,
+            sourceMessageId: task.source_message_id,
+          });
+        }
+      }
 
       const action = taskAction(access, updatedTask, assigneeChanged, principal.userId);
       const event = await appendEvent(tx, {
@@ -649,7 +733,8 @@ function normalizeUpdateTask(input: UpdateTaskInput): NormalizedTaskUpdate {
     input.sortKey !== undefined ||
     input.blockedReason !== undefined ||
     input.closedReason !== undefined ||
-    input.resultSummary !== undefined;
+    input.resultSummary !== undefined ||
+    input.resultFileRefId !== undefined;
   if (!hasField) {
     throw new AppError('INVALID_ARGUMENT', 'At least one task field is required');
   }
@@ -665,6 +750,7 @@ function normalizeUpdateTask(input: UpdateTaskInput): NormalizedTaskUpdate {
     blockedReason: input.blockedReason,
     closedReason: input.closedReason,
     resultSummary: input.resultSummary,
+    resultFileRefId: input.resultFileRefId,
   };
 }
 

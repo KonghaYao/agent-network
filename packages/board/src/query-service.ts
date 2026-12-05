@@ -43,6 +43,7 @@ export class QueryService {
     const assigneeUserId = optionalUuid(input.assigneeUserId, 'assigneeUserId');
     const roomId = optionalUuid(input.roomId, 'roomId');
     const limit = parseUint(input.limit, 'limit', BOARD_LIMITS.listDefault, BOARD_LIMITS.listMax);
+    const offset = parseOffset(input.offset);
 
     return this.#db.begin(async (tx) => {
       await loadProjectAccess(
@@ -67,6 +68,7 @@ export class QueryService {
           and (${roomId}::uuid is null or t.source_room_id = ${roomId})
         order by t.sort_key, t.id
         limit ${limit}
+        offset ${offset}
       `) as unknown as TaskRow[];
       return taskViews(tx, viewerUserId, rows);
     });
@@ -82,6 +84,7 @@ export class QueryService {
       throw new AppError('INVALID_ARGUMENT', 'filter must be assigned or created');
     }
     const limit = parseUint(input.limit, 'limit', BOARD_LIMITS.listDefault, BOARD_LIMITS.listMax);
+    const offset = parseOffset(input.offset);
     const representative = principal.representative ?? null;
     const viewerUserId = representativeViewerId(principal);
 
@@ -118,6 +121,7 @@ export class QueryService {
           )
         order by t.updated_at desc, t.id
         limit ${limit}
+        offset ${offset}
       `) as unknown as TaskRowWithProject[];
 
       const projectNames = new Map<string, string>();
@@ -149,4 +153,17 @@ export class QueryService {
 
 export function createQueryService(db: Db): QueryService {
   return new QueryService(db);
+}
+
+function parseOffset(value: unknown): number {
+  if (value === undefined || value === null) return 0;
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > 1_000_000
+  ) {
+    throw new AppError('INVALID_ARGUMENT', 'offset must be an integer between 0 and 1000000');
+  }
+  return value;
 }

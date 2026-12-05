@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:tes
 import type { ActorPrincipal } from '@webots/contracts';
 import { runMigrations, type Db } from '@webots/db';
 import { createBoardService, type BoardService } from '../../board/src/index.ts';
+import { createTaskAssignmentPort } from '@webots/network';
 import {
   listAccessibleLibraries,
   loadProjectLibrary,
@@ -142,7 +143,9 @@ describeDb('representative scope (real PostgreSQL)', () => {
     const db = await openTestDatabase(TEST_URL, 'webots_representative_test');
     await runMigrations(db);
     services = createServices(db);
-    board = createBoardService(db);
+    board = createBoardService(db, {
+      assignments: createTaskAssignmentPort(),
+    });
   });
 
   afterAll(async () => {

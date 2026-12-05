@@ -22,7 +22,13 @@ import {
   type TaskAccess,
   type TodoRow,
 } from './access.ts';
-import type { CreateTodoInput, TodoStatus, TodoView, UpdateTodoInput } from './contracts.ts';
+import type {
+  CreateTodoInput,
+  DeleteTodoInput,
+  TodoStatus,
+  TodoView,
+  UpdateTodoInput,
+} from './contracts.ts';
 import { parseTaskStatus } from './contracts.ts';
 import { BOARD_LIMITS } from './limits.ts';
 import { assertStatusTransition, isReopen } from './status.ts';
@@ -273,9 +279,12 @@ export class TodoService {
     principal: ActorPrincipal,
     taskIdInput: string,
     todoIdInput: string,
+    input: DeleteTodoInput = {},
   ): Promise<void> {
     const taskId = parseUuid(taskIdInput, 'taskId');
     const todoId = parseUuid(todoIdInput, 'todoId');
+    const revision =
+      input.revision === undefined ? null : parseRevision(input.revision);
 
     await this.#db.begin(async (tx) => {
       const access = await loadTodoAccess(
@@ -289,6 +298,9 @@ export class TodoService {
       );
       requireTodoWriter(access, principal.userId);
       assertTaskOpen(access.task);
+      if (revision !== null && revision !== BigInt(access.todo.revision)) {
+        throw staleRevision();
+      }
 
       await tx`delete from todos where id = ${todoId} and task_id = ${taskId}`;
       const event = await appendEvent(tx, {
