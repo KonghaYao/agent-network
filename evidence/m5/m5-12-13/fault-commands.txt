@@ -1,0 +1,9 @@
+pkill -f m5-12-13/tcp-proxy.ts
+docker stop -t 5 wbnext-m513-pg
+docker inspect -f {{.State.Running}} wbnext-m513-pg
+docker start wbnext-m513-pg
+docker exec wbnext-m513-pg pg_isready -U postgres -d webots
+docker exec wbnext-m513-pg pg_isready -U postgres -d webots
+bun apps/worker/src/main.ts --once  # worker-swarm-down
+bun apps/worker/src/main.ts --once  # worker-model-rejected
+bun apps/worker/src/main.ts --once  # worker-recovered

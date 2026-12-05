@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "runs": {
+    "e2567a46-5d85-426e-9e9e-c3c390096569": {
+      "deliveryId": "e2567a46-5d85-426e-9e9e-c3c390096569",
+      "logicalId": "worker-e8232878-b287-4594-9dbe-fe5fabe45b1b-e2567a46-5d85-426e-9e9e-c3c390096569",
+      "workerUserId": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "taskId": "aae53019-3893-4a2a-902d-60f32bcacbe2",
+      "rootSessionId": "01a246a6-2219-7a60-aeb6-23092ab47fb4",
+      "inputId": "83d78cde-370b-5f24-a496-29215fc2b071",
+      "turnId": null,
+      "phase": "input_accepted",
+      "updatedAt": "2026-12-05T14:40:22.592Z"
+    },
+    "63ca2e68-dbe2-42d6-a30b-38e43f13535e": {
+      "deliveryId": "63ca2e68-dbe2-42d6-a30b-38e43f13535e",
+      "logicalId": "worker-e8232878-b287-4594-9dbe-fe5fabe45b1b-63ca2e68-dbe2-42d6-a30b-38e43f13535e-a3",
+      "workerUserId": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "taskId": "f1344fa1-9727-4250-8cde-bf1176a5e2a3",
+      "rootSessionId": "01a246a9-988e-7270-80e4-90b0e7582b1b",
+      "inputId": "522cbbc7-a533-5e7d-b190-3866df3a327a",
+      "turnId": "turn_input_522cbbc7-a533-5e7d-b190-3866df3a327a",
+      "phase": "turn_completed",
+      "updatedAt": "2026-12-05T14:44:30.091Z"
+    },
+    "e146551e-96ab-4f63-93ad-48762008d476": {
+      "deliveryId": "e146551e-96ab-4f63-93ad-48762008d476",
+      "logicalId": "worker-e8232878-b287-4594-9dbe-fe5fabe45b1b-e146551e-96ab-4f63-93ad-48762008d476-a3",
+      "workerUserId": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "taskId": "734ddb7a-cc63-416c-9381-621fb93831a5",
+      "rootSessionId": "01a246aa-6c9d-7bb0-8072-845141cbf166",
+      "inputId": "107fbb9d-a4c0-5e21-8f2b-e3ac4fbce89e",
+      "turnId": "turn_input_107fbb9d-a4c0-5e21-8f2b-e3ac4fbce89e",
+      "phase": "turn_completed",
+      "updatedAt": "2026-12-05T14:45:21.840Z"
+    },
+    "1ea41baa-f7bb-4829-9519-cf3b4fee548c": {
+      "deliveryId": "1ea41baa-f7bb-4829-9519-cf3b4fee548c",
+      "logicalId": "worker-e8232878-b287-4594-9dbe-fe5fabe45b1b-1ea41baa-f7bb-4829-9519-cf3b4fee548c-a3",
+      "workerUserId": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "taskId": "59232108-fc94-44fc-a142-2f39a8e46bb0",
+      "rootSessionId": "01a246ab-2bc3-7ca1-949d-09eca8a0dc9a",
+      "inputId": "4201b7ec-9286-5fff-81ae-79314964385d",
+      "turnId": "turn_input_4201b7ec-9286-5fff-81ae-79314964385d",
+      "phase": "turn_completed",
+      "updatedAt": "2026-12-05T14:46:13.315Z"
+    },
+    "a77afde8-8256-488a-991f-798f4b49f13f": {
+      "deliveryId": "a77afde8-8256-488a-991f-798f4b49f13f",
+      "logicalId": "worker-e8232878-b287-4594-9dbe-fe5fabe45b1b-a77afde8-8256-488a-991f-798f4b49f13f-a3",
+      "workerUserId": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "taskId": "dfee0253-ea2a-4138-a946-13d3307be593",
+      "rootSessionId": "01a246af-018b-7953-9642-226c1a0e9255",
+      "inputId": "6a16480d-33c5-5892-9337-514fcb37c046",
+      "turnId": "turn_input_6a16480d-33c5-5892-9337-514fcb37c046",
+      "phase": "turn_completed",
+      "updatedAt": "2026-12-05T14:50:22.616Z"
+    }
+  }
+}

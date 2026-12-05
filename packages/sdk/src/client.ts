@@ -446,6 +446,14 @@ export class NetworkClient {
               ? event.entityId
               : null;
         if (typeof deliveryId === 'string') {
+          // A retry/release makes the same delivery claimable again. Clear the
+          // handled marker before the handler so the worker can recover after
+          // a failed attempt without creating a second delivery or task.
+          if (event.type === 'delivery.retried' || event.type === 'delivery.released') {
+            state.processedDeliveryIds = state.processedDeliveryIds.filter(
+              (id) => id !== deliveryId,
+            );
+          }
           if (!state.processedDeliveryIds.includes(deliveryId)) {
             const outcome = await handler(deliveryId, event);
             if (outcome === 'handled') {

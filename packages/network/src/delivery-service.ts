@@ -449,6 +449,7 @@ export class DeliveryService {
             claim_id = null,
             claimed_by_user_id = null,
             claimed_by_device_id = null,
+            claimed_by_connection_id = null,
             claimed_at = null,
             lease_expires_at = null,
             next_attempt_at = clock_timestamp(),

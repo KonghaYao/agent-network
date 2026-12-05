@@ -33,6 +33,7 @@ import { registerCoordinatorRoutes } from './http/routes/coordinator.ts';
 import { registerNetworkRoutes } from './http/routes/network.ts';
 import { registerProjectRoutes } from './http/routes/projects.ts';
 import { registerWebRoutes } from './http/routes/web.ts';
+import { classifyHttpError } from './http/infrastructure-error.ts';
 import type { AppEnv } from './http/types.ts';
 import type { AgentClaimAuthenticator } from './mcp/claim-auth.ts';
 import type { McpAuthService } from './mcp/auth.ts';
@@ -110,7 +111,7 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
       await next();
       logRequest(c.res.status);
     } catch (error) {
-      logRequest(error instanceof AppError ? error.httpStatus : 500);
+      logRequest(classifyHttpError(error).status);
       throw error;
     }
   });
@@ -249,22 +250,25 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
   app.onError((error, c) => {
     const requestId = c.get('requestId');
     c.header('x-request-id', requestId);
-    const status = error instanceof AppError ? error.httpStatus : 500;
+    const classified = classifyHttpError(error);
 
     // Correlate by request_id; keep error messages out of logs.
     const fields = {
       request_id: requestId,
-      ...(error instanceof AppError
-        ? { error_code: error.code }
-        : { error_name: error instanceof Error ? error.name : 'UnknownError' }),
+      ...(classified.errorCode === null
+        ? { error_name: classified.errorName }
+        : { error_code: classified.errorCode }),
     };
-    if (status >= 500) {
+    if (classified.status >= 500) {
       logger.error('http_error', fields);
     } else {
       logger.warn('http_error', fields);
     }
 
-    return c.json(toErrorBody(error, requestId), status as ContentfulStatusCode);
+    return c.json(
+      toErrorBody(classified.appError ?? error, requestId),
+      classified.status as ContentfulStatusCode,
+    );
   });
 
   return app;

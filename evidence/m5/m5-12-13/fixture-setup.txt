@@ -1,0 +1,69 @@
+M5-12/13 fixture setup (target host `webots`; no secrets printed)
+
+1. One-off PostgreSQL 17 (isolated from wbnext-m1-postgres-1)
+   install -d -m 0700 /tmp/wbnext-m513
+   umask 077; printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > /tmp/wbnext-m513/postgres.env
+   . /tmp/wbnext-m513/postgres.env
+   docker run -d --name wbnext-m513-pg --label m5=12-13 \
+     -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" -e POSTGRES_DB=webots \
+     -p 127.0.0.1:55433:5432 -v wbnext-m513-pgdata:/var/lib/postgresql/data \
+     postgres:17-alpine
+   docker network create wbnext-m513-net
+   docker network connect wbnext-m513-net wbnext-m513-pg
+   docker exec wbnext-m513-pg psql -U postgres -d webots -c 'create schema if not exists webots'
+
+2. Migrate the clone target
+   docker run --rm --network wbnext-m513-net \
+     -e DATABASE_URL="postgres://postgres:$POSTGRES_PASSWORD@wbnext-m513-pg:5432/webots" \
+     webots-next-app:m5-12-13 bun apps/server/src/cli/migrate.ts
+
+3. Clone main V2 data into the isolated DB (read-only dump from the main DB)
+   docker exec wbnext-m1-postgres-1 pg_dump -U webots_app -d webots \
+     --data-only --schema=webots --no-owner --no-privileges --disable-triggers \
+     --exclude-table=webots.schema_migrations \
+     | docker exec -i wbnext-m513-pg psql -U postgres -d webots -v ON_ERROR_STOP=1
+
+4. Build the app image from the new worktree
+   rsync -az --exclude node_modules --exclude .git --exclude apps/web/dist \
+     --exclude evidence --exclude '*.log' ./ webots:/opt/webots-next-runtime/repo-m5-12-13/
+   ssh webots 'cd /opt/webots-next-runtime/repo-m5-12-13 && docker build -f apps/server/Dockerfile -t webots-next-app:m5-12-13 .'
+
+5. Start the isolated app (same Logto/ACD/Swarm credentials, DB points at the clone)
+   # /tmp/wbnext-m513/app.env is generated from the main app env with:
+   #   DATABASE_URL=...@wbnext-m513-pg:5432/webots
+   #   PORT=18095, APP_ORIGIN=http://127.0.0.1:18095
+   #   ACD_URL=http://host.docker.internal:18096
+   #   SWARM_URL=http://host.docker.internal:18097
+   #   LOGTO_INTERNAL_BASE_URL=http://logto:3001
+   #   COORDINATOR_* omitted so the fixture does not start Coordinator runs
+   docker run -d --name wbnext-m513-app --label m5=12-13 \
+     --network wbnext-m513-net --add-host=host.docker.internal:host-gateway \
+     -p 127.0.0.1:18095:18095 \
+     -v /opt/webots-next-runtime/acd-signing-key.pem:/run/secrets/acd-signing-key.pem:ro \
+     --env-file /tmp/wbnext-m513/app.env webots-next-app:m5-12-13
+   docker network connect --alias app-m51213 wbnext-next-shared wbnext-m513-app
+   docker network connect wbnext-m1_backend wbnext-m513-app
+
+6. Fault proxies (only these are killed/restarted; the real services stay up)
+   PROXY_HOST=172.17.0.1 PROXY_PORT=18096 PROXY_TARGET_PORT=18082 \
+     nohup bun scripts/m5/m5-12-13/tcp-proxy.ts
+   PROXY_HOST=172.17.0.1 PROXY_PORT=18097 PROXY_TARGET_PORT=18084 \
+     nohup bun scripts/m5/m5-12-13/tcp-proxy.ts
+
+7. Run fault matrix
+   cd /opt/webots-next-runtime/repo-m5-12-13
+   APP_BASE=http://127.0.0.1:18095 RUNTIME_DIR=/opt/webots-next-runtime \
+     bun scripts/m5/faults.ts
+
+8. Rebuild/restart only the main V2 app with the final image
+   cd /opt/webots-next-runtime/compose
+   WEBOTS_APP_IMAGE=webots-next-app:m5-12-13 \
+   WEBOTS_REPO_PATH=/opt/webots-next-runtime/repo-m5-12-13 \
+     docker compose --project-name wbnext-m1 --env-file /opt/webots-next-runtime/.env \
+       -f compose.yaml up -d --no-deps --force-recreate app
+   curl -fsS http://127.0.0.1:18090/healthz
+   curl -fsS http://127.0.0.1:18090/readyz
+
+Boundary: no command in this fixture stops or recreates wbnext-m1-postgres-1,
+wbnext-m1-logto-1, wbnext-m1-acd-1, wbnext-m1-swarm-*, the old peri-swarm stack,
+or the old 8792 service. No `down -v` was executed.

@@ -1,0 +1,60 @@
+{
+  "task": "M5-12/M5-13 · W19/W20/W23",
+  "date": "2026-11-04",
+  "status": {
+    "W19": "PASS",
+    "W20": "PARTIAL",
+    "W23": "PARTIAL"
+  },
+  "repository": {
+    "path": "/Users/konghayao/code/ai/webots-next",
+    "branch": "rewrite/webots-next",
+    "head": "bb2e707e54c09859d38d18e420b0d7c17031a0ae"
+  },
+  "main_stack": {
+    "host": "webots",
+    "app_container": "wbnext-m1-app-1",
+    "app_image": "webots-next-app:m5-12-13",
+    "app_image_id": "sha256:8e2d03e77d789ed8baf68ee602f2e67c706d05297aaca4a6ac3685dcc137241e",
+    "base": "http://127.0.0.1:18090",
+    "healthz": 200,
+    "readyz": 200,
+    "dependencies": ["postgres", "logto", "acd", "swarm"]
+  },
+  "isolated_fixture": {
+    "app_container": "wbnext-m513-app",
+    "app_base": "http://127.0.0.1:18095",
+    "postgres_container": "wbnext-m513-pg",
+    "postgres_port": 55433,
+    "database": "webots",
+    "database_clone": "schema + data cloned from the main V2 DB into a one-off PostgreSQL 17 container",
+    "proxies": {
+      "acd": "172.17.0.1:18096 -> 127.0.0.1:18082",
+      "swarm": "172.17.0.1:18097 -> 127.0.0.1:18084"
+    },
+    "note": "The real ACD/Swarm/main PostgreSQL/Logto containers were never stopped; only the isolated PostgreSQL and the test TCP proxies were stopped."
+  },
+  "evidence": {
+    "catalog": "evidence/m5/m5-12-13/catalog.json",
+    "client_matrix": "evidence/m5/m5-12-13/client-matrix.json",
+    "fault_matrix": "evidence/m5/m5-12-13/fault-matrix.json",
+    "fault_commands": "evidence/m5/m5-12-13/fault-commands.txt",
+    "legacy_scan": "evidence/m5/m5-12-13/legacy-scan.txt",
+    "worker_logs": [
+      "evidence/m5/m5-12-13/worker-swarm-down.log",
+      "evidence/m5/m5-12-13/worker-model-rejected.log",
+      "evidence/m5/m5-12-13/worker-recovered.log"
+    ]
+  },
+  "limitations": [
+    "W20 did not run the 8 prompt classes x 5 rounds real-model matrix or the old-catalog token overhead comparison; it records 8 real client/token combinations and a real Worker failure/retry/recovery instead.",
+    "W23 model failure is a provider rejection of an invalid model name, not a network partition of the provider endpoint.",
+    "ACD and Swarm disconnects go through local TCP proxies in front of the real services; the real containers stay running for all other users.",
+    "No M5-14 cleanup, no M6 work, no old service/old database/old port change, no commit/push/deploy."
+  ],
+  "old_service": {
+    "port": 8792,
+    "listening": true,
+    "changed": false
+  }
+}

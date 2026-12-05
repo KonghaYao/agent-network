@@ -205,4 +205,89 @@ describe('NetworkClient inbox wakeups', () => {
     await expect(client.ensureDevice()).rejects.toBeInstanceOf(DeviceNotClaimedError);
     expect(calls).toEqual([]);
   });
+
+  test('delivery.retried re-enables a delivery that this worker already handled', async () => {
+    const page: StreamPage = {
+      streamKey: 'inbox:user-1',
+      events: [
+        {
+          id: 'event-retry',
+          streamKey: 'inbox:user-1',
+          seq: '9',
+          type: 'delivery.retried',
+          entityType: 'delivery',
+          entityId: 'delivery-1',
+          payload: { deliveryId: 'delivery-1' },
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      nextCursor: 'cursor-retry',
+      hasMore: false,
+      watermark: '9',
+      membershipGeneration: '1',
+      resetRequired: false,
+    };
+    const state = new MemoryStateStore({
+      ...emptyState(),
+      deviceId: 'device-1',
+      bindingId: 'binding-1',
+      processedDeliveryIds: ['delivery-1'],
+    });
+    const seen: string[] = [];
+    const client = new NetworkClient({
+      baseUrl: 'http://app.test',
+      token: 'token-value',
+      state,
+      fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input));
+        if (url.pathname === '/api/network/devices/device-1') {
+          return Response.json({
+            device: {
+              id: 'device-1',
+              ownerUserId: 'user-1',
+              name: 'test',
+              platform: null,
+              status: 'active',
+              createdAt: new Date().toISOString(),
+              lastSeenAt: null,
+              revokedAt: null,
+              bindings: [{ status: 'active' }],
+              activeConnectionCount: 0,
+              recentConnections: [],
+            },
+          });
+        }
+        if (url.pathname === '/api/network/devices/device-1/connections') {
+          expect(init?.method).toBe('POST');
+          return Response.json({
+            connection: {
+              id: 'connection-1',
+              bindingId: 'binding-1',
+              deviceId: 'device-1',
+              userId: 'user-1',
+              generation: '1',
+              connectedAt: new Date().toISOString(),
+              lastHeartbeatAt: new Date().toISOString(),
+              closedAt: null,
+              closedReason: null,
+            },
+          });
+        }
+        if (url.pathname === '/api/network/streams/inbox/events') {
+          return Response.json(page);
+        }
+        return new Response('not found', { status: 404 });
+      }) as unknown as typeof fetch,
+    });
+
+    await client.openConnection();
+    const result = await client.processInboxOnce(async (deliveryId) => {
+      seen.push(deliveryId);
+      return 'handled';
+    });
+
+    expect(result.handled).toBe(1);
+    expect(seen).toEqual(['delivery-1']);
+    expect((await state.load()).processedDeliveryIds).toContain('delivery-1');
+  });
 });

@@ -1,0 +1,355 @@
+{
+  "task": "M5-13 fault matrix",
+  "status": "PASS",
+  "generated_at": "2026-12-05T14:50:23.864Z",
+  "run_id": "261205144944",
+  "app": "http://127.0.0.1:18095",
+  "fixture": {
+    "postgres_container": "wbnext-m513-pg",
+    "foreground_app": "wbnext-m513-app",
+    "proxies": {
+      "acd": 18096,
+      "swarm": 18097
+    },
+    "main_services_untouched": true
+  },
+  "checks": [
+    {
+      "id": "F01",
+      "category": "baseline",
+      "assertion": "isolated app healthz=200 and readyz=200",
+      "ok": true,
+      "observed": {
+        "healthz": 200,
+        "readyz": 200,
+        "checks": [
+          {
+            "name": "postgres",
+            "status": "ready"
+          },
+          {
+            "name": "logto",
+            "status": "ready"
+          },
+          {
+            "name": "acd",
+            "status": "ready"
+          },
+          {
+            "name": "swarm",
+            "status": "ready"
+          }
+        ]
+      },
+      "command": "GET /healthz; GET /readyz"
+    },
+    {
+      "id": "F02",
+      "category": "baseline",
+      "assertion": "/api/network/rooms with a real session returns 200",
+      "ok": true,
+      "observed": {
+        "status": 200
+      },
+      "command": "GET /api/network/rooms (session cookie)"
+    },
+    {
+      "id": "F03",
+      "category": "database",
+      "assertion": "isolated PostgreSQL stops without touching the main database",
+      "ok": true,
+      "observed": {
+        "container": "wbnext-m513-pg",
+        "running": false
+      },
+      "command": "docker stop -t 5 wbnext-m513-pg",
+      "recovery": "docker start"
+    },
+    {
+      "id": "F04",
+      "category": "database",
+      "assertion": "/api/network/rooms returns 503 UNAVAILABLE (not 500) while the DB is down",
+      "ok": true,
+      "observed": {
+        "status": 503,
+        "body": {
+          "error": {
+            "code": "UNAVAILABLE",
+            "message": "Service temporarily unavailable",
+            "request_id": "f0e6e463-d7ca-4d64-b2bc-2edab2413c6a"
+          }
+        }
+      },
+      "command": "GET /api/network/rooms (session cookie)"
+    },
+    {
+      "id": "F05",
+      "category": "database",
+      "assertion": "readiness is 503 with postgres unreachable while liveness stays 200",
+      "ok": true,
+      "observed": {
+        "readyz": 503,
+        "healthz": 200,
+        "postgres": {
+          "name": "postgres",
+          "status": "unreachable",
+          "detail": "database_unreachable"
+        }
+      },
+      "command": "GET /readyz; GET /healthz"
+    },
+    {
+      "id": "F06",
+      "category": "database",
+      "assertion": "an MCP write during the DB outage is rejected with 503 and no business row",
+      "ok": true,
+      "observed": {
+        "status": 503,
+        "body": {
+          "error": {
+            "code": "UNAVAILABLE",
+            "message": "Identity store is unavailable",
+            "request_id": "4c85df31-1737-4825-97a1-95f2cc000fda"
+          }
+        }
+      },
+      "command": "POST /mcp tools/call network_send"
+    },
+    {
+      "id": "F07",
+      "category": "database",
+      "assertion": "after restart the app reconnects with no lost or partial rows",
+      "ok": true,
+      "observed": {
+        "rooms": 200,
+        "before": {
+          "messages": "14",
+          "tasks": "92",
+          "deliveries": "75"
+        },
+        "after": {
+          "messages": "14",
+          "tasks": "92",
+          "deliveries": "75"
+        }
+      },
+      "command": "docker start wbnext-m513-pg; GET /readyz; GET /api/network/rooms",
+      "recovery": "recovered"
+    },
+    {
+      "id": "F08",
+      "category": "database",
+      "assertion": "a retried send after recovery uses the idempotency key and creates exactly one message",
+      "ok": true,
+      "observed": {
+        "first_ok": true,
+        "second_ok": true,
+        "same_message_id": true,
+        "replayed": true,
+        "messages": 15
+      },
+      "command": "network_send twice with the same client_message_id",
+      "recovery": "recovered"
+    },
+    {
+      "id": "F09",
+      "category": "acd",
+      "assertion": "file_list succeeds through the ACD proxy before injection",
+      "ok": true,
+      "observed": {
+        "ok": true,
+        "entries": 3
+      },
+      "command": "POST /mcp tools/call file_list"
+    },
+    {
+      "id": "F10",
+      "category": "acd",
+      "assertion": "ACD unreachable returns an explicit UNAVAILABLE tool error, not an empty success",
+      "ok": true,
+      "observed": {
+        "ok": false,
+        "code": "UNAVAILABLE",
+        "message": "File service is unavailable"
+      },
+      "command": "kill ACD proxy; POST /mcp tools/call file_list",
+      "recovery": "restart proxy"
+    },
+    {
+      "id": "F11",
+      "category": "acd",
+      "assertion": "ACD blackhole hits the 5s adapter timeout and returns UNAVAILABLE",
+      "ok": true,
+      "observed": {
+        "ok": false,
+        "code": "UNAVAILABLE",
+        "elapsed_ms": 5006
+      },
+      "command": "blackhole ACD proxy; POST /mcp tools/call file_list"
+    },
+    {
+      "id": "F12",
+      "category": "acd",
+      "assertion": "after ACD recovery file_list returns the same entry count",
+      "ok": true,
+      "observed": {
+        "ok": true,
+        "entries": 3,
+        "baseline": 3
+      },
+      "command": "restart ACD proxy; POST /mcp tools/call file_list",
+      "recovery": "recovered"
+    },
+    {
+      "id": "F13",
+      "category": "swarm",
+      "assertion": "Swarm unreachable yields SwarmError unavailable; readiness 503 while liveness 200",
+      "ok": true,
+      "observed": {
+        "error": "unavailable",
+        "readyz": 503,
+        "healthz": 200
+      },
+      "command": "kill Swarm proxy; GET /v1/agents/sessions/:id; GET /readyz",
+      "recovery": "restart proxy"
+    },
+    {
+      "id": "F14",
+      "category": "swarm",
+      "assertion": "after Swarm recovery the same probe reaches the service (not_found)",
+      "ok": true,
+      "observed": {
+        "error": "not_found"
+      },
+      "command": "restart Swarm proxy; GET /v1/agents/sessions/:id",
+      "recovery": "recovered"
+    },
+    {
+      "id": "F15",
+      "category": "dispatch",
+      "assertion": "task_create with one assignee creates exactly one assignment delivery",
+      "ok": true,
+      "observed": {
+        "task_id": "dfee0253-ea2a-4138-a946-13d3307be593",
+        "delivery_id": "a77afde8-8256-488a-991f-798f4b49f13f",
+        "status": "pending"
+      },
+      "command": "POST /mcp tools/call task_create"
+    },
+    {
+      "id": "F16",
+      "category": "swarm",
+      "assertion": "Worker with Swarm down fails visibly as SWARM_UNAVAILABLE and leaves the Task undone",
+      "ok": true,
+      "observed": {
+        "exit": 1,
+        "reason": "worker_swarm_unavailable",
+        "delivery_status": "failed"
+      },
+      "command": "bun apps/worker/src/main.ts --once (proxy down)",
+      "recovery": "retry delivery"
+    },
+    {
+      "id": "F17",
+      "category": "swarm",
+      "assertion": "a failed delivery can be retried through the HTTP management path",
+      "ok": true,
+      "observed": {
+        "status": 200
+      },
+      "command": "POST /api/network/deliveries/a77afde8-8256-488a-991f-798f4b49f13f/retry",
+      "recovery": "requeued"
+    },
+    {
+      "id": "F18",
+      "category": "model",
+      "assertion": "an invalid model fails the delivery explicitly instead of completing it silently",
+      "ok": true,
+      "observed": {
+        "exit": 1,
+        "reason": "worker_turn_failed",
+        "code": "worker_turn_failed",
+        "delivery_status": "failed"
+      },
+      "command": "bun apps/worker/src/main.ts --once (invalid model)",
+      "recovery": "retry with a valid model"
+    },
+    {
+      "id": "F19",
+      "category": "model",
+      "assertion": "the second retry is accepted after a model failure",
+      "ok": true,
+      "observed": {
+        "status": 200
+      },
+      "command": "POST /api/network/deliveries/a77afde8-8256-488a-991f-798f4b49f13f/retry",
+      "recovery": "requeued"
+    },
+    {
+      "id": "F20",
+      "category": "model",
+      "assertion": "valid-model recovery completes the same Task/Delivery without duplicate dispatch",
+      "ok": true,
+      "observed": {
+        "exit": 0,
+        "task_status": "done",
+        "result_file_ref_id": "5485c092-873f-4d3a-9723-b98a722bcf58",
+        "delivery_status": "completed",
+        "delivery_count": 1,
+        "session_ready": true
+      },
+      "command": "bun apps/worker/src/main.ts --once (valid model)",
+      "recovery": "recovered"
+    },
+    {
+      "id": "F21",
+      "category": "events",
+      "assertion": "aborting a long poll and reconnecting from the same cursor delivers the new event exactly once",
+      "ok": true,
+      "observed": {
+        "send_ok": true,
+        "status": 200,
+        "content_type": "application/json",
+        "events": 1,
+        "matched_events": 1,
+        "message_id": "ea291bcc-f5bc-47b1-aa51-dd5533e227bd",
+        "body_prefix": "{\"streamKey\":\"room:7f2ec7c3-fc4b-4841-959b-86d96544079b\",\"events\":[{\"id\":\"ecd1f03f-7f44-4bfa-8ed8-a4c08755e540\",\"streamKey\":\"room:7f2ec7c3-fc4b-4841-959b-86d96544079b\",\"seq\":\"18\",\"type\":\"room.message.created\",\"entityType\":\"message\",\"entityId\":\"ea291bcc-f5bc-47b1-aa51-dd5533e227bd\",\"payload\":{\"roomId"
+      },
+      "command": "abort long poll; network_send; reconnect with the same cursor"
+    },
+    {
+      "id": "F22",
+      "category": "events",
+      "assertion": "an invalid cursor returns RESET_REQUIRED and a fresh snapshot still works",
+      "ok": true,
+      "observed": {
+        "status": 409,
+        "code": "RESET_REQUIRED",
+        "fresh_reset": false
+      },
+      "command": "GET stream with cursor=not-a-valid-cursor; fresh snapshot",
+      "recovery": "recovered"
+    }
+  ],
+  "counts": {
+    "passed": 22,
+    "failed": 0,
+    "total": 22
+  },
+  "commands": [
+    "pkill -f m5-12-13/tcp-proxy.ts",
+    "docker stop -t 5 wbnext-m513-pg",
+    "docker inspect -f {{.State.Running}} wbnext-m513-pg",
+    "docker start wbnext-m513-pg",
+    "docker exec wbnext-m513-pg pg_isready -U postgres -d webots",
+    "docker exec wbnext-m513-pg pg_isready -U postgres -d webots",
+    "bun apps/worker/src/main.ts --once  # worker-swarm-down",
+    "bun apps/worker/src/main.ts --once  # worker-model-rejected",
+    "bun apps/worker/src/main.ts --once  # worker-recovered"
+  ],
+  "limitations": [
+    "ACD/Swarm disconnects use TCP proxies in front of the real services; the real containers stay up for all other users.",
+    "Model failure is a provider rejection of an invalid model name, not a network partition of the provider endpoint.",
+    "DB outage stops only the one-off wbnext-m513-pg container; the main PostgreSQL/Logto and old 8792 service are untouched."
+  ]
+}

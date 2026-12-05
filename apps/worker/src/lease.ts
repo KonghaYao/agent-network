@@ -1,5 +1,6 @@
 import type { Delivery } from '@webots/sdk';
 import type { DeliveryControl } from './delivery-control.ts';
+import { SwarmError } from '@webots/peri-swarm';
 import { WorkerToolError } from './mcp.ts';
 import { NetworkApiError } from '@webots/sdk';
 import type { LeaseState } from './worker-session.ts';
@@ -103,6 +104,7 @@ export class LeaseKeeper implements LeaseState {
 export function errorCode(error: unknown): string {
   if (error instanceof NetworkApiError) return error.code;
   if (error instanceof WorkerToolError) return error.code;
+  if (error instanceof SwarmError) return `SWARM_${error.category.toUpperCase()}`;
   if (
     typeof error === 'object' &&
     error !== null &&

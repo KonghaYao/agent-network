@@ -3,9 +3,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Delivery } from '@webots/sdk';
+import { SwarmError } from '@webots/peri-swarm';
 import { loadWorkerConfig } from './config.ts';
 import type { DeliveryControl } from './delivery-control.ts';
-import { LeaseKeeper } from './lease.ts';
+import { errorCode, LeaseKeeper } from './lease.ts';
 import { WorkerRunState } from './state.ts';
 
 const ENV = {
@@ -99,6 +100,14 @@ describe('lease keeper', () => {
     await Bun.sleep(20);
     expect(lease.lost).toBe(true);
     lease.stop();
+  });
+});
+
+describe('worker error classification', () => {
+  test('surfaces the Swarm category instead of UNKNOWN', () => {
+    expect(errorCode(new SwarmError('unavailable'))).toBe('SWARM_UNAVAILABLE');
+    expect(errorCode(new SwarmError('rejected', 422))).toBe('SWARM_REJECTED');
+    expect(errorCode(new Error('plain'))).toBe('UNKNOWN');
   });
 });
 

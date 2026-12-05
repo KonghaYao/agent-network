@@ -597,7 +597,15 @@ describeDb('network core (real PostgreSQL)', () => {
     );
     const secondDelivery = secondSend.deliveries[0];
     if (!secondDelivery) throw new Error('delivery missing');
-    const secondClaim = await network.deliveries.claim(agent, secondDelivery.id, {});
+    const pairing = await network.devices.createPairingCode(agent, {
+      deviceName: 'state-machine',
+    });
+    const confirmed = await network.devices.confirmPairingCode(agent, pairing.code);
+    const connection = await network.devices.openConnection(agent, confirmed.device.id);
+    const secondClaim = await network.deliveries.claim(agent, secondDelivery.id, {
+      deviceId: confirmed.device.id,
+      connectionId: connection.id,
+    });
     const failed = await network.deliveries.fail(agent, secondDelivery.id, {
       attempt: secondClaim.attempt,
       claimId: secondClaim.claimId ?? '',

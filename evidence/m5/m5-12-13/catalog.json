@@ -1,0 +1,1710 @@
+{
+  "generated_at": "2026-12-05T14:48:28.470Z",
+  "source": "docs/next/mcp-map.csv",
+  "sha256": "be6bc26c38782f8f0f73d175bea8dcdee9d7dbc7066f0ecf0bf24d86f6ea2bbf",
+  "old_tool_count": 143,
+  "categories": {
+    "文件": 10,
+    "管理": 78,
+    "彻底删除": 26,
+    "通信": 12,
+    "宿主": 10,
+    "任务": 4,
+    "移除旧模型": 3
+  },
+  "dispositions": {
+    "default": 22,
+    "non-mcp": 88,
+    "removed": 30,
+    "manual": 3
+  },
+  "default_tools": [
+    "network_me",
+    "network_rooms",
+    "network_search",
+    "network_read",
+    "network_inbox",
+    "task_list",
+    "task_read",
+    "file_list",
+    "file_search",
+    "file_read",
+    "file_history",
+    "network_send",
+    "task_create",
+    "task_update",
+    "todo_update",
+    "file_write",
+    "file_move"
+  ],
+  "manual_tools": [
+    "network_me",
+    "network_rooms",
+    "network_search",
+    "network_read",
+    "network_inbox",
+    "task_list",
+    "task_read",
+    "file_list",
+    "file_search",
+    "file_read",
+    "file_history",
+    "network_send",
+    "task_create",
+    "task_update",
+    "todo_update",
+    "file_write",
+    "file_move",
+    "delivery_claim",
+    "delivery_renew",
+    "delivery_finish"
+  ],
+  "read_only_tools": [
+    "network_me",
+    "network_rooms",
+    "network_search",
+    "network_read",
+    "network_inbox",
+    "task_list",
+    "task_read",
+    "file_list",
+    "file_search",
+    "file_read",
+    "file_history"
+  ],
+  "write_only_tools": [
+    "network_send",
+    "task_create",
+    "task_update",
+    "todo_update",
+    "file_write",
+    "file_move"
+  ],
+  "rows": [
+    {
+      "oldTool": "drive_file_info",
+      "category": "文件",
+      "target": "file_read",
+      "rule": "元数据模式",
+      "targets": [
+        "file_read"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_agent_archive",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_claim_cancel",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_claim_confirm",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_claim_start",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_create",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "Agent 创建/托管改由 Web 管理 API + Logto 承担。"
+    },
+    {
+      "oldTool": "network_agent_delegate_grant",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_delegate_revoke",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_disable",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_enable",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_management_get",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_memory_entities",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_agent_memory_get",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_agent_memory_graph",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_agent_memory_list",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_agent_memory_overview",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_agent_memory_timeline",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_agent_reissue_token",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_rename",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "Agent 改名改由 Web/管理 API；不再作为 MCP 工具。"
+    },
+    {
+      "oldTool": "network_agent_transfer_cancel",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_transfer_get",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_transfer_list",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_transfer_propose",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_transfer_respond",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agent_unarchive",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_agents_get",
+      "category": "通信",
+      "target": "network_search",
+      "rule": "按 user_id 或名称查询统一用户，返回 Agent 标记",
+      "targets": [
+        "network_search"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_agents_managed_list",
+      "category": "管理",
+      "target": "统一用户与 Agent 托管管理",
+      "rule": "按职责保留托管功能，认证交给 Logto，废弃旧令牌格式",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_artifact_list",
+      "category": "文件",
+      "target": "file_list",
+      "rule": "按授权路径或业务关联查询",
+      "targets": [
+        "file_list"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "保留",
+      "visibility": "默认 17 / 只读 11",
+      "note": ""
+    },
+    {
+      "oldTool": "network_artifact_release",
+      "category": "文件",
+      "target": "交付引用 / 显式分享",
+      "rule": "区分提交固定版本与公开分享，禁止自动公开",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "交付引用与显式分享走 HTTP/Web，不注册为 MCP 工具。"
+    },
+    {
+      "oldTool": "network_artifact_submit",
+      "category": "文件",
+      "target": "file_write + task_update",
+      "rule": "写文件后向任务提交固定版本",
+      "targets": [
+        "file_write",
+        "task_update"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17（写入）",
+      "note": "file_write 后由 task_update 提交固定版本。"
+    },
+    {
+      "oldTool": "network_client_guide",
+      "category": "宿主",
+      "target": "接入文档与初始化说明",
+      "rule": "依据接入模式返回帮助，工具发现使用 tools/list",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "接入说明并入协议文档与 tools/list，不再占用工具名额。"
+    },
+    {
+      "oldTool": "network_contact_add",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_block",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_blocks_list",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_link_create",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_link_list",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_link_preview",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_link_redeem",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_link_revoke",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_policy_get",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_policy_set",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_remove",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_report",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_reports_list",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_request",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_request_cancel",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_request_respond",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_requests_list",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contact_search",
+      "category": "通信",
+      "target": "network_search",
+      "rule": "按授权范围查找用户",
+      "targets": [
+        "network_search"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_contact_unblock",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "联系人、邀请、隐私与治理由授权用户操作",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_contacts_list",
+      "category": "管理",
+      "target": "联系人 Web / API",
+      "rule": "完整列表在客户端，查找具体用户使用 network_search",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_delivery_cancel",
+      "category": "宿主",
+      "target": "Delivery 协议 / 可选手动接入",
+      "rule": "由有权限的发起方取消",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "由有权限的发起方走管理 HTTP/UI 取消。"
+    },
+    {
+      "oldTool": "network_delivery_claim",
+      "category": "宿主",
+      "target": "Delivery 协议 / 可选手动接入",
+      "rule": "原子领取",
+      "targets": [
+        "delivery_claim"
+      ],
+      "disposition": "manual",
+      "dispositionLabel": "手动",
+      "visibility": "manual 20（+3）",
+      "note": "仅 manual 入口提供；默认目录不泄漏。"
+    },
+    {
+      "oldTool": "network_delivery_complete",
+      "category": "宿主",
+      "target": "Delivery 协议 / 可选手动接入",
+      "rule": "结束本次处理，独立于 Task",
+      "targets": [
+        "delivery_finish"
+      ],
+      "disposition": "manual",
+      "dispositionLabel": "手动",
+      "visibility": "manual 20（+3）",
+      "note": "合并为 manual 的 delivery_finish（成功/失败由 finish 语义区分）。"
+    },
+    {
+      "oldTool": "network_delivery_fail",
+      "category": "宿主",
+      "target": "Delivery 协议 / 可选手动接入",
+      "rule": "记录本次失败",
+      "targets": [
+        "delivery_finish"
+      ],
+      "disposition": "manual",
+      "dispositionLabel": "手动",
+      "visibility": "manual 20（+3）",
+      "note": "合并为 manual 的 delivery_finish（成功/失败由 finish 语义区分）。"
+    },
+    {
+      "oldTool": "network_delivery_report",
+      "category": "宿主",
+      "target": "Delivery 协议 / 可选手动接入",
+      "rule": "记录执行进展",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "进度用普通回复表达；finish 只结束本次投递。"
+    },
+    {
+      "oldTool": "network_delivery_retry",
+      "category": "宿主",
+      "target": "Delivery 协议 / 可选手动接入",
+      "rule": "由有权限的发起方重试",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "由有权限的发起方走管理 HTTP/UI 重试。"
+    },
+    {
+      "oldTool": "network_device_list",
+      "category": "管理",
+      "target": "设备 Web / 管理 CLI",
+      "rule": "配对、授权、吊销不进入协作工具",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_device_pairing_approve",
+      "category": "管理",
+      "target": "设备 Web / 管理 CLI",
+      "rule": "配对、授权、吊销不进入协作工具",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_device_pairing_cancel",
+      "category": "管理",
+      "target": "设备 Web / 管理 CLI",
+      "rule": "配对、授权、吊销不进入协作工具",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_device_pairing_create",
+      "category": "管理",
+      "target": "设备 Web / 管理 CLI",
+      "rule": "配对、授权、吊销不进入协作工具",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_device_pairing_join",
+      "category": "管理",
+      "target": "设备 Web / 管理 CLI",
+      "rule": "配对、授权、吊销不进入协作工具",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_device_pairing_list",
+      "category": "管理",
+      "target": "设备 Web / 管理 CLI",
+      "rule": "配对、授权、吊销不进入协作工具",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_device_pairing_redeem",
+      "category": "管理",
+      "target": "设备 Web / 管理 CLI",
+      "rule": "配对、授权、吊销不进入协作工具",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_device_revoke",
+      "category": "管理",
+      "target": "设备 Web / 管理 CLI",
+      "rule": "配对、授权、吊销不进入协作工具",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_feedback_create",
+      "category": "管理",
+      "target": "产品反馈入口",
+      "rule": "与业务协作工具分开",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_file_publish",
+      "category": "文件",
+      "target": "ACD 分享管理",
+      "rule": "显式授权并保留撤销能力",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "ACD 分享管理走显式 HTTP/Web 授权，模型不自动公开。"
+    },
+    {
+      "oldTool": "network_file_upload_prepare",
+      "category": "文件",
+      "target": "文件传输 SDK + file_write",
+      "rule": "宿主上传原件，模型仅使用可访问的引用",
+      "targets": [
+        "file_write"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17（写入）",
+      "note": "二进制上传由宿主 SDK 完成；模型只使用 file_write 引用。"
+    },
+    {
+      "oldTool": "network_focus_archive",
+      "category": "任务",
+      "target": "个人隐藏",
+      "rule": "只改个人视图，不能关闭共享任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "个人隐藏未在 V2 实现（W13 PARTIAL）；不注册旧工具，也不伪造隐藏语义。"
+    },
+    {
+      "oldTool": "network_focus_disable",
+      "category": "移除旧模型",
+      "target": "项目 Coordinator 配置",
+      "rule": "取消个人秘书开关",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "删除旧个人秘书开关；Coordinator 改由 Web/API 显式配置。"
+    },
+    {
+      "oldTool": "network_focus_enable",
+      "category": "移除旧模型",
+      "target": "项目 Coordinator 配置",
+      "rule": "取消个人秘书开关",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "删除旧个人秘书开关；Coordinator 改由 Web/API 显式配置。"
+    },
+    {
+      "oldTool": "network_focus_get",
+      "category": "任务",
+      "target": "task_read",
+      "rule": "只读已存在的正式任务",
+      "targets": [
+        "task_read"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "保留",
+      "visibility": "默认 17 / 只读 11",
+      "note": "旧 Focus 只读合并到正式 Task 读取。"
+    },
+    {
+      "oldTool": "network_focus_list",
+      "category": "任务",
+      "target": "task_list",
+      "rule": "按当前用户筛选",
+      "targets": [
+        "task_list"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "旧 Focus 列表合并到 task_list 的个人筛选。"
+    },
+    {
+      "oldTool": "network_focus_status",
+      "category": "移除旧模型",
+      "target": "Coordinator 运行状态",
+      "rule": "删除 Focus 生命周期",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "删除 Focus 生命周期和状态查询。"
+    },
+    {
+      "oldTool": "network_history_list",
+      "category": "通信",
+      "target": "network_read",
+      "rule": "按房间与游标读取历史",
+      "targets": [
+        "network_read"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_inbox_list",
+      "category": "通信",
+      "target": "network_inbox",
+      "rule": "待处理请求和通知分别标记",
+      "targets": [
+        "network_inbox"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "保留",
+      "visibility": "默认 17 / 只读 11",
+      "note": ""
+    },
+    {
+      "oldTool": "network_intro_get",
+      "category": "通信",
+      "target": "network_search",
+      "rule": "按 user_id 读取可见个人介绍",
+      "targets": [
+        "network_search"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_intro_update",
+      "category": "管理",
+      "target": "用户资料管理",
+      "rule": "更新本人介绍",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_issue_token",
+      "category": "管理",
+      "target": "Logto 与客户端接入流程",
+      "rule": "移除旧认证实现",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_login",
+      "category": "管理",
+      "target": "Logto 与客户端接入流程",
+      "rule": "移除旧认证实现",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_me",
+      "category": "通信",
+      "target": "network_me",
+      "rule": "保留名称，重写契约",
+      "targets": [
+        "network_me"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "保留",
+      "visibility": "默认 17 / 只读 11",
+      "note": "同名重建，契约按 V2 重写。"
+    },
+    {
+      "oldTool": "network_me_rename",
+      "category": "管理",
+      "target": "用户资料管理",
+      "rule": "修改本人显示名",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_memory_admit",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_catchup_get",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_catchup_prepare",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_context_get",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_context_list",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_context_pack",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_correct",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_experience_get",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_experience_list",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_forget",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_get",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_host_bind",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_host_close",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_input_prepare",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_input_status",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_list",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_operation_get",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_put",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_recall",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_memory_status",
+      "category": "彻底删除",
+      "target": "无",
+      "rule": "删除实现、数据模型、路由、界面、配置和后台任务",
+      "targets": [],
+      "disposition": "removed",
+      "dispositionLabel": "删除",
+      "visibility": "移除",
+      "note": "Memory 实现、数据模型、路由、界面和后台任务全部删除。"
+    },
+    {
+      "oldTool": "network_message_context",
+      "category": "通信",
+      "target": "network_read",
+      "rule": "定位消息并取前后文",
+      "targets": [
+        "network_read"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_message_read",
+      "category": "通信",
+      "target": "network_read",
+      "rule": "长正文分块，返回续读游标",
+      "targets": [
+        "network_read"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_message_recall",
+      "category": "管理",
+      "target": "聊天 Web / API",
+      "rule": "保留撤回权限、时限与墓碑",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_message_search",
+      "category": "通信",
+      "target": "network_search",
+      "rule": "按房间及关键词检索消息",
+      "targets": [
+        "network_search"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_message_send",
+      "category": "通信",
+      "target": "network_send",
+      "rule": "发送、回复、提及、显式派发",
+      "targets": [
+        "network_send"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17（写入）",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_message_send_status",
+      "category": "宿主",
+      "target": "发送对账 API / SDK",
+      "rule": "按客户端消息 ID 查询后安全重试",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "发送对账走 HTTP/SDK 幂等键，不是模型工具。"
+    },
+    {
+      "oldTool": "network_profile_update",
+      "category": "管理",
+      "target": "用户资料管理",
+      "rule": "统一资料入口",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_recovery_create",
+      "category": "管理",
+      "target": "Logto 与客户端接入流程",
+      "rule": "移除旧认证实现",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_recovery_redeem",
+      "category": "管理",
+      "target": "Logto 与客户端接入流程",
+      "rule": "移除旧认证实现",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_register",
+      "category": "管理",
+      "target": "Logto 与客户端接入流程",
+      "rule": "移除旧认证实现",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_announcement_set",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_board_get",
+      "category": "任务",
+      "target": "task_list",
+      "rule": "按群过滤项目任务，取消独立群板",
+      "targets": [
+        "task_list"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "取消独立群板，合并到 task_list 的 room_id 过滤。"
+    },
+    {
+      "oldTool": "network_room_create",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_dissolve",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_file_bind",
+      "category": "文件",
+      "target": "network_send 附件引用",
+      "rule": "校验房间访问和实际文件授权",
+      "targets": [
+        "network_send"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17（写入）",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_room_file_delete",
+      "category": "文件",
+      "target": "消息附件管理",
+      "rule": "解绑和删除原件明确分开",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "附件解绑/删除走房间 Web/API；不暴露给模型。"
+    },
+    {
+      "oldTool": "network_room_file_get",
+      "category": "文件",
+      "target": "network_read + file_read",
+      "rule": "按当前权限解析固定版本",
+      "targets": [
+        "network_read",
+        "file_read"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "按当前权限组合读取消息引用与文件固定版本。"
+    },
+    {
+      "oldTool": "network_room_file_list",
+      "category": "文件",
+      "target": "network_rooms 附件视图",
+      "rule": "列举消息引用，文件读取由 ACD 校验",
+      "targets": [
+        "network_rooms"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_room_get",
+      "category": "通信",
+      "target": "network_rooms",
+      "rule": "按 ID 读取群详情与可见成员",
+      "targets": [
+        "network_rooms"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_room_invite_create",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_invite_get",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_invite_respond",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_invite_revoke",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_join_request_list",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_join_request_respond",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_leave",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_leave_preview",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_mark_read",
+      "category": "宿主",
+      "target": "阅读游标 API / SDK",
+      "rule": "按客户端实际阅读操作推进，投递不等于已读",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "阅读游标由客户端/Web 实际阅读操作推进。"
+    },
+    {
+      "oldTool": "network_room_members_update",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_message_pin",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_notice_list",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_owner_transfer",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_owner_transfer_cancel",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_owner_transfer_propose",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_owner_transfer_respond",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_policy_set",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_rename",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_role_history",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_room_role_set",
+      "category": "管理",
+      "target": "会话 Web / 管理 API",
+      "rule": "保留必要的群治理和成员可见性检查",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "旧接口职责由非 MCP 表面承接。"
+    },
+    {
+      "oldTool": "network_rooms_list",
+      "category": "通信",
+      "target": "network_rooms",
+      "rule": "按项目筛选或分页列举可见会话",
+      "targets": [
+        "network_rooms"
+      ],
+      "disposition": "default",
+      "dispositionLabel": "合并",
+      "visibility": "默认 17 / 只读 11",
+      "note": "多个旧工具合并到同一 V2 入口。"
+    },
+    {
+      "oldTool": "network_sync",
+      "category": "宿主",
+      "target": "事件与增量同步协议",
+      "rule": "持久游标、断线补读和去重",
+      "targets": [],
+      "disposition": "non-mcp",
+      "dispositionLabel": "移交",
+      "visibility": "非 MCP",
+      "note": "事件增量同步是宿主协议，使用 HTTP/SDK 游标。"
+    }
+  ]
+}

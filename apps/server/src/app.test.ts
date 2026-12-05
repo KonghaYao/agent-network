@@ -221,4 +221,35 @@ describe('error responses', () => {
       status: 500,
     });
   });
+
+  test('maps database connection failures to 503 UNAVAILABLE', async () => {
+    const { app, lines } = makeApp();
+    app.get('/db-down', () => {
+      throw Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), {
+        code: 'ECONNREFUSED',
+      });
+    });
+
+    const response = await app.request('/db-down');
+    const raw = await response.text();
+
+    expect(response.status).toBe(503);
+    expect(JSON.parse(raw)).toMatchObject({
+      error: { code: 'UNAVAILABLE', message: 'Service temporarily unavailable' },
+    });
+    expect(raw).not.toContain('127.0.0.1');
+    expect(lines.join('\n')).not.toContain('127.0.0.1');
+    const records = logRecords(lines);
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        event: 'http_error',
+        error_code: 'UNAVAILABLE',
+      }),
+    );
+    expect(records.at(-1)).toMatchObject({
+      event: 'http_request',
+      status: 503,
+    });
+  });
 });

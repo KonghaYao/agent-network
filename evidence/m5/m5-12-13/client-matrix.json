@@ -1,0 +1,375 @@
+{
+  "generated_at": "2026-12-05T14:47:24.340Z",
+  "app": "http://127.0.0.1:18090",
+  "protocol": "2026-07-28",
+  "token_source": "real Logto M2M + real Coordinator binding",
+  "expected": {
+    "default": 17,
+    "manual": 20,
+    "read_only": 11
+  },
+  "combos": [
+    {
+      "id": "agent-a-default",
+      "client": "official-mcp-sdk",
+      "principal": "Agent A",
+      "tokenProfile": "full",
+      "endpoint": "/mcp",
+      "toolCount": 17,
+      "matchesExpected": true,
+      "tools": [
+        "network_me",
+        "network_rooms",
+        "network_search",
+        "network_read",
+        "network_send",
+        "network_inbox",
+        "task_list",
+        "task_read",
+        "task_create",
+        "task_update",
+        "todo_update",
+        "file_list",
+        "file_search",
+        "file_read",
+        "file_write",
+        "file_move",
+        "file_history"
+      ],
+      "notes": "kind=agent"
+    },
+    {
+      "id": "agent-b-default",
+      "client": "official-mcp-sdk",
+      "principal": "Agent B",
+      "tokenProfile": "full",
+      "endpoint": "/mcp",
+      "toolCount": 17,
+      "matchesExpected": true,
+      "tools": [
+        "network_me",
+        "network_rooms",
+        "network_search",
+        "network_read",
+        "network_send",
+        "network_inbox",
+        "task_list",
+        "task_read",
+        "task_create",
+        "task_update",
+        "todo_update",
+        "file_list",
+        "file_search",
+        "file_read",
+        "file_write",
+        "file_move",
+        "file_history"
+      ],
+      "notes": "kind=agent"
+    },
+    {
+      "id": "agent-a-manual",
+      "client": "official-mcp-sdk",
+      "principal": "Agent A",
+      "tokenProfile": "full",
+      "endpoint": "/mcp/manual",
+      "toolCount": 20,
+      "matchesExpected": true,
+      "tools": [
+        "network_me",
+        "network_rooms",
+        "network_search",
+        "network_read",
+        "network_send",
+        "network_inbox",
+        "task_list",
+        "task_read",
+        "task_create",
+        "task_update",
+        "todo_update",
+        "file_list",
+        "file_search",
+        "file_read",
+        "file_write",
+        "file_move",
+        "file_history",
+        "delivery_claim",
+        "delivery_renew",
+        "delivery_finish"
+      ],
+      "notes": "kind=agent"
+    },
+    {
+      "id": "agent-b-manual",
+      "client": "official-mcp-sdk",
+      "principal": "Agent B",
+      "tokenProfile": "full",
+      "endpoint": "/mcp/manual",
+      "toolCount": 20,
+      "matchesExpected": true,
+      "tools": [
+        "network_me",
+        "network_rooms",
+        "network_search",
+        "network_read",
+        "network_send",
+        "network_inbox",
+        "task_list",
+        "task_read",
+        "task_create",
+        "task_update",
+        "todo_update",
+        "file_list",
+        "file_search",
+        "file_read",
+        "file_write",
+        "file_move",
+        "file_history",
+        "delivery_claim",
+        "delivery_renew",
+        "delivery_finish"
+      ],
+      "notes": "kind=agent"
+    },
+    {
+      "id": "agent-a-readonly-default",
+      "client": "official-mcp-sdk",
+      "principal": "Agent A (read-only scopes)",
+      "tokenProfile": "read-only",
+      "endpoint": "/mcp",
+      "toolCount": 11,
+      "matchesExpected": true,
+      "tools": [
+        "network_me",
+        "network_rooms",
+        "network_search",
+        "network_read",
+        "network_inbox",
+        "task_list",
+        "task_read",
+        "file_list",
+        "file_search",
+        "file_read",
+        "file_history"
+      ],
+      "notes": "kind=agent"
+    },
+    {
+      "id": "agent-b-readonly-manual",
+      "client": "official-mcp-sdk",
+      "principal": "Agent B (read-only scopes)",
+      "tokenProfile": "read-only",
+      "endpoint": "/mcp/manual",
+      "toolCount": 11,
+      "matchesExpected": true,
+      "tools": [
+        "network_me",
+        "network_rooms",
+        "network_search",
+        "network_read",
+        "network_inbox",
+        "task_list",
+        "task_read",
+        "file_list",
+        "file_search",
+        "file_read",
+        "file_history"
+      ],
+      "notes": "kind=agent"
+    },
+    {
+      "id": "agent-a-default-raw-http",
+      "client": "raw-json-rpc",
+      "principal": "Agent A",
+      "tokenProfile": "full",
+      "endpoint": "/mcp",
+      "toolCount": 17,
+      "matchesExpected": true,
+      "tools": [
+        "network_me",
+        "network_rooms",
+        "network_search",
+        "network_read",
+        "network_send",
+        "network_inbox",
+        "task_list",
+        "task_read",
+        "task_create",
+        "task_update",
+        "todo_update",
+        "file_list",
+        "file_search",
+        "file_read",
+        "file_write",
+        "file_move",
+        "file_history"
+      ],
+      "notes": "http=200"
+    },
+    {
+      "id": "coordinator-representative",
+      "client": "official-mcp-sdk",
+      "principal": "Coordinator binding (representative)",
+      "tokenProfile": "wbc1 capability",
+      "endpoint": "/mcp/coordinator",
+      "toolCount": 17,
+      "matchesExpected": true,
+      "tools": [
+        "network_me",
+        "network_rooms",
+        "network_search",
+        "network_read",
+        "network_send",
+        "network_inbox",
+        "task_list",
+        "task_read",
+        "task_create",
+        "task_update",
+        "todo_update",
+        "file_list",
+        "file_search",
+        "file_read",
+        "file_write",
+        "file_move",
+        "file_history"
+      ],
+      "notes": "viewer bindings may see 11; writer bindings 17; kind=agent; representative=present"
+    }
+  ],
+  "negatives": [
+    {
+      "name": "network_memory_put",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool network_memory_put not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "network_memory_list",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool network_memory_list not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "network_agent_memory_get",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool network_agent_memory_get not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "network_agent_memory_list",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool network_agent_memory_list not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "network_focus_enable",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool network_focus_enable not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "network_focus_status",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool network_focus_status not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "network_focus_archive",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool network_focus_archive not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "network_agent_create",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool network_agent_create not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "network_client_guide",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool network_client_guide not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "network_message_send",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool network_message_send not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "call",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool call not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "delivery_claim",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool delivery_claim not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "readonly network_send",
+      "outcome": "blocked",
+      "code": "-32602",
+      "message": "Tool network_send not found",
+      "sideEffectFree": true
+    },
+    {
+      "name": "legacy initialize (2025-06-18)",
+      "outcome": "http-404",
+      "code": "-32601",
+      "message": "Method not found",
+      "sideEffectFree": true
+    }
+  ],
+  "diffs": {
+    "manual_vs_default": [
+      "delivery_claim",
+      "delivery_renew",
+      "delivery_finish"
+    ],
+    "read_only_vs_default": [
+      "network_send",
+      "task_create",
+      "task_update",
+      "todo_update",
+      "file_write",
+      "file_move"
+    ],
+    "row_counts_before": {
+      "users": "27",
+      "rooms": "77",
+      "messages": "288",
+      "tasks": "87",
+      "file_refs": "151",
+      "deliveries": "70",
+      "sessions": "149"
+    },
+    "row_counts_after": {
+      "users": "27",
+      "rooms": "77",
+      "messages": "288",
+      "tasks": "87",
+      "file_refs": "151",
+      "deliveries": "70",
+      "sessions": "149"
+    },
+    "negative_side_effect_free": true
+  },
+  "issues": [],
+  "status": "PASS"
+}

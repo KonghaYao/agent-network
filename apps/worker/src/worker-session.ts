@@ -56,7 +56,7 @@ export async function runWorkerSession(
   options: WorkerSessionOptions,
 ): Promise<WorkerSessionResult> {
   const { config, delivery, workerUserId, state, lease } = options;
-  const logicalId = `worker-${workerUserId}-${delivery.id}`;
+  const logicalId = `worker-${workerUserId}-${delivery.id}-a${delivery.attempt}`;
   const taskId = delivery.originId;
   const filePath = `Deliverables/${taskId}-${workerUserId}.md`;
   const swarm = createSwarmClient({
@@ -73,18 +73,32 @@ export async function runWorkerSession(
   let inputId: string;
 
   const saved = state.get(delivery.id);
-  if (turns.length > 0) {
-    const reused = findTurn(turns, saved?.inputId ?? null);
-    if (reused === null) throw new WorkerSessionError('worker_turn_missing');
-    inputId = turnInputId(reused) ?? saved?.inputId ?? 'unknown';
+  const reusable = turns.length > 0 ? findTurn(turns, saved?.inputId ?? null) : null;
+  if (turns.length > 0 && reusable === null) {
+    throw new WorkerSessionError('worker_turn_missing');
+  }
+  if (reusable !== null && !isTerminalFailure(reusable.status)) {
+    inputId = turnInputId(reusable) ?? saved?.inputId ?? 'unknown';
     options.log('worker_session_reused', {
       delivery_id: delivery.id,
       logical_id: logicalId,
-      turn_id: reused.id,
-      turn_status: reused.status,
+      turn_id: reusable.id,
+      turn_status: reusable.status,
       input_id: inputId,
     });
   } else {
+    if (reusable !== null) {
+      // A failed/cancelled turn must not be reported again as if it were the
+      // current attempt. Append a new input with an attempt-scoped key so a
+      // model/provider failure can recover without creating a second delivery.
+      options.log('worker_turn_retry', {
+        delivery_id: delivery.id,
+        logical_id: logicalId,
+        turn_id: reusable.id,
+        turn_status: reusable.status,
+        attempt: delivery.attempt,
+      });
+    }
     const text = buildWorkerInput({
       deliveryId: delivery.id,
       taskId,
@@ -94,7 +108,7 @@ export async function runWorkerSession(
     const receipt = await swarm.appendInput(
       logicalId,
       text,
-      `worker-${delivery.id}:input`,
+      `worker-${delivery.id}:input:${delivery.attempt}`,
     );
     if (!receipt.accepted) {
       throw new WorkerSessionError('worker_input_rejected', receipt.disposition);
@@ -299,6 +313,15 @@ function turnInputId(turn: SwarmTurn): string | null {
   return turn.id.startsWith('turn_input_')
     ? turn.id.slice('turn_input_'.length)
     : null;
+}
+
+function isTerminalFailure(status: string | null): boolean {
+  return (
+    status === 'failed' ||
+    status === 'error' ||
+    status === 'cancelled' ||
+    status === 'canceled'
+  );
 }
 
 function toolNames(items: readonly SwarmItem[]): readonly string[] {
