@@ -1,0 +1,237 @@
+{
+  "milestone": "M2-04b",
+  "completedAt": "2026-12-05T05:44:46.144Z",
+  "baseUrl": "http://127.0.0.1:18090 (SSH tunnel)",
+  "note": "Real Logto login, real PostgreSQL, real Agent M2M tokens. No tokens or passwords recorded.",
+  "group": {
+    "idPrefix": "73a41ac9",
+    "title": "M2-04b 验收群 mx9zm06r",
+    "members": 4
+  },
+  "directHuman": {
+    "idPrefix": "30a62b89"
+  },
+  "directAgent": {
+    "idPrefix": "a70ee184"
+  },
+  "passed": 52,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "owner logs in with real Logto",
+      "ok": true
+    },
+    {
+      "name": "owner has network read/write scopes",
+      "ok": true
+    },
+    {
+      "name": "member logs in with a distinct identity",
+      "ok": true
+    },
+    {
+      "name": "creates a direct room between two humans",
+      "ok": true
+    },
+    {
+      "name": "creates a four-member group with two Agents",
+      "ok": true
+    },
+    {
+      "name": "group UI title carries the requested name",
+      "ok": true
+    },
+    {
+      "name": "non-member cannot read another direct room",
+      "ok": true
+    },
+    {
+      "name": "UI shows a safe error for a room the member cannot read",
+      "ok": true
+    },
+    {
+      "name": "mention-only send succeeds",
+      "ok": true
+    },
+    {
+      "name": "mention-only creates no Delivery",
+      "ok": true
+    },
+    {
+      "name": "mention-only has no sender-facing delivery state",
+      "ok": true
+    },
+    {
+      "name": "explicit invoke creates exactly one Delivery",
+      "ok": true
+    },
+    {
+      "name": "Agent B claims the Delivery",
+      "ok": true
+    },
+    {
+      "name": "chat timeline renders both messages",
+      "ok": true
+    },
+    {
+      "name": "mention-only row is labelled as reminder and has no delivery chip",
+      "ok": true
+    },
+    {
+      "name": "sender sees claimed state in the timeline",
+      "ok": true
+    },
+    {
+      "name": "Agent B completes the Delivery",
+      "ok": true
+    },
+    {
+      "name": "sender sees completed state after refresh",
+      "ok": true
+    },
+    {
+      "name": "Agent A fails the Delivery",
+      "ok": true
+    },
+    {
+      "name": "sender sees failed state in the timeline",
+      "ok": true
+    },
+    {
+      "name": "reply bar shows the quoted sender",
+      "ok": true
+    },
+    {
+      "name": "reply reference is rendered inside the reply bubble",
+      "ok": true
+    },
+    {
+      "name": "invalid invoke target is rejected as a whole",
+      "ok": true
+    },
+    {
+      "name": "rejected target leaves no partial message",
+      "ok": true
+    },
+    {
+      "name": "same requestId/clientMessageId replays the original message",
+      "ok": true
+    },
+    {
+      "name": "idempotent retry stores exactly one message",
+      "ok": true
+    },
+    {
+      "name": "long message is accepted",
+      "ok": true
+    },
+    {
+      "name": "initial timeline page is bounded",
+      "ok": true
+    },
+    {
+      "name": "older pagination loads earlier messages",
+      "ok": true
+    },
+    {
+      "name": "long message keeps the page free of horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "newer refresh appends exactly one message",
+      "ok": true
+    },
+    {
+      "name": "connection status is online after refresh",
+      "ok": true
+    },
+    {
+      "name": "member conversation list shows unread badge",
+      "ok": true
+    },
+    {
+      "name": "member sees the unread position divider",
+      "ok": true
+    },
+    {
+      "name": "member sees the group sender name",
+      "ok": true
+    },
+    {
+      "name": "read position clears the unread badge",
+      "ok": true
+    },
+    {
+      "name": "offline member does not receive the message yet",
+      "ok": true
+    },
+    {
+      "name": "reconnect backfills the missed message exactly once",
+      "ok": true
+    },
+    {
+      "name": "connection status recovers to online",
+      "ok": true
+    },
+    {
+      "name": "reload keeps exactly one copy after reconnect",
+      "ok": true
+    },
+    {
+      "name": "member can explicitly invoke the other human",
+      "ok": true
+    },
+    {
+      "name": "owner claim/finish produces a receipt",
+      "ok": true
+    },
+    {
+      "name": "inbox notification tab lists new work",
+      "ok": true
+    },
+    {
+      "name": "inbox pending tab keeps pending work",
+      "ok": true
+    },
+    {
+      "name": "inbox receipt tab shows completion",
+      "ok": true
+    },
+    {
+      "name": "mobile list hides the chat pane",
+      "ok": true
+    },
+    {
+      "name": "mobile list has no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "mobile chat hides the conversation list",
+      "ok": true
+    },
+    {
+      "name": "mobile chat exposes the back control",
+      "ok": true
+    },
+    {
+      "name": "mobile chat has no horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "app restart returns /healthz 200",
+      "ok": true
+    },
+    {
+      "name": "app restart preserves the Logto session and messages",
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    "screenshots/01-owner-delivery-status-1440.png",
+    "screenshots/02-inbox-1440.png",
+    "screenshots/03-member-list-390.png",
+    "screenshots/04-member-chat-390.png",
+    "screenshots/05-owner-pagination-1440.png",
+    "screenshots/06-owner-final-1440.png"
+  ]
+}

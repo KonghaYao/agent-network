@@ -226,7 +226,9 @@ export class RoomService {
         ) as member_count,
         peer.user_id as peer_user_id,
         peer.display_name as peer_display_name,
-        peer.kind as peer_kind
+        peer.kind as peer_kind,
+        last_msg.last_message_preview,
+        last_msg.last_message_sender_name
       from rooms r
       join room_memberships m
         on m.room_id = r.id and m.user_id = ${principal.userId} and m.left_at is null
@@ -241,6 +243,18 @@ export class RoomService {
           and pm.user_id <> ${principal.userId}
         limit 1
       ) peer on r.kind = 'direct'
+      left join lateral (
+        select
+          left(msg.body, ${NETWORK_LIMITS.roomPreviewMax}) as last_message_preview,
+          sender.display_name as last_message_sender_name
+        from messages msg
+        join users sender on sender.id = msg.sender_user_id
+        where msg.room_id = r.id
+          and msg.room_seq >= m.readable_from_seq
+          and msg.tombstone = false
+        order by msg.room_seq desc
+        limit 1
+      ) last_msg on true
       where r.organization_id = ${principal.organizationId}
         and r.status = 'active'
       order by r.last_message_at desc nulls last, r.created_at desc, r.id
@@ -285,6 +299,8 @@ export class RoomService {
           peer.user_id as peer_user_id,
           peer.display_name as peer_display_name,
           peer.kind as peer_kind,
+          last_msg.last_message_preview,
+          last_msg.last_message_sender_name,
           floor(
             extract(epoch from coalesce(r.last_message_at, r.created_at)) * 1000000
           )::bigint as sort_micros
@@ -302,6 +318,18 @@ export class RoomService {
             and pm.user_id <> ${principal.userId}
           limit 1
         ) peer on r.kind = 'direct'
+        left join lateral (
+          select
+            left(msg.body, ${NETWORK_LIMITS.roomPreviewMax}) as last_message_preview,
+            sender.display_name as last_message_sender_name
+          from messages msg
+          join users sender on sender.id = msg.sender_user_id
+          where msg.room_id = r.id
+            and msg.room_seq >= m.readable_from_seq
+            and msg.tombstone = false
+          order by msg.room_seq desc
+          limit 1
+        ) last_msg on true
         where r.organization_id = ${principal.organizationId}
           and r.status = 'active'
       )
@@ -546,6 +574,18 @@ export class RoomService {
       access.room.kind === 'direct'
         ? members.find((member) => member.user_id !== principal.userId) ?? null
         : null;
+    const lastMessage = (await tx`
+      select
+        left(msg.body, ${NETWORK_LIMITS.roomPreviewMax}) as preview,
+        sender.display_name as sender_name
+      from messages msg
+      join users sender on sender.id = msg.sender_user_id
+      where msg.room_id = ${access.room.id}
+        and msg.room_seq >= ${String(access.membership.readable_from_seq)}
+        and msg.tombstone = false
+      order by msg.room_seq desc
+      limit 1
+    `) as unknown as { preview: string; sender_name: string }[];
 
     const summaryRow: RoomListRow = {
       ...access.room,
@@ -554,6 +594,8 @@ export class RoomService {
       peer_user_id: peer?.user_id ?? null,
       peer_display_name: peer?.display_name ?? null,
       peer_kind: peer?.kind ?? null,
+      last_message_preview: lastMessage[0]?.preview ?? null,
+      last_message_sender_name: lastMessage[0]?.sender_name ?? null,
     };
     return {
       ...roomSummaryFromRow(summaryRow),

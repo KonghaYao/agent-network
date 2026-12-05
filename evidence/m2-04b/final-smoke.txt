@@ -1,0 +1,4 @@
+PASS final build loads messages room list: true
+PASS final build renders chat messages: true
+PASS final build sender status endpoint: true
+PASS final build no horizontal overflow at 1440: true

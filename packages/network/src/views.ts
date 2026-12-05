@@ -37,6 +37,8 @@ export interface RoomListRow extends RoomRow {
   readonly peer_user_id: string | null;
   readonly peer_display_name: string | null;
   readonly peer_kind: 'human' | 'agent' | null;
+  readonly last_message_preview: string | null;
+  readonly last_message_sender_name: string | null;
 }
 
 export interface MembershipRow {
@@ -203,6 +205,8 @@ export function roomSummaryFromRow(row: RoomListRow): RoomSummary {
             kind: row.peer_kind ?? 'human',
           }
         : null,
+    lastMessagePreview: row.last_message_preview ?? null,
+    lastMessageSenderName: row.last_message_sender_name ?? null,
     createdAt: requiredDateString(row.created_at),
   };
 }

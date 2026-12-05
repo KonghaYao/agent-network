@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AppHeader, Brand } from './components/AppHeader.tsx';
 import {
   ApiError,
   fetchMe,
@@ -7,6 +8,7 @@ import {
   type MeResponse,
   type ProjectSummary,
 } from './lib/api.ts';
+import { MessagesPage } from './messages/MessagesPage.tsx';
 
 type ViewState =
   | { readonly kind: 'loading' }
@@ -30,6 +32,13 @@ function authErrorFromLocation(): string | null {
   return code === null ? null : (AUTH_ERRORS[code] ?? '登录失败，请重试。');
 }
 
+function isMessagesPath(): boolean {
+  return (
+    window.location.pathname === '/messages' ||
+    window.location.pathname.startsWith('/messages/')
+  );
+}
+
 export function App() {
   const [view, setView] = useState<ViewState>({ kind: 'loading' });
   const [notice, setNotice] = useState<string | null>(() => authErrorFromLocation());
@@ -44,7 +53,9 @@ export function App() {
         setView({ kind: 'anonymous' });
         return;
       }
-      const projects = await fetchProjects();
+      const projects = isMessagesPath()
+        ? { projects: [] as ProjectSummary[] }
+        : await fetchProjects();
       setView({ kind: 'ready', me, projects: projects.projects });
     } catch (error) {
       setView({ kind: 'error', message: messageFor(error) });
@@ -98,23 +109,13 @@ export function App() {
     );
   }
 
+  if (isMessagesPath()) {
+    return <MessagesPage me={view.me} />;
+  }
+
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar-inner">
-          <Brand />
-          <div className="user-area">
-            <Avatar name={view.me.user.displayName} url={view.me.user.avatarUrl} />
-            <div className="user-copy">
-              <span className="user-name">{view.me.user.displayName}</span>
-              <span className="user-meta">已通过 Logto 登录</span>
-            </div>
-            <a className="ghost" href="/auth/logout">
-              退出
-            </a>
-          </div>
-        </div>
-      </header>
+      <AppHeader me={view.me} current="projects" />
 
       <main className="content">
         <section className="page-heading">
@@ -172,20 +173,6 @@ export function App() {
       </main>
 
       {creating ? <CreateProjectDialog onClose={() => setCreating(false)} /> : null}
-    </div>
-  );
-}
-
-function Brand() {
-  return (
-    <div className="brand" aria-label="WeBots V2">
-      <span className="brand-mark" aria-hidden="true">
-        W
-      </span>
-      <span className="brand-copy">
-        <strong>WeBots</strong>
-        <span>V2 预览</span>
-      </span>
     </div>
   );
 }
@@ -369,23 +356,6 @@ function CreateProjectDialog({ onClose }: { readonly onClose: () => void }) {
       </section>
     </div>
   );
-}
-
-function Avatar({ name, url }: { readonly name: string; readonly url: string | null }) {
-  if (url !== null) {
-    return <img className="avatar" src={url} alt="" referrerPolicy="no-referrer" />;
-  }
-  return (
-    <span className="avatar avatar-fallback" aria-hidden="true">
-      {initials(name)}
-    </span>
-  );
-}
-
-function initials(name: string): string {
-  const trimmed = name.trim();
-  if (trimmed.length === 0) return '?';
-  return [...trimmed].slice(0, 2).join('').toUpperCase();
 }
 
 function roleLabel(role: string): string {

@@ -1,6 +1,7 @@
 /** Network-facing limits live here so routes, use cases and tests share them. */
 export const NETWORK_LIMITS = {
   roomListMax: 100,
+  roomPreviewMax: 240,
   groupMembersMax: 50,
   titleMax: 200,
   messagePageDefault: 50,

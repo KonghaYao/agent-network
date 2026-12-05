@@ -2,6 +2,7 @@ import { AppError } from '@webots/contracts';
 import type { Logger } from '@webots/kernel';
 import type {
   DeliveryStatus,
+  InboxCategory,
   MessageTargetInput,
   NetworkPrincipal,
   NetworkService,
@@ -214,6 +215,19 @@ export function registerNetworkRoutes(
     return c.json({ delivery });
   });
 
+  app.get('/api/network/rooms/:roomId/sent-deliveries', async (c) => {
+    const deliveries = await network.deliveries.listSentInRoom(
+      principalOf(c),
+      c.req.param('roomId'),
+      {
+        ...(c.req.query('limit') === undefined
+          ? {}
+          : { limit: optionalNumber(c.req.query('limit')) }),
+      },
+    );
+    return c.json({ deliveries });
+  });
+
   app.post('/api/network/rooms/direct', async (c) => {
     const body = await readBody(c);
     const room = await network.rooms.createDirect(principalOf(c), {
@@ -316,7 +330,15 @@ export function registerNetworkRoutes(
   });
 
   app.get('/api/network/inbox', async (c) => {
+    const category = c.req.query('category');
+    if (
+      category !== undefined &&
+      !['all', 'notification', 'pending', 'receipt'].includes(category)
+    ) {
+      throw new AppError('INVALID_ARGUMENT', 'category is invalid');
+    }
     const page = await network.deliveries.listInbox(principalOf(c), {
+      ...(category === undefined ? {} : { category: category as InboxCategory }),
       ...(c.req.query('afterSeq') === undefined
         ? {}
         : { afterSeq: c.req.query('afterSeq') }),

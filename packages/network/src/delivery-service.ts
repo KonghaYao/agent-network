@@ -10,10 +10,12 @@ import type {
   InboxPage,
   ListDeliveriesInput,
   ListInboxInput,
+  ListSentDeliveriesInput,
   NetworkPrincipal,
 } from './contracts.ts';
 import {
   ensureDeliveryMembership,
+  loadRoomAccess,
   lockDelivery,
   requireDeviceBindingForClaim,
   requireDeviceConnection,
@@ -194,6 +196,39 @@ export class DeliveryService {
             order by created_at desc, id
             limit ${limit}
           `) as unknown as DeliveryRow[]);
+      return rows.map(deliveryView);
+    });
+  }
+
+  /**
+   * Sender-facing delivery status. Restricting to messages authored by the
+   * caller avoids widening recipient delivery visibility to other room
+   * members, while still letting the web UI show pending/claimed/completed.
+   */
+  async listSentInRoom(
+    principal: NetworkPrincipal,
+    roomIdInput: string,
+    input: ListSentDeliveriesInput = {},
+  ): Promise<DeliveryView[]> {
+    const roomId = parseUuid(roomIdInput, 'roomId');
+    const limit = normalizePageLimit(
+      input.limit,
+      NETWORK_LIMITS.deliveryPageDefault,
+      NETWORK_LIMITS.deliveryPageMax,
+    );
+    return this.#db.begin(async (tx) => {
+      const access = await loadRoomAccess(tx, principal, roomId);
+      const rows = (await tx`
+        select d.*
+        from deliveries d
+        join messages msg
+          on msg.id = d.source_message_id and msg.room_id = d.room_id
+        where d.room_id = ${roomId}
+          and msg.sender_user_id = ${principal.userId}
+          and msg.room_seq >= ${String(access.membership.readable_from_seq)}
+        order by d.created_at desc, d.id desc
+        limit ${limit}
+      `) as unknown as DeliveryRow[];
       return rows.map(deliveryView);
     });
   }

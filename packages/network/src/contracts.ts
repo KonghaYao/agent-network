@@ -39,6 +39,9 @@ export interface RoomSummary {
   readonly unreadCount: number;
   readonly memberCount: number;
   readonly directPeer: DirectPeerView | null;
+  /** Latest readable, non-tombstoned message body, truncated for list display. */
+  readonly lastMessagePreview: string | null;
+  readonly lastMessageSenderName: string | null;
   readonly createdAt: string;
 }
 
@@ -193,6 +196,11 @@ export interface ClaimDeliveryInput {
 
 export interface ListDeliveriesInput {
   readonly status?: DeliveryStatus;
+  readonly limit?: number;
+}
+
+/** Sender-facing status view: only deliveries from the caller's own messages. */
+export interface ListSentDeliveriesInput {
   readonly limit?: number;
 }
 

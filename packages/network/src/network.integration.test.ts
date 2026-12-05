@@ -283,6 +283,60 @@ describeDb('network core (real PostgreSQL)', () => {
     expect(rows[0]?.count).toBe(0);
   });
 
+  test('room previews and sender delivery states respect visibility', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+
+    await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'preview-before-join',
+      body: 'before human two joined',
+      targets: [{ userId: fixture.agentA, mention: true }],
+    });
+    await network.rooms.addMember(principal(fixture.human1), room.id, fixture.human2);
+
+    const joinedRooms = await network.rooms.listRooms(principal(fixture.human2));
+    expect(joinedRooms.find((item) => item.id === room.id)?.lastMessagePreview).toBeNull();
+
+    const invoked = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'preview-after-join',
+      body: 'work item visible to all members',
+      targets: [{ userId: fixture.agentA, invoke: true }],
+    });
+    const summary = (await network.rooms.listRooms(principal(fixture.human1))).find(
+      (item) => item.id === room.id,
+    );
+    expect(summary?.lastMessagePreview).toBe('work item visible to all members');
+    expect(summary?.lastMessageSenderName).toBe('Human One');
+    const detail = await network.rooms.getRoom(principal(fixture.human1), room.id);
+    expect(detail.lastMessagePreview).toBe('work item visible to all members');
+    const joinedAfter = (await network.rooms.listRooms(principal(fixture.human2))).find(
+      (item) => item.id === room.id,
+    );
+    expect(joinedAfter?.lastMessagePreview).toBe('work item visible to all members');
+
+    const sent = await network.deliveries.listSentInRoom(principal(fixture.human1), room.id);
+    expect(sent.map((delivery) => delivery.sourceMessageId)).toEqual([invoked.message.id]);
+    expect(sent[0]?.status).toBe('pending');
+    expect(await network.deliveries.listSentInRoom(principal(fixture.agentA), room.id)).toEqual([]);
+    await expectAppError(
+      network.deliveries.listSentInRoom(principal(fixture.outsider), room.id),
+      'NOT_FOUND',
+    );
+
+    const claimed = await network.deliveries.claim(
+      principal(fixture.agentA, 'agent'),
+      invoked.deliveries[0]?.id ?? '',
+      {},
+    );
+    expect(claimed.status).toBe('claimed');
+    const afterClaim = await network.deliveries.listSentInRoom(
+      principal(fixture.human1),
+      room.id,
+    );
+    expect(afterClaim[0]?.status).toBe('claimed');
+  });
+
   test('idempotent resend returns the original message and deliveries', async () => {
     const { network, db } = requireHandle();
     const fixture = await seedFixture(db, false);

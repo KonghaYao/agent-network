@@ -1,0 +1,10 @@
+PASS home shows login link when anonymous
+PASS login returns to the M1 home
+PASS M1 /api/me still returns the owner
+PASS M1 /api/projects still returns 200
+PASS global navigation exposes messages
+PASS home project heading remains intact
+PASS messages entry loads from the home navigation
+PASS logout returns to the login screen
+PASS session is invalid after logout
+SUMMARY 9 passed / 0 failed
