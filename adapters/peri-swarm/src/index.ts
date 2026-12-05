@@ -1,0 +1,15 @@
+export {
+  createSwarmClient,
+  SwarmClient,
+  SwarmError,
+  type AppendInputResult,
+  type CreateSessionInput,
+  type FetchLike,
+  type McpToolSpec,
+  type SwarmClientOptions,
+  type SwarmErrorCategory,
+  type SwarmItem,
+  type SwarmInputReceipt,
+  type SwarmSessionStatus,
+  type SwarmTurn,
+} from './client.ts';

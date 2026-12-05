@@ -1,0 +1,127 @@
+{
+  "task": "M4-02e/f",
+  "date": "2026-12-05",
+  "environment": {
+    "app": "wbnext-m1-app-1 (127.0.0.1:18090)",
+    "swarm": "wbnext-m1-swarm (127.0.0.1:18084)",
+    "model": "deepseek-v4-flash",
+    "mcp_endpoint": "/mcp/coordinator"
+  },
+  "summary": {
+    "project_id": "59332bcc-48bc-4997-8553-5727483afe61",
+    "binding_id": "d0065130-dea7-4b7a-8585-7546a5be188f",
+    "logical_id": "coordinator-d0065130-dea7-4b7a-8585-7546a5be188f",
+    "root_session_id": "01a24591-1a69-7930-845d-5ea111db189f",
+    "coordinator_user_id": "e2e28e75-42cd-46be-bdf3-e2a785817c74",
+    "requester_user_id": "37645266-da7f-438e-b7df-66e25da3e192",
+    "assignee_user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+    "main_run": {
+      "run_id": "71831b2a-33f8-4df8-81fe-4275d4d11478",
+      "status": "succeeded",
+      "input_id": "5a9871e1-f240-5228-9b1d-e28c73f59943",
+      "turn_id": "turn_input_5a9871e1-f240-5228-9b1d-e28c73f59943",
+      "last_item_seq": 27,
+      "tool_calls": {
+        "count": 6,
+        "names": [
+          "ToolSearch",
+          "mcp__webots_coordinator__network_me",
+          "mcp__webots_coordinator__task_list",
+          "mcp__webots_coordinator__task_create",
+          "mcp__webots_coordinator__network_send"
+        ],
+        "failed": 1
+      },
+      "note": "One task_create validation attempt failed, then the model retried successfully; exactly one Task and one Delivery exist.",
+      "task_id": "e9f617b4-10d3-4f48-8a5a-30e339f329e9",
+      "message_id": "314901fc-27cf-4326-9cc5-bdac869b6d89"
+    },
+    "recovery_run": {
+      "run_id": "801d82ab-96b8-4e4b-bf0a-9bb6d355f099",
+      "status": "succeeded",
+      "input_id": "e6f25bb2-7d80-5f8d-b07a-bf0f266a0ffc",
+      "turn_id": "turn_input_e6f25bb2-7d80-5f8d-b07a-bf0f266a0ffc",
+      "last_item_seq": 45,
+      "task_id": "7af423e9-2d28-4abf-835e-c20c77dfb27b",
+      "message_id": "a011d221-8ec0-41c4-9a38-40c6092f720b"
+    },
+    "cancel_run": {
+      "run_id": "647e3e4c-eb74-4bb9-9376-be33317ed4b7",
+      "status": "cancelled",
+      "input_id": "405c056b-002f-5400-82d1-53c7765b4827",
+      "last_confirmed_event": "cancel_accepted",
+      "cancel_attempts": 1
+    },
+    "task_assignment_delivery": {
+      "main": "62515a22-2c23-4b5a-9280-47e7349eb903",
+      "recovery": "c2cb8683-192f-4761-a293-e64dd9f9ba7b",
+      "count_per_task": 1
+    },
+    "model_tool_calls": [
+      "mcp__webots_coordinator__network_me",
+      "mcp__webots_coordinator__task_list",
+      "mcp__webots_coordinator__task_create",
+      "mcp__webots_coordinator__network_send"
+    ],
+    "tools_full": 17,
+    "tools_viewer": 11,
+    "authorized_log_events": 21,
+    "token_in_app_log": false,
+    "session_ready_log_checked": true,
+    "task_create_arguments": {
+      "project_id": "59332bcc-48bc-4997-8553-5727483afe61",
+      "request_id": "m4-02ef-9b1cbb2f936b-main-task",
+      "title": "M4-02ef Task 9b1cbb2f936b",
+      "assignee_user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+      "todos": [
+        "确认需求",
+        "提交结果"
+      ]
+    },
+    "network_send_arguments": {
+      "client_message_id": "71831b2a-33f8-4df8-81fe-4275d4d11478:receipt",
+      "invoke": []
+    },
+    "retry_run": {
+      "run_id": "52f20f7a-a0d5-4627-bf3c-4653cafd86bf",
+      "status": "succeeded",
+      "retry_of_run_id": "647e3e4c-eb74-4bb9-9376-be33317ed4b7",
+      "input_id": "28176572-eef0-5a26-8543-9bf2458a0ec8",
+      "turn_id": "turn_input_28176572-eef0-5a26-8543-9bf2458a0ec8",
+      "task_ids": [],
+      "message_ids": [
+        "32eb6bb9-efb7-4491-bcd5-e116ffc96d31",
+        "c85b2c0b-cd7c-451b-9d03-b6a058baf5bc"
+      ]
+    },
+    "authorized_log_events_note": "includes retry and negative auth checks"
+  },
+  "checks": [
+    "project created with a linked project room",
+    "binding is active and uses exactly one coordinator logical id",
+    "real model run succeeded",
+    "tool loop called network_me, task_list, task_create and network_send",
+    "network_me returned the Coordinator identity",
+    "task_create produced one Board task with the explicit assignee",
+    "task has the two requested Todos",
+    "exactly one task_assignment Delivery was created for the assignee",
+    "Coordinator sent a network_send receipt to the direct room",
+    "message event records actor=Coordinator and on_behalf_of=requester",
+    "task event records actor=Coordinator and on_behalf_of=requester",
+    "same request_key replays the same run and keeps task/delivery counts at one",
+    "a second concurrent run for the same binding is rejected with 409",
+    "app restarted and became healthy with the run non-terminal",
+    "run recovered after app restart without duplicate task or delivery",
+    "cancel request reaches the Swarm controller and ends in cancelled",
+    "retry creates a new linked run without duplicating the cancelled request",
+    "a full binding token sees exactly 17 tools",
+    "a cross-project tool parameter returns FORBIDDEN",
+    "a viewer-effective token sees exactly 11 read-only tools",
+    "a paused binding token is rejected with 403",
+    "a removed requester is rejected with 403",
+    "tampered and missing tokens are rejected with 401",
+    "app logs show representative identities and never the capability token",
+    "session creation log shows model, coordinator MCP URL, environment none and 17 allowed tools"
+  ],
+  "result": "25/25 PASS"
+}

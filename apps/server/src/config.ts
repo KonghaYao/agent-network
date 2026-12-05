@@ -16,6 +16,11 @@ export const DEFAULT_MCP_REQUIRED_SCOPES = ['network:read'] as const;
 export const DEFAULT_MCP_CLOCK_TOLERANCE_SECONDS = 30;
 export const DEFAULT_ACD_TIMEOUT_MS = 5000;
 export const DEFAULT_ACD_TOKEN_TTL_SECONDS = 45;
+export const DEFAULT_COORDINATOR_MODEL = 'deepseek-v4-flash';
+export const DEFAULT_COORDINATOR_MCP_URL = 'http://app:18090/mcp/coordinator';
+export const DEFAULT_COORDINATOR_POLL_INTERVAL_MS = 1500;
+export const DEFAULT_COORDINATOR_RECONCILE_TIMEOUT_SECONDS = 900;
+export const COORDINATOR_TOKEN_SECRET_MIN_BYTES = 32;
 
 export type EnvSource = Readonly<Record<string, string | undefined>>;
 
@@ -71,6 +76,16 @@ export interface AcdConfig {
   readonly tokenTtlSeconds: number;
 }
 
+export interface CoordinatorConfig {
+  readonly swarmUrl: string;
+  readonly swarmApiKey: string;
+  readonly tokenSecret: string;
+  readonly mcpUrl: string;
+  readonly model: string;
+  readonly pollIntervalMs: number;
+  readonly reconcileTimeoutMs: number;
+}
+
 export interface ServerConfig {
   readonly service: string;
   readonly version: string;
@@ -80,6 +95,7 @@ export interface ServerConfig {
   readonly auth: AuthConfig | null;
   readonly mcp: McpConfig | null;
   readonly acd: AcdConfig | null;
+  readonly coordinator: CoordinatorConfig | null;
   readonly webDistDir: string | undefined;
 }
 
@@ -129,6 +145,7 @@ export function loadConfig(env: EnvSource = process.env): ServerConfig {
 
   const mcpOrganizationId =
     normalized(env.MCP_ORGANIZATION_ID) ?? auth?.defaultOrganizationId;
+  const coordinator = parseCoordinator(env);
 
   return {
     service: SERVICE_NAME,
@@ -159,8 +176,66 @@ export function loadConfig(env: EnvSource = process.env): ServerConfig {
           }
         : null,
     acd,
+    coordinator,
     webDistDir: normalized(env.WEB_DIST_DIR),
   };
+}
+
+function parseCoordinator(env: EnvSource): CoordinatorConfig | null {
+  const swarmUrl = parseOptionalHttpUrl(normalized(env.SWARM_URL), 'SWARM_URL');
+  const swarmApiKey = normalized(env.SWARM_API_KEY);
+  const tokenSecret = normalized(env.COORDINATOR_TOKEN_SECRET);
+  if (swarmUrl === undefined || swarmApiKey === undefined || tokenSecret === undefined) {
+    return null;
+  }
+  if (Buffer.byteLength(tokenSecret, 'utf8') < COORDINATOR_TOKEN_SECRET_MIN_BYTES) {
+    throw new Error(
+      `COORDINATOR_TOKEN_SECRET must be at least ${COORDINATOR_TOKEN_SECRET_MIN_BYTES} bytes`,
+    );
+  }
+  const mcpUrl =
+    parseOptionalHttpUrl(normalized(env.COORDINATOR_MCP_URL), 'COORDINATOR_MCP_URL') ??
+    DEFAULT_COORDINATOR_MCP_URL;
+  return {
+    swarmUrl,
+    swarmApiKey,
+    tokenSecret,
+    mcpUrl,
+    model: normalized(env.COORDINATOR_MODEL) ?? DEFAULT_COORDINATOR_MODEL,
+    pollIntervalMs: parseInteger(
+      env.COORDINATOR_POLL_INTERVAL_MS,
+      DEFAULT_COORDINATOR_POLL_INTERVAL_MS,
+      250,
+      30_000,
+    ),
+    reconcileTimeoutMs:
+      parseInteger(
+        env.COORDINATOR_RECONCILE_TIMEOUT_SECONDS,
+        DEFAULT_COORDINATOR_RECONCILE_TIMEOUT_SECONDS,
+        30,
+        86_400,
+      ) * 1000,
+  };
+}
+
+function parseOptionalHttpUrl(
+  value: string | undefined,
+  name: string,
+): string | undefined {
+  if (value === undefined) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`${name} must be an absolute http(s) URL`);
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`${name} must use http or https`);
+  }
+  if (url.search !== '' || url.hash !== '') {
+    throw new Error(`${name} must not contain a query or fragment`);
+  }
+  return url.toString().replace(/\/$/, '');
 }
 
 export function normalizeIssuer(value: string | undefined): string | undefined {

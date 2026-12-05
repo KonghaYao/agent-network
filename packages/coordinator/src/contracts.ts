@@ -9,6 +9,41 @@ export const COORDINATOR_SWARM_MODEL = 'deepseek-v4-flash';
 export const COORDINATOR_INSTRUCTIONS_VERSION = 'm4-02-v1';
 export const COORDINATOR_MCP_PROTOCOL_VERSION = '2026-07-28';
 
+/** Full implemented catalog, in registration order. */
+export const COORDINATOR_TOOL_NAMES = [
+  'network_me',
+  'network_rooms',
+  'network_search',
+  'network_read',
+  'network_send',
+  'network_inbox',
+  'task_list',
+  'task_read',
+  'task_create',
+  'task_update',
+  'todo_update',
+  'file_list',
+  'file_search',
+  'file_read',
+  'file_write',
+  'file_move',
+  'file_history',
+] as const;
+
+export const COORDINATOR_READ_TOOL_NAMES = [
+  'network_me',
+  'network_rooms',
+  'network_search',
+  'network_read',
+  'network_inbox',
+  'task_list',
+  'task_read',
+  'file_list',
+  'file_search',
+  'file_read',
+  'file_history',
+] as const;
+
 export interface CoordinatorBinding {
   readonly id: string;
   readonly organizationId: string;

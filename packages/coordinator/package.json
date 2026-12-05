@@ -14,6 +14,7 @@
     "@webots/db": "workspace:*",
     "@webots/kernel": "workspace:*",
     "@webots/network": "workspace:*",
+    "@webots/peri-swarm": "workspace:*",
     "@webots/project": "workspace:*"
   }
 }

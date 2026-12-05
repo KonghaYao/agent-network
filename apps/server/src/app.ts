@@ -1,5 +1,6 @@
 import { AppError, toErrorBody } from '@webots/contracts';
 import type { BoardService } from '@webots/board';
+import type { CoordinatorController } from '@webots/coordinator';
 import type { FileService } from '@webots/files';
 import { createLogger, type Logger } from '@webots/kernel';
 import type { NetworkService } from '@webots/network';
@@ -18,8 +19,10 @@ import {
 import { registerHealthRoutes } from './http/routes/health.ts';
 import {
   registerMcpRoutes,
+  registerUnavailableCoordinatorRoutes,
   registerUnavailableMcpRoutes,
 } from './http/routes/mcp.ts';
+import { registerCoordinatorRoutes } from './http/routes/coordinator.ts';
 import { registerNetworkRoutes } from './http/routes/network.ts';
 import { registerProjectRoutes } from './http/routes/projects.ts';
 import { registerWebRoutes } from './http/routes/web.ts';
@@ -37,6 +40,12 @@ export interface CreateAppOptions {
   readonly auth?: AuthService | null;
   /** Composed MCP resource server; `null`/omitted serves a fail-closed 503. */
   readonly mcp?: { readonly authenticator: McpAuthService; readonly service: McpService } | null;
+  /** Coordinator capability-token MCP endpoint, sharing the same service. */
+  readonly coordinatorMcp?:
+    | { readonly authenticator: McpAuthService; readonly service: McpService }
+    | null;
+  /** Coordinator run controller; omitted leaves the project coordinator routes unregistered. */
+  readonly coordinator?: CoordinatorController | null;
   /** Network use cases; omitted leaves `/api/network/*` unregistered. */
   readonly network?: NetworkService | null;
   /** Project and Board use cases; both are required for `/api/projects` and `/api/tasks`. */
@@ -111,6 +120,13 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
         board: projectRoutes.board,
         logger,
       });
+      if (options.coordinator && options.network) {
+        registerCoordinatorRoutes(app, {
+          network: options.network,
+          controller: options.coordinator,
+          logger,
+        });
+      }
     }
     registerApiRoutes(app, {
       config: config.auth,
@@ -147,6 +163,18 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     });
   } else {
     registerUnavailableMcpRoutes(app);
+  }
+
+  if (options.coordinatorMcp) {
+    registerMcpRoutes(app, {
+      path: '/mcp/coordinator',
+      authenticator: options.coordinatorMcp.authenticator,
+      service: options.coordinatorMcp.service,
+      logger,
+      deniedLogEvent: 'mcp_coordinator_auth_denied',
+    });
+  } else {
+    registerUnavailableCoordinatorRoutes(app);
   }
 
   const webDistDir =

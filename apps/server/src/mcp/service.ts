@@ -143,6 +143,16 @@ export function networkMePayload(principal: AgentPrincipal): Record<string, unkn
           },
     agent_session: principal.agentSession,
     device: principal.device,
+    ...(principal.representative === undefined
+      ? {}
+      : {
+          representative: {
+            binding_id: principal.representative.bindingId,
+            project_id: principal.representative.projectId,
+            requesting_user_id: principal.representative.requestingUserId,
+            direct_room_id: principal.representative.directRoomId,
+          },
+        }),
   };
 }
 

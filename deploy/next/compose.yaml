@@ -110,6 +110,11 @@ services:
       ACD_TIMEOUT_MS: ${ACD_TIMEOUT_MS:-5000}
       ACD_TOKEN_TTL_SECONDS: ${ACD_TOKEN_TTL_SECONDS:-45}
       SWARM_URL: ${SWARM_URL:-http://swarm:8080}
+      # Coordinator runtime: the API key lives in the 0600 app env file, and
+      # Swarm reaches the coordinator MCP endpoint through the shared network.
+      COORDINATOR_MCP_URL: ${COORDINATOR_MCP_URL:-http://app:18090/mcp/coordinator}
+      COORDINATOR_POLL_INTERVAL_MS: ${COORDINATOR_POLL_INTERVAL_MS:-1500}
+      COORDINATOR_RECONCILE_TIMEOUT_SECONDS: ${COORDINATOR_RECONCILE_TIMEOUT_SECONDS:-900}
     volumes:
       - ${ACD_SIGNING_KEY_FILE:-/opt/webots-next-runtime/acd-signing-key.pem}:/run/secrets/acd-signing-key.pem:ro
     extra_hosts:

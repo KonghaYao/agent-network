@@ -14,6 +14,7 @@
       "@webots/identity": ["./packages/identity/src/index.ts"],
       "@webots/kernel": ["./packages/kernel/src/index.ts"],
       "@webots/network": ["./packages/network/src/index.ts"],
+      "@webots/peri-swarm": ["./adapters/peri-swarm/src/index.ts"],
       "@webots/project": ["./packages/project/src/index.ts"],
       "@webots/sdk": ["./packages/sdk/src/index.ts"]
     }

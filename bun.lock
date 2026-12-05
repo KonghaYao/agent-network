@@ -7,6 +7,7 @@
       "devDependencies": {
         "@modelcontextprotocol/client": "2.3.1",
         "@types/bun": "^1.4.3",
+        "postgres": "^4.2.0",
         "typescript": "^7.0.2",
       },
     },
@@ -17,6 +18,10 @@
         "@webots/files": "workspace:*",
       },
     },
+    "adapters/peri-swarm": {
+      "name": "@webots/peri-swarm",
+      "version": "0.1.0",
+    },
     "apps/server": {
       "name": "@webots/server",
       "version": "0.1.0",
@@ -25,11 +30,13 @@
         "@webots/acd": "workspace:*",
         "@webots/board": "workspace:*",
         "@webots/contracts": "workspace:*",
+        "@webots/coordinator": "workspace:*",
         "@webots/db": "workspace:*",
         "@webots/files": "workspace:*",
         "@webots/identity": "workspace:*",
         "@webots/kernel": "workspace:*",
         "@webots/network": "workspace:*",
+        "@webots/peri-swarm": "workspace:*",
         "@webots/project": "workspace:*",
         "hono": "^4.13.13",
         "zod": "^4.2.0",
@@ -81,6 +88,7 @@
         "@webots/db": "workspace:*",
         "@webots/kernel": "workspace:*",
         "@webots/network": "workspace:*",
+        "@webots/peri-swarm": "workspace:*",
         "@webots/project": "workspace:*",
       },
     },
@@ -376,6 +384,8 @@
     "@webots/kernel": ["@webots/kernel@workspace:packages/kernel"],
 
     "@webots/network": ["@webots/network@workspace:packages/network"],
+
+    "@webots/peri-swarm": ["@webots/peri-swarm@workspace:adapters/peri-swarm"],
 
     "@webots/project": ["@webots/project@workspace:packages/project"],
 

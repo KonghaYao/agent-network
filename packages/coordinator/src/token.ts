@@ -52,6 +52,17 @@ export interface CoordinatorTokenContext {
   readonly effectiveRole: ProjectRole;
   /** Full scopes for writers; read-only scopes when the effective role is viewer. */
   readonly scopes: readonly string[];
+  readonly coordinator: {
+    readonly userId: string;
+    readonly name: string;
+    readonly roles: readonly string[];
+    readonly runtimeKind: string | null;
+    readonly runtimeRef: string | null;
+  };
+  readonly organization: {
+    readonly id: string;
+    readonly name: string;
+  };
 }
 
 export interface TokenServiceOptions {
@@ -128,6 +139,9 @@ export class TokenService {
       state.coordinatorProjectRole,
       state.requesterProjectRole,
     );
+    if (state.coordinatorDisplayName === null || state.organizationName === null) {
+      throw forbiddenBinding();
+    }
 
     return {
       binding,
@@ -145,6 +159,17 @@ export class TokenService {
         effectiveRole === 'viewer'
           ? [...COORDINATOR_READ_SCOPES]
           : [...COORDINATOR_READ_SCOPES, ...COORDINATOR_WRITE_SCOPES],
+      coordinator: {
+        userId: binding.coordinatorUserId,
+        name: state.coordinatorDisplayName,
+        roles: [...(state.coordinatorRoles ?? [])],
+        runtimeKind: state.coordinatorRuntimeKind,
+        runtimeRef: state.coordinatorRuntimeRef,
+      },
+      organization: {
+        id: binding.organizationId,
+        name: state.organizationName,
+      },
     };
   }
 

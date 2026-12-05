@@ -180,6 +180,48 @@ export class BindingService {
     return loadBinding(this.#db, parseUuid(bindingIdInput, 'bindingId'));
   }
 
+  /** Persists the Swarm session identity only after the external create/reuse. */
+  async markSessionActive(
+    bindingIdInput: string,
+    rootSessionId: string,
+    lastItemSeq = 0,
+  ): Promise<CoordinatorBinding> {
+    const bindingId = parseUuid(bindingIdInput, 'bindingId');
+    const rows = (await this.#db`
+      update coordinator_bindings
+      set swarm_session_status = 'active',
+          swarm_root_session_id = ${rootSessionId},
+          swarm_session_generation = swarm_session_generation + 1,
+          swarm_last_item_seq = greatest(swarm_last_item_seq, ${lastItemSeq}),
+          swarm_last_seen_at = now(),
+          updated_at = now()
+      where id = ${bindingId}
+      returning *
+    `) as unknown as BindingRow[];
+    return requireBindingRow(rows);
+  }
+
+  async touchSession(bindingIdInput: string, lastItemSeq: number): Promise<void> {
+    const bindingId = parseUuid(bindingIdInput, 'bindingId');
+    await this.#db`
+      update coordinator_bindings
+      set swarm_last_item_seq = greatest(swarm_last_item_seq, ${lastItemSeq}),
+          swarm_last_seen_at = now(),
+          updated_at = now()
+      where id = ${bindingId}
+    `;
+  }
+
+  async markSessionUnavailable(bindingIdInput: string): Promise<void> {
+    const bindingId = parseUuid(bindingIdInput, 'bindingId');
+    await this.#db`
+      update coordinator_bindings
+      set swarm_session_status = 'unavailable',
+          updated_at = now()
+      where id = ${bindingId}
+    `;
+  }
+
   async pauseBinding(
     bindingIdInput: string,
     actorUserIdInput: string,

@@ -81,6 +81,22 @@ export class CoordinatorService {
   verifyToken(token: string): Promise<CoordinatorTokenContext> {
     return this.token.verifyToken(token);
   }
+
+  markSessionActive(
+    bindingId: string,
+    rootSessionId: string,
+    lastItemSeq = 0,
+  ): Promise<CoordinatorBinding> {
+    return this.bindings.markSessionActive(bindingId, rootSessionId, lastItemSeq);
+  }
+
+  touchSession(bindingId: string, lastItemSeq: number): Promise<void> {
+    return this.bindings.touchSession(bindingId, lastItemSeq);
+  }
+
+  markSessionUnavailable(bindingId: string): Promise<void> {
+    return this.bindings.markSessionUnavailable(bindingId);
+  }
 }
 
 export function createCoordinatorService(

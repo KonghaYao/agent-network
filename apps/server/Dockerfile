@@ -17,6 +17,7 @@ COPY packages/project/package.json packages/project/package.json
 COPY packages/board/package.json packages/board/package.json
 COPY packages/sdk/package.json packages/sdk/package.json
 COPY adapters/acd/package.json adapters/acd/package.json
+COPY adapters/peri-swarm/package.json adapters/peri-swarm/package.json
 RUN bun install --frozen-lockfile
 
 COPY apps ./apps

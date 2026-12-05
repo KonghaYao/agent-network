@@ -10,10 +10,15 @@ export interface McpRouteOptions {
   readonly authenticator: McpAuthService;
   readonly service: McpService;
   readonly logger: Logger;
+  /** Defaults to `/mcp`; `/mcp/coordinator` reuses the same handler. */
+  readonly path?: string;
+  readonly deniedLogEvent?: string;
+  readonly unavailableMessage?: string;
 }
 
 export function registerMcpRoutes(app: Hono<AppEnv>, options: McpRouteOptions): void {
-  app.all('/mcp', async (c) => {
+  const path = options.path ?? '/mcp';
+  app.all(path, async (c) => {
     c.header('cache-control', 'no-store');
     const requestId = c.get('requestId');
 
@@ -25,7 +30,7 @@ export function registerMcpRoutes(app: Hono<AppEnv>, options: McpRouteOptions): 
     if (!outcome.ok) {
       const challenge = wwwAuthenticateChallenge(outcome);
       if (challenge !== null) c.header('www-authenticate', challenge);
-      options.logger.warn('mcp_auth_denied', {
+      options.logger.warn(options.deniedLogEvent ?? 'mcp_auth_denied', {
         request_id: requestId,
         status: outcome.appError.httpStatus,
         reason: outcome.reason,
@@ -42,16 +47,22 @@ export function registerMcpRoutes(app: Hono<AppEnv>, options: McpRouteOptions): 
 
 /** Fail closed when MCP is not composed (missing Logto or organization config). */
 export function registerUnavailableMcpRoutes(app: Hono<AppEnv>): void {
-  app.all('/mcp', (c) => {
+  registerUnavailableMcpPath(app, '/mcp', 'MCP is not configured');
+}
+
+/** `/mcp/coordinator` exists even when the Coordinator runtime is absent. */
+export function registerUnavailableCoordinatorRoutes(app: Hono<AppEnv>): void {
+  registerUnavailableMcpPath(app, '/mcp/coordinator', 'Coordinator MCP is not configured');
+}
+
+function registerUnavailableMcpPath(app: Hono<AppEnv>, path: string, message: string): void {
+  app.all(path, (c) => {
     c.header('cache-control', 'no-store');
     const requestId = c.get('requestId');
     if (c.req.method !== 'POST') {
       return methodNotAllowed(c);
     }
-    return c.json(
-      toErrorBody(new AppError('UNAVAILABLE', 'MCP is not configured'), requestId),
-      503,
-    );
+    return c.json(toErrorBody(new AppError('UNAVAILABLE', message), requestId), 503);
   });
 }
 

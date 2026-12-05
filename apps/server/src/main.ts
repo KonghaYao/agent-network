@@ -1,10 +1,17 @@
 import { createAcdAdapter, type AcdAdapter } from '@webots/acd';
 import { createBoardService } from '@webots/board';
+import {
+  createCoordinatorController,
+  createCoordinatorService,
+  type CoordinatorController,
+  type CoordinatorService,
+} from '@webots/coordinator';
 import { createDb } from '@webots/db';
 import { createFileService, taskFileRefPort } from '@webots/files';
 import { LogtoClient, LogtoResourceVerifier } from '@webots/identity';
 import { createLogger } from '@webots/kernel';
 import { createNetworkService, createTaskAssignmentPort } from '@webots/network';
+import { createSwarmClient } from '@webots/peri-swarm';
 import { createProjectService } from '@webots/project';
 import { readFileSync } from 'node:fs';
 import { createApp } from './app.ts';
@@ -13,7 +20,8 @@ import { SessionStore } from './auth/store.ts';
 import { loadConfig } from './config.ts';
 import { AgentIdentityStore } from './mcp/agent-identity.ts';
 import { McpAuthenticator } from './mcp/auth.ts';
-import { createMcpService } from './mcp/service.ts';
+import { CoordinatorMcpAuthenticator } from './mcp/coordinator-auth.ts';
+import { createMcpService, type McpService } from './mcp/service.ts';
 import {
   acdProbe,
   logtoProbe,
@@ -128,6 +136,47 @@ if (config.mcp !== null && mcp === null) {
   logger.warn('mcp_configuration_incomplete');
 }
 
+interface CoordinatorRuntime {
+  readonly service: CoordinatorService;
+  readonly controller: CoordinatorController;
+  readonly authenticator: CoordinatorMcpAuthenticator;
+  readonly mcpService: McpService;
+}
+
+const coordinator: CoordinatorRuntime | null = (() => {
+  const coordinatorConfig = config.coordinator;
+  if (coordinatorConfig === null || db === undefined || network === null || mcp === null) {
+    return null;
+  }
+  const service = createCoordinatorService(db, network, {
+    tokenSecret: coordinatorConfig.tokenSecret,
+    model: coordinatorConfig.model,
+  });
+  const swarm = createSwarmClient({
+    baseUrl: coordinatorConfig.swarmUrl,
+    apiKey: coordinatorConfig.swarmApiKey,
+  });
+  return {
+    service,
+    controller: createCoordinatorController({
+      coordinator: service,
+      network,
+      swarm,
+      logger,
+      mcpUrl: coordinatorConfig.mcpUrl,
+      model: coordinatorConfig.model,
+      pollIntervalMs: coordinatorConfig.pollIntervalMs,
+      reconcileTimeoutMs: coordinatorConfig.reconcileTimeoutMs,
+    }),
+    authenticator: new CoordinatorMcpAuthenticator({ coordinator: service, logger }),
+    mcpService: mcp.service,
+  };
+})();
+
+if (config.coordinator !== null && coordinator === null) {
+  logger.warn('coordinator_configuration_incomplete');
+}
+
 const probes: NonNullable<ReadinessOptions['probes']> = {};
 if (db !== undefined) {
   probes.postgres = postgresProbe(async () => {
@@ -149,6 +198,15 @@ const app = createApp({
   logger,
   auth,
   mcp,
+  ...(coordinator === null
+    ? {}
+    : {
+        coordinatorMcp: {
+          authenticator: coordinator.authenticator,
+          service: coordinator.mcpService,
+        },
+        coordinator: coordinator.controller,
+      }),
   network,
   project,
   board,
@@ -169,9 +227,18 @@ logger.info('server_started', {
   port: server.port ?? config.port,
   auth_configured: auth !== null,
   mcp_configured: mcp !== null,
+  coordinator_configured: coordinator !== null,
   network_configured: db !== undefined,
   database_configured: db !== undefined,
 });
+
+if (coordinator !== null) {
+  void coordinator.controller.start().catch((error: unknown) => {
+    logger.warn('coordinator_reconcile_start_failed', {
+      error_name: error instanceof Error ? error.name : 'UnknownError',
+    });
+  });
+}
 
 let shuttingDown = false;
 
@@ -185,6 +252,7 @@ async function shutdown(signal: string): Promise<void> {
   forceExit.unref();
 
   try {
+    await coordinator?.controller.stop();
     await mcp?.service.close();
     await server.stop(true);
     await db?.end({ timeout: 4 });

@@ -13,11 +13,13 @@
     "@webots/acd": "workspace:*",
     "@webots/board": "workspace:*",
     "@webots/contracts": "workspace:*",
+    "@webots/coordinator": "workspace:*",
     "@webots/db": "workspace:*",
     "@webots/files": "workspace:*",
     "@webots/identity": "workspace:*",
     "@webots/kernel": "workspace:*",
     "@webots/network": "workspace:*",
+    "@webots/peri-swarm": "workspace:*",
     "@webots/project": "workspace:*",
     "hono": "^4.13.13",
     "zod": "^4.2.0"

@@ -4,8 +4,10 @@ import type { Db, DbExecutor } from '@webots/db';
 import {
   COORDINATOR_ACTIVE_RUN_STATUSES,
   COORDINATOR_RUN_SOURCE_KINDS,
+  COORDINATOR_RUN_STATUSES,
   type CoordinatorRun,
   type CoordinatorRunSourceKind,
+  type CoordinatorRunStatus,
   type CreateRunInput,
   type CreateRunResult,
 } from './contracts.ts';
@@ -34,10 +36,23 @@ interface NormalizedRun {
   readonly swarmSessionGeneration: number;
 }
 
+export interface RunTransition {
+  readonly status: CoordinatorRunStatus;
+  readonly swarmTurnId?: string | null;
+  readonly swarmInputId?: string | null;
+  readonly lastItemSeq?: number;
+  readonly lastConfirmedEvent?: string | null;
+  readonly result?: Readonly<Record<string, unknown>>;
+  readonly recovery?: Readonly<Record<string, unknown>>;
+  readonly errorCode?: string | null;
+  readonly errorClass?: string | null;
+  readonly cancelAttemptsDelta?: number;
+}
+
 /**
- * Runs are a repository only until M4-02e adds the controller. Creation carries
- * the duplicate-key contract: same key and hash replays, same key with a
- * different source conflicts, and one non-terminal run owns the binding.
+ * Runs are the durable dispatch/observation state machine. Creation carries
+ * the duplicate-key contract; transitions only move non-terminal rows, so a
+ * late poll can never overwrite a terminal result.
  */
 export class RunRepository {
   readonly #db: Db;
@@ -132,6 +147,95 @@ export class RunRepository {
       limit ${limit}
     `) as unknown as RunRow[];
     return rows.map(runView);
+  }
+
+  async listActiveRuns(limit = RUN_LIST_MAX): Promise<readonly CoordinatorRun[]> {
+    const rows = (await this.#db`
+      select * from coordinator_runs
+      where status = any(${[...COORDINATOR_ACTIVE_RUN_STATUSES]}::text[])
+      order by updated_at, id
+      limit ${parseLimit(limit, RUN_LIST_DEFAULT, RUN_LIST_MAX)}
+    `) as unknown as RunRow[];
+    return rows.map(runView);
+  }
+
+  /**
+   * Claims the single dispatch slot. A repeated HTTP request with the same
+   * request_key returns the existing run and never enters this path.
+   */
+  async claimForDispatch(runIdInput: string): Promise<CoordinatorRun | null> {
+    const runId = parseUuid(runIdInput, 'runId');
+    const rows = (await this.#db`
+      update coordinator_runs
+      set status = 'dispatching',
+          started_at = coalesce(started_at, now()),
+          updated_at = now()
+      where id = ${runId} and status = 'pending'
+      returning *
+    `) as unknown as RunRow[];
+    const row = rows[0];
+    return row === undefined ? null : runView(row);
+  }
+
+  async transition(runIdInput: string, transition: RunTransition): Promise<CoordinatorRun> {
+    const runId = parseUuid(runIdInput, 'runId');
+    if (!COORDINATOR_RUN_STATUSES.includes(transition.status)) {
+      throw new AppError('INVALID_ARGUMENT', 'status is not supported');
+    }
+    const terminal = ['succeeded', 'failed', 'cancelled'].includes(transition.status);
+    const resultJson =
+      transition.result === undefined ? null : JSON.stringify(transition.result);
+    const recoveryJson =
+      transition.recovery === undefined ? null : JSON.stringify(transition.recovery);
+    const errorCodeSet = transition.errorCode !== undefined;
+    const errorClassSet = transition.errorClass !== undefined;
+    const rows = (await this.#db`
+      update coordinator_runs
+      set status = ${transition.status},
+          swarm_turn_id = coalesce(${transition.swarmTurnId ?? null}, swarm_turn_id),
+          swarm_input_id = coalesce(${transition.swarmInputId ?? null}, swarm_input_id),
+          last_item_seq = greatest(last_item_seq, ${transition.lastItemSeq ?? 0}),
+          last_event_at = now(),
+          last_confirmed_event = coalesce(
+            ${transition.lastConfirmedEvent ?? null}, last_confirmed_event
+          ),
+          result = coalesce(${resultJson}::text::jsonb, result),
+          recovery = coalesce(${recoveryJson}::text::jsonb, recovery),
+          error_code = case when ${errorCodeSet} then ${transition.errorCode ?? null} else error_code end,
+          error_class = case when ${errorClassSet} then ${transition.errorClass ?? null} else error_class end,
+          cancel_attempts = cancel_attempts + ${transition.cancelAttemptsDelta ?? 0},
+          started_at = coalesce(started_at, now()),
+          completed_at = case when ${terminal} then now() else null end,
+          cancelled_at = case when ${transition.status} = 'cancelled' then now() else null end,
+          updated_at = now()
+      where id = ${runId}
+        and status = any(${[...COORDINATOR_ACTIVE_RUN_STATUSES]}::text[])
+      returning *
+    `) as unknown as RunRow[];
+    const row = rows[0];
+    if (row !== undefined) return runView(row);
+    return this.getRun(runId);
+  }
+
+  /**
+   * Cancellation is a durable request. The controller owns the external Swarm
+   * call so the HTTP transaction never depends on Peri availability.
+   */
+  async requestCancel(runIdInput: string, reasonInput?: string | null): Promise<CoordinatorRun> {
+    const runId = parseUuid(runIdInput, 'runId');
+    const reason = normalizeCancelReason(reasonInput);
+    const rows = (await this.#db`
+      update coordinator_runs
+      set cancel_requested_at = coalesce(cancel_requested_at, now()),
+          cancel_reason = coalesce(cancel_reason, ${reason}),
+          updated_at = now()
+      where id = ${runId}
+        and status = any(${[...COORDINATOR_ACTIVE_RUN_STATUSES]}::text[])
+      returning *
+    `) as unknown as RunRow[];
+    const row = rows[0];
+    if (row !== undefined) return runView(row);
+    return this.getRun(runId);
   }
 
   async #findByRequestKey(
@@ -257,4 +361,17 @@ function optionalText(value: unknown, field: string, maxLength: number): string 
     );
   }
   return value;
+}
+
+function normalizeCancelReason(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') {
+    throw new AppError('INVALID_ARGUMENT', 'cancelReason must be a string');
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  if (trimmed.length > 500) {
+    throw new AppError('INVALID_ARGUMENT', 'cancelReason must be at most 500 characters');
+  }
+  return trimmed;
 }

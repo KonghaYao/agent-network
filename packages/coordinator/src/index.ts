@@ -7,7 +7,20 @@ export {
   type BindingAccessState,
 } from './access.ts';
 export { BindingService } from './bindings.ts';
-export { RunRepository } from './runs.ts';
+export {
+  COORDINATOR_INSTRUCTIONS,
+  buildCoordinatorRunInput,
+  type CoordinatorRunPromptInput,
+} from './prompt.ts';
+export {
+  CoordinatorController,
+  createCoordinatorController,
+  type CoordinatorControllerOptions,
+  type SubmitRunInput,
+  type SubmitRunResult,
+} from './controller.ts';
+export { normalizeRunResult } from './result.ts';
+export { RunRepository, type RunTransition } from './runs.ts';
 export {
   COORDINATOR_READ_SCOPES,
   COORDINATOR_TOKEN_DEFAULT_TTL_SECONDS,

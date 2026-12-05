@@ -33,6 +33,7 @@ describe('loadConfig', () => {
       auth: null,
       mcp: null,
       acd: null,
+      coordinator: null,
       webDistDir: undefined,
     });
   });

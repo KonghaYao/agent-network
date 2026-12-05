@@ -18,7 +18,10 @@ export type McpAuthFailureReason =
   | AgentTokenFailureReason
   | 'identity_client_mismatch'
   | 'identity_store_unavailable'
-  | `identity_${AgentIdentityFailure}`;
+  | `identity_${AgentIdentityFailure}`
+  | 'coordinator_invalid_token'
+  | 'coordinator_forbidden'
+  | 'coordinator_unavailable';
 
 export type McpAuthOutcome =
   | {

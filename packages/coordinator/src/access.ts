@@ -14,6 +14,11 @@ export interface BindingAccessState {
   readonly coordinatorOrganizationStatus: string | null;
   readonly requesterProjectRole: ProjectRole | null;
   readonly coordinatorProjectRole: ProjectRole | null;
+  readonly coordinatorDisplayName: string | null;
+  readonly organizationName: string | null;
+  readonly coordinatorRoles: readonly string[] | null;
+  readonly coordinatorRuntimeKind: string | null;
+  readonly coordinatorRuntimeRef: string | null;
   readonly roomKind: string;
   readonly roomStatus: string;
   readonly directUserLow: string | null;
@@ -31,6 +36,11 @@ interface BindingAccessRow extends BindingRow {
   readonly coordinator_organization_status: string | null;
   readonly requester_project_role: ProjectRole | null;
   readonly coordinator_project_role: ProjectRole | null;
+  readonly coordinator_display_name: string | null;
+  readonly organization_name: string | null;
+  readonly coordinator_roles: string[] | null;
+  readonly coordinator_runtime_kind: string | null;
+  readonly coordinator_runtime_ref: string | null;
   readonly room_kind: string;
   readonly room_status: string;
   readonly direct_user_low: string | null;
@@ -93,6 +103,11 @@ export async function loadBindingAccess(
       com.status as coordinator_organization_status,
       rpm.role as requester_project_role,
       cpm.role as coordinator_project_role,
+      cu.display_name as coordinator_display_name,
+      o.name as organization_name,
+      com.roles as coordinator_roles,
+      cap.runtime_kind as coordinator_runtime_kind,
+      cap.runtime_ref as coordinator_runtime_ref,
       r.kind as room_kind,
       r.status as room_status,
       r.direct_user_low,
@@ -129,6 +144,7 @@ export async function loadBindingAccess(
       on cpm.project_id = b.project_id
      and cpm.user_id = b.coordinator_user_id
      and cpm.removed_at is null
+    left join agent_profiles cap on cap.user_id = b.coordinator_user_id
     where b.id = ${bindingId}
   `) as unknown as BindingAccessRow[];
   const row = rows[0];
@@ -143,6 +159,11 @@ export async function loadBindingAccess(
     coordinatorOrganizationStatus: row.coordinator_organization_status,
     requesterProjectRole: row.requester_project_role,
     coordinatorProjectRole: row.coordinator_project_role,
+    coordinatorDisplayName: row.coordinator_display_name,
+    organizationName: row.organization_name,
+    coordinatorRoles: row.coordinator_roles,
+    coordinatorRuntimeKind: row.coordinator_runtime_kind,
+    coordinatorRuntimeRef: row.coordinator_runtime_ref,
     roomKind: row.room_kind,
     roomStatus: row.room_status,
     directUserLow: row.direct_user_low,
@@ -168,6 +189,9 @@ export function assertBindingAccess(state: BindingAccessState): void {
     throw forbiddenBinding();
   }
   if (state.requesterProjectRole === null || state.coordinatorProjectRole === null) {
+    throw forbiddenBinding();
+  }
+  if (state.coordinatorDisplayName === null || state.organizationName === null) {
     throw forbiddenBinding();
   }
   if (state.roomKind !== 'direct' || state.roomStatus !== 'active') {
