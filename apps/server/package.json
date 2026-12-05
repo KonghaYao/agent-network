@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/main.ts",
-    "start": "bun src/main.ts"
+    "start": "bun src/main.ts",
+    "provision:agents": "bun src/cli/provision-agents.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.3.1",
     "@webots/contracts": "workspace:*",
     "@webots/db": "workspace:*",
     "@webots/identity": "workspace:*",

@@ -99,6 +99,9 @@ services:
       LOGTO_API_RESOURCE: ${LOGTO_API_RESOURCE:-https://v2.net.peri-code.dev/api}
       LOGTO_API_SCOPES: ${LOGTO_API_SCOPES:-network:read network:write task:read task:write file:read file:write}
       LOGTO_DEFAULT_ORGANIZATION_ID: ${LOGTO_DEFAULT_ORGANIZATION_ID:-mbprd6p0bkvy}
+      MCP_ORGANIZATION_ID: ${MCP_ORGANIZATION_ID:-mbprd6p0bkvy}
+      MCP_REQUIRED_SCOPES: ${MCP_REQUIRED_SCOPES:-network:read}
+      MCP_CLOCK_TOLERANCE_SECONDS: ${MCP_CLOCK_TOLERANCE_SECONDS:-30}
       ACD_URL: ${ACD_URL:-}
       SWARM_URL: ${SWARM_URL:-}
     extra_hosts:

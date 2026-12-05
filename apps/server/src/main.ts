@@ -1,10 +1,13 @@
 import { createDb } from '@webots/db';
-import { LogtoClient } from '@webots/identity';
+import { LogtoClient, LogtoResourceVerifier } from '@webots/identity';
 import { createLogger } from '@webots/kernel';
 import { createApp } from './app.ts';
 import { AuthServiceImpl } from './auth/service.ts';
 import { SessionStore } from './auth/store.ts';
 import { loadConfig } from './config.ts';
+import { AgentIdentityStore } from './mcp/agent-identity.ts';
+import { McpAuthenticator } from './mcp/auth.ts';
+import { createMcpService } from './mcp/service.ts';
 import { logtoProbe, postgresProbe, type ReadinessOptions } from './readiness.ts';
 
 const config = loadConfig();
@@ -44,6 +47,33 @@ if (config.auth !== null && auth === null) {
   logger.warn('auth_configuration_incomplete');
 }
 
+const mcp =
+  config.mcp !== null && db !== undefined
+    ? {
+        authenticator: new McpAuthenticator({
+          config: config.mcp,
+          verifier: new LogtoResourceVerifier({
+            issuer: config.mcp.issuer,
+            internalBaseUrl: config.mcp.internalBaseUrl,
+            audience: config.mcp.audience,
+            organizationId: config.mcp.organizationId,
+            requiredScopes: config.mcp.requiredScopes,
+            clockToleranceSeconds: config.mcp.clockToleranceSeconds,
+          }),
+          store: new AgentIdentityStore(db),
+        }),
+        service: createMcpService({
+          name: `${config.service}-mcp`,
+          version: config.version,
+          logger,
+        }),
+      }
+    : null;
+
+if (config.mcp !== null && mcp === null) {
+  logger.warn('mcp_configuration_incomplete');
+}
+
 const probes: NonNullable<ReadinessOptions['probes']> = {};
 if (db !== undefined) {
   probes.postgres = postgresProbe(async () => {
@@ -58,6 +88,7 @@ const app = createApp({
   config,
   logger,
   auth,
+  mcp,
   ...(Object.keys(probes).length === 0 ? {} : { readiness: { probes } }),
 });
 
@@ -73,6 +104,7 @@ logger.info('server_started', {
   host: config.host,
   port: server.port ?? config.port,
   auth_configured: auth !== null,
+  mcp_configured: mcp !== null,
   database_configured: db !== undefined,
 });
 
@@ -88,6 +120,7 @@ async function shutdown(signal: string): Promise<void> {
   forceExit.unref();
 
   try {
+    await mcp?.service.close();
     await server.stop(true);
     await db?.end({ timeout: 4 });
     logger.info('server_stopped');

@@ -1,6 +1,7 @@
 export interface LogtoClaims {
   readonly iss?: string;
   readonly sub?: string;
+  readonly client_id?: string;
   readonly aud?: string | string[];
   readonly exp?: number;
   readonly iat?: number;

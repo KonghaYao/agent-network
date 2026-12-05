@@ -27,6 +27,14 @@ export {
   type OrganizationClaims,
 } from './claims.ts';
 export {
+  AgentTokenVerificationError,
+  LogtoResourceVerifier,
+  type AgentTokenFailureCategory,
+  type AgentTokenFailureReason,
+  type LogtoResourceVerifierOptions,
+  type VerifiedAgentToken,
+} from './agent-token.ts';
+export {
   LogtoClient,
   LogtoProtocolError,
   LogtoTokenError,

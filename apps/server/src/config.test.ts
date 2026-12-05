@@ -31,6 +31,7 @@ describe('loadConfig', () => {
         swarmUrl: undefined,
       },
       auth: null,
+      mcp: null,
       webDistDir: undefined,
     });
   });
@@ -57,6 +58,7 @@ describe('loadConfig', () => {
       swarmUrl: 'http://127.0.0.1:18084',
     });
     expect(config.auth).toBeNull();
+    expect(config.mcp).toBeNull();
     expect(config.webDistDir).toBe('/srv/web');
   });
 
@@ -127,6 +129,36 @@ describe('loadConfig', () => {
       resource: 'https://default.logto.app/api',
       scope: 'all',
     });
+  });
+
+  test('builds MCP resource-server config from the default organization', () => {
+    const config = loadConfig({
+      ...AUTH_ENV,
+      LOGTO_DEFAULT_ORGANIZATION_ID: 'org_default',
+      MCP_REQUIRED_SCOPES: 'network:read task:read',
+      MCP_CLOCK_TOLERANCE_SECONDS: '15',
+    });
+
+    expect(config.mcp).toEqual({
+      issuer: 'http://127.0.0.1:18081/oidc',
+      internalBaseUrl: 'http://127.0.0.1:18081',
+      audience: DEFAULT_API_RESOURCE,
+      organizationId: 'org_default',
+      requiredScopes: ['network:read', 'task:read'],
+      clockToleranceSeconds: 15,
+    });
+  });
+
+  test('requires an organization before enabling MCP', () => {
+    const config = loadConfig(AUTH_ENV);
+    expect(config.mcp).toBeNull();
+
+    const overridden = loadConfig({
+      ...AUTH_ENV,
+      LOGTO_DEFAULT_ORGANIZATION_ID: 'org_default',
+      MCP_ORGANIZATION_ID: 'org_mcp',
+    });
+    expect(overridden.mcp?.organizationId).toBe('org_mcp');
   });
 
   test('leaves auth disabled when any required auth value is missing', () => {

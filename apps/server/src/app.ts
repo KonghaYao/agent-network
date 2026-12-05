@@ -11,8 +11,14 @@ import {
   registerUnavailableAuthRoutes,
 } from './http/routes/auth.ts';
 import { registerHealthRoutes } from './http/routes/health.ts';
+import {
+  registerMcpRoutes,
+  registerUnavailableMcpRoutes,
+} from './http/routes/mcp.ts';
 import { registerWebRoutes } from './http/routes/web.ts';
 import type { AppEnv } from './http/types.ts';
+import type { McpAuthService } from './mcp/auth.ts';
+import type { McpService } from './mcp/service.ts';
 import type { ReadinessOptions } from './readiness.ts';
 
 export interface CreateAppOptions {
@@ -22,6 +28,8 @@ export interface CreateAppOptions {
   readonly now?: () => number;
   readonly readiness?: ReadinessOptions;
   readonly auth?: AuthService | null;
+  /** Composed MCP resource server; `null`/omitted serves a fail-closed 503. */
+  readonly mcp?: { readonly authenticator: McpAuthService; readonly service: McpService } | null;
   /** `null` disables static Web serving (tests and API-only deployments). */
   readonly webDistDir?: string | null;
 }
@@ -79,6 +87,16 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     registerApiRoutes(app, { config: config.auth, auth: options.auth });
   } else {
     registerUnavailableAuthRoutes(app);
+  }
+
+  if (options.mcp) {
+    registerMcpRoutes(app, {
+      authenticator: options.mcp.authenticator,
+      service: options.mcp.service,
+      logger,
+    });
+  } else {
+    registerUnavailableMcpRoutes(app);
   }
 
   const webDistDir =

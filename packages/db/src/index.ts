@@ -1,4 +1,4 @@
-export { createDb, type CreateDbOptions, type Db } from './client.ts';
+export { createDb, type CreateDbOptions, type Db, type DbExecutor } from './client.ts';
 export {
   defaultSqlDirectory,
   loadMigrations,

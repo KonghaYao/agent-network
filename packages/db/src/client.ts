@@ -1,6 +1,9 @@
 import postgres from 'postgres';
+import type { ISql } from 'postgres';
 
 export type Db = postgres.Sql;
+/** Common surface of a pool connection and a transaction. */
+export type DbExecutor = ISql;
 
 export interface CreateDbOptions {
   max?: number;

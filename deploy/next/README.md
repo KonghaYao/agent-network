@@ -139,12 +139,43 @@ ssh -N -L 18090:127.0.0.1:18090 -L 18081:127.0.0.1:18081 webots
 
 登录流程、Cookie 属性、组织切换与 Playwright 断言见 `docs/next/M1-04-bff.md`。
 
+## Agent M2M 与 `/mcp`（M1-05）
+
+Agent 身份必须先在本地投影，之后 `/mcp` 才接受该 app 的 Logto access token。脚本只读取
+app id，不读取/写入 client secret：
+
+```bash
+dc --profile app exec -T \
+  -e AGENT_1_APP_ID=<from logto-agents.env> \
+  -e AGENT_2_APP_ID=<from logto-agents.env> \
+  app bun apps/server/src/cli/provision-agents.ts
+```
+
+重复运行是 no-op（已完成投影时输出 `unchanged`）。`/mcp` 使用
+`Authorization: Bearer <Logto access token>`，只接受 modern MCP `2026-07-28`；非 POST
+返回 `405` 与 `Allow: POST`。Agent token 必须带 `aud=LOGTO_API_RESOURCE`、
+`organization_id=MCP_ORGANIZATION_ID` 与 `MCP_REQUIRED_SCOPES`；换 token 时必须显式传
+`organization_id`，否则 Logto 不返回组织/scope 声明：
+
+```bash
+# 只在目标机 shell 中使用，不打印 token
+curl -sS -u "$AGENT_1_APP_ID:$AGENT_1_APP_SECRET" \
+  -d "grant_type=client_credentials" \
+  -d "resource=$LOGTO_API_RESOURCE" \
+  -d "organization_id=$MCP_ORGANIZATION_ID" \
+  -d "scope=network:read network:write" \
+  "http://127.0.0.1:18081/oidc/token"
+```
+
+M1 的 `tools/list` 只列出已实现的 `network_me`；17 个工具目录在后续里程碑逐步注册，
+不以 stub 冒充已实现。完整验收与错误码见 `docs/next/M1-05-mcp.md`。
+
 ## 未包含（阻塞）
 
 - Nginx vhost / TLS：`v2.<host>` 域名与证书尚未提供，本轮不新增或修改任何 Nginx。
 - HTTP 回环下 Cookie 未设置 Secure；接入 TLS 后设置 `APP_ORIGIN=https://...`、
   `COOKIE_SECURE=1` 并同步 Logto redirect URI。
-- `acd`、`swarm` profiles 未启动；M1-05 Agent M2M 尚未接入。
+- `acd`、`swarm` profiles 未启动；Agent M2M 已在 M1-05 接入，Network/Board/Files 业务仍待后续里程碑。
 
 ## 重启与数据保留
 

@@ -12,6 +12,8 @@ export const DEFAULT_API_SCOPES = [
   'file:write',
 ] as const;
 export const DEFAULT_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const DEFAULT_MCP_REQUIRED_SCOPES = ['network:read'] as const;
+export const DEFAULT_MCP_CLOCK_TOLERANCE_SECONDS = 30;
 
 export type EnvSource = Readonly<Record<string, string | undefined>>;
 
@@ -48,6 +50,15 @@ export interface AuthConfig {
   readonly management: LogtoManagementEnv | undefined;
 }
 
+export interface McpConfig {
+  readonly issuer: string;
+  readonly internalBaseUrl: string;
+  readonly audience: string;
+  readonly organizationId: string;
+  readonly requiredScopes: readonly string[];
+  readonly clockToleranceSeconds: number;
+}
+
 export interface ServerConfig {
   readonly service: string;
   readonly version: string;
@@ -55,6 +66,7 @@ export interface ServerConfig {
   readonly port: number;
   readonly dependencies: DependencyEndpoints;
   readonly auth: AuthConfig | null;
+  readonly mcp: McpConfig | null;
   readonly webDistDir: string | undefined;
 }
 
@@ -65,6 +77,43 @@ export function loadConfig(env: EnvSource = process.env): ServerConfig {
   const logtoClientId = normalized(env.LOGTO_CLIENT_ID);
   const logtoClientSecret = normalized(env.LOGTO_CLIENT_SECRET);
   const sessionSecret = normalized(env.SESSION_SECRET);
+
+  const auth: AuthConfig | null =
+    databaseUrl !== undefined &&
+    logtoIssuer !== undefined &&
+    logtoClientId !== undefined &&
+    logtoClientSecret !== undefined &&
+    sessionSecret !== undefined
+      ? {
+          databaseUrl,
+          appOrigin,
+          sessionSecret,
+          secureCookies: parseBoolean(env.COOKIE_SECURE, appOrigin.startsWith('https://')),
+          sessionTtlSeconds: parseInteger(
+            env.SESSION_TTL_SECONDS,
+            DEFAULT_SESSION_TTL_SECONDS,
+            300,
+            90 * 24 * 60 * 60,
+          ),
+          logtoIssuer,
+          logtoInternalBaseUrl: (
+            normalized(env.LOGTO_INTERNAL_BASE_URL) ?? new URL(logtoIssuer).origin
+          ).replace(/\/$/, ''),
+          logtoClientId,
+          logtoClientSecret,
+          logtoRedirectUri:
+            normalized(env.LOGTO_REDIRECT_URI) ?? `${appOrigin}/auth/callback`,
+          logtoPostLogoutRedirectUri:
+            normalized(env.LOGTO_POST_LOGOUT_REDIRECT_URI) ?? `${appOrigin}/`,
+          logtoApiResource: normalized(env.LOGTO_API_RESOURCE) ?? DEFAULT_API_RESOURCE,
+          logtoApiScopes: parseScopes(env.LOGTO_API_SCOPES),
+          defaultOrganizationId: normalized(env.LOGTO_DEFAULT_ORGANIZATION_ID),
+          management: parseManagement(env),
+        }
+      : null;
+
+  const mcpOrganizationId =
+    normalized(env.MCP_ORGANIZATION_ID) ?? auth?.defaultOrganizationId;
 
   return {
     service: SERVICE_NAME,
@@ -77,37 +126,21 @@ export function loadConfig(env: EnvSource = process.env): ServerConfig {
       acdUrl: normalized(env.ACD_URL),
       swarmUrl: normalized(env.SWARM_URL),
     },
-    auth:
-      databaseUrl !== undefined &&
-      logtoIssuer !== undefined &&
-      logtoClientId !== undefined &&
-      logtoClientSecret !== undefined &&
-      sessionSecret !== undefined
+    auth,
+    mcp:
+      auth !== null && mcpOrganizationId !== undefined
         ? {
-            databaseUrl,
-            appOrigin,
-            sessionSecret,
-            secureCookies: parseBoolean(env.COOKIE_SECURE, appOrigin.startsWith('https://')),
-            sessionTtlSeconds: parseInteger(
-              env.SESSION_TTL_SECONDS,
-              DEFAULT_SESSION_TTL_SECONDS,
+            issuer: auth.logtoIssuer,
+            internalBaseUrl: auth.logtoInternalBaseUrl,
+            audience: auth.logtoApiResource,
+            organizationId: mcpOrganizationId,
+            requiredScopes: parseMcpScopes(env.MCP_REQUIRED_SCOPES),
+            clockToleranceSeconds: parseInteger(
+              env.MCP_CLOCK_TOLERANCE_SECONDS,
+              DEFAULT_MCP_CLOCK_TOLERANCE_SECONDS,
+              0,
               300,
-              90 * 24 * 60 * 60,
             ),
-            logtoIssuer,
-            logtoInternalBaseUrl: (
-              normalized(env.LOGTO_INTERNAL_BASE_URL) ?? new URL(logtoIssuer).origin
-            ).replace(/\/$/, ''),
-            logtoClientId,
-            logtoClientSecret,
-            logtoRedirectUri:
-              normalized(env.LOGTO_REDIRECT_URI) ?? `${appOrigin}/auth/callback`,
-            logtoPostLogoutRedirectUri:
-              normalized(env.LOGTO_POST_LOGOUT_REDIRECT_URI) ?? `${appOrigin}/`,
-            logtoApiResource: normalized(env.LOGTO_API_RESOURCE) ?? DEFAULT_API_RESOURCE,
-            logtoApiScopes: parseScopes(env.LOGTO_API_SCOPES),
-            defaultOrganizationId: normalized(env.LOGTO_DEFAULT_ORGANIZATION_ID),
-            management: parseManagement(env),
           }
         : null,
     webDistDir: normalized(env.WEB_DIST_DIR),
@@ -175,6 +208,16 @@ function parseScopes(raw: string | undefined): readonly string[] {
   const scopes = [...new Set(value.split(/\s+/).filter(Boolean))];
   if (scopes.length === 0 || scopes.length > 50) {
     throw new Error('LOGTO_API_SCOPES must contain between 1 and 50 scopes');
+  }
+  return scopes;
+}
+
+function parseMcpScopes(raw: string | undefined): readonly string[] {
+  const value = normalized(raw);
+  if (value === undefined) return DEFAULT_MCP_REQUIRED_SCOPES;
+  const scopes = [...new Set(value.split(/\s+/).filter(Boolean))];
+  if (scopes.length === 0 || scopes.length > 50) {
+    throw new Error('MCP_REQUIRED_SCOPES must contain between 1 and 50 scopes');
   }
   return scopes;
 }
