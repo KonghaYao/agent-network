@@ -1,0 +1,271 @@
+{
+  "started_at": "2026-12-05T02:04:34.057Z",
+  "checks": [
+    {
+      "name": "owner /api/me 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "owner identity is webots_demo",
+      "ok": true,
+      "detail": "37645266-da7f-438e-b7df-66e25da3e192"
+    },
+    {
+      "name": "owner org is default demo org",
+      "ok": true,
+      "detail": {
+        "id": "mbprd6p0bkvy",
+        "name": "WeBots V2 Demo",
+        "roles": [
+          "Owner"
+        ]
+      }
+    },
+    {
+      "name": "owner role is Owner",
+      "ok": true,
+      "detail": [
+        "Owner"
+      ]
+    },
+    {
+      "name": "member /api/me 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "member display name is WeBots Demo 2",
+      "ok": true,
+      "detail": "WeBots Demo 2"
+    },
+    {
+      "name": "member local user_id is a UUID",
+      "ok": true,
+      "detail": "047a4641-cf6c-4232-91ac-f464f474a6af"
+    },
+    {
+      "name": "member local user_id differs from owner",
+      "ok": true,
+      "detail": {
+        "owner": "37645266-da7f-438e-b7df-66e25da3e192",
+        "member": "047a4641-cf6c-4232-91ac-f464f474a6af"
+      }
+    },
+    {
+      "name": "member org is default demo org",
+      "ok": true,
+      "detail": {
+        "id": "mbprd6p0bkvy",
+        "name": "WeBots V2 Demo",
+        "roles": [
+          "Member"
+        ]
+      }
+    },
+    {
+      "name": "member role is Member",
+      "ok": true,
+      "detail": [
+        "Member"
+      ]
+    },
+    {
+      "name": "member is not Owner",
+      "ok": true,
+      "detail": [
+        "Member"
+      ]
+    },
+    {
+      "name": "member sees exactly one organization",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "name": "member scopes are the six API scopes",
+      "ok": true,
+      "detail": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ]
+    },
+    {
+      "name": "member session cookie is HttpOnly",
+      "ok": true,
+      "detail": {
+        "sameSite": "Lax",
+        "path": "/"
+      }
+    },
+    {
+      "name": "member session cookie is SameSite Lax",
+      "ok": true,
+      "detail": "Lax"
+    },
+    {
+      "name": "member session cookie path is /",
+      "ok": true,
+      "detail": "/"
+    },
+    {
+      "name": "member CSRF cookie is readable",
+      "ok": true,
+      "detail": {
+        "csrf_present": true
+      }
+    },
+    {
+      "name": "member current-org token exchange 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "member org token has six scopes",
+      "ok": true,
+      "detail": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ]
+    },
+    {
+      "name": "member non-member org switch 403",
+      "ok": true,
+      "detail": 403
+    },
+    {
+      "name": "member org switch without CSRF 403",
+      "ok": true,
+      "detail": 403
+    },
+    {
+      "name": "member logout returns to app origin",
+      "ok": true,
+      "detail": "http://127.0.0.1:18090/"
+    },
+    {
+      "name": "member /api/me after logout 401",
+      "ok": true,
+      "detail": 401
+    },
+    {
+      "name": "anonymous /api/me 401",
+      "ok": true,
+      "detail": 401
+    },
+    {
+      "name": "no app console errors (excluding expected 401/403)",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "humans": {
+    "owner": {
+      "user_id": "37645266-da7f-438e-b7df-66e25da3e192",
+      "display_name": "WeBots Demo",
+      "organization": {
+        "id": "mbprd6p0bkvy",
+        "name": "WeBots V2 Demo",
+        "roles": [
+          "Owner"
+        ]
+      },
+      "organizations": [
+        {
+          "id": "mbprd6p0bkvy",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Owner"
+          ]
+        }
+      ],
+      "scopes": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ]
+    },
+    "member": {
+      "user_id": "047a4641-cf6c-4232-91ac-f464f474a6af",
+      "display_name": "WeBots Demo 2",
+      "organization": {
+        "id": "mbprd6p0bkvy",
+        "name": "WeBots V2 Demo",
+        "roles": [
+          "Member"
+        ]
+      },
+      "organizations": [
+        {
+          "id": "mbprd6p0bkvy",
+          "name": "WeBots V2 Demo",
+          "roles": [
+            "Member"
+          ]
+        }
+      ],
+      "scopes": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ]
+    }
+  },
+  "negatives": {
+    "current_org_switch": {
+      "status": 200,
+      "organization_id": "mbprd6p0bkvy",
+      "roles": [
+        "Member"
+      ],
+      "scopes": [
+        "network:read",
+        "network:write",
+        "task:read",
+        "task:write",
+        "file:read",
+        "file:write"
+      ]
+    },
+    "unknown_org": {
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    "missing_csrf": {
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    "after_logout": {
+      "status": 401
+    },
+    "anonymous": {
+      "status": 401
+    }
+  },
+  "screenshots": [
+    "evidence/m1/screenshots/01-owner-login-1440.png",
+    "evidence/m1/screenshots/02-owner-home-1440.png",
+    "evidence/m1/screenshots/03-member-login-1440.png",
+    "evidence/m1/screenshots/04-member-logto-signin.png",
+    "evidence/m1/screenshots/05-member-home-1440.png",
+    "evidence/m1/screenshots/06-member-logged-out.png"
+  ],
+  "storage_state_saved": true,
+  "console_errors": [],
+  "ok": true,
+  "finished_at": "2026-12-05T02:04:40.132Z"
+}

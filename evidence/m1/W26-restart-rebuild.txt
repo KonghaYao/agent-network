@@ -1,0 +1,80 @@
+M1-09 · W26 重建与留服
+采集时间：2026-12-05 10:01 CST
+范围：仅 wbnext-m1 app 容器；未改旧服务/旧库/旧端口。
+
+一、app 重启（保留卷）
+== before restart
+started=2026-12-05T01:44:25.238211577Z image=sha256:4eecc7add95539c192ad47cdd4be9506ee37415fa4540b7af04ef092ae3be485 health=healthy
+healthz=200
+readyz=200
+== restart
+$ docker restart wbnext-m1-app-1
+started=2026-12-05T02:01:16.074575895Z image=sha256:4eecc7add95539c192ad47cdd4be9506ee37415fa4540b7af04ef092ae3be485 health=healthy
+healthz=200
+readyz=200
+
+二、app 重建（仅新版，保留 PostgreSQL 卷）
+== before build
+image=sha256:4eecc7add95539c192ad47cdd4be9506ee37415fa4540b7af04ef092ae3be485
+== build
+$ docker compose --project-name wbnext-m1 --env-file .env -f compose/compose.yaml --profile app build app
+ app  Built
+== after build
+image=sha256:4f4b2667c8287c8b791ead34346a9d929c290c32e39dc60f3044e28d7c60748d
+== up -d app
+Container wbnext-m1-app-1 Recreated
+Container wbnext-m1-app-1 Started
+container=bec3fe1863396cfc892b898cb02a6a43793ab3db6ac92e8efc766a542da70006
+started=2026-12-05T02:01:30.045732756Z image=sha256:4f4b2667c8287c8b791ead34346a9d929c290c32e39dc60f3044e28d7c60748d
+health=healthy
+healthz=200
+readyz=200
+
+三、重建后 session/身份保留（真实浏览器，重启前保存 Cookie，重建后新上下文加载）
+{
+  "mode": "check",
+  "at": "2026-12-05T02:01:37.773Z",
+  "ok": true,
+  "me": {
+    "status": 200,
+    "user_id": "047a4641-cf6c-4232-91ac-f464f474a6af",
+    "display_name": "WeBots Demo 2",
+    "organization": {
+      "id": "mbprd6p0bkvy",
+      "name": "WeBots V2 Demo",
+      "roles": ["Member"]
+    },
+    "scopes": ["network:read","network:write","task:read","task:write","file:read","file:write"]
+  },
+  "name_visible": true,
+  "screenshot": "evidence/m1/screenshots/07-member-session-after-restart.png"
+}
+
+四、重复引导无副作用
+$ M2M_ENV=... USER_ENV_OUT=.../logto-web-user2.env DEMO_USER_ID=webots_demo_2 ... ORG_ROLE_NAME=Member bun logto-web-bootstrap.mjs
+web app: EXISTS id=53rpvjwigmbon1fczpmij
+demo user: EXISTS id=webots_demo_2
+organization: MEMBER mbprd6p0bkvy Member
+
+env sha256 before == after:
+83bb99f7...  logto-web.env
+a263313c...  logto-web-user.env
+11221b0e...  logto-web-user2.env
+
+库内计数（重复引导后）：
+agent|2
+human|2
+organization_members|4
+WeBots V2 Agent A|{Agent}|active
+WeBots V2 Agent B|{Agent}|active
+WeBots Demo|{Owner}|active
+WeBots Demo 2|{Member}|active
+
+五、重建后 Agent 身份仍稳定
+- Agent A network_me.user_id = e8232878-b287-4594-9dbe-fe5fabe45b1b
+- Agent B network_me.user_id = 84ebf2e2-eada-42fb-9305-b84e004737f7
+- 完整响应见 W03-agent-network-me-after-rebuild.json
+
+结论
+- 仅重建新版应用；PostgreSQL 卷未重建，数据与 session 可恢复；重复引导不新增用户/角色、不改写凭据。
+- “关闭启动终端后仍能从独立会话登录并再次派活”：登录/session 已由独立浏览器上下文复验；派活依赖 M2 Network/Coordinator，M1 未实现，因此 W26 记为 PARTIAL。

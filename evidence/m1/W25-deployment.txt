@@ -1,0 +1,41 @@
+M1-09 · W25 独立部署
+采集时间：2026-12-05 10:02:59 CST
+Compose 项目：wbnext-m1（独立容器/网络/卷；旧 8792 不动）
+
+容器与版本
+wbnext-m1-acd-1|webots-next-acd:4bf57b8-wb1|Up 9 minutes (healthy)|127.0.0.1:18082->8090/tcp
+wbnext-m1-app-1|webots-next-app:dev|Up About a minute (healthy)|127.0.0.1:18090->18090/tcp
+wbnext-m1-logto-1|ghcr.io/logto-io/logto:1.46.0|Up 15 hours (healthy)|127.0.0.1:18081->3001/tcp, 127.0.0.1:18083->3002/tcp
+wbnext-m1-postgres-1|postgres:17-alpine|Up 15 hours (healthy)|5432/tcp（无宿主发布）
+
+镜像 digest
+- app: sha256:4f4b2667c8287c8b791ead34346a9d929c290c32e39dc60f3044e28d7c60748d
+- logto: sha256:d5e208ce705cbcf7c79ddba421216eb65413d0b0531aa658fb22a4ba659be983
+- postgres: sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+- acd: sha256:791657bbdb5d7428ad6c50604091a4a493927fc5190383bc0228e4d84e79f393
+- app runtime: Bun 1.4.2（镜像内）
+
+健康
+GET /healthz → 200 {"status":"ok","service":"webots-server","version":"0.1.0","uptime_seconds":89}
+GET /readyz → 200 {"status":"ready","service":"webots-server","version":"0.1.0","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"not_configured"},{"name":"swarm","status":"not_configured"}]}
+GET 127.0.0.1:18082/healthz → 200 {"status":"ok"}
+GET 127.0.0.1:18082/readyz → 200 {"status":"ready"}
+
+隔离
+- app 容器 Mounts = []（不挂载旧 SQLite/旧数据目录）。
+- 旧服务：GET 127.0.0.1:8792/health → 200；systemctl is-active agent-network → active。
+- 端口：V2 使用 18081/18082/18083/18090，均绑定 127.0.0.1；旧 8792 仍由旧 `run` 进程持有；18080 为 WeKnora，未占用。
+- Postgres 不发布宿主端口；旧 PostgreSQL 5432（peri-swarm）未被 V2 使用（V2 使用 Compose 内部 5432）。
+- 凭据文件位于 /opt/webots-next-runtime（0700，文件 0600），未进入仓库/镜像/报告。
+
+说明
+- `/readyz` 的 acd/swarm 为 not_configured：M1 只做 ACD 独立 spike，M3 才接入业务；ACD 自身 18082 health/ready 均 200。
+- 未提供最终域名/TLS；当前 app 只通过 SSH 隧道访问，Cookie 未设 Secure。W27 仍 BLOCKED。
+
+最终复核（2026-12-05 10:05:07 CST）
+app_healthz=200
+app_readyz=200
+acd_healthz=200
+old_health=200
+agent-network.service=active
+app_health=healthy started=2026-12-05T02:01:30.045732756Z image=sha256:4f4b2667c8287c8b791ead34346a9d929c290c32e39dc60f3044e28d7c60748d

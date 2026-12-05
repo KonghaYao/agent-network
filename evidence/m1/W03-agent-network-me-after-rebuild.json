@@ -1,0 +1,99 @@
+{
+  "ok": true,
+  "results": [
+    {
+      "agent": "1",
+      "claims": {
+        "sub": "h2rw9p9pkhdl2drh8zduh",
+        "client_id": "h2rw9p9pkhdl2drh8zduh",
+        "aud": "https://v2.net.peri-code.dev/api",
+        "organization_id": "mbprd6p0bkvy",
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ],
+        "exp_in_seconds": 3600
+      },
+      "tools": [
+        "network_me"
+      ],
+      "me": {
+        "user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+        "kind": "agent",
+        "name": "WeBots V2 Agent A",
+        "organization": {
+          "id": "mbprd6p0bkvy",
+          "name": "WeBots V2 Demo"
+        },
+        "roles": [
+          "Agent"
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ],
+        "agent_profile": {
+          "runtime_kind": "logto_m2m",
+          "runtime_ref": "h2rw9p9pkhdl2drh8zduh"
+        },
+        "agent_session": null,
+        "device": null
+      }
+    },
+    {
+      "agent": "2",
+      "claims": {
+        "sub": "6hfmdditv80yikntexo3h",
+        "client_id": "6hfmdditv80yikntexo3h",
+        "aud": "https://v2.net.peri-code.dev/api",
+        "organization_id": "mbprd6p0bkvy",
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ],
+        "exp_in_seconds": 3600
+      },
+      "tools": [
+        "network_me"
+      ],
+      "me": {
+        "user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+        "kind": "agent",
+        "name": "WeBots V2 Agent B",
+        "organization": {
+          "id": "mbprd6p0bkvy",
+          "name": "WeBots V2 Demo"
+        },
+        "roles": [
+          "Agent"
+        ],
+        "scopes": [
+          "network:read",
+          "network:write",
+          "task:read",
+          "task:write",
+          "file:read",
+          "file:write"
+        ],
+        "agent_profile": {
+          "runtime_kind": "logto_m2m",
+          "runtime_ref": "6hfmdditv80yikntexo3h"
+        },
+        "agent_session": null,
+        "device": null
+      }
+    }
+  ]
+}

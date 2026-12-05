@@ -21,10 +21,13 @@ const APP_REDIRECT_URIS = [
   'http://localhost:18090/auth/callback',
 ];
 const APP_POST_LOGOUT_URIS = ['http://127.0.0.1:18090/', 'http://localhost:18090/'];
-const DEMO_USER_ID = 'webots_demo';
-const DEMO_USERNAME = 'webots_demo';
-const DEMO_EMAIL = 'webots-demo@example.com';
-const DEMO_NAME = 'WeBots Demo';
+// Defaults preserve the original M1-04 demo user; M1-09 passes a second
+// identity and role through env so both humans share the same real flow.
+const DEMO_USER_ID = process.env.DEMO_USER_ID || 'webots_demo';
+const DEMO_USERNAME = process.env.DEMO_USERNAME || DEMO_USER_ID;
+const DEMO_EMAIL = process.env.DEMO_USER_EMAIL || 'webots-demo@example.com';
+const DEMO_NAME = process.env.DEMO_USER_NAME || 'WeBots Demo';
+const ROLE_NAME = process.env.ORG_ROLE_NAME || 'Owner';
 
 function parseEnv(text) {
   return Object.fromEntries(
@@ -196,20 +199,20 @@ writeSecretEnv(USER_ENV_OUT, {
 });
 console.log(`demo user env: WROTE ${USER_ENV_OUT} (0600)`);
 
-// ---------- Organization membership: Owner ----------
+// ---------- Organization membership ----------
 const roles = await api('GET', '/organization-roles?page=1&page_size=100');
 ok([200], roles, 'list organization roles');
-const ownerRole = roles.json.find((role) => role.name === 'Owner' && role.type === 'User');
-if (!ownerRole) throw new Error('Owner organization role not found');
+const role = roles.json.find((item) => item.name === ROLE_NAME && item.type === 'User');
+if (!role) throw new Error(`${ROLE_NAME} organization role not found`);
 
 const added = await api('POST', `/organizations/${ORG_ID}/users`, { userIds: [demoUser.id] });
 ok([200, 201], added, 'add demo user to organization');
 const assigned = await api('POST', `/organizations/${ORG_ID}/users/roles`, {
   userIds: [demoUser.id],
-  organizationRoleIds: [ownerRole.id],
+  organizationRoleIds: [role.id],
 });
-ok([200, 201], assigned, 'assign Owner role');
-console.log(`organization: MEMBER ${ORG_ID} Owner`);
+ok([200, 201], assigned, `assign ${role.name} role`);
+console.log(`organization: MEMBER ${ORG_ID} ${role.name}`);
 
 // ---------- Read back non-secret facts ----------
 const detail = await api('GET', `/applications/${application.id}`);
@@ -225,6 +228,6 @@ console.log(
     app_level_access_control: detail.json.appLevelAccessControlEnabled,
     demo_user_id: demoUser.id,
     organization_id: ORG_ID,
-    organization_role: ownerRole.name,
+    organization_role: role.name,
   }),
 );

@@ -1,0 +1,63 @@
+M1-09 · W01 worktree 与边界
+采集时间：2026-12-05 10:02 CST
+执行者：M1-09 owner（execution）
+
+新工作区
+- path: /Users/konghayao/code/ai/webots-next
+- branch: rewrite/webots-next
+- HEAD: 681d8fa78b0f49f7c540c2bd28d115695d2d5aa5
+- 工作树基线: 4cd02691648b06b0d3fc965e8ff0065240bcf0cc（旧 main）
+- 本次工作区改动: M scripts/logto-web-bootstrap.mjs（仅参数化，供第二人类复用；未提交）
+
+git log --oneline -6
+681d8fa docs(v2): M1-08 ACD 动态身份 spike
+aa869d8 feat(v2): M1-05 Agent M2M 与 network_me
+592c205 feat(v2): M1-04/06 Logto Web app、BFF 与最小 Web
+36e637f docs(v2): M1 进度与恢复点
+1b55854 docs(v2): M1-03 Logto 引导记录与脚本
+2b7d829 feat(v2): M1-02 身份/项目 schema 与迁移
+
+原工作区（未修改）
+- path: /Users/konghayao/code/ai/agent-network
+- branch: main
+- HEAD: 4cd02691648b06b0d3fc965e8ff0065240bcf0cc
+- tracked 修改: 无
+- 未跟踪: docs/wechat-im-business-design.md（mtime 2026-11-06 11:56:12，早于本次 M1-09）
+- git worktree list:
+  /Users/konghayao/code/ai/agent-network   4cd0269 [main]
+  /Users/konghayao/code/ai/webots-next    681d8fa [rewrite/webots-next]
+
+旧服务
+$ systemctl is-active agent-network
+active
+$ systemctl show agent-network -p MainPID -p User -p WorkingDirectory -p ActiveEnterTimestamp
+ActiveEnterTimestamp=Fri 2026-12-04 15:47:04 CST
+MainPID=235233
+WorkingDirectory=/opt/agent-network
+User=agentnet
+$ ss -ltnp | grep :8792
+LISTEN 0 512 127.0.0.1:8792 0.0.0.0:* users:(("bun",pid=235233,fd=12))
+$ curl -sS http://127.0.0.1:8792/health
+{"ok":true,"env":"production","drive":"enabled","stream":{"actors":29,"connections":30,"online":24}}
+
+V2 隔离
+$ docker inspect wbnext-m1-app-1 --format '{{json .Mounts}}'
+[]
+$ grep -R "/var/lib/agent-network" /opt/webots-next-runtime/compose /opt/webots-next-runtime/.env
+(no reference)
+$ ss -ltnp | grep -E ':1808[0-4]|:18090'
+127.0.0.1:18090 (app)
+127.0.0.1:18080 (WeKnora, 未使用)
+127.0.0.1:18081 (Logto OIDC)
+127.0.0.1:18082 (ACD 诊断)
+127.0.0.1:18083 (Logto admin)
+
+旧 SQLite（只读 stat，不打开数据库）
+/var/lib/agent-network/data/agent-network.sqlite size=207167488 mtime=2026-12-05 10:03:46 +0800
+/var/lib/agent-network/data/agent-network.sqlite-wal size=4260112 mtime=2026-12-05 10:04:21 +0800
+- 文件由旧服务持有并随其正常活动写入；V2 未挂载、未读取、未导入、未修改该目录。
+- 本次仅执行 stat；未执行 sqlite3 写入、迁移或备份。
+
+结论
+- 原工作区 branch/HEAD 与 tracked 文件未被本次改动修改；旧 systemd/8792/SQLite 数据目录未被 V2 挂载或引用。
+- 新工作区、基线、分支、独立部署实例可定位。

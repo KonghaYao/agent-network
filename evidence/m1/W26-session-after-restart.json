@@ -1,0 +1,27 @@
+{
+  "mode": "check",
+  "at": "2026-12-05T02:01:37.773Z",
+  "ok": true,
+  "me": {
+    "status": 200,
+    "user_id": "047a4641-cf6c-4232-91ac-f464f474a6af",
+    "display_name": "WeBots Demo 2",
+    "organization": {
+      "id": "mbprd6p0bkvy",
+      "name": "WeBots V2 Demo",
+      "roles": [
+        "Member"
+      ]
+    },
+    "scopes": [
+      "network:read",
+      "network:write",
+      "task:read",
+      "task:write",
+      "file:read",
+      "file:write"
+    ]
+  },
+  "name_visible": true,
+  "screenshot": "/tmp/webbots-m1-evidence/m109/07-member-session-after-restart.png"
+}

@@ -1,0 +1,51 @@
+M1-09 · W03 第二个人类 webots_demo_2
+采集时间：2026-12-05 09:59–10:00 CST
+方式：Logto Management API（M2M app，`LOGTO_M2M_*` 0600 运行凭据）+ 现有 bootstrap 脚本参数化；未绕过 Logto 登录/组织流程。
+
+命令（密码由脚本生成并只写入 0600 文件，未出现在命令/输出）
+$ cd /tmp/m1-09
+$ M2M_ENV=/opt/webots-next-runtime/logto-m2m.env \
+  USER_ENV_OUT=/opt/webots-next-runtime/logto-web-user2.env \
+  DEMO_USER_ID=webots_demo_2 \
+  DEMO_USERNAME=webots_demo_2 \
+  DEMO_USER_EMAIL=webots-demo-2@example.com \
+  DEMO_USER_NAME="WeBots Demo 2" \
+  ORG_ROLE_NAME=Member \
+  bun logto-web-bootstrap.mjs
+
+输出（脱敏，无密码）
+web app: EXISTS id=53rpvjwigmbon1fczpmij
+web env: WROTE /opt/webots-next-runtime/logto-web.env (0600)
+demo user: CREATED id=webots_demo_2
+demo user env: WROTE /opt/webots-next-runtime/logto-web-user2.env (0600)
+organization: MEMBER mbprd6p0bkvy Member
+{"web_app_id":"53rpvjwigmbon1fczpmij","web_app_type":"Traditional","redirect_uris":["http://127.0.0.1:18090/auth/callback","http://localhost:18090/auth/callback"],"post_logout_redirect_uris":["http://127.0.0.1:18090/","http://localhost:18090/"],"app_level_access_control":false,"demo_user_id":"webots_demo_2","organization_id":"mbprd6p0bkvy","organization_role":"Member"}
+
+组织角色（Management API 读回）
+- Admin (User)   opqj4mhasrqq71gb7diwi
+- Member (User)  3qjm4xieqv2723o70pthk  ← 分配给 webots_demo_2
+- Owner (User)   qeu11azzg14rhfpy541o9  ← webots_demo
+- Viewer (User)  7dbht3iqmhln9t5jt07gw
+- Agent (M2M)    s7t8ci1214e5hjlhgwlqu
+
+组织成员（Management API 读回）
+- webots_demo   → Owner
+- webots_demo_2 → Member
+
+运行凭据文件
+$ ls -l /opt/webots-next-runtime/logto-web*.env
+-rw------- root root 183 ... logto-web-user.env     (既有 webots_demo)
+-rw------- root root 189 ... logto-web-user2.env    (新建 webots_demo_2)
+-rw------- root root 255 ... logto-web.env
+$ sha256sum ...
+83bb99f7444a1ff64c36805ec710055ecf82b49ca337a55cd442d95572dffacb  logto-web.env
+a263313cffcf627257b52aa50ba5050920ee8da570b976db76ecee3eb63cf640  logto-web-user.env
+11221b0e89cb375efd01b9c0f8302a1e78a2395da2c65ad83036c081253c09da  logto-web-user2.env
+
+说明
+- webots_demo_2 使用独立浏览器上下文完成真实 Logto 登录；本地 user_id 为 047a4641-cf6c-4232-91ac-f464f474a6af。
+- webots_demo 本地 user_id 为 37645266-da7f-438e-b7df-66e25da3e192。
+- 两者属于同一组织 mbprd6p0bkvy，角色分别为 Owner / Member。
+- Logto 登录、组织 token 交换、退出与 401 抽样见 W03-human-login.json。
+- Agent A/B 的非交互 M2M 认证与 network_me 见 W03-agent-network-me.json。
+- 邀请成员与角色变更 UI 尚未实现（M2+），因此 W03 记为 PARTIAL。

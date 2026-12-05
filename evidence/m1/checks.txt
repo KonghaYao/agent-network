@@ -1,0 +1,27 @@
+M1-09 · 代码检查
+采集时间：2026-12-05 10:04:52 CST
+
+$ bun run typecheck
+exit=0（tsc --noEmit，无输出）
+
+$ bun run test
+
+ 88 pass
+ 0 fail
+ 330 expect() calls
+Ran 88 tests across 11 files. [944.00ms]
+
+$ git diff --check
+exit=0（无输出）
+
+$ git status --short
+ M docs/next/PROGRESS.md
+ M scripts/logto-web-bootstrap.mjs
+?? docs/next/M1-09-evidence.md
+?? docs/next/acceptance-m1.csv
+?? evidence/
+
+$ git diff --stat
+ docs/next/PROGRESS.md           | 33 ++++++++++++++++++++++++---------
+ scripts/logto-web-bootstrap.mjs | 25 ++++++++++++++-----------
+ 2 files changed, 38 insertions(+), 20 deletions(-)

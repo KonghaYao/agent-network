@@ -1,0 +1,48 @@
+M1-09 · W04 统一 User：两个小时 + 两个 Agent
+采集时间：2026-12-05 10:00–10:01 CST
+数据库：wbnext-m1-postgres-1 / webots / schema webots
+
+四个不同本地 user_id
+| 身份 | Logto subject | 本地 user_id | kind | org | roles | binding |
+|---|---|---|---|---|---|---|
+| 人类 Owner | webots_demo | 37645266-da7f-438e-b7df-66e25da3e192 | human | mbprd6p0bkvy | Owner | oidc_user / active |
+| 人类 Member | webots_demo_2 | 047a4641-cf6c-4232-91ac-f464f474a6af | human | mbprd6p0bkvy | Member | oidc_user / active |
+| Agent A | h2rw9p9pkhdl2drh8zduh | e8232878-b287-4594-9dbe-fe5fabe45b1b | agent | mbprd6p0bkvy | Agent | m2m_app / active |
+| Agent B | 6hfmdditv80yikntexo3h | 84ebf2e2-eada-42fb-9305-b84e004737f7 | agent | mbprd6p0bkvy | Agent | m2m_app / active |
+
+SQL 输出
+id|kind|display_name|binding_type|subject|binding_state
+e8232878-b287-4594-9dbe-fe5fabe45b1b|agent|WeBots V2 Agent A|m2m_app|h2rw9p9pkhdl2drh8zduh|active
+84ebf2e2-eada-42fb-9305-b84e004737f7|agent|WeBots V2 Agent B|m2m_app|6hfmdditv80yikntexo3h|active
+37645266-da7f-438e-b7df-66e25da3e192|human|WeBots Demo|oidc_user|webots_demo|active
+047a4641-cf6c-4232-91ac-f464f474a6af|human|WeBots Demo 2|oidc_user|webots_demo_2|active
+(4 rows)
+
+id|kind|display_name|organization_id|roles|status
+e8232878-b287-4594-9dbe-fe5fabe45b1b|agent|WeBots V2 Agent A|mbprd6p0bkvy|{Agent}|active
+84ebf2e2-eada-42fb-9305-b84e004737f7|agent|WeBots V2 Agent B|mbprd6p0bkvy|{Agent}|active
+37645266-da7f-438e-b7df-66e25da3e192|human|WeBots Demo|mbprd6p0bkvy|{Owner}|active
+047a4641-cf6c-4232-91ac-f464f474a6af|human|WeBots Demo 2|mbprd6p0bkvy|{Member}|active
+(4 rows)
+
+kind|total
+agent|2
+human|2
+
+organization_members
+4
+
+MCP 侧（真实 Logto M2M token）
+- Agent A `tools/list` = ["network_me"]；`network_me.user_id` = e8232878-b287-4594-9dbe-fe5fabe45b1b，kind=agent，roles=["Agent"]。
+- Agent B `tools/list` = ["network_me"]；`network_me.user_id` = 84ebf2e2-eada-42fb-9305-b84e004737f7，kind=agent，roles=["Agent"]。
+- A/B 的 token `sub`、`client_id` 与本地 user_id 均不同；完整脱敏响应见 W03-agent-network-me.json。
+
+BFF 侧（真实浏览器 session）
+- `/api/me`：Owner user_id=37645266-...，org=mbprd6p0bkvy，roles=["Owner"]。
+- `/api/me`：Member user_id=047a4641-...，org=mbprd6p0bkvy，roles=["Member"]。
+- 两者 scopes 均为 network:read、network:write、task:read、task:write、file:read、file:write。
+- 完整断言见 W03-human-login.json。
+
+结论
+- 两个小时 + 两个 Agent = 4 个不同本地 user_id，且共用 `users` / `organization_members` 模型。
+- 任务、文件的统一授权和托管/移交/禁用/恢复/归档尚未在 M1 实现，因此 W04 记为 PARTIAL。

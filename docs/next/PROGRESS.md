@@ -17,21 +17,22 @@
 | `aa869d8` | M1-05：Agent M2M JWT、两 Agent 身份投影、`/mcp` `network_me`、正负例与重启复验 |
 | `36e637f` | M1 进度与恢复点（后续持续更新） |
 
-## M1-04/05/06 已完成
+## M1-04/05/06/08/09 已完成（工作区，未提交）
 
 - Logto Traditional Web app `WeBots V2 Web`（id `53rpvjwigmbon1fczpmij`）、redirect/post-logout、`alwaysIssueRefreshToken`。
-- `default` tenant demo 用户 `webots_demo`（Owner）；管理员在 `admin` tenant，不能用于 end-user 登录。
+- `default` tenant 两个人类：`webots_demo`（Owner）与 `webots_demo_2`（Member）；管理员在 `admin` tenant，不能用于 end-user 登录。
 - BFF：`/auth/login`、`/auth/callback`、`/auth/logout`、`/api/me`、`/api/projects`、`/api/org/switch`；`packages/identity`。
 - 最小 Web：登录/加载/错误/首页/空项目/占位新建/退出，1440×900 与 390×844。
 - app 镜像 `apps/server/Dockerfile`、Compose app profile、真实 `/readyz`。
 - M1-05：Agent A/B 本地身份投影脚本、Logto 资源 token 验证、`/mcp` modern-only 与 `network_me`；真实 token 正负例、容器重启复验。
-- 验证：typecheck、88 个单元测试、真实 Playwright 登录/回调/组织 token/退出、容器重启 session 恢复、真实 Logto MCP 正负例。
-- 详见 `docs/next/M1-04-bff.md`、`docs/next/M1-05-mcp.md`。
+- M1-09：第二人类 `webots_demo_2` 经 Management API 创建并真实登录；两个小时 + 两个 Agent = 4 个不同本地 user_id；独立部署、错误组织/未登录/退出 401、重启/重建 session 保留、重复引导无副作用。
+- 验证：typecheck、88 个单元测试、真实 Playwright 登录/回调/组织 token/退出、容器重启/重建 session 恢复、真实 Logto MCP 正负例、`git diff --check`。
+- 详见 `docs/next/M1-04-bff.md`、`docs/next/M1-05-mcp.md`、`docs/next/M1-09-evidence.md`；验收行见 `docs/next/acceptance-m1.csv`。
 
 ## 目标机运行态（独立）
 
 - Compose 项目：`wbnext-m1`；容器 `wbnext-m1-postgres-1`、`wbnext-m1-logto-1`、`wbnext-m1-app-1` healthy；spike 另有 `wbnext-m1-acd-1`（18082 回环，healthy）。
-- 运行目录：`/opt/webots-next-runtime`（0700）；凭据文件 `logto-admin.env`、`logto-m2m.env`、`logto-agents.env`、`logto-web.env`、`logto-web-user.env`、`app-secrets.env`（0600 root），不进入仓库/报告/群。
+- 运行目录：`/opt/webots-next-runtime`（0700）；凭据文件 `logto-admin.env`、`logto-m2m.env`、`logto-agents.env`、`logto-web.env`、`logto-web-user.env`、`logto-web-user2.env`、`app-secrets.env`（0600 root），不进入仓库/报告/群。
 - Postgres：库 `webots`（schema `webots`）、`logto`、`acd`；角色 `webots_app`、`logto`、`acd`；无宿主端口。
 - Logto：`127.0.0.1:18081` OIDC，`127.0.0.1:18083` admin；issuer `http://127.0.0.1:18081/oidc`。
 - 端口：app `127.0.0.1:18090` 已运行；18080 被 WeKnora 占用；旧 8792 未动。
@@ -43,7 +44,7 @@
 详见 `docs/next/M1-logto-bootstrap.md`。摘要：
 
 - 管理员用户 id `770upbas9pjz` 位于 `admin` tenant（凭据在运行目录）。
-- Web app `WeBots V2 Web` id `53rpvjwigmbon1fczpmij`；default tenant demo 用户 `webots_demo`（Owner）。
+- Web app `WeBots V2 Web` id `53rpvjwigmbon1fczpmij`；default tenant 人类 `webots_demo`（Owner）与 `webots_demo_2`（Member）。
 - Management API app `WeBots V2 Automation`（id `bj25c3ufsi7y75osbsp7b`）；`/api/organizations`、`/api/applications` 200。
 - API resource `WeBots API`（id `06npvrbol3qoxhthlftr7`），indicator 占位 `https://v2.net.peri-code.dev/api`；6 scopes。
 - 组织 `WeBots V2 Demo`（id `mbprd6p0bkvy`）。
@@ -57,12 +58,26 @@
 3. ~~**M1-06** 最小 Web 壳~~：工作区完成，未提交。
 4. ~~**M1-07 剩余** app 镜像/Dockerfile、app 容器、`/readyz` 真实探测~~：工作区完成；Nginx/外部域名/TLS 仍待定。
 5. ~~**M1-08** ACD v2.0.1 动态身份补丁 spike~~：PASS；ACD worktree commit `6617079`、镜像 `webots-next-acd:4bf57b8-wb1`；详见 `docs/next/M1-08-acd.md`。
-6. **M1-09** M1 证据包（W01/W03/W04/W25/W26 部分）。
+6. ~~**M1-09** M1 证据包（W01/W03/W04/W25/W26 部分）~~：完成；第二人类与 4 个 user_id 已实测；详见 `docs/next/M1-09-evidence.md`、`docs/next/acceptance-m1.csv`。
+
+## M1 结论
+
+- **M1 部分通过**：独立栈、两个人类、两个 Agent、隔离、错误组织/未登录/退出 401、重启/重建 session 保留均已实测。
+- W01、W25 为 PASS；W03、W04、W26 为 PARTIAL，原因是邀请/角色变更、托管/移交/禁用/恢复/归档、任务/文件授权、再次派活属于 M2+。
+- 其余 W02/W05–W24/W27/W28 仍 PENDING，未执行、不宣称通过。
+- 未提交、未推送、未部署旧服务；旧 8792、旧 systemd、旧 SQLite 未动。
+
+## 下一步（M2）
+
+1. Network：房间/消息/联系人/投递/设备与同步；真实两人类 + 两 Agent 的可见性与隔离。
+2. BFF/Web：邀请成员、角色变更、项目创建与 Project Board 最小可用链路。
+3. 统一授权：任务/文件与组织/项目/群角色一致校验；补验 W03/W04/W18。
+4. 让 Agent 可再次派活并保留 Coordinator 运行卡，补验 W26 的“再次派活”部分。
 
 ## 阻塞 / 需用户提供
 
 - 最终 V2 域名/TLS（外部 URL、PWA、W27）；当前只能 SSH 隧道，Cookie 未设 Secure。
-- 第二组织/邀请流程未接入；当前组织切换 UI 显示单组织说明，非成员组织返回 403。
+- 第二组织/邀请流程未接入；当前组织切换 UI 显示单组织说明，非成员组织返回 403（M2 实现）。
 - 第二台设备/另一台机器的访问方式（W07/W27）。
 - ACD 动态身份补丁的最终确认；ACD 16 MiB 原始文件上限是否接受。
 - Peri-Swarm 独立实例是否复用现有模型 provider 凭据（secret 挂载，不进仓库/群）。
@@ -72,4 +87,4 @@
 
 - 不合并 `main`、不切流、不停旧服务、不导入旧库、不修改旧域名/旧 Nginx/旧 systemd。
 - 旧服务基线：HEAD `4cd0269`，deployment `r1796370424411-30e44935`，SQLite `quick_check ok`。
-- V2 验收 W01–W28 尚未开始；不要宣布完成。
+- V2 验收 W01/W03/W04/W25/W26 已初验（W03/W04/W26 为 PARTIAL）；其余 PENDING；M1 部分通过，不得宣布整体完成。
