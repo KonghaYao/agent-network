@@ -434,6 +434,7 @@ function readPayload(result: FileReadResult): Record<string, unknown> {
     file_id: result.fileId,
     version_id: result.versionId,
     version_seq: result.versionSeq,
+    revision: result.revision,
     path: result.path,
     name: result.name,
     media_type: result.mediaType,

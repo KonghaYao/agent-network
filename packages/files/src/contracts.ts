@@ -82,6 +82,7 @@ export interface FileReadResult {
   readonly fileId: string;
   readonly versionId: string;
   readonly versionSeq: number;
+  readonly revision: number;
   readonly path: string;
   readonly name: string;
   readonly mediaType: string;
@@ -180,6 +181,24 @@ export interface FileHistoryInput {
   readonly fileId: string;
   readonly cursor?: string;
   readonly limit?: number;
+}
+
+export interface FileShareInput {
+  readonly projectId: string;
+  readonly fileId: string;
+  readonly versionId?: string;
+}
+
+export interface FileShareResult {
+  readonly space: FileSpaceView;
+  readonly fileId: string;
+  readonly versionId: string;
+  readonly versionSeq: number;
+  readonly name: string;
+  readonly path: string;
+  readonly shareId: string;
+  readonly url: string;
+  readonly expiresAt: string;
 }
 
 export interface FileShareRevokeInput {

@@ -146,6 +146,18 @@ export function registerFileRoutes(app: Hono<AppEnv>, options: FileRouteOptions)
     }),
   );
 
+  app.post('/api/files/projects/:projectId/files/:fileId/shares', async (c) => {
+    const body = await readBody(c);
+    return c.json(
+      await files.share(principalOf(c), {
+        projectId: c.req.param('projectId'),
+        fileId: c.req.param('fileId'),
+        ...(body.version_id === undefined ? {} : { versionId: body.version_id as string }),
+      }),
+      201,
+    );
+  });
+
   app.delete('/api/files/shares/:shareId', async (c) =>
     c.json(await files.revokeShare(principalOf(c), { shareId: c.req.param('shareId') })),
   );

@@ -1,0 +1,122 @@
+/* Safe Markdown rendering for Library files. */
+
+.library-markdown {
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 2px;
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.library-md-heading {
+  margin: 18px 0 8px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.library-md-heading:first-child {
+  margin-top: 0;
+}
+
+.library-md-paragraph {
+  margin: 0 0 10px;
+}
+
+.library-md-list {
+  margin: 0 0 12px;
+  padding-left: 24px;
+}
+
+.library-md-list li {
+  margin: 3px 0;
+}
+
+.library-md-quote {
+  margin: 0 0 12px;
+  padding: 6px 14px;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+  background: var(--surface-muted);
+  border-radius: 0 8px 8px 0;
+}
+
+.library-md-inline-code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+.library-md-code {
+  position: relative;
+  max-width: 100%;
+  margin: 0 0 12px;
+  padding: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  white-space: pre;
+}
+
+.library-md-code-lang {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.library-md-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.library-md-table {
+  width: 100%;
+  min-width: 440px;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.library-md-table th,
+.library-md-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.library-md-table th {
+  background: var(--surface-muted);
+  font-weight: 650;
+}
+
+.library-md-table tr:last-child td {
+  border-bottom: none;
+}
+
+.library-md-rule {
+  margin: 16px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.library-md-link {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.library-md-empty {
+  padding: 24px 0;
+}

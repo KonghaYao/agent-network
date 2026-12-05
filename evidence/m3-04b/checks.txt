@@ -1,0 +1,26 @@
+$ bun run typecheck
+$ tsc --noEmit -p tsconfig.json
+(exit 0)
+
+$ bun run test
+(skip) project libraries (real PostgreSQL) > file tools require the file scope
+(skip) project libraries (real PostgreSQL) > (unnamed)
+
+ 108 pass
+ 65 skip
+ 0 fail
+ 457 expect() calls
+Ran 173 tests across 18 files. [1052.00ms]
+(exit 0)
+
+$ bun run build:web
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.45 kB │ gzip:   0.29 kB
+dist/assets/index-Cb-d-saR.css   68.56 kB │ gzip:  12.43 kB
+dist/assets/index-Dn8VOlRw.js   387.49 kB │ gzip: 115.00 kB
+✓ built in 302ms
+(exit 0)
+
+$ git diff --check
+(exit 0)

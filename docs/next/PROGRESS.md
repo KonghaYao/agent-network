@@ -100,6 +100,15 @@
 - 验证：`typecheck` 通过；无 DB 104 pass/36 skip；隔离 `webots_network_test` 136 pass/0 fail；`build:web` 通过；`/healthz`、`/readyz` 200；`git diff --check` 通过。
 - 未提交、未推送、未部署；旧服务/旧库/主栈未动。
 
+## M3-04b · Library 文件界面（工作区，未提交）
+
+- 状态：**PASS（本任务范围）**；详见 `docs/next/M3-04b-library-web.md`。
+- 路由：`/projects/:id/library` 支持固定模板树、面包屑、列表、中文/元数据搜索、分页、新建/上传、预览/下载、编辑冲突、历史/固定版本/恢复、移动/改名与临时分享。
+- 后端：复用六个 Files HTTP/MCP 契约；新增一个最小 `POST .../files/:fileId/shares`（5 分钟 ACD 下载票据，无新表/迁移）；`file_read` 增加 `revision` 并修正作者显示名。
+- 真实验收：真实 Logto 两个人、真实 ACD/PostgreSQL；Playwright **63/63**、0 未预期控制台错误、0 页面异常、13 张 1440/390 脱敏截图；ACD 停止/恢复重试通过；viewer 只读 403、不存在项目 404、模板外路径明确错误。
+- 验证：typecheck 通过；`bun run test` 108 pass/65 skip/0 fail；`build:web` 通过；app `/healthz`、`/readyz` 200；ACD 健康；旧 8792 systemd active 未动；`git diff --check` 通过。
+- 明确未做：Coordinator、Swarm、PWA、10k 文件压测、文件删除/复制/实时协同。未提交、未推送、未部署旧服务，未 `down -v`。
+
 ## 下一步（M2 剩余 / M3）
 
 1. 补 M2 的跨身份/双设备并发与真实 Logto 登录下的 10k 复验；若验收要求全页 DOM <300，另行做虚拟列表/保留窗口。

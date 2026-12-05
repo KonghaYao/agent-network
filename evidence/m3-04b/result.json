@@ -1,0 +1,289 @@
+{
+  "milestone": "M3-04b",
+  "startedAt": "2026-12-05T07:45:27.398Z",
+  "finishedAt": "2026-12-05T07:45:51.326Z",
+  "baseUrl": "http://127.0.0.1:18090",
+  "passed": 63,
+  "failed": 0,
+  "total": 63,
+  "failure": null,
+  "projectIdPrefix": "e8de740e",
+  "checks": [
+    {
+      "name": "人类 A 使用真实 Logto 登录",
+      "ok": true
+    },
+    {
+      "name": "人类 B 使用真实 Logto 登录",
+      "ok": true
+    },
+    {
+      "name": "两个真实 Logto 人类 user_id 不同",
+      "ok": true,
+      "detail": "37645266 / 047a4641"
+    },
+    {
+      "name": "创建真实项目并加入人类 B",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "真实 ACD Library 就绪并返回固定模板",
+      "ok": true
+    },
+    {
+      "name": "固定模板包含 Research/Decisions/Deliverables",
+      "ok": true,
+      "detail": "Decisions,Deliverables,Research"
+    },
+    {
+      "name": "Library 目录树显示三个固定目录",
+      "ok": true
+    },
+    {
+      "name": "1440 Library 列表无横向溢出",
+      "ok": true
+    },
+    {
+      "name": "目录树可用键盘 Enter 打开",
+      "ok": true
+    },
+    {
+      "name": "新建文件弹窗打开并获得焦点",
+      "ok": true
+    },
+    {
+      "name": "新建 Markdown 文件生成 v1",
+      "ok": true
+    },
+    {
+      "name": "Markdown 表格安全渲染",
+      "ok": true
+    },
+    {
+      "name": "Markdown 代码块安全渲染",
+      "ok": true
+    },
+    {
+      "name": "长文件名与 Markdown 表格/代码块不撑破 1440 布局",
+      "ok": true
+    },
+    {
+      "name": "人类 B 可读取 A 创建的文件",
+      "ok": true
+    },
+    {
+      "name": "人类 B 作为项目成员有编辑入口",
+      "ok": true
+    },
+    {
+      "name": "B 基于 v1 打开编辑器",
+      "ok": true
+    },
+    {
+      "name": "A 基于当前版本保存 v2",
+      "ok": true
+    },
+    {
+      "name": "B 的旧 base_version 触发冲突并显示最新 v2",
+      "ok": true
+    },
+    {
+      "name": "冲突保留 B 的本地输入",
+      "ok": true
+    },
+    {
+      "name": "采用远端最新后编辑器包含 A 的更新",
+      "ok": true
+    },
+    {
+      "name": "B 合并后保存 v3 且同时包含双方内容",
+      "ok": true
+    },
+    {
+      "name": "历史列表显示 v1/v2/v3",
+      "ok": true
+    },
+    {
+      "name": "固定版本 v1 在 v3 后仍可读",
+      "ok": true
+    },
+    {
+      "name": "源文件更新到 v4 后固定 v1 仍可读",
+      "ok": true
+    },
+    {
+      "name": "回到最新版本显示 v4",
+      "ok": true
+    },
+    {
+      "name": "恢复固定 v1 生成新版本 v5",
+      "ok": true
+    },
+    {
+      "name": "恢复后的内容来自 v1 而非 v4",
+      "ok": true
+    },
+    {
+      "name": "中文正文搜索命中文件",
+      "ok": true
+    },
+    {
+      "name": "中文文件名搜索命中文件",
+      "ok": true
+    },
+    {
+      "name": "创建带 metadata 的文件",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "name": "metadata 精确筛选命中文件",
+      "ok": true
+    },
+    {
+      "name": "同空间移动并更新文件路径",
+      "ok": true
+    },
+    {
+      "name": "Deliverables 目录出现移动后的文件",
+      "ok": true
+    },
+    {
+      "name": "Research 目录不再列出移动后的文件",
+      "ok": true
+    },
+    {
+      "name": "UI 上传纯文本文件并打开",
+      "ok": true
+    },
+    {
+      "name": "上传文本可查看原文",
+      "ok": true
+    },
+    {
+      "name": "二进制不伪造预览",
+      "ok": true
+    },
+    {
+      "name": "大文件/二进制生成临时下载链接",
+      "ok": true
+    },
+    {
+      "name": "临时下载链接可下载原始二进制",
+      "ok": true
+    },
+    {
+      "name": "撤销读取下载链接后返回 404",
+      "ok": true
+    },
+    {
+      "name": "显式分享显示临时下载链接与 5 分钟说明",
+      "ok": true
+    },
+    {
+      "name": "显式分享链接可下载",
+      "ok": true
+    },
+    {
+      "name": "撤销显式分享后返回 404",
+      "ok": true
+    },
+    {
+      "name": "A 将 B 改为 viewer 只读角色",
+      "ok": true
+    },
+    {
+      "name": "viewer 列表页隐藏新建/上传",
+      "ok": true
+    },
+    {
+      "name": "viewer 文件页隐藏编辑/移动/分享但保留下载",
+      "ok": true
+    },
+    {
+      "name": "viewer 直接写文件返回 403",
+      "ok": true,
+      "detail": "status=403"
+    },
+    {
+      "name": "未授权/不存在的项目 Library 返回 404",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "name": "模板外路径显示明确错误",
+      "ok": true
+    },
+    {
+      "name": "模板外写入被服务端拒绝",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "name": "ACD 停止时 Library 显示错误与重试",
+      "ok": true
+    },
+    {
+      "name": "ACD 恢复 healthy",
+      "ok": true
+    },
+    {
+      "name": "ACD 恢复后重试加载 Library",
+      "ok": true
+    },
+    {
+      "name": "移动端人类 A 使用真实 Logto 登录",
+      "ok": true
+    },
+    {
+      "name": "390×844 Library 列表无横向溢出",
+      "ok": true
+    },
+    {
+      "name": "390 目录仍可访问",
+      "ok": true
+    },
+    {
+      "name": "390×844 文件预览无横向溢出",
+      "ok": true
+    },
+    {
+      "name": "390 文件详情单栏且目录隐藏",
+      "ok": true
+    },
+    {
+      "name": "M3-04a Board 页面未退化",
+      "ok": true
+    },
+    {
+      "name": "M2 Messages 页面未退化",
+      "ok": true
+    },
+    {
+      "name": "无未预期浏览器控制台错误",
+      "ok": true
+    },
+    {
+      "name": "无页面运行时异常",
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    "01-library-tree-1440.png",
+    "02-markdown-preview-1440.png",
+    "03-edit-conflict-1440.png",
+    "04-history-1440.png",
+    "05-pinned-version-1440.png",
+    "06-chinese-search-1440.png",
+    "07-move-1440.png",
+    "08-binary-download-1440.png",
+    "09-readonly-viewer-1440.png",
+    "10-template-outside-1440.png",
+    "11-acd-unavailable-1440.png",
+    "12-library-390.png",
+    "13-file-390.png"
+  ],
+  "consoleErrors": [],
+  "pageErrors": []
+}

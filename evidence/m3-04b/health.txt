@@ -1,0 +1,26 @@
+app /healthz:
+200
+app /readyz:
+200
+
+target app /healthz:
+200
+target app /readyz:
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-05T07:46:37.646Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"ready"},{"name":"swarm","status":"not_configured"}]}
+acd /healthz:
+200
+acd /readyz:
+200
+
+old 8792 root/health/healthz:
+/ 200
+/health 200
+/healthz 404
+
+services:
+active
+
+wbnext-m1-app-1	Up About a minute (healthy)
+wbnext-m1-postgres-1	Up 2 hours (healthy)
+wbnext-m1-acd-1	Up 55 seconds (healthy)
+wbnext-m1-logto-1	Up 2 hours (healthy)

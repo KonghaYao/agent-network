@@ -26,6 +26,8 @@ import type {
   FileReadResult,
   FileSearchInput,
   FileSearchResult,
+  FileShareInput,
+  FileShareResult,
   FileShareRevokeInput,
   FileSourceInput,
   FileSpacesView,
@@ -274,13 +276,14 @@ export class FileService {
 
     await this.#assertStillMember(principal, access);
     const names =
-      authorUserId === null ? new Map<string, string>() : await this.#userNames([authorUserId]);
+      authorUserId === null ? new Map<string, string>() : await this.#userNames([version.author]);
     const base = {
       space: spaceView(access.space),
       fileRefId,
       fileId: file.id,
       versionId: version.id,
       versionSeq: version.seq,
+      revision: file.revision,
       path: file.path,
       name: file.name,
       mediaType: version.mediaType,
@@ -484,6 +487,64 @@ export class FileService {
               c: page.nextCursor,
             }),
       eof: page.nextCursor === null,
+    };
+  }
+
+  /**
+   * Creates the same short-lived ACD download capability used by large-file
+   * reads, but explicitly for a chosen version. It is intentionally not a
+   * permanent delivery reference; Board and task links must pin file refs.
+   */
+  async share(principal: ActorPrincipal, input: FileShareInput): Promise<FileShareResult> {
+    requireScope(principal, 'file:write');
+    const projectId = parseUuid(input.projectId, 'project_id');
+    const fileId = requireId(input.fileId, 'file_id');
+    const requestedVersion =
+      input.versionId === undefined ? null : requireId(input.versionId, 'version_id');
+    const access = await this.#spaces.ensureReady(principal, projectId);
+    requireLibraryWriter(access);
+    const file = await this.#call(() =>
+      this.#acd.getFile(principal.userId, acdSpaceId(access), fileId),
+    );
+    const version =
+      requestedVersion === null
+        ? file.head
+        : await this.#call(async () => {
+            const found = await this.#acd.getVersion(
+              principal.userId,
+              acdSpaceId(access),
+              requestedVersion,
+            );
+            if (found.fileId !== fileId) {
+              throw new AppError('NOT_FOUND', 'File version not found');
+            }
+            return found;
+          });
+    const authorUserId = userIdFromAcdActor(version.author);
+    if (authorUserId === null) {
+      throw new AppError(
+        'UNAVAILABLE',
+        'A share cannot be issued because the ACD author is not a local user',
+      );
+    }
+    const fileRefId = await this.#ensureRef(access, file, version, authorUserId);
+    const ticket = await this.#createDownloadTicket(
+      principal,
+      access,
+      fileRefId,
+      file.id,
+      version.id,
+    );
+    return {
+      space: spaceView(access.space),
+      fileId: file.id,
+      versionId: version.id,
+      versionSeq: version.seq,
+      name: file.name,
+      path: file.path,
+      shareId: ticket.shareId,
+      url: ticket.url,
+      expiresAt: ticket.expiresAt,
     };
   }
 

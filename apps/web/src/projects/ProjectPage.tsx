@@ -16,6 +16,7 @@ import { BoardView } from './BoardView.tsx';
 import { GroupsView } from './GroupsView.tsx';
 import { MembersView } from './MembersView.tsx';
 import { ProjectPlaceholder } from './ProjectPlaceholder.tsx';
+import { LibraryView } from '../library/LibraryView.tsx';
 import './projects.css';
 
 export type ProjectSection =
@@ -196,11 +197,7 @@ export function ProjectPage({
                 description="项目已经具备固定入口，但本里程碑没有实现 Coordinator 会话、运行状态或派工界面。这里不会伪造功能按钮。"
               />
             ) : (
-              <ProjectPlaceholder
-                eyebrow="Library"
-                title="Library 文件界面尚未开放"
-                description="文件空间与 MCP/HTTP 文件工具已在 M3-03a 完成；文件树、编辑、版本与搜索界面属于后续里程碑，本页不提供占位式的假操作。"
-              />
+              <LibraryView project={state.detail} />
             )}
           </>
         ) : null}
