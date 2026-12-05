@@ -73,6 +73,29 @@ export function registerCoordinatorRoutes(
     );
   });
 
+  // Terminal disable. Local binding revocation commits first; the Files
+  // reconciler then removes the Coordinator's ACD grant and retries failures.
+  app.delete('/api/projects/:projectId/coordinator', async (c) => {
+    const principal = principalOf(c);
+    requireScope(principal, 'network:write');
+    if (principal.kind !== 'human') {
+      throw new AppError('INVALID_ARGUMENT', 'Only a human can revoke a coordinator binding');
+    }
+    const projectId = c.req.param('projectId');
+    await project.getProject(principal, projectId);
+    const binding = await controller.findBinding(projectId, principal.userId);
+    if (binding === null) {
+      throw new AppError('NOT_FOUND', 'Coordinator binding not found');
+    }
+    if (binding.status === 'revoked') return c.json({ binding });
+    const revoked = await controller.revokeBinding(
+      binding.id,
+      principal.userId,
+      'revoked_by_requester',
+    );
+    return c.json({ binding: revoked });
+  });
+
   app.post('/api/projects/:projectId/coordinator/messages', async (c) => {
     const principal = principalOf(c);
     requireScope(principal, 'network:write');

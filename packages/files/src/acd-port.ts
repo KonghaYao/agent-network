@@ -42,6 +42,14 @@ export interface AcdSpace {
   readonly createdAt: string;
 }
 
+export interface AcdGrant {
+  /** ACD actor id; trusted-JWT users are `wb_<user_id>`, service actors are not. */
+  readonly actorId: string;
+  readonly spaceId: string;
+  readonly role: AcdRole;
+  readonly createdAt: string;
+}
+
 export interface AcdVersion {
   readonly id: string;
   readonly spaceId: string;
@@ -206,6 +214,8 @@ export interface AcdPort {
     readonly folders?: readonly string[];
   }): Promise<AcdSpace>;
   listServiceSpaces(): Promise<readonly AcdSpace[]>;
+  /** Service-owner view used to reconcile grants against the local member set. */
+  listGrants(spaceId: string): Promise<readonly AcdGrant[]>;
   grantRole(spaceId: string, userId: string, role: AcdRole): Promise<void>;
   revokeGrant(spaceId: string, userId: string): Promise<void>;
 

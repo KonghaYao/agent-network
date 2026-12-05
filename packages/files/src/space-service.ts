@@ -1,7 +1,7 @@
 import { AppError, type ActorPrincipal } from '@webots/contracts';
 import type { Db, DbExecutor } from '@webots/db';
 import type { Logger } from '@webots/kernel';
-import type { AcdPort } from './acd-port.ts';
+import { AcdError, type AcdPort, type AcdRole } from './acd-port.ts';
 import {
   acdRoleForProjectRole,
   assertProjectMember,
@@ -17,7 +17,7 @@ import {
 } from './access.ts';
 import type { FileSpaceView, FileSpacesView } from './contracts.ts';
 import { FILE_LIMITS } from './limits.ts';
-import { parseUuid } from './helpers.ts';
+import { acdActorForUser, parseUuid, userIdFromAcdActor } from './helpers.ts';
 
 export interface ProvisioningInput {
   readonly projectId: string;
@@ -35,6 +35,28 @@ interface MemberRoleRow {
   readonly role: ProjectRole;
 }
 
+interface GrantMemberRow extends MemberRoleRow {
+  readonly kind: 'human' | 'agent';
+  readonly has_coordinator_binding: boolean;
+  readonly live_coordinator_binding: boolean;
+}
+
+interface GrantSnapshot {
+  readonly projectStatus: string;
+  readonly space: FileSpaceRow;
+  readonly members: readonly GrantMemberRow[];
+}
+
+export type GrantReconcileStatus = 'skipped' | 'applied' | 'failed';
+
+export interface GrantReconcileResult {
+  readonly status: GrantReconcileStatus;
+  readonly granted: number;
+  readonly updated: number;
+  readonly revoked: number;
+  readonly reason: string | null;
+}
+
 /**
  * Owns the WeBots side of project libraries. A space is only marked `ready`
  * after ACD returns a space id and every current project member has a grant;
@@ -45,6 +67,7 @@ export class FileSpaceService {
   readonly #db: Db;
   readonly #acd: AcdPort;
   readonly #logger: Logger | undefined;
+  readonly #projectLocks = new Map<string, Promise<void>>();
 
   constructor(db: Db, acd: AcdPort, options: FileSpaceServiceOptions = {}) {
     this.#db = db;
@@ -100,6 +123,10 @@ export class FileSpaceService {
           principal.representative ?? null,
         ),
       );
+    } else if (access.space.last_error !== null) {
+      // A previous member/binding change could not reach ACD. Retry lazily so
+      // a transient outage heals on the next file call without polling ACD.
+      await this.ensureProjectLibraryGrants(projectId);
     }
     if (access.space.status !== 'ready') {
       throw new AppError(
@@ -119,6 +146,10 @@ export class FileSpaceService {
       throw new AppError('FORBIDDEN', 'Only project owners or admins can retry provisioning');
     }
     await this.provision(projectId);
+    const afterProvision = await this.#loadRow(projectId);
+    if (afterProvision?.status === 'ready' && afterProvision.last_error !== null) {
+      await this.ensureProjectLibraryGrants(projectId);
+    }
     const refreshed = await this.#db.begin((tx) =>
       loadProjectLibrary(
         tx,
@@ -130,6 +161,34 @@ export class FileSpaceService {
       ),
     );
     return spaceView(refreshed.space);
+  }
+
+  /**
+   * Idempotent desired-state sync for the project library. ACD remains the
+   * grant store; this method diffs it against active project members and
+   * Coordinator bindings, then applies only missing/outdated/extra `wb_`
+   * grants. It never throws and never changes `status=ready`.
+   */
+  async ensureProjectLibraryGrants(
+    projectIdInput: string,
+  ): Promise<GrantReconcileResult> {
+    let projectId: string;
+    try {
+      projectId = parseUuid(projectIdInput, 'projectId');
+    } catch {
+      return skippedGrants('invalid_project');
+    }
+    try {
+      return await this.#withProjectLock(projectId, () =>
+        this.#reconcileGrants(projectId),
+      );
+    } catch (error) {
+      this.#logger?.warn('file_space_grant_reconcile_failed', {
+        project_id: projectId,
+        error_name: error instanceof Error ? error.name : typeof error,
+      });
+      return failedGrants('grant synchronization unavailable');
+    }
   }
 
   async assertMember(
@@ -155,6 +214,10 @@ export class FileSpaceService {
    * the persisted status.
    */
   async provision(projectId: string): Promise<FileSpaceView | null> {
+    return this.#withProjectLock(projectId, () => this.#provision(projectId));
+  }
+
+  async #provision(projectId: string): Promise<FileSpaceView | null> {
     let row: FileSpaceRow | null = null;
     try {
       row = await this.#loadRow(projectId);
@@ -177,24 +240,21 @@ export class FileSpaceService {
         await this.#storeSpaceId(row.id, acdSpaceId);
       }
 
-      const roles = await this.#db.begin(async (tx) => {
-        const members = (await tx`
-          select user_id, role from project_members
-          where project_id = ${projectId} and removed_at is null
-          order by joined_at, user_id
-        `) as unknown as MemberRoleRow[];
-        return members;
-      });
-      for (const member of roles) {
-        await this.#acd.grantRole(
-          acdSpaceId,
-          member.user_id,
-          acdRoleForProjectRole(member.role),
-        );
-      }
-      // The service actor remains owner; grant changes above are idempotent.
+      const snapshot = await this.#loadGrantSnapshot(projectId);
+      if (snapshot === null) throw new Error('project disappeared during provisioning');
+      // `ready` is an authorization claim: every active member must be granted
+      // before it is set. Re-running this path only applies missing diffs.
+      await this.#applyGrants(
+        acdSpaceId,
+        projectId,
+        desiredGrants(snapshot),
+      );
+      // The service actor remains owner; user grants above are idempotent.
       const ready = await this.#markReady(row.id, acdSpaceId);
-      return ready;
+      // Close the race where a member is added after the grant snapshot but
+      // before `ready`; the diff is a no-op when the set did not change.
+      await this.#reconcileGrants(projectId);
+      return (await this.#viewOrNull(projectId)) ?? ready;
     } catch (error) {
       const message = sanitizeError(error);
       if (row !== null) await this.#recordFailure(row.id, message).catch(() => undefined);
@@ -203,6 +263,173 @@ export class FileSpaceService {
         error_name: error instanceof Error ? error.name : typeof error,
       });
       return await this.#viewOrNull(projectId).catch(() => null);
+    }
+  }
+
+  async #reconcileGrants(projectId: string): Promise<GrantReconcileResult> {
+    const snapshot = await this.#loadGrantSnapshot(projectId);
+    if (snapshot === null) return skippedGrants('project_not_found');
+    const { space } = snapshot;
+    if (space.status !== 'ready' || space.acd_space_id === null) {
+      return skippedGrants('library_not_ready');
+    }
+    const acdSpaceId = space.acd_space_id;
+    const desired = desiredGrants(snapshot);
+    let grants;
+    try {
+      grants = await this.#applyGrants(acdSpaceId, projectId, desired);
+    } catch (error) {
+      return this.#grantFailure(space, projectId, error);
+    }
+    await this.#clearGrantFailure(space.id);
+    if (grants.granted + grants.updated + grants.revoked > 0) {
+      this.#logger?.info('file_space_grants_reconciled', {
+        project_id: projectId,
+        granted: grants.granted,
+        updated: grants.updated,
+        revoked: grants.revoked,
+      });
+    }
+    return { status: 'applied', ...grants, reason: null };
+  }
+
+  /**
+   * ACD is the only grant store. Read the actual grants and apply the minimal
+   * diff; never touch non-`wb_` actors such as the service owner.
+   */
+  async #applyGrants(
+    acdSpaceId: string,
+    projectId: string,
+    desired: ReadonlyMap<string, AcdRole>,
+  ): Promise<{ granted: number; updated: number; revoked: number }> {
+    const actual = await this.#acd.listGrants(acdSpaceId);
+    const actualByActor = new Map(actual.map((grant) => [grant.actorId, grant]));
+    let granted = 0;
+    let updated = 0;
+    let revoked = 0;
+
+    for (const grant of actual) {
+      const userId = userIdFromAcdActor(grant.actorId);
+      if (userId === null) continue;
+      const wanted = desired.get(grant.actorId);
+      if (wanted === undefined) {
+        await this.#acd.revokeGrant(acdSpaceId, userId);
+        revoked += 1;
+      } else if (grant.role !== wanted) {
+        await this.#acd.grantRole(acdSpaceId, userId, wanted);
+        updated += 1;
+      }
+    }
+
+    for (const [actorId, role] of desired) {
+      if (actualByActor.has(actorId)) continue;
+      const userId = userIdFromAcdActor(actorId);
+      if (userId === null) continue;
+      await this.#acd.grantRole(acdSpaceId, userId, role);
+      granted += 1;
+    }
+
+    this.#logger?.debug?.('file_space_grant_diff', {
+      project_id: projectId,
+      granted,
+      updated,
+      revoked,
+    });
+    return { granted, updated, revoked };
+  }
+
+  async #loadGrantSnapshot(projectId: string): Promise<GrantSnapshot | null> {
+    return this.#db.begin(async (tx) => {
+      const projects = (await tx`
+        select status from projects where id = ${projectId} limit 1
+      `) as unknown as { status: string }[];
+      const project = projects[0];
+      if (project === undefined) return null;
+      const spaces = (await tx`
+        select * from file_spaces
+        where project_id = ${projectId} and purpose = 'library'
+        limit 1
+      `) as unknown as FileSpaceRow[];
+      const space = spaces[0];
+      if (space === undefined) return null;
+      const members = (await tx`
+        select
+          pm.user_id,
+          pm.role,
+          u.kind,
+          exists (
+            select 1 from coordinator_bindings cb
+            where cb.project_id = pm.project_id
+              and cb.coordinator_user_id = pm.user_id
+          ) as has_coordinator_binding,
+          exists (
+            select 1 from coordinator_bindings cb
+            where cb.project_id = pm.project_id
+              and cb.coordinator_user_id = pm.user_id
+              and cb.status <> 'revoked'
+          ) as live_coordinator_binding
+        from project_members pm
+        join users u on u.id = pm.user_id
+        where pm.project_id = ${projectId} and pm.removed_at is null
+        order by pm.joined_at, pm.user_id
+      `) as unknown as GrantMemberRow[];
+      return { projectStatus: project.status, space, members };
+    });
+  }
+
+  async #grantFailure(
+    space: FileSpaceRow,
+    projectId: string,
+    error: unknown,
+  ): Promise<GrantReconcileResult> {
+    const reason = grantErrorSummary(error);
+    try {
+      await this.#db`
+        update file_spaces
+        set last_error = ${reason}, updated_at = now()
+        where id = ${space.id} and status = 'ready'
+      `;
+    } catch {
+      // The original failure is still returned; a DB outage has no better sink.
+    }
+    this.#logger?.warn('file_space_grant_reconcile_failed', {
+      project_id: projectId,
+      error_name: error instanceof Error ? error.name : typeof error,
+      ...(error instanceof AcdError
+        ? { acd_kind: error.kind, acd_status: error.status, acd_code: error.code }
+        : {}),
+    });
+    return failedGrants(reason);
+  }
+
+  async #clearGrantFailure(spaceId: string): Promise<void> {
+    await this.#db`
+      update file_spaces
+      set last_error = null, updated_at = now()
+      where id = ${spaceId} and status = 'ready' and last_error is not null
+    `;
+  }
+
+  /**
+   * Serializes provision/reconcile per project inside this process. ACD calls
+   * must not run inside the DB transaction that snapshots the desired set.
+   */
+  async #withProjectLock<T>(projectId: string, work: () => Promise<T>): Promise<T> {
+    const previous = this.#projectLocks.get(projectId) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => gate, () => gate);
+    this.#projectLocks.set(projectId, tail);
+    await previous.catch(() => undefined);
+    try {
+      return await work();
+    } finally {
+      release();
+      if (this.#projectLocks.get(projectId) === tail) {
+        this.#projectLocks.delete(projectId);
+      }
     }
   }
 
@@ -343,6 +570,39 @@ export class FileSpaceService {
 
 export function spaceName(projectId: string): string {
   return `WeBots project ${projectId}`;
+}
+
+function desiredGrants(snapshot: GrantSnapshot): Map<string, AcdRole> {
+  const desired = new Map<string, AcdRole>();
+  if (snapshot.projectStatus !== 'active') return desired;
+  for (const member of snapshot.members) {
+    // A revoked Coordinator binding is terminal. Its project_members row stays
+    // as history, so exclude it from the desired ACD grant set.
+    if (
+      member.kind === 'agent' &&
+      member.has_coordinator_binding &&
+      !member.live_coordinator_binding
+    ) {
+      continue;
+    }
+    desired.set(acdActorForUser(member.user_id), acdRoleForProjectRole(member.role));
+  }
+  return desired;
+}
+
+function skippedGrants(reason: string): GrantReconcileResult {
+  return { status: 'skipped', granted: 0, updated: 0, revoked: 0, reason };
+}
+
+function failedGrants(reason: string): GrantReconcileResult {
+  return { status: 'failed', granted: 0, updated: 0, revoked: 0, reason };
+}
+
+function grantErrorSummary(error: unknown): string {
+  if (error instanceof AcdError) {
+    return `ACD grant sync failed (${error.code ?? error.kind})`;
+  }
+  return 'Grant synchronization failed';
 }
 
 function sanitizeError(error: unknown): string {

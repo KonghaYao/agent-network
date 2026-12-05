@@ -6,7 +6,11 @@ export {
   loadBindingAccess,
   type BindingAccessState,
 } from './access.ts';
-export { BindingService } from './bindings.ts';
+export {
+  BindingService,
+  type BindingServiceOptions,
+  type ProjectLibraryGrantPort,
+} from './bindings.ts';
 export {
   COORDINATOR_INSTRUCTIONS,
   buildCoordinatorRunInput,

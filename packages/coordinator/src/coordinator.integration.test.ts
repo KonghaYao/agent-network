@@ -6,6 +6,7 @@ import {
   TokenService,
   loadCoordinatorTokenSecret,
 } from './token.ts';
+import { createCoordinatorService } from './service.ts';
 import {
   createProject,
   createServices,
@@ -827,6 +828,56 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
       '23514',
       'coordinator_watches_project_member_required',
     );
+  });
+
+  test('binding create, resume and revoke trigger project grant reconciliation', async () => {
+    const { db, network } = requireServices();
+    const fixture = await seedFixture(db);
+    const project = await createProject(requireServices(), fixture, {
+      name: 'Grant trigger project',
+    });
+    const calls: string[] = [];
+    const coordinator = createCoordinatorService(db, network, {
+      tokenSecret: TOKEN_SECRET,
+      libraryGrants: {
+        ensureProjectLibraryGrants: async (projectId) => {
+          calls.push(projectId);
+        },
+      },
+    });
+
+    const first = await coordinator.ensureBinding(project.projectId, fixture.human1);
+    expect(calls).toEqual([project.projectId]);
+    const replay = await coordinator.ensureBinding(project.projectId, fixture.human1);
+    expect(replay.replayed).toBe(true);
+    expect(calls).toEqual([project.projectId, project.projectId]);
+
+    await coordinator.pauseBinding(first.binding.id, fixture.human1);
+    expect(calls).toEqual([project.projectId, project.projectId]);
+    await coordinator.resumeBinding(first.binding.id, fixture.human1);
+    expect(calls).toEqual([project.projectId, project.projectId, project.projectId]);
+    await coordinator.revokeBinding(first.binding.id, fixture.human1, 'test revoke');
+    expect(calls).toEqual([
+      project.projectId,
+      project.projectId,
+      project.projectId,
+      project.projectId,
+    ]);
+
+    const tolerant = createCoordinatorService(db, network, {
+      tokenSecret: TOKEN_SECRET,
+      libraryGrants: {
+        ensureProjectLibraryGrants: async () => {
+          throw new Error('ACD unavailable');
+        },
+      },
+    });
+    const other = await createProject(requireServices(), fixture, {
+      name: 'Grant failure project',
+    });
+    await expect(
+      tolerant.ensureBinding(other.projectId, fixture.human1),
+    ).resolves.toMatchObject({ replayed: false });
   });
 });
 

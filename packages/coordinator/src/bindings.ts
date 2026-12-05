@@ -32,6 +32,15 @@ interface RequesterContextRow {
 
 const REASON_MAX_LENGTH = 500;
 
+/** Files owns ACD grants; the binding only triggers an idempotent reconcile. */
+export interface ProjectLibraryGrantPort {
+  ensureProjectLibraryGrants(projectId: string): Promise<unknown>;
+}
+
+export interface BindingServiceOptions {
+  readonly libraryGrants?: ProjectLibraryGrantPort | null;
+}
+
 /**
  * Per-project Coordinator identity. Binding creation is one transaction and
  * never calls Logto or Swarm; the first run creates the external session.
@@ -40,11 +49,18 @@ export class BindingService {
   readonly #db: Db;
   readonly #network: NetworkService;
   readonly #model: string;
+  readonly #libraryGrants: ProjectLibraryGrantPort | null;
 
-  constructor(db: Db, network: NetworkService, model: string = COORDINATOR_SWARM_MODEL) {
+  constructor(
+    db: Db,
+    network: NetworkService,
+    model: string = COORDINATOR_SWARM_MODEL,
+    options: BindingServiceOptions = {},
+  ) {
     this.#db = db;
     this.#network = network;
     this.#model = model;
+    this.#libraryGrants = options.libraryGrants ?? null;
   }
 
   async ensureBinding(
@@ -54,7 +70,7 @@ export class BindingService {
     const projectId = parseUuid(projectIdInput, 'projectId');
     const requestingUserId = parseUuid(requestingUserIdInput, 'requestingUserId');
 
-    return this.#db.begin(async (tx) => {
+    const result = await this.#db.begin(async (tx) => {
       // Serialize first access per (project, requester). The partial unique
       // indexes remain the backstop if this lock is ever skipped.
       await tx`
@@ -174,6 +190,8 @@ export class BindingService {
 
       return { binding: bindingView(row), replayed: false };
     });
+    await this.#reconcileGrants(projectId);
+    return result;
   }
 
   async getBinding(bindingIdInput: string): Promise<CoordinatorBinding> {
@@ -281,7 +299,7 @@ export class BindingService {
     const bindingId = parseUuid(bindingIdInput, 'bindingId');
     const actorUserId = parseUuid(actorUserIdInput, 'actorUserId');
 
-    return this.#db.begin(async (tx) => {
+    const resumed = await this.#db.begin(async (tx) => {
       const binding = await loadBinding(tx, bindingId, true);
       requireRequester(binding, actorUserId);
       if (binding.status === 'revoked') {
@@ -300,6 +318,8 @@ export class BindingService {
       `) as unknown as BindingRow[];
       return requireBindingRow(rows);
     });
+    await this.#reconcileGrants(resumed.projectId);
+    return resumed;
   }
 
   async revokeBinding(
@@ -311,7 +331,7 @@ export class BindingService {
     const actorUserId = parseUuid(actorUserIdInput, 'actorUserId');
     const normalizedReason = normalizeReason(reason, 'revokedReason');
 
-    return this.#db.begin(async (tx) => {
+    const revoked = await this.#db.begin(async (tx) => {
       const binding = await loadBinding(tx, bindingId, true);
       requireRequester(binding, actorUserId);
       if (binding.status === 'revoked') return binding;
@@ -344,6 +364,19 @@ export class BindingService {
 
       return requireBindingRow(rows);
     });
+    // Local revocation is already committed; ACD cleanup is retried by Files.
+    await this.#reconcileGrants(revoked.projectId);
+    return revoked;
+  }
+
+  async #reconcileGrants(projectId: string): Promise<void> {
+    if (this.#libraryGrants === null) return;
+    try {
+      await this.#libraryGrants.ensureProjectLibraryGrants(projectId);
+    } catch {
+      // Files owns the retry marker; a binding/member change must not fail on
+      // a transient ACD outage.
+    }
   }
 
   async #loadRequesterContext(

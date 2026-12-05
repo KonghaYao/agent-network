@@ -150,6 +150,15 @@ export class CoordinatorController {
     return this.#coordinator.getBinding(bindingId);
   }
 
+  /** Terminal lifecycle action; the local revocation commits before ACD cleanup. */
+  revokeBinding(
+    bindingId: string,
+    requestingUserId: string,
+    reason?: string | null,
+  ): Promise<CoordinatorBinding> {
+    return this.#coordinator.revokeBinding(bindingId, requestingUserId, reason);
+  }
+
   /** Read-only binding lookup for the UI; never creates an Agent or room. */
   findBinding(
     projectId: string,

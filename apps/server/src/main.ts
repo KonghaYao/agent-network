@@ -186,6 +186,7 @@ const coordinator: CoordinatorRuntime | null = (() => {
   const service = createCoordinatorService(db, network, {
     tokenSecret: coordinatorConfig.tokenSecret,
     model: coordinatorConfig.model,
+    libraryGrants: files?.spaces ?? null,
   });
   const swarm = createSwarmClient({
     baseUrl: coordinatorConfig.swarmUrl,

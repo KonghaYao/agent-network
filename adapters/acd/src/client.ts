@@ -4,6 +4,7 @@ import {
   type AcdEntryPage,
   type AcdFile,
   type AcdFileHead,
+  type AcdGrant,
   type AcdPort,
   type AcdSearchHit,
   type AcdSearchPage,
@@ -83,6 +84,19 @@ export function createAcdAdapter(options: AcdAdapterOptions): AcdAdapter {
         'spaces response',
       );
       return array(payload, 'spaces').map((item) => mapSpace(item));
+    },
+
+    listGrants: async (spaceId) => {
+      const payload = obj(
+        await json(
+          baseUrl,
+          fetchImpl,
+          `/v2/spaces/${segment(spaceId)}/grants`,
+          { method: 'GET', token: service() },
+        ),
+        'grants response',
+      );
+      return array(payload, 'grants').map((item) => mapGrant(item));
     },
 
     grantRole: async (spaceId, userId, role) => {
@@ -345,6 +359,16 @@ function mapSpace(value: unknown): AcdSpace {
     name: str(item, 'name'),
     mode: item.mode === 'fixed' ? 'fixed' : 'free',
     folders: stringArray(item, 'folders'),
+    createdAt: str(item, 'created_at'),
+  };
+}
+
+function mapGrant(value: unknown): AcdGrant {
+  const item = obj(value, 'grant');
+  return {
+    actorId: str(item, 'actor_id'),
+    spaceId: str(item, 'space_id'),
+    role: item.role === 'owner' ? 'owner' : item.role === 'reader' ? 'reader' : 'writer',
     createdAt: str(item, 'created_at'),
   };
 }

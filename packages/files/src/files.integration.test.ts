@@ -12,6 +12,7 @@ import {
   type AcdEntry,
   type AcdEntryPage,
   type AcdFile,
+  type AcdGrant,
   type AcdPort,
   type AcdSearchPage,
   type AcdShareCreated,
@@ -44,8 +45,10 @@ class FakeAcd implements AcdPort {
   readonly spaces = new Map<string, AcdSpace>();
   readonly requests = new Map<string, AcdSpace>();
   readonly grants: { spaceId: string; userId: string; role: string }[] = [];
+  readonly grantMap = new Map<string, { spaceId: string; userId: string; role: string }>();
   readonly files = new Map<string, StoredFile>();
   failCreate = false;
+  failGrants = false;
 
   async createSpace(input: {
     requestId: string;
@@ -73,15 +76,36 @@ class FakeAcd implements AcdPort {
   }
 
   async grantRole(spaceId: string, userId: string, role: 'reader' | 'writer' | 'owner') {
-    this.grants.push({ spaceId, userId, role });
+    if (this.failGrants) throw new AcdError('ACD unavailable', { kind: 'unavailable' });
+    const grant = { spaceId, userId, role };
+    this.grants.push(grant);
+    this.grantMap.set(`${spaceId}:${userId}`, grant);
+  }
+
+  async listGrants(spaceId: string): Promise<readonly AcdGrant[]> {
+    if (this.failGrants) throw new AcdError('ACD unavailable', { kind: 'unavailable' });
+    return [...this.grantMap.values()]
+      .filter((grant) => grant.spaceId === spaceId)
+      .map((grant) => ({
+        actorId: `wb_${grant.userId}`,
+        spaceId,
+        role: grant.role as 'reader' | 'writer' | 'owner',
+        createdAt: new Date().toISOString(),
+      }))
+      .sort((left, right) => left.actorId.localeCompare(right.actorId));
+  }
+
+  roleFor(spaceId: string, userId: string): string | undefined {
+    return this.grantMap.get(`${spaceId}:${userId}`)?.role;
   }
 
   async ready(): Promise<boolean> {
     return true;
   }
 
-  async revokeGrant(): Promise<void> {
-    throw new Error('not used');
+  async revokeGrant(spaceId: string, userId: string): Promise<void> {
+    if (this.failGrants) throw new AcdError('ACD unavailable', { kind: 'unavailable' });
+    this.grantMap.delete(`${spaceId}:${userId}`);
   }
   async createShare(): Promise<AcdShareCreated> {
     throw new Error('not used');
@@ -207,6 +231,7 @@ let files: FileService;
 let acd: FakeAcd;
 let human1: string;
 let human2: string;
+let agent1: string;
 let outsider: string;
 
 function actor(userId: string): ActorPrincipal {
@@ -241,6 +266,7 @@ describeDb('project libraries (real PostgreSQL)', () => {
 
     human1 = crypto.randomUUID();
     human2 = crypto.randomUUID();
+    agent1 = crypto.randomUUID();
     outsider = crypto.randomUUID();
     await db.begin(async (tx) => {
       await tx`
@@ -252,13 +278,15 @@ describeDb('project libraries (real PostgreSQL)', () => {
         values
           (${human1}, 'human', 'Human One', 'active', ${ORG_ID}),
           (${human2}, 'human', 'Human Two', 'active', ${ORG_ID}),
+          (${agent1}, 'agent', 'Agent One', 'active', ${ORG_ID}),
           (${outsider}, 'human', 'Outsider', 'active', null)
       `;
       await tx`
         insert into organization_members (organization_id, user_id, roles, status, synced_at)
         values
           (${ORG_ID}, ${human1}, array['Owner'], 'active', now()),
-          (${ORG_ID}, ${human2}, array['Member'], 'active', now())
+          (${ORG_ID}, ${human2}, array['Member'], 'active', now()),
+          (${ORG_ID}, ${agent1}, array['Agent'], 'active', now())
       `;
     });
     network = createNetworkService(db);
@@ -506,6 +534,121 @@ describeDb('project libraries (real PostgreSQL)', () => {
     ).resolves.toBeUndefined();
   });
 
+  test('post-ready membership changes reconcile ACD grants and revoke on removal', async () => {
+    const created = await project.createProject(actor(human1), {
+      name: 'Grant lifecycle',
+      requestId: 'files-grants-lifecycle',
+    });
+    const projectId = created.project.project.id;
+    const space = await spaceFor(projectId);
+    expect(acd.roleFor(space.acd_space_id, human1)).toBe('writer');
+    expect(acd.roleFor(space.acd_space_id, human2)).toBeUndefined();
+
+    const invitation = await project.inviteMember(actor(human1), projectId, {
+      inviteeUserId: human2,
+      role: 'member',
+    });
+    await project.acceptInvitation(actor(human2), projectId, invitation.id);
+    expect(acd.roleFor(space.acd_space_id, human2)).toBe('writer');
+
+    await project.changeMemberRole(actor(human1), projectId, human2, 'viewer');
+    expect(acd.roleFor(space.acd_space_id, human2)).toBe('reader');
+
+    await project.removeMember(actor(human1), projectId, human2);
+    expect(acd.roleFor(space.acd_space_id, human2)).toBeUndefined();
+    await expectCode(files.list(actor(human2), { projectId }), 'NOT_FOUND');
+  });
+
+  test('revoked Coordinator binding is excluded while active and paused bindings stay', async () => {
+    const created = await project.createProject(actor(human1), {
+      name: 'Coordinator grants',
+      memberUserIds: [agent1],
+      requestId: 'files-grants-coordinator',
+    });
+    const projectId = created.project.project.id;
+    const space = await spaceFor(projectId);
+    const bindingId = crypto.randomUUID();
+    await db.begin(async (tx) => {
+      const room = await network.rooms.createDirectInTransaction(
+        tx,
+        { userId: human1, organizationId: ORG_ID, kind: 'human', scopes: [] },
+        { peerUserId: agent1 },
+      );
+      await tx`
+        insert into coordinator_bindings (
+          id, organization_id, project_id, requesting_user_id, coordinator_user_id,
+          status, direct_room_id, swarm_logical_id, swarm_model
+        ) values (
+          ${bindingId}, ${ORG_ID}, ${projectId}, ${human1}, ${agent1}, 'active',
+          ${room.id}, ${`coordinator-${bindingId}`}, 'deepseek-v4-flash'
+        )
+      `;
+    });
+    await files.spaces.ensureProjectLibraryGrants(projectId);
+    expect(acd.roleFor(space.acd_space_id, agent1)).toBe('writer');
+
+    await db`
+      update coordinator_bindings
+      set status = 'revoked', revoked_at = now()
+      where id = ${bindingId}
+    `;
+    const result = await files.spaces.ensureProjectLibraryGrants(projectId);
+    expect(result.status).toBe('applied');
+    expect(result.revoked).toBe(1);
+    expect(acd.roleFor(space.acd_space_id, agent1)).toBeUndefined();
+  });
+
+  test('grant reconciliation is idempotent, persists ACD failures and retries', async () => {
+    const created = await project.createProject(actor(human1), {
+      name: 'Grant retry',
+      memberUserIds: [human2],
+      requestId: 'files-grants-retry',
+    });
+    const projectId = created.project.project.id;
+    const space = await spaceFor(projectId);
+    const before = acd.grants.length;
+    const first = await files.spaces.ensureProjectLibraryGrants(projectId);
+    const second = await files.spaces.ensureProjectLibraryGrants(projectId);
+    expect(first.status).toBe('applied');
+    expect(second.status).toBe('applied');
+    expect(first.granted + first.updated + first.revoked).toBe(0);
+    expect(second.granted + second.updated + second.revoked).toBe(0);
+    expect(acd.grants.length).toBe(before);
+    expect(acd.roleFor(space.acd_space_id, human2)).toBe('writer');
+
+    acd.failGrants = true;
+    const failed = await files.spaces.ensureProjectLibraryGrants(projectId);
+    expect(failed.status).toBe('failed');
+    expect(failed.reason).toContain('ACD grant sync failed');
+    const afterFailure = await spaceFor(projectId);
+    expect(afterFailure.status).toBe('ready');
+    expect(afterFailure.last_error).toContain('ACD grant sync failed');
+
+    acd.failGrants = false;
+    const recovered = await files.spaces.ensureProjectLibraryGrants(projectId);
+    expect(recovered.status).toBe('applied');
+    const afterRecovery = await spaceFor(projectId);
+    expect(afterRecovery.status).toBe('ready');
+    expect(afterRecovery.last_error).toBeNull();
+  });
+
+  test('an archived project revokes all managed grants without changing ready', async () => {
+    const created = await project.createProject(actor(human1), {
+      name: 'Grant archive',
+      memberUserIds: [human2],
+      requestId: 'files-grants-archive',
+    });
+    const projectId = created.project.project.id;
+    const space = await spaceFor(projectId);
+    await db`update projects set status = 'archived' where id = ${projectId}`;
+    const result = await files.spaces.ensureProjectLibraryGrants(projectId);
+    expect(result.status).toBe('applied');
+    expect(result.revoked).toBe(2);
+    expect(acd.roleFor(space.acd_space_id, human1)).toBeUndefined();
+    expect(acd.roleFor(space.acd_space_id, human2)).toBeUndefined();
+    expect((await spaceFor(projectId)).status).toBe('ready');
+  });
+
   test('file tools require the file scope', async () => {
     const withoutScope: ActorPrincipal = {
       userId: human1,
@@ -516,6 +659,27 @@ describeDb('project libraries (real PostgreSQL)', () => {
     await expectCode(files.listSpaces(withoutScope), 'FORBIDDEN');
   });
 });
+
+async function spaceFor(projectId: string): Promise<{
+  id: string;
+  status: string;
+  acd_space_id: string;
+  last_error: string | null;
+}> {
+  const rows = (await db`
+    select id, status, acd_space_id, last_error
+    from file_spaces
+    where project_id = ${projectId} and purpose = 'library'
+  `) as unknown as {
+    id: string;
+    status: string;
+    acd_space_id: string;
+    last_error: string | null;
+  }[];
+  const row = rows[0];
+  if (row === undefined) throw new Error('file space missing');
+  return row;
+}
 
 async function expectCode(work: unknown, code: string): Promise<void> {
   try {

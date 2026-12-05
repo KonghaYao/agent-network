@@ -97,6 +97,11 @@ export interface ProjectLibraryPort {
     input: ProjectLibraryProvisioningInput,
   ): Promise<void>;
   provision(projectId: string): Promise<unknown>;
+  /**
+   * Best-effort, idempotent ACD grant reconciliation after membership changes.
+   * Files records ACD failures for retry; project mutations must still commit.
+   */
+  ensureProjectLibraryGrants?(projectId: string): Promise<unknown>;
 }
 
 export interface ProjectServiceOptions {
@@ -449,7 +454,7 @@ export class ProjectService {
     const projectId = parseUuid(projectIdInput, 'projectId');
     const invitationId = parseUuid(invitationIdInput, 'invitationId');
 
-    return this.#db.begin(async (tx) => {
+    const member = await this.#db.begin(async (tx) => {
       const projects = (await tx`
         select * from projects
         where id = ${projectId}
@@ -545,6 +550,8 @@ export class ProjectService {
       if (!member) throw new Error('project member view missing');
       return member;
     });
+    await this.#reconcileLibraryGrants(projectId);
+    return member;
   }
 
   async changeMemberRole(
@@ -557,7 +564,7 @@ export class ProjectService {
     const userId = parseUuid(userIdInput, 'userId');
     const role = parseProjectRole(roleInput);
 
-    return this.#db.begin(async (tx) => {
+    const member = await this.#db.begin(async (tx) => {
       const access = await loadProjectAccess(
         tx,
         principal.userId,
@@ -614,6 +621,8 @@ export class ProjectService {
 
       return memberView({ ...target, role });
     });
+    await this.#reconcileLibraryGrants(projectId);
+    return member;
   }
 
   async removeMember(
@@ -708,6 +717,18 @@ export class ProjectService {
         ref: { userId, role: target.role },
       });
     });
+    await this.#reconcileLibraryGrants(projectId);
+  }
+
+  async #reconcileLibraryGrants(projectId: string): Promise<void> {
+    const library = this.#library;
+    if (library?.ensureProjectLibraryGrants === undefined) return;
+    try {
+      await library.ensureProjectLibraryGrants(projectId);
+    } catch {
+      // Files persists ACD failures on file_spaces.last_error and retries on
+      // the next membership/file operation; the local membership change stands.
+    }
   }
 
   async #createProjectGroup(

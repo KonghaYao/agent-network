@@ -1,7 +1,7 @@
 import type { Db } from '@webots/db';
 import type { Clock } from '@webots/kernel';
 import type { NetworkService } from '@webots/network';
-import { BindingService } from './bindings.ts';
+import { BindingService, type ProjectLibraryGrantPort } from './bindings.ts';
 import {
   COORDINATOR_SWARM_MODEL,
   type CoordinatorBinding,
@@ -21,6 +21,8 @@ export interface CoordinatorServiceOptions {
   readonly tokenTtlSeconds?: number;
   readonly clock?: Clock;
   readonly model?: string;
+  /** Files' idempotent ACD grant reconciler; null keeps bindings DB-only. */
+  readonly libraryGrants?: ProjectLibraryGrantPort | null;
 }
 
 export class CoordinatorService {
@@ -30,7 +32,9 @@ export class CoordinatorService {
   readonly watches: WatchRepository;
 
   constructor(db: Db, network: NetworkService, options: CoordinatorServiceOptions = {}) {
-    this.bindings = new BindingService(db, network, options.model ?? COORDINATOR_SWARM_MODEL);
+    this.bindings = new BindingService(db, network, options.model ?? COORDINATOR_SWARM_MODEL, {
+      libraryGrants: options.libraryGrants ?? null,
+    });
     this.token = new TokenService({
       db,
       secret: options.tokenSecret ?? loadCoordinatorTokenSecret(),

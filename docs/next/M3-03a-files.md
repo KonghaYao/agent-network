@@ -91,7 +91,7 @@
 ## 已知限制
 
 - 本轮不包含 Library Web UI、聊天附件、Coordinator/Board UI、10k/PWA。
-- 项目成员在 Library ready 之后新增时不会自动补 ACD Grant；本地成员校验仍先执行，但文件调用会因 ACD 无 Grant 返回 `NOT_FOUND`。成员增删的 Grant 对账属于后续任务。
+- 项目成员在 Library ready 之后新增时不会自动补 ACD Grant；本地成员校验仍先执行，但文件调用会因 ACD 无 Grant 返回 `NOT_FOUND`。该缺口已由 M4-02i（`docs/next/M4-02i-grants.md`）补齐。
 - ACD share 为 5 分钟能力票据；票据泄露在有效期内可被持有者下载，撤销后立即 404。
 - 未实现 Service actor 代写的作者追溯（本轮用户写入均用用户 JWT）。
 - 未 `down -v`；未提交、推送或部署旧服务。

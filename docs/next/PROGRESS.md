@@ -141,6 +141,16 @@
 - 验证：`bun run typecheck` PASS；`bun run test` 111 pass/65 skip/0 fail；两侧 `docker compose config --quiet` 通过；`git diff --check` 通过；`/healthz`、`/readyz`、Swarm `/healthz` 均 200。
 - 未提交、未推送、未部署旧服务；未 `down -v`。
 
+## M4-02i · Library ACD Grant 对账（工作区，未提交）
+
+- 状态：**PASS（本任务范围）**；详见 `docs/next/M4-02i-grants.md`。
+- 对账：`FileSpaceService.ensureProjectLibraryGrants(project_id)` 以 ACD Grant 为唯一权威，`GET/PUT/DELETE /v2/spaces/{space}/grants/{actor}` 做 desired-state diff；viewer→reader、其余→writer；撤销不在 desired 集的 `wb_<uuid>`，不碰 service owner；无新迁移/无 ACD 补丁。
+- 触发：provisioning 先授权后 ready（ready 后再对账关闭竞态）、成员邀请接受/角色变更/移除提交后、Coordinator ensure/resume/revoke 后；新增 `DELETE /api/projects/:projectId/coordinator`。ACD 失败写 `file_spaces.last_error`，ready 状态不误改，下个文件调用或 library retry 惰性重试。
+- Coordinator：真实 Swarm run 调用 `file_list/file_write/file_search`；另用真实 coordinator token 验证 `file_read/file_history/file_move`、固定 `file_ref_id`、`task_update.result_file_ref_id` 与 HTTP ref/task 回读。
+- 真实验收：真实 ACD + PostgreSQL + app + Swarm；`scripts/m4-02i/verify.ts` 47/47 PASS，覆盖 ready 后加成员、移除、viewer 降级、binding revoke、跨项目拒绝、ACD 停机/恢复重试、重复对账幂等；ACD 停机时新项目保持 `error` 不误报 ready，恢复后仅 1 个 Space。
+- 回归：`typecheck` PASS；`bun run test` 142 pass/113 skip/0 fail；目标机隔离 PG Files 10、Project 6、Board 15、Network 32、Coordinator 14、Representative 15、Task tools 5（97 pass/0 fail）；app/ACD `/healthz`、`/readyz` 200；`git diff --check` PASS。
+- 未提交、未推送、未部署旧服务；旧 8792 systemd active、旧库未动；未 `down -v`；未改 `0001–0007`。
+
 ## 下一步（M2 剩余 / M3 / M4）
 
 1. **M4-02b**：`0007_coordinator.sql` 三表/唯一键/状态机、binding 并发幂等、本地能力 token mint/verify；M4-02a 已确认 per-session MCP header 与 app↔swarm 网络可用。随后 M4-02c 代表权限交集、M4-02d Task 5 工具、M4-02e run/controller/watch。注意工具名前缀与 `allowed_tools` 非授权边界。
