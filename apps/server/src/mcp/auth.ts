@@ -145,7 +145,7 @@ export function wwwAuthenticateChallenge(
   return `Bearer realm="webots", error="${outcome.challenge}"`;
 }
 
-function verificationFailure(error: AgentTokenVerificationError): McpAuthOutcome {
+export function verificationFailure(error: AgentTokenVerificationError): McpAuthOutcome {
   if (error.category === 'unavailable') {
     return failure(
       new AppError('UNAVAILABLE', 'Identity provider is unavailable'),
@@ -179,7 +179,7 @@ function failure(
   return { ok: false, appError, reason, challenge };
 }
 
-function readBearerToken(authorization: string | undefined): string | null {
+export function readBearerToken(authorization: string | undefined): string | null {
   if (authorization === undefined) return null;
   const parts = authorization.trim().split(/\s+/);
   if (parts.length !== 2) return null;

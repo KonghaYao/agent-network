@@ -11,6 +11,7 @@ import type { FileService } from '@webots/files';
 import type { NetworkPrincipal, NetworkService } from '@webots/network';
 import type { AgentPrincipal } from './agent-identity.ts';
 import { registerFileTools } from './file-tools.ts';
+import { registerManualDeliveryTools } from './manual-tools.ts';
 import { registerNetworkTools } from './network-tools.ts';
 import { registerTaskTools } from './task-tools.ts';
 
@@ -29,6 +30,8 @@ export interface CreateMcpServiceOptions {
   readonly board?: BoardService | null;
   /** Files use cases; omitted leaves the six file tools unregistered. */
   readonly files?: FileService | null;
+  /** Adds the three delivery tools; only `/mcp/manual` composes this. */
+  readonly manualDeliveryTools?: boolean;
 }
 
 const NETWORK_ME_TOOL = 'network_me';
@@ -36,7 +39,9 @@ const NETWORK_ME_TOOL = 'network_me';
 /**
  * Advertises only implemented use cases: Network always, Board and Files when
  * composed, and each tool family only when the token carries its scope. The
- * full catalog is 17 tools (6 network + 5 task + 6 file), or 11 read-only.
+ * full `/mcp` catalog is 17 tools (6 network + 5 task + 6 file), or 11
+ * read-only. `/mcp/manual` additionally registers the three delivery tools
+ * (20 with a write-capable token).
  */
 export function createMcpService(options: CreateMcpServiceOptions): McpService {
   const handler = createMcpHandler(
@@ -64,6 +69,13 @@ export function createMcpService(options: CreateMcpServiceOptions): McpService {
           logger: options.logger,
         });
       }
+      if (options.manualDeliveryTools === true) {
+        registerManualDeliveryTools(server, {
+          principal: networkPrincipal(principal),
+          network: options.network,
+          logger: options.logger,
+        });
+      }
       return server;
     },
     {
@@ -84,7 +96,7 @@ function networkPrincipal(principal: AgentPrincipal): NetworkPrincipal {
   return {
     userId: principal.userId,
     organizationId: principal.organization.id,
-    kind: 'agent',
+    kind: principal.kind,
     scopes: [...principal.scopes],
     ...(principal.representative === undefined
       ? {}
@@ -96,7 +108,7 @@ function filePrincipal(principal: AgentPrincipal): ActorPrincipal {
   return {
     userId: principal.userId,
     organizationId: principal.organization.id,
-    kind: 'agent',
+    kind: principal.kind,
     scopes: [...principal.scopes],
     ...(principal.representative === undefined
       ? {}
@@ -110,7 +122,7 @@ function registerNetworkMe(server: McpServer, principal: AgentPrincipal): void {
     {
       title: 'Network me',
       description:
-        'Return the authenticated agent identity, organization, roles, scopes and runtime association. Never returns credentials.',
+        'Return the authenticated identity, organization, roles, scopes and runtime association. Agent callers include the agent profile and optional representative context; human manual callers return kind=human. Never returns credentials.',
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -171,7 +183,7 @@ function isAgentPrincipal(value: unknown): value is AgentPrincipal {
   const principal = value as Record<string, unknown>;
   return (
     typeof principal.userId === 'string' &&
-    principal.kind === 'agent' &&
+    (principal.kind === 'agent' || principal.kind === 'human') &&
     typeof principal.name === 'string' &&
     typeof principal.organization === 'object' &&
     principal.organization !== null

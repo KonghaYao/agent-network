@@ -21,6 +21,7 @@ import { loadConfig } from './config.ts';
 import { AgentIdentityStore } from './mcp/agent-identity.ts';
 import { McpAuthenticator } from './mcp/auth.ts';
 import { CoordinatorMcpAuthenticator } from './mcp/coordinator-auth.ts';
+import { ManualMcpAuthenticator } from './mcp/manual-auth.ts';
 import { createMcpService, type McpService } from './mcp/service.ts';
 import {
   acdProbe,
@@ -106,20 +107,30 @@ const board =
         fileRefs: files === null ? null : taskFileRefPort,
       });
 
+const mcpDeveloperVerifier =
+  config.mcp === null
+    ? null
+    : new LogtoResourceVerifier({
+        issuer: config.mcp.issuer,
+        internalBaseUrl: config.mcp.internalBaseUrl,
+        audience: config.mcp.audience,
+        organizationId: config.mcp.organizationId,
+        requiredScopes: config.mcp.requiredScopes,
+        clockToleranceSeconds: config.mcp.clockToleranceSeconds,
+      });
+const mcpIdentityStore = db === undefined ? null : new AgentIdentityStore(db);
+
 const mcp =
-  config.mcp !== null && db !== undefined && network !== null
+  config.mcp !== null &&
+  db !== undefined &&
+  network !== null &&
+  mcpDeveloperVerifier !== null &&
+  mcpIdentityStore !== null
     ? {
         authenticator: new McpAuthenticator({
           config: config.mcp,
-          verifier: new LogtoResourceVerifier({
-            issuer: config.mcp.issuer,
-            internalBaseUrl: config.mcp.internalBaseUrl,
-            audience: config.mcp.audience,
-            organizationId: config.mcp.organizationId,
-            requiredScopes: config.mcp.requiredScopes,
-            clockToleranceSeconds: config.mcp.clockToleranceSeconds,
-          }),
-          store: new AgentIdentityStore(db),
+          verifier: mcpDeveloperVerifier,
+          store: mcpIdentityStore,
         }),
         service: createMcpService({
           name: `${config.service}-mcp`,
@@ -132,7 +143,31 @@ const mcp =
       }
     : null;
 
-if (config.mcp !== null && mcp === null) {
+const manualMcp =
+  config.mcp !== null &&
+  db !== undefined &&
+  network !== null &&
+  mcpDeveloperVerifier !== null &&
+  mcpIdentityStore !== null
+    ? {
+        authenticator: new ManualMcpAuthenticator({
+          config: config.mcp,
+          verifier: mcpDeveloperVerifier,
+          store: mcpIdentityStore,
+        }),
+        service: createMcpService({
+          name: `${config.service}-mcp-manual`,
+          version: config.version,
+          logger,
+          network,
+          board,
+          files,
+          manualDeliveryTools: true,
+        }),
+      }
+    : null;
+
+if (config.mcp !== null && (mcp === null || manualMcp === null)) {
   logger.warn('mcp_configuration_incomplete');
 }
 
@@ -198,6 +233,14 @@ const app = createApp({
   logger,
   auth,
   mcp,
+  ...(manualMcp === null
+    ? {}
+    : {
+        manualMcp: {
+          authenticator: manualMcp.authenticator,
+          service: manualMcp.service,
+        },
+      }),
   ...(coordinator === null
     ? {}
     : {
@@ -227,6 +270,7 @@ logger.info('server_started', {
   port: server.port ?? config.port,
   auth_configured: auth !== null,
   mcp_configured: mcp !== null,
+  manual_mcp_configured: manualMcp !== null,
   coordinator_configured: coordinator !== null,
   network_configured: db !== undefined,
   database_configured: db !== undefined,
@@ -254,6 +298,7 @@ async function shutdown(signal: string): Promise<void> {
   try {
     await coordinator?.controller.stop();
     await mcp?.service.close();
+    await manualMcp?.service.close();
     await server.stop(true);
     await db?.end({ timeout: 4 });
     logger.info('server_stopped');

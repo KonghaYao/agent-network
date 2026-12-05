@@ -30,6 +30,7 @@ const AUTH_INFO = {
 function makeApp(options: {
   readonly outcome?: McpAuthOutcome;
   readonly withMcp?: boolean;
+  readonly withManual?: boolean;
   readonly onHandle?: (request: Request) => void;
 } = {}) {
   const lines: string[] = [];
@@ -55,6 +56,9 @@ function makeApp(options: {
     ...(options.withMcp === false
       ? {}
       : { mcp: { authenticator, service } }),
+    ...(options.withManual === true
+      ? { manualMcp: { authenticator, service } }
+      : {}),
   });
   return { app, lines };
 }
@@ -137,6 +141,35 @@ describe('/mcp routing', () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({
       error: { code: 'UNAVAILABLE', message: 'MCP is not configured' },
+    });
+  });
+
+  test('routes /mcp/manual to its own service and only allows POST', async () => {
+    const seen: string[] = [];
+    const { app } = makeApp({
+      withManual: true,
+      onHandle: (request) => seen.push(new URL(request.url).pathname),
+    });
+    const get = await app.request('/mcp/manual', { method: 'GET' });
+    expect(get.status).toBe(405);
+    expect(get.headers.get('allow')).toBe('POST');
+
+    const post = await app.request('/mcp/manual', {
+      method: 'POST',
+      headers: { authorization: 'Bearer token', 'content-type': 'application/json' },
+      body: '{}',
+    });
+    expect(post.status).toBe(200);
+    expect(await post.json()).toEqual({ handled: true });
+    expect(seen).toEqual(['/mcp/manual']);
+  });
+
+  test('fails closed when /mcp/manual is not configured', async () => {
+    const { app } = makeApp({ withManual: false });
+    const response = await app.request('/mcp/manual', { method: 'POST', body: '{}' });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'UNAVAILABLE', message: 'Manual delivery MCP is not configured' },
     });
   });
 });

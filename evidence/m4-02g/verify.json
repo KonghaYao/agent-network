@@ -1,0 +1,624 @@
+{
+  "project_id": "e5bb7df2-9774-46d9-b868-9b74080a574b",
+  "rooms": {
+    "research": "7f2ec7c3-fc4b-4841-959b-86d96544079b",
+    "review": "25a4b2b8-c5e6-4420-a870-84d6f3fc242d"
+  },
+  "tasks": {
+    "auto_a": "6e884c6a-d715-4042-afc4-5b1d937344e1",
+    "takeover_b": "fff6e741-93af-44cd-b53d-acd4ddf4a91a",
+    "manual_a": "16c53822-9c0d-4bdd-9172-4abd5c553994"
+  },
+  "deliveries": {
+    "auto_a": "65d4ac3a-62bd-4ed5-8998-95e8f120692f",
+    "takeover_b": "463e58eb-8b24-4e85-85be-c4a9485428f6",
+    "manual_a": "b2a4e013-9cf0-4a4e-b0df-ca216a59e70c"
+  },
+  "tools": {
+    "default_count": 17,
+    "manual_count": 20,
+    "added": [
+      "delivery_claim",
+      "delivery_finish",
+      "delivery_renew"
+    ],
+    "default_names": [
+      "network_me",
+      "network_rooms",
+      "network_search",
+      "network_read",
+      "network_send",
+      "network_inbox",
+      "task_list",
+      "task_read",
+      "task_create",
+      "task_update",
+      "todo_update",
+      "file_list",
+      "file_search",
+      "file_read",
+      "file_write",
+      "file_move",
+      "file_history"
+    ],
+    "manual_names": [
+      "network_me",
+      "network_rooms",
+      "network_search",
+      "network_read",
+      "network_send",
+      "network_inbox",
+      "task_list",
+      "task_read",
+      "task_create",
+      "task_update",
+      "todo_update",
+      "file_list",
+      "file_search",
+      "file_read",
+      "file_write",
+      "file_move",
+      "file_history",
+      "delivery_claim",
+      "delivery_renew",
+      "delivery_finish"
+    ]
+  },
+  "workers": {
+    "a": {
+      "mode": "auto",
+      "user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "exit_code": 0,
+      "renewals": 0,
+      "renew_interval_ms": 60000,
+      "lease_seconds": 180,
+      "session_id": "01a245a8-11fa-7270-88d0-fbbff31b1689",
+      "device_id": "d32f8fba-fc91-4118-8407-040d7992d3c7",
+      "tool_names": [
+        "ToolSearch",
+        "mcp__webots_worker__network_me",
+        "mcp__webots_worker__task_read",
+        "mcp__webots_worker__todo_update",
+        "mcp__webots_worker__file_write",
+        "mcp__webots_worker__file_list",
+        "mcp__webots_worker__task_update",
+        "mcp__webots_worker__network_send"
+      ],
+      "attempts": [
+        {
+          "claimed_at": "2026-12-05T10:02:52.266Z",
+          "finished_at": "2026-12-05T10:03:09.423Z",
+          "outcome": "completed"
+        }
+      ]
+    },
+    "b": {
+      "mode": "auto",
+      "user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+      "first_exit": 137,
+      "old_attempt": 1,
+      "takeover_attempt": 2,
+      "takeover_exit": 0,
+      "session_id": "01a245a8-1205-7211-9769-7766a4a70c72",
+      "first_session_id": "01a245a8-1205-7211-9769-7766a4a70c72",
+      "session_reopened": true,
+      "device_id": "aacad833-e7a3-4e9a-a728-a8456809e843",
+      "tool_names": [
+        "ToolSearch",
+        "mcp__webots_worker__network_me",
+        "mcp__webots_worker__task_read",
+        "mcp__webots_worker__todo_update",
+        "mcp__webots_worker__file_write",
+        "mcp__webots_worker__file_list",
+        "mcp__webots_worker__task_update",
+        "mcp__webots_worker__network_send"
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "claimed_at": "2026-12-05T10:02:52.277Z",
+          "finished_at": "2026-12-05T10:03:22.571Z",
+          "outcome": "released"
+        },
+        {
+          "attempt": 2,
+          "claimed_at": "2026-12-05T10:03:22.571Z",
+          "finished_at": "2026-12-05T10:03:22.606Z",
+          "outcome": "completed"
+        }
+      ]
+    },
+    "manual": {
+      "mode": "manual",
+      "user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "exit_code": 0,
+      "renewals": 18,
+      "renew_interval_ms": 1000,
+      "session_id": "01a245a8-11e5-7cd3-8548-e8de5176d79a",
+      "tool_names": [
+        "ToolSearch",
+        "mcp__webots_worker__network_me",
+        "mcp__webots_worker__task_read",
+        "mcp__webots_worker__todo_update",
+        "mcp__webots_worker__file_write",
+        "mcp__webots_worker__file_list",
+        "mcp__webots_worker__task_update",
+        "mcp__webots_worker__network_send"
+      ]
+    }
+  },
+  "verifications": {
+    "auto_a": {
+      "ok": true,
+      "task_id": "6e884c6a-d715-4042-afc4-5b1d937344e1",
+      "task_status": "done",
+      "assignee_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "result_summary": "Worker e8232878-b287-4594-9dbe-fe5fabe45b1b completed delivery 65d4ac3a-62bd-4ed5-8998-95e8f120692f",
+      "result_file_ref_id": "d3f603d4-12f5-4dd0-b991-22ce5b2513d6",
+      "delivery_id": "65d4ac3a-62bd-4ed5-8998-95e8f120692f",
+      "delivery_status": "completed",
+      "delivery_attempt": 1,
+      "attempt_outcomes": [
+        "completed"
+      ],
+      "file_path": "/Deliverables/6e884c6a-d715-4042-afc4-5b1d937344e1-e8232878-b287-4594-9dbe-fe5fabe45b1b.md",
+      "file_ref_count": 1,
+      "file_ref_id": "d3f603d4-12f5-4dd0-b991-22ce5b2513d6",
+      "file_author_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "file_version_seq": "1",
+      "done_todos": 2,
+      "receipt_message_id": "6aaeda3b-fcc0-4941-9520-16ce63ecd3a2",
+      "receipt_sender_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "task_event_actors": [
+        "37645266-da7f-438e-b7df-66e25da3e192",
+        "e8232878-b287-4594-9dbe-fe5fabe45b1b"
+      ],
+      "message_event_actors": [
+        "e8232878-b287-4594-9dbe-fe5fabe45b1b"
+      ]
+    },
+    "takeover_b": {
+      "ok": true,
+      "task_id": "fff6e741-93af-44cd-b53d-acd4ddf4a91a",
+      "task_status": "done",
+      "assignee_user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+      "result_summary": "Worker 84ebf2e2-eada-42fb-9305-b84e004737f7 completed delivery 463e58eb-8b24-4e85-85be-c4a9485428f6",
+      "result_file_ref_id": "4e067221-ccc7-4f53-8f99-db0fd9ce1705",
+      "delivery_id": "463e58eb-8b24-4e85-85be-c4a9485428f6",
+      "delivery_status": "completed",
+      "delivery_attempt": 2,
+      "attempt_outcomes": [
+        "released",
+        "completed"
+      ],
+      "file_path": "/Deliverables/fff6e741-93af-44cd-b53d-acd4ddf4a91a-84ebf2e2-eada-42fb-9305-b84e004737f7.md",
+      "file_ref_count": 1,
+      "file_ref_id": "4e067221-ccc7-4f53-8f99-db0fd9ce1705",
+      "file_author_user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+      "file_version_seq": "1",
+      "done_todos": 2,
+      "receipt_message_id": "b291813a-0c3b-4299-8680-5db8fc70978e",
+      "receipt_sender_user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+      "task_event_actors": [
+        "37645266-da7f-438e-b7df-66e25da3e192",
+        "84ebf2e2-eada-42fb-9305-b84e004737f7"
+      ],
+      "message_event_actors": [
+        "84ebf2e2-eada-42fb-9305-b84e004737f7"
+      ]
+    },
+    "manual_a": {
+      "ok": true,
+      "task_id": "16c53822-9c0d-4bdd-9172-4abd5c553994",
+      "task_status": "done",
+      "assignee_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "result_summary": "Worker e8232878-b287-4594-9dbe-fe5fabe45b1b completed delivery b2a4e013-9cf0-4a4e-b0df-ca216a59e70c",
+      "result_file_ref_id": "666534f9-3f98-4a4c-bb1f-47d98b5e9015",
+      "delivery_id": "b2a4e013-9cf0-4a4e-b0df-ca216a59e70c",
+      "delivery_status": "completed",
+      "delivery_attempt": 1,
+      "attempt_outcomes": [
+        "completed"
+      ],
+      "file_path": "/Deliverables/16c53822-9c0d-4bdd-9172-4abd5c553994-e8232878-b287-4594-9dbe-fe5fabe45b1b.md",
+      "file_ref_count": 1,
+      "file_ref_id": "666534f9-3f98-4a4c-bb1f-47d98b5e9015",
+      "file_author_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "file_version_seq": "1",
+      "done_todos": 2,
+      "receipt_message_id": "cfc989c0-f6f3-4986-aa4c-9e903ebb0fe7",
+      "receipt_sender_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+      "task_event_actors": [
+        "37645266-da7f-438e-b7df-66e25da3e192",
+        "e8232878-b287-4594-9dbe-fe5fabe45b1b"
+      ],
+      "message_event_actors": [
+        "e8232878-b287-4594-9dbe-fe5fabe45b1b"
+      ]
+    }
+  },
+  "claim_renew_finish": {
+    "manual_claim_attempt": 1,
+    "manual_claim_id_present": true,
+    "manual_claim_conflict": "CLAIM_CONFLICT",
+    "manual_renew_logged": true,
+    "manual_finish_status": "completed",
+    "old_attempt_finish_code": "STALE_ATTEMPT",
+    "attempt_outcomes": [
+      {
+        "attempt": 1,
+        "outcome": "released",
+        "report": "lease_expired"
+      },
+      {
+        "attempt": 2,
+        "outcome": "completed",
+        "report": "{\"delivery_id\":\"463e58eb-8b24-4e85-85be-c4a9485428f6\",\"task_id\":\"fff6e741-93af-44cd-b53d-acd4ddf4a91a\",\"worker_user_id\":\"84ebf2e2-eada-42fb-9305-b84e004737f7\",\"file_ref_id\":\"4e067221-ccc7-4f53-8f99-db0fd9ce1705\",\"todo_id\":\"978b117e-cdf4-4a92-b024-e4eee5f7e947\",\"receipt_message_id\":\"b291813a-0c3b-4299-8680-5db8fc70978e\",\"session_id\":\"01a245a8-1205-7211-9769-7766a4a70c72\",\"turn_id\":\"turn_input_2fc00340-ac1e-54ff-822c-beb2197e8779\"}"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "name": "project with Agent A/B and 调研群 created",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "project_id": "e5bb7df2-9774-46d9-b868-9b74080a574b",
+        "room_a": "7f2ec7c3-fc4b-4841-959b-86d96544079b"
+      }
+    },
+    {
+      "name": "评审群 created with Agent B only",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "room_b": "25a4b2b8-c5e6-4420-a870-84d6f3fc242d"
+      }
+    },
+    {
+      "name": "评审群 is a linked project room",
+      "ok": true,
+      "detail": {
+        "room_b": "25a4b2b8-c5e6-4420-a870-84d6f3fc242d"
+      }
+    },
+    {
+      "name": "group source messages created",
+      "ok": true,
+      "detail": {
+        "message_a": "74f75f36-7700-4991-a8ce-dd62b8e692ee",
+        "message_b": "a237a73c-8b38-4994-9239-109aefe74325"
+      }
+    },
+    {
+      "name": "Task auto-a created for its Agent",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "task_id": "6e884c6a-d715-4042-afc4-5b1d937344e1"
+      }
+    },
+    {
+      "name": "Task takeover-b created for its Agent",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "task_id": "fff6e741-93af-44cd-b53d-acd4ddf4a91a"
+      }
+    },
+    {
+      "name": "Task manual-a created for its Agent",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "task_id": "16c53822-9c0d-4bdd-9172-4abd5c553994"
+      }
+    },
+    {
+      "name": "each Task has exactly one pending task_assignment delivery",
+      "ok": true,
+      "detail": {
+        "delivery_a": "65d4ac3a-62bd-4ed5-8998-95e8f120692f",
+        "delivery_b": "463e58eb-8b24-4e85-85be-c4a9485428f6",
+        "delivery_manual": "b2a4e013-9cf0-4a4e-b0df-ca216a59e70c"
+      }
+    },
+    {
+      "name": "default /mcp is 17 and /mcp/manual is 20 with exactly 3 added tools",
+      "ok": true,
+      "detail": {
+        "default_a": 17,
+        "default_b": 17,
+        "manual_a": 20,
+        "manual_b": 20,
+        "added": [
+          "delivery_claim",
+          "delivery_finish",
+          "delivery_renew"
+        ]
+      }
+    },
+    {
+      "name": "another recipient cannot claim or read the delivery",
+      "ok": true,
+      "detail": {
+        "code": "NOT_FOUND",
+        "leaked_delivery": false
+      }
+    },
+    {
+      "name": "script claims the manual delivery through /mcp/manual",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "attempt": 1,
+        "recipient_ok": true
+      }
+    },
+    {
+      "name": "a concurrent second claim returns CLAIM_CONFLICT",
+      "ok": true,
+      "detail": {
+        "code": "CLAIM_CONFLICT"
+      }
+    },
+    {
+      "name": "Worker B claimed delivery on its own device connection",
+      "ok": true,
+      "detail": {
+        "delivery_id": "463e58eb-8b24-4e85-85be-c4a9485428f6",
+        "claim_id": "a2930a0c-a271-4d7a-9144-6e70592100f4"
+      }
+    },
+    {
+      "name": "Worker B created a real Swarm session and accepted its input",
+      "ok": true,
+      "detail": {
+        "logical_id": "worker-84ebf2e2-eada-42fb-9305-b84e004737f7-463e58eb-8b24-4e85-85be-c4a9485428f6",
+        "input_id": "2fc00340-ac1e-54ff-822c-beb2197e8779"
+      }
+    },
+    {
+      "name": "Worker B was interrupted after claim/input",
+      "ok": true,
+      "detail": {
+        "exit_code": 137
+      }
+    },
+    {
+      "name": "interrupted Worker B left attempt 1 claimed until lease expiry",
+      "ok": true,
+      "detail": {
+        "attempt": 1,
+        "claim_id_present": true
+      }
+    },
+    {
+      "name": "Worker A completed while Worker B was down",
+      "ok": true,
+      "detail": {
+        "exit_code": 0
+      }
+    },
+    {
+      "name": "manual Worker session completed through /mcp/manual",
+      "ok": true,
+      "detail": {
+        "exit_code": 0
+      }
+    },
+    {
+      "name": "manual Worker renewed the claim through delivery_renew",
+      "ok": true,
+      "detail": {
+        "attempt": 1,
+        "renewals": 18
+      }
+    },
+    {
+      "name": "manual Worker finished the claim through delivery_finish",
+      "ok": true,
+      "detail": {
+        "delivery_id": "b2a4e013-9cf0-4a4e-b0df-ca216a59e70c",
+        "status": "completed"
+      }
+    },
+    {
+      "name": "Worker A Task/Todo/file/receipt/delivery are complete and authored by Agent A",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "task_id": "6e884c6a-d715-4042-afc4-5b1d937344e1",
+        "task_status": "done",
+        "assignee_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+        "result_summary": "Worker e8232878-b287-4594-9dbe-fe5fabe45b1b completed delivery 65d4ac3a-62bd-4ed5-8998-95e8f120692f",
+        "result_file_ref_id": "d3f603d4-12f5-4dd0-b991-22ce5b2513d6",
+        "delivery_id": "65d4ac3a-62bd-4ed5-8998-95e8f120692f",
+        "delivery_status": "completed",
+        "delivery_attempt": 1,
+        "attempt_outcomes": [
+          "completed"
+        ],
+        "file_path": "/Deliverables/6e884c6a-d715-4042-afc4-5b1d937344e1-e8232878-b287-4594-9dbe-fe5fabe45b1b.md",
+        "file_ref_count": 1,
+        "file_ref_id": "d3f603d4-12f5-4dd0-b991-22ce5b2513d6",
+        "file_author_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+        "file_version_seq": "1",
+        "done_todos": 2,
+        "receipt_message_id": "6aaeda3b-fcc0-4941-9520-16ce63ecd3a2",
+        "receipt_sender_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+        "task_event_actors": [
+          "37645266-da7f-438e-b7df-66e25da3e192",
+          "e8232878-b287-4594-9dbe-fe5fabe45b1b"
+        ],
+        "message_event_actors": [
+          "e8232878-b287-4594-9dbe-fe5fabe45b1b"
+        ]
+      }
+    },
+    {
+      "name": "manual Worker Task/Todo/file/receipt/delivery are complete",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "task_id": "16c53822-9c0d-4bdd-9172-4abd5c553994",
+        "task_status": "done",
+        "assignee_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+        "result_summary": "Worker e8232878-b287-4594-9dbe-fe5fabe45b1b completed delivery b2a4e013-9cf0-4a4e-b0df-ca216a59e70c",
+        "result_file_ref_id": "666534f9-3f98-4a4c-bb1f-47d98b5e9015",
+        "delivery_id": "b2a4e013-9cf0-4a4e-b0df-ca216a59e70c",
+        "delivery_status": "completed",
+        "delivery_attempt": 1,
+        "attempt_outcomes": [
+          "completed"
+        ],
+        "file_path": "/Deliverables/16c53822-9c0d-4bdd-9172-4abd5c553994-e8232878-b287-4594-9dbe-fe5fabe45b1b.md",
+        "file_ref_count": 1,
+        "file_ref_id": "666534f9-3f98-4a4c-bb1f-47d98b5e9015",
+        "file_author_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+        "file_version_seq": "1",
+        "done_todos": 2,
+        "receipt_message_id": "cfc989c0-f6f3-4986-aa4c-9e903ebb0fe7",
+        "receipt_sender_user_id": "e8232878-b287-4594-9dbe-fe5fabe45b1b",
+        "task_event_actors": [
+          "37645266-da7f-438e-b7df-66e25da3e192",
+          "e8232878-b287-4594-9dbe-fe5fabe45b1b"
+        ],
+        "message_event_actors": [
+          "e8232878-b287-4594-9dbe-fe5fabe45b1b"
+        ]
+      }
+    },
+    {
+      "name": "Worker B delivery lease expired without a renew",
+      "ok": true,
+      "detail": {
+        "status": "claimed",
+        "attempt": 1
+      }
+    },
+    {
+      "name": "Worker B takeover claimed attempt 2",
+      "ok": true,
+      "detail": {
+        "attempt": 2,
+        "claim_id": "9fa71e83-9668-4886-ae82-99ab870634ef"
+      }
+    },
+    {
+      "name": "old Worker finish after takeover returns STALE_ATTEMPT",
+      "ok": true,
+      "detail": {
+        "code": "STALE_ATTEMPT"
+      }
+    },
+    {
+      "name": "Worker B takeover completed the delivery",
+      "ok": true,
+      "detail": {
+        "exit_code": 0
+      }
+    },
+    {
+      "name": "Worker B Task/Todo/file/receipt/delivery are complete after takeover",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "task_id": "fff6e741-93af-44cd-b53d-acd4ddf4a91a",
+        "task_status": "done",
+        "assignee_user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+        "result_summary": "Worker 84ebf2e2-eada-42fb-9305-b84e004737f7 completed delivery 463e58eb-8b24-4e85-85be-c4a9485428f6",
+        "result_file_ref_id": "4e067221-ccc7-4f53-8f99-db0fd9ce1705",
+        "delivery_id": "463e58eb-8b24-4e85-85be-c4a9485428f6",
+        "delivery_status": "completed",
+        "delivery_attempt": 2,
+        "attempt_outcomes": [
+          "released",
+          "completed"
+        ],
+        "file_path": "/Deliverables/fff6e741-93af-44cd-b53d-acd4ddf4a91a-84ebf2e2-eada-42fb-9305-b84e004737f7.md",
+        "file_ref_count": 1,
+        "file_ref_id": "4e067221-ccc7-4f53-8f99-db0fd9ce1705",
+        "file_author_user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+        "file_version_seq": "1",
+        "done_todos": 2,
+        "receipt_message_id": "b291813a-0c3b-4299-8680-5db8fc70978e",
+        "receipt_sender_user_id": "84ebf2e2-eada-42fb-9305-b84e004737f7",
+        "task_event_actors": [
+          "37645266-da7f-438e-b7df-66e25da3e192",
+          "84ebf2e2-eada-42fb-9305-b84e004737f7"
+        ],
+        "message_event_actors": [
+          "84ebf2e2-eada-42fb-9305-b84e004737f7"
+        ]
+      }
+    },
+    {
+      "name": "Worker B attempt 1 was released and attempt 2 completed",
+      "ok": true,
+      "detail": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "outcome": "released",
+            "report": "lease_expired"
+          },
+          {
+            "attempt": 2,
+            "outcome": "completed",
+            "report": "{\"delivery_id\":\"463e58eb-8b24-4e85-85be-c4a9485428f6\",\"task_id\":\"fff6e741-93af-44cd-b53d-acd4ddf4a91a\",\"worker_user_id\":\"84ebf2e2-eada-42fb-9305-b84e004737f7\",\"file_ref_id\":\"4e067221-ccc7-4f53-8f99-db0fd9ce1705\",\"todo_id\":\"978b117e-cdf4-4a92-b024-e4eee5f7e947\",\"receipt_message_id\":\"b291813a-0c3b-4299-8680-5db8fc70978e\",\"session_id\":\"01a245a8-1205-7211-9769-7766a4a70c72\",\"turn_id\":\"turn_input_2fc00340-ac1e-54ff-822c-beb2197e8779\"}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no duplicate task_assignment delivery exists",
+      "ok": true,
+      "detail": {
+        "delivery_counts": [
+          {
+            "origin_id": "16c53822-9c0d-4bdd-9172-4abd5c553994",
+            "count": 1
+          },
+          {
+            "origin_id": "6e884c6a-d715-4042-afc4-5b1d937344e1",
+            "count": 1
+          },
+          {
+            "origin_id": "fff6e741-93af-44cd-b53d-acd4ddf4a91a",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "each Worker deliverable has exactly one file version",
+      "ok": true,
+      "detail": {
+        "file_counts": [
+          {
+            "path": "/Deliverables/16c53822-9c0d-4bdd-9172-4abd5c553994-e8232878-b287-4594-9dbe-fe5fabe45b1b.md",
+            "count": 1
+          },
+          {
+            "path": "/Deliverables/6e884c6a-d715-4042-afc4-5b1d937344e1-e8232878-b287-4594-9dbe-fe5fabe45b1b.md",
+            "count": 1
+          },
+          {
+            "path": "/Deliverables/fff6e741-93af-44cd-b53d-acd4ddf4a91a-84ebf2e2-eada-42fb-9305-b84e004737f7.md",
+            "count": 1
+          }
+        ],
+        "expected_paths": [
+          "/Deliverables/6e884c6a-d715-4042-afc4-5b1d937344e1-e8232878-b287-4594-9dbe-fe5fabe45b1b.md",
+          "/Deliverables/fff6e741-93af-44cd-b53d-acd4ddf4a91a-84ebf2e2-eada-42fb-9305-b84e004737f7.md",
+          "/Deliverables/16c53822-9c0d-4bdd-9172-4abd5c553994-e8232878-b287-4594-9dbe-fe5fabe45b1b.md"
+        ]
+      }
+    }
+  ],
+  "status": "PASS",
+  "date": "2026-12-05T10:03:22.717Z",
+  "model": "deepseek-v4-flash",
+  "note": "Real Logto Agent A/B tokens, real Swarm deepseek-v4-flash sessions, real ACD Files, real Board/Network rows. No token or message secret is stored."
+}

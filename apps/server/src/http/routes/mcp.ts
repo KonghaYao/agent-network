@@ -55,6 +55,11 @@ export function registerUnavailableCoordinatorRoutes(app: Hono<AppEnv>): void {
   registerUnavailableMcpPath(app, '/mcp/coordinator', 'Coordinator MCP is not configured');
 }
 
+/** `/mcp/manual` exists even when the manual delivery runtime is absent. */
+export function registerUnavailableManualRoutes(app: Hono<AppEnv>): void {
+  registerUnavailableMcpPath(app, '/mcp/manual', 'Manual delivery MCP is not configured');
+}
+
 function registerUnavailableMcpPath(app: Hono<AppEnv>, path: string, message: string): void {
   app.all(path, (c) => {
     c.header('cache-control', 'no-store');

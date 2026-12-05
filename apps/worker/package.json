@@ -4,10 +4,13 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@modelcontextprotocol/client": "2.3.1",
+    "@webots/peri-swarm": "workspace:*",
     "@webots/sdk": "workspace:*"
   },
   "scripts": {
     "start": "bun src/main.ts",
-    "once": "bun src/main.ts --once"
+    "once": "bun src/main.ts --once",
+    "manual": "bun src/main.ts --manual"
   }
 }

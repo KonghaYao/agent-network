@@ -20,6 +20,7 @@ import { registerHealthRoutes } from './http/routes/health.ts';
 import {
   registerMcpRoutes,
   registerUnavailableCoordinatorRoutes,
+  registerUnavailableManualRoutes,
   registerUnavailableMcpRoutes,
 } from './http/routes/mcp.ts';
 import { registerCoordinatorRoutes } from './http/routes/coordinator.ts';
@@ -42,6 +43,10 @@ export interface CreateAppOptions {
   readonly mcp?: { readonly authenticator: McpAuthService; readonly service: McpService } | null;
   /** Coordinator capability-token MCP endpoint, sharing the same service. */
   readonly coordinatorMcp?:
+    | { readonly authenticator: McpAuthService; readonly service: McpService }
+    | null;
+  /** Manual delivery endpoint: Agent or human bearer, 20-tool catalog. */
+  readonly manualMcp?:
     | { readonly authenticator: McpAuthService; readonly service: McpService }
     | null;
   /** Coordinator run controller; omitted leaves the project coordinator routes unregistered. */
@@ -175,6 +180,18 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     });
   } else {
     registerUnavailableCoordinatorRoutes(app);
+  }
+
+  if (options.manualMcp) {
+    registerMcpRoutes(app, {
+      path: '/mcp/manual',
+      authenticator: options.manualMcp.authenticator,
+      service: options.manualMcp.service,
+      logger,
+      deniedLogEvent: 'mcp_manual_auth_denied',
+    });
+  } else {
+    registerUnavailableManualRoutes(app);
   }
 
   const webDistDir =

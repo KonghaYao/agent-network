@@ -381,7 +381,12 @@ export class NetworkClient {
       if (state.processedEventIds.includes(event.id)) continue;
 
       if (isDeliveryWakeup(event.type)) {
-        const deliveryId = event.payload.deliveryId;
+        const deliveryId =
+          typeof event.payload.deliveryId === 'string'
+            ? event.payload.deliveryId
+            : event.entityType === 'delivery'
+              ? event.entityId
+              : null;
         if (typeof deliveryId === 'string') {
           if (!state.processedDeliveryIds.includes(deliveryId)) {
             const outcome = await handler(deliveryId, event);

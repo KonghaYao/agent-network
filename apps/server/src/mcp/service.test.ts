@@ -89,7 +89,7 @@ describe('MCP service', () => {
       'file_move',
       'file_history',
     ]);
-    expect(tools.tools[0]?.description).toContain('authenticated agent identity');
+    expect(tools.tools[0]?.description).toContain('authenticated identity');
     for (const tool of tools.tools.slice(1)) {
       expect(tool.description?.length).toBeGreaterThan(0);
       expect(tool.inputSchema.type).toBe('object');
@@ -102,6 +102,66 @@ describe('MCP service', () => {
     expect(text?.type).toBe('text');
     if (text?.type !== 'text') throw new Error('missing text result');
     expect(JSON.parse(text.text)).toEqual(networkMePayload(PRINCIPAL));
+
+    await client.close();
+  });
+
+  test('adds exactly the three delivery tools on the manual catalog', async () => {
+    const service = createMcpService({
+      name: 'webots-server-mcp-manual',
+      version: '0.1.0',
+      logger: createLogger({ service: 'test', sink: () => undefined }),
+      network: NETWORK,
+      board: BOARD,
+      files: FILES,
+      manualDeliveryTools: true,
+    });
+    services.push(service);
+
+    const server = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: (request) => service.handle(request, AUTH_INFO),
+    });
+    servers.push(server);
+
+    const client = new Client(
+      { name: 'manual-catalog-test', version: '0.1.0' },
+      { versionNegotiation: { mode: { pin: '2026-07-28' } } },
+    );
+    const transport = new StreamableHTTPClientTransport(
+      new URL(`http://127.0.0.1:${server.port}/mcp/manual`),
+      { requestInit: { headers: { authorization: 'Bearer test-token' } } },
+    );
+    await client.connect(transport);
+
+    const tools = await client.listTools();
+    expect(tools.tools.map((tool) => tool.name)).toEqual([
+      'network_me',
+      'network_rooms',
+      'network_search',
+      'network_read',
+      'network_send',
+      'network_inbox',
+      'task_list',
+      'task_read',
+      'task_create',
+      'task_update',
+      'todo_update',
+      'file_list',
+      'file_search',
+      'file_read',
+      'file_write',
+      'file_move',
+      'file_history',
+      'delivery_claim',
+      'delivery_renew',
+      'delivery_finish',
+    ]);
+    expect(tools.tools.length).toBe(20);
+    for (const name of ['delivery_claim', 'delivery_renew', 'delivery_finish']) {
+      expect(tools.tools.find((tool) => tool.name === name)?.inputSchema.type).toBe('object');
+    }
 
     await client.close();
   });
