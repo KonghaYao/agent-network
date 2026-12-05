@@ -5,6 +5,7 @@ import type {
   ListMessagesInput,
   MarkReadInput,
   MarkReadResult,
+  MessageAttachmentInput,
   MessageBodyFormat,
   MessagePage,
   MessageTargetInput,
@@ -17,6 +18,12 @@ import type {
   SendMessageResult,
   UnpinMessageResult,
 } from './contracts.ts';
+import type { MessageAttachmentPort } from './attachments.ts';
+import {
+  insertMessageAttachments,
+  normalizeAttachments,
+  prepareMessageAttachments,
+} from './message-attachments.ts';
 import {
   loadRoomAccess,
   loadTargetMemberships,
@@ -41,6 +48,7 @@ import {
   loadMessageViews,
   type DeliveryRow,
   type MessageRow,
+  type PinRow,
 } from './views.ts';
 
 interface NormalizedTarget {
@@ -57,6 +65,7 @@ interface NormalizedSend {
   readonly bodyFormat: MessageBodyFormat;
   readonly replyToMessageId: string | null;
   readonly targets: readonly NormalizedTarget[];
+  readonly attachments: readonly MessageAttachmentInput[];
   readonly contentHash: string;
 }
 
@@ -65,21 +74,13 @@ interface IdempotentResult {
   readonly roomSeq?: string;
   readonly deliveryIds?: readonly string[];
 }
+export class MessageService {  readonly #db: Db;
+  readonly #attachments: MessageAttachmentPort | null;
 
-interface PinRow extends MessageRow {
-  readonly message_id: string;
-  readonly pinned_by: string;
-  readonly pinned_at: Date | string;
-  readonly pinned_by_display_name: string;
-}
-
-export class MessageService {
-  readonly #db: Db;
-
-  constructor(db: Db) {
+  constructor(db: Db, options: { readonly attachments?: MessageAttachmentPort | null } = {}) {
     this.#db = db;
+    this.#attachments = options.attachments ?? null;
   }
-
   async sendMessage(
     principal: NetworkPrincipal,
     roomIdInput: string,
@@ -87,6 +88,17 @@ export class MessageService {
   ): Promise<SendMessageResult> {
     const roomId = parseUuid(roomIdInput, 'roomId');
     const normalized = normalizeSend(input);
+    // ACD calls stay outside the transaction that allocates room_seq. The
+    // immutable metadata is then inserted together with the message.
+    const prepared =
+      normalized.attachments.length === 0
+        ? []
+        : await prepareMessageAttachments(
+            this.#attachments,
+            principal,
+            roomId,
+            normalized.attachments,
+          );
 
     return this.#db.begin(async (tx) => {
       // Locking the room serializes room_seq allocation and makes the
@@ -230,6 +242,8 @@ export class MessageService {
         `;
       }
 
+      const attachmentRefIds = await insertMessageAttachments(tx, messageId, prepared);
+
       // Lock order is room stream first, then inbox streams by user id.
       await appendEvent(tx, {
         streamKey: roomStreamKey(roomId),
@@ -250,6 +264,7 @@ export class MessageService {
           invokeUserIds: normalized.targets
             .filter((target) => target.invoke)
             .map((target) => target.userId),
+          attachmentFileRefIds: attachmentRefIds,
         },
       });
 
@@ -905,11 +920,15 @@ function normalizeSend(input: SendMessageInput): NormalizedSend {
       : parseUuid(input.replyToMessageId, 'replyToMessageId');
 
   const targets = normalizeTargets(input.targets);
+  const attachments = normalizeAttachments(input.attachments);
   const contentHash = hashJson({
     body,
     bodyFormat,
     replyToMessageId,
     targets,
+    // Keep the historical hash for text-only sends so pre-upgrade idempotent
+    // retries still replay instead of conflicting.
+    ...(attachments.length === 0 ? {} : { attachments }),
   });
 
   return {
@@ -920,6 +939,7 @@ function normalizeSend(input: SendMessageInput): NormalizedSend {
     bodyFormat,
     replyToMessageId,
     targets,
+    attachments,
     contentHash,
   };
 }

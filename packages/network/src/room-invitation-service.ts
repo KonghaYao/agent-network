@@ -264,6 +264,7 @@ export class RoomInvitationService {
     if (outcome.expired) {
       throw new AppError('CONFLICT', 'Invitation has expired');
     }
+    await this.#rooms.notifyWorkspaceChanged(outcome.roomId);
     return this.#rooms.getRoom(principal, outcome.roomId);
   }
 

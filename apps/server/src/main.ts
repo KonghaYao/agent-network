@@ -70,7 +70,6 @@ if (config.auth !== null && auth === null) {
   logger.warn('auth_configuration_incomplete');
 }
 
-const network = db === undefined ? null : createNetworkService(db);
 const agents = db === undefined ? null : createAgentsService(db);
 
 let acd: AcdAdapter | null = null;
@@ -98,6 +97,18 @@ if (config.dependencies.acdUrl !== undefined && config.acd === null) {
 
 const files =
   db === undefined || acd === null ? null : createFileService(db, acd, { logger });
+// Files owns ACD room workspaces and resolves attachment metadata before the
+// message transaction. Network only exposes the post-commit hook and port.
+const network =
+  db === undefined
+    ? null
+    : createNetworkService(db, {
+        workspace:
+          files === null
+            ? null
+            : { reconcileRoom: (roomId) => files.roomWorkspaces.reconcile(roomId) },
+        attachments: files === null ? null : files.roomWorkspaces,
+      });
 const project =
   db === undefined || network === null
     ? null

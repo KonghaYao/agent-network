@@ -1,0 +1,50 @@
+PASS 两个真实人类登录
+PASS 创建附件测试房间
+PASS A 上传文本附件
+PASS 上传返回固定版本与哈希
+PASS 消息发送写入附件
+PASS 附件卡显示名称/大小/类型/作者/版本
+PASS B 读取文本预览
+PASS B 下载内容一致
+PASS 图片/PDF/二进制上传
+PASS 一条消息多附件
+PASS 图片预览标记
+PASS PDF 预览标记
+PASS 二进制只下载
+PASS 图片内容按 inline 返回
+PASS 二进制下载 disposition=attachment
+PASS 16 MiB 边界接受
+PASS 16 MiB + 1 拒绝
+PASS 跨空间附件 404
+PASS 未加入房间附件 404
+PASS Agent A 读到附件元数据
+PASS Agent B 发送固定附件
+PASS Agent B HTTP 读取附件
+PASS 重复上传幂等
+PASS 成员初始 writer Grant
+PASS 移除成员成功
+PASS 移除后附件 404
+PASS 移除后 ACD Grant 撤销
+PASS 重新加入成员
+PASS 重新加入补发 Grant
+PASS 角色变化成功
+PASS 角色变化后 Grant 对账
+PASS 重新加入后可读
+PASS 解散房间成功
+PASS 解散后全部 Grant 撤销
+PASS 解散后附件 404
+PASS ACD 停机上传失败
+PASS ACD 停机不误报 ready
+PASS ACD 恢复后 workspace retry ready
+PASS ACD 恢复后上传成功
+PASS 创建项目 Library
+PASS 固定版本复制到项目 Library
+PASS ACD 源文件更新到 v2
+PASS 消息固定版本仍读 v1
+PASS Library 固定版本仍读 v1
+PASS UI 预览用 PDF/图片消息发送
+PASS 1440 消息页 无横向溢出
+PASS 390 消息页 无横向溢出
+PASS 页面无未捕获异常
+PASS 页面无控制台错误
+total=49 ok=49 run_id=20261205134729

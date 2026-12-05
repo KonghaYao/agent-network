@@ -44,6 +44,7 @@ import './messages.css';
 import './messages-chat.css';
 import './messages-overlays.css';
 import './messages-governance.css';
+import './messages-attachments.css';
 
 const PAGE_SIZE = 30;
 const NEWER_PAGE_SIZE = 50;
@@ -785,6 +786,7 @@ export function MessagesPage({ me }: MessagesPageProps) {
               />
 
               <Composer
+                roomId={room.id}
                 roomLabel={roomTitle}
                 members={room.members}
                 selfUserId={currentUserId}

@@ -3,16 +3,32 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type FormEvent,
 } from 'react';
-import type {
-  NetworkMessage,
-  NetworkRoomMember,
-  SendMessageInput,
+import {
+  ROOM_ATTACHMENT_MAX_BYTES,
+  ROOM_ATTACHMENT_MAX_COUNT,
+  uploadRoomAttachment,
+  type NetworkMessage,
+  type NetworkRoomMember,
+  type RoomAttachmentUpload,
+  type SendMessageInput,
 } from '../lib/network-api.ts';
-import { kindLabel, truncate } from './format.ts';
+import { errorMessage, formatBytes, kindLabel, truncate } from './format.ts';
 
 type ComposerSendInput = Omit<SendMessageInput, 'senderMembershipGeneration'>;
+
+interface DraftAttachment {
+  readonly id: string;
+  readonly file: File;
+  readonly requestId: string;
+  readonly state: 'uploading' | 'ready' | 'error';
+  readonly progress: number;
+  readonly uploaded: RoomAttachmentUpload | null;
+  readonly error: string | null;
+  readonly controller: AbortController;
+}
 
 interface TargetChoice {
   readonly userId: string;
@@ -23,6 +39,7 @@ interface TargetChoice {
 }
 
 interface ComposerProps {
+  readonly roomId: string;
   readonly roomLabel: string;
   readonly members: readonly NetworkRoomMember[];
   readonly selfUserId: string;
@@ -35,6 +52,7 @@ interface ComposerProps {
 }
 
 export function Composer({
+  roomId,
   roomLabel,
   members,
   selfUserId,
@@ -49,7 +67,10 @@ export function Composer({
   const [bodyFormat, setBodyFormat] = useState<'markdown' | 'text'>('markdown');
   const [targets, setTargets] = useState<readonly TargetChoice[]>([]);
   const [picker, setPicker] = useState<'mention' | 'invoke' | null>(null);
+  const [attachments, setAttachments] = useState<readonly DraftAttachment[]>([]);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const composingRef = useRef(false);
   const idsRef = useRef<{ key: string; requestId: string; clientMessageId: string } | null>(
     null,
@@ -58,7 +79,16 @@ export function Composer({
   const candidates = members.filter((member) => member.userId !== selfUserId);
   const invokeTargets = targets.filter((target) => target.invoke);
   const mentionTargets = targets.filter((target) => target.mention);
-  const canSend = body.trim().length > 0 && !sending;
+  const readyAttachments = attachments.filter(
+    (draft) => draft.state === 'ready' && draft.uploaded !== null,
+  );
+  const uploading = attachments.some((draft) => draft.state === 'uploading');
+  const failedAttachments = attachments.some((draft) => draft.state === 'error');
+  const canSend =
+    (body.trim().length > 0 || readyAttachments.length > 0) &&
+    !sending &&
+    !uploading &&
+    !failedAttachments;
 
   useLayoutEffect(() => {
     const element = textareaRef.current;
@@ -75,6 +105,110 @@ export function Composer({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [picker]);
+
+  const attachmentsRef = useRef<readonly DraftAttachment[]>(attachments);
+  useEffect(() => {
+    attachmentsRef.current = attachments;
+  }, [attachments]);
+  useEffect(
+    () => () => {
+      for (const draft of attachmentsRef.current) draft.controller.abort();
+    },
+    [],
+  );
+
+  const patchDraft = (id: string, patch: Partial<DraftAttachment>) => {
+    setAttachments((current) =>
+      current.map((draft) => (draft.id === id ? { ...draft, ...patch } : draft)),
+    );
+  };
+
+  const beginUpload = (draft: DraftAttachment) => {
+    void uploadRoomAttachment(roomId, draft.file, draft.requestId, {
+      signal: draft.controller.signal,
+      onProgress: (loaded, total) => {
+        patchDraft(draft.id, { progress: total > 0 ? loaded / total : 0 });
+      },
+    })
+      .then((uploaded) => {
+        patchDraft(draft.id, {
+          state: 'ready',
+          progress: 1,
+          uploaded,
+          error: null,
+        });
+      })
+      .catch((failure: unknown) => {
+        if (failure instanceof DOMException && failure.name === 'AbortError') return;
+        patchDraft(draft.id, {
+          state: 'error',
+          error: errorMessage(failure),
+        });
+      });
+  };
+
+  const addFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (files.length === 0) return;
+    setAttachmentError(null);
+    onClearError();
+    const remaining = ROOM_ATTACHMENT_MAX_COUNT - attachments.length;
+    if (files.length > remaining) {
+      setAttachmentError(
+        `每条消息最多 ${String(ROOM_ATTACHMENT_MAX_COUNT)} 个附件，还能添加 ${String(
+          Math.max(remaining, 0),
+        )} 个。`,
+      );
+    }
+    const accepted = files.slice(0, Math.max(remaining, 0)).filter((file) => {
+      if (file.size > ROOM_ATTACHMENT_MAX_BYTES) {
+        setAttachmentError(`「${file.name}」超过 16 MiB，未添加。`);
+        return false;
+      }
+      return true;
+    });
+    const drafts = accepted.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+      requestId: crypto.randomUUID(),
+      state: 'uploading' as const,
+      progress: 0,
+      uploaded: null,
+      error: null,
+      controller: new AbortController(),
+    }));
+    setAttachments((current) => [...current, ...drafts]);
+    for (const draft of drafts) beginUpload(draft);
+  };
+
+  const removeDraft = (id: string) => {
+    setAttachments((current) => {
+      const target = current.find((draft) => draft.id === id);
+      target?.controller.abort();
+      return current.filter((draft) => draft.id !== id);
+    });
+    setAttachmentError(null);
+  };
+
+  const retryDraft = (id: string) => {
+    const target = attachments.find((draft) => draft.id === id);
+    if (target === undefined) return;
+    const next: DraftAttachment = {
+      ...target,
+      requestId: crypto.randomUUID(),
+      state: 'uploading',
+      progress: 0,
+      uploaded: null,
+      error: null,
+      controller: new AbortController(),
+    };
+    setAttachments((current) =>
+      current.map((draft) => (draft.id === id ? next : draft)),
+    );
+    setAttachmentError(null);
+    beginUpload(next);
+  };
 
   const toggleTarget = (
     member: NetworkRoomMember,
@@ -151,11 +285,17 @@ export function Composer({
       ...(target.mention ? { mention: true } : {}),
       ...(target.invoke ? { invoke: true } : {}),
     }));
+    const payloadAttachments = readyAttachments.flatMap((draft) =>
+      draft.uploaded === null
+        ? []
+        : [{ fileId: draft.uploaded.fileId, versionId: draft.uploaded.versionId }],
+    );
     const key = JSON.stringify({
       body,
       bodyFormat,
       replyToMessageId: replyTo?.id ?? null,
       targets: payloadTargets,
+      attachments: payloadAttachments,
     });
     if (idsRef.current === null || idsRef.current.key !== key) {
       idsRef.current = {
@@ -174,15 +314,17 @@ export function Composer({
         bodyFormat,
         replyToMessageId: replyTo?.id ?? null,
         targets: payloadTargets,
+        attachments: payloadAttachments,
       });
       setBody('');
       setTargets([]);
+      setAttachments([]);
       onCancelReply();
       idsRef.current = null;
       requestAnimationFrame(() => textareaRef.current?.focus());
     } catch {
-      // The parent renders the error; keeping body/targets and the same ids
-      // makes an explicit retry idempotent instead of creating a duplicate.
+      // The parent renders the error; keeping body/targets/attachments and the
+      // same ids makes an explicit retry idempotent instead of duplicating.
     }
   };
 
@@ -216,6 +358,72 @@ export function Composer({
           >
             ×
           </button>
+        </div>
+      )}
+
+      {attachmentError === null ? null : (
+        <p className="composer-attachment-error" role="alert">
+          {attachmentError}
+        </p>
+      )}
+
+      {attachments.length === 0 ? null : (
+        <div className="attachment-drafts" aria-label="待发送附件">
+          {attachments.map((draft) => (
+            <div
+              className={`attachment-draft is-${draft.state}`}
+              key={draft.id}
+              data-testid={`attachment-draft-${draft.file.name}`}
+            >
+              <div className="attachment-draft-main">
+                <span className="attachment-draft-icon" aria-hidden="true">
+                  {draft.state === 'uploading' ? '⏳' : draft.state === 'error' ? '!' : '📎'}
+                </span>
+                <div className="attachment-draft-copy">
+                  <span className="attachment-draft-name" title={draft.file.name}>
+                    {draft.file.name}
+                  </span>
+                  <span className="attachment-draft-meta">
+                    {formatBytes(draft.file.size)}
+                    {draft.state === 'uploading'
+                      ? ` · 上传中 ${String(Math.round(draft.progress * 100))}%`
+                      : draft.state === 'ready'
+                        ? ` · 已上传 v${String(draft.uploaded?.versionSeq ?? 1)}`
+                        : ' · 上传失败'}
+                  </span>
+                  {draft.state === 'uploading' ? (
+                    <span className="attachment-progress" aria-hidden="true">
+                      <span style={{ width: `${String(Math.round(draft.progress * 100))}%` }} />
+                    </span>
+                  ) : null}
+                  {draft.state === 'error' && draft.error !== null ? (
+                    <span className="attachment-draft-error" role="alert">
+                      {draft.error}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <div className="attachment-draft-actions">
+                {draft.state === 'error' ? (
+                  <button
+                    type="button"
+                    className="ghost small"
+                    onClick={() => retryDraft(draft.id)}
+                  >
+                    重试
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => removeDraft(draft.id)}
+                  aria-label={`${draft.state === 'uploading' ? '取消上传' : '移除附件'} ${draft.file.name}`}
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
@@ -267,6 +475,23 @@ export function Composer({
             aria-haspopup="dialog"
           >
             ⚡ 请求处理
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            className="sr-only"
+            onChange={addFiles}
+            disabled={sending || attachments.length >= ROOM_ATTACHMENT_MAX_COUNT}
+            data-testid="attachment-input"
+          />
+          <button
+            type="button"
+            className="tool-button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={sending || attachments.length >= ROOM_ATTACHMENT_MAX_COUNT}
+          >
+            📎 附件
           </button>
           <label className="format-toggle">
             <span className="sr-only">消息格式</span>
@@ -327,13 +552,25 @@ export function Composer({
             className={`send-button ${invokeTargets.length > 0 ? 'is-invoke' : ''}`}
             disabled={!canSend}
           >
-            {sending ? '发送中…' : invokeTargets.length > 0 ? '发送并派活' : '发送'}
+            {uploading
+              ? '附件上传中…'
+              : sending
+                ? '发送中…'
+                : invokeTargets.length > 0
+                  ? '发送并派活'
+                  : '发送'}
           </button>
         </div>
 
         <p className="send-target" data-testid="send-target">
           {targets.length === 0 ? (
-            <>发送到 {roomLabel}，不会产生待办</>
+            <>
+              发送到 {roomLabel}
+              {readyAttachments.length > 0
+                ? ` · ${String(readyAttachments.length)} 个附件`
+                : ''}
+              ，不会产生待办
+            </>
           ) : (
             <>
               发送到 {roomLabel} ·{' '}

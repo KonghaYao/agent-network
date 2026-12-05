@@ -1,0 +1,277 @@
+{
+  "runId": "20261205134729",
+  "startedAt": "2026-12-05T13:47:29.896Z",
+  "finishedAt": "2026-12-05T13:47:33.043Z",
+  "ok": true,
+  "checks": [
+    {
+      "name": "两个真实人类登录",
+      "ok": true
+    },
+    {
+      "name": "创建附件测试房间",
+      "ok": true
+    },
+    {
+      "name": "A 上传文本附件",
+      "ok": true,
+      "detail": {
+        "attachment": {
+          "space": {
+            "id": "4180da09-a87a-4407-85d9-c9ff5c0600fc",
+            "projectId": null,
+            "roomId": "116e91fa-4a9b-4b0b-b25b-c89243256a3a",
+            "organizationId": "34x6jwro0v72",
+            "purpose": "room",
+            "status": "ready",
+            "template": [],
+            "readyAt": "2026-12-05T13:47:31.087Z",
+            "lastError": null,
+            "createdAt": "2026-12-05T13:47:31.064Z",
+            "updatedAt": "2026-12-05T13:47:31.087Z"
+          },
+          "fileId": "8da565ecbe3abcd178fc175cb3c3becf",
+          "versionId": "9cba87df7b83b4691ea32e2a0012cfb6",
+          "path": "/c842d372-6582-4bb4-ae0b-9b9dc0fd16cb-说明-20261205134729.txt",
+          "name": "说明-20261205134729.txt",
+          "mimeType": "text/plain",
+          "sizeBytes": 41,
+          "versionSeq": 1,
+          "hash": "e72aee463332676581066a07cc300bf7701d4bf38e12f81185faecdcffae5067",
+          "authorUserId": "1733afb9-9443-449e-beb8-e2f35807c544",
+          "authorName": "WeBots 甲"
+        }
+      }
+    },
+    {
+      "name": "上传返回固定版本与哈希",
+      "ok": true
+    },
+    {
+      "name": "消息发送写入附件",
+      "ok": true
+    },
+    {
+      "name": "附件卡显示名称/大小/类型/作者/版本",
+      "ok": true,
+      "detail": {
+        "fileRefId": "c748311e-387b-43f4-953c-19bce9ff2083",
+        "fileId": "8da565ecbe3abcd178fc175cb3c3becf",
+        "versionId": "9cba87df7b83b4691ea32e2a0012cfb6",
+        "versionSeq": 1,
+        "name": "说明-20261205134729.txt",
+        "mimeType": "text/plain",
+        "sizeBytes": 41,
+        "hash": "e72aee463332676581066a07cc300bf7701d4bf38e12f81185faecdcffae5067",
+        "authorUserId": "1733afb9-9443-449e-beb8-e2f35807c544",
+        "authorName": "WeBots 甲",
+        "createdAt": "2026-12-05T13:47:31.116Z"
+      }
+    },
+    {
+      "name": "B 读取文本预览",
+      "ok": true
+    },
+    {
+      "name": "B 下载内容一致",
+      "ok": true
+    },
+    {
+      "name": "图片/PDF/二进制上传",
+      "ok": true
+    },
+    {
+      "name": "一条消息多附件",
+      "ok": true
+    },
+    {
+      "name": "图片预览标记",
+      "ok": true
+    },
+    {
+      "name": "PDF 预览标记",
+      "ok": true
+    },
+    {
+      "name": "二进制只下载",
+      "ok": true
+    },
+    {
+      "name": "图片内容按 inline 返回",
+      "ok": true
+    },
+    {
+      "name": "二进制下载 disposition=attachment",
+      "ok": true
+    },
+    {
+      "name": "16 MiB 边界接受",
+      "ok": true
+    },
+    {
+      "name": "16 MiB + 1 拒绝",
+      "ok": true,
+      "detail": 413
+    },
+    {
+      "name": "跨空间附件 404",
+      "ok": true
+    },
+    {
+      "name": "未加入房间附件 404",
+      "ok": true
+    },
+    {
+      "name": "Agent A 读到附件元数据",
+      "ok": true
+    },
+    {
+      "name": "Agent B 发送固定附件",
+      "ok": true
+    },
+    {
+      "name": "Agent B HTTP 读取附件",
+      "ok": true
+    },
+    {
+      "name": "重复上传幂等",
+      "ok": true
+    },
+    {
+      "name": "成员初始 writer Grant",
+      "ok": true
+    },
+    {
+      "name": "移除成员成功",
+      "ok": true
+    },
+    {
+      "name": "移除后附件 404",
+      "ok": true
+    },
+    {
+      "name": "移除后 ACD Grant 撤销",
+      "ok": true
+    },
+    {
+      "name": "重新加入成员",
+      "ok": true
+    },
+    {
+      "name": "重新加入补发 Grant",
+      "ok": true
+    },
+    {
+      "name": "角色变化成功",
+      "ok": true
+    },
+    {
+      "name": "角色变化后 Grant 对账",
+      "ok": true
+    },
+    {
+      "name": "重新加入后可读",
+      "ok": true
+    },
+    {
+      "name": "解散房间成功",
+      "ok": true
+    },
+    {
+      "name": "解散后全部 Grant 撤销",
+      "ok": true
+    },
+    {
+      "name": "解散后附件 404",
+      "ok": true
+    },
+    {
+      "name": "ACD 停机上传失败",
+      "ok": true,
+      "detail": 503
+    },
+    {
+      "name": "ACD 停机不误报 ready",
+      "ok": true,
+      "detail": {
+        "id": "e3cb9c90-126d-4779-be12-f270079a8ba7",
+        "acd_space_id": null,
+        "status": "error",
+        "request_key": "1e352496-cb4c-4957-88b0-4b2e079b9579",
+        "last_error": "ACD grant sync failed (unavailable)"
+      }
+    },
+    {
+      "name": "ACD 恢复后 workspace retry ready",
+      "ok": true
+    },
+    {
+      "name": "ACD 恢复后上传成功",
+      "ok": true
+    },
+    {
+      "name": "创建项目 Library",
+      "ok": true,
+      "detail": 201
+    },
+    {
+      "name": "固定版本复制到项目 Library",
+      "ok": true
+    },
+    {
+      "name": "ACD 源文件更新到 v2",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "消息固定版本仍读 v1",
+      "ok": true
+    },
+    {
+      "name": "Library 固定版本仍读 v1",
+      "ok": true
+    },
+    {
+      "name": "UI 预览用 PDF/图片消息发送",
+      "ok": true
+    },
+    {
+      "name": "1440 消息页 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "name": "390 消息页 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "name": "页面无未捕获异常",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "页面无控制台错误",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "screenshots": [
+    "m5-10-1440-text-preview.png",
+    "m5-10-1440-pdf-preview.png",
+    "m5-10-1440-image-preview.png",
+    "m5-10-390-attachment-card.png"
+  ],
+  "failure": null,
+  "consoleErrors": [
+    "A:Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "B:Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "pageErrors": []
+}

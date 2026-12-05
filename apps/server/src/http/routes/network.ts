@@ -1,9 +1,11 @@
 import { AppError } from '@webots/contracts';
+import type { FileService } from '@webots/files';
 import type { Logger } from '@webots/kernel';
 import type {
   ContactRequestStatus,
   DeliveryStatus,
   InboxCategory,
+  MessageAttachmentInput,
   MessageTargetInput,
   NetworkPrincipal,
   NetworkService,
@@ -23,6 +25,7 @@ export interface NetworkRouteOptions {
   readonly auth: AuthService;
   readonly agentAuthenticator: McpAuthService | null;
   readonly network: NetworkService;
+  readonly files: FileService | null;
   readonly logger: Logger;
 }
 
@@ -33,7 +36,7 @@ export function registerNetworkRoutes(
   app: Hono<AppEnv>,
   options: NetworkRouteOptions,
 ): void {
-  const { config, auth, agentAuthenticator, network, logger } = options;
+  const { config, auth, agentAuthenticator, network, files, logger } = options;
 
   app.use('/api/network/*', async (c, next) => {
     c.header('cache-control', 'no-store');
@@ -228,6 +231,91 @@ export function registerNetworkRoutes(
   app.get('/api/network/rooms/:roomId', async (c) => {
     const room = await network.rooms.getRoom(principalOf(c), c.req.param('roomId'));
     return c.json({ room });
+  });
+
+  app.post('/api/network/rooms/:roomId/attachments', async (c) => {
+    const service = requireFiles(files);
+    const contentLength = c.req.header('content-length');
+    if (contentLength !== undefined && Number(contentLength) > 18 * 1024 * 1024) {
+      throw new AppError('INVALID_ARGUMENT', 'Attachment exceeds the 16 MiB limit', {
+        httpStatus: 413,
+      });
+    }
+    let form: FormData;
+    try {
+      form = await c.req.formData();
+    } catch {
+      throw new AppError('INVALID_ARGUMENT', 'Attachment upload must be multipart form data');
+    }
+    const file = form.get('file');
+    if (!(file instanceof File)) {
+      throw new AppError('INVALID_ARGUMENT', 'file is required');
+    }
+    if (file.size > 16 * 1024 * 1024) {
+      throw new AppError('INVALID_ARGUMENT', 'Attachment exceeds the 16 MiB limit', {
+        httpStatus: 413,
+      });
+    }
+    const requestId = form.get('request_id');
+    if (typeof requestId !== 'string') {
+      throw new AppError('INVALID_ARGUMENT', 'request_id is required');
+    }
+    const attachment = await service.roomWorkspaces.upload(
+      principalOf(c),
+      c.req.param('roomId'),
+      {
+        requestId,
+        fileName: file.name,
+        mimeType: file.type,
+        data: new Uint8Array(await file.arrayBuffer()),
+      },
+    );
+    return c.json({ attachment }, 201);
+  });
+
+  app.get('/api/network/rooms/:roomId/attachments/:fileRefId', async (c) => {
+    const service = requireFiles(files);
+    return c.json(
+      await service.roomWorkspaces.read(
+        principalOf(c),
+        c.req.param('roomId'),
+        c.req.param('fileRefId'),
+      ),
+    );
+  });
+
+  app.get('/api/network/rooms/:roomId/attachments/:fileRefId/content', async (c) => {
+    const service = requireFiles(files);
+    const content = await service.roomWorkspaces.content(
+      principalOf(c),
+      c.req.param('roomId'),
+      c.req.param('fileRefId'),
+    );
+    const inline = c.req.query('download') !== '1' && isInlineSafe(content.contentType);
+    return new Response(new Uint8Array(content.data), {
+      status: 200,
+      headers: {
+        'content-type': content.contentType,
+        'content-length': String(content.data.byteLength),
+        'content-disposition': contentDisposition(content.fileName, inline),
+        'x-content-type-options': 'nosniff',
+        // Chrome's built-in PDF viewer runs in its own sandbox; an extra
+        // response sandbox prevents the viewer from loading at all.
+        ...(content.contentType === 'application/pdf'
+          ? {}
+          : { 'content-security-policy': 'sandbox' }),
+        'cache-control': 'private, no-store',
+      },
+    });
+  });
+
+  app.post('/api/network/rooms/:roomId/workspace/retry', async (c) => {
+    const service = requireFiles(files);
+    const space = await service.roomWorkspaces.retry(
+      principalOf(c),
+      c.req.param('roomId'),
+    );
+    return c.json({ space });
   });
 
   app.post('/api/network/rooms/:roomId/members', async (c) => {
@@ -529,6 +617,9 @@ export function registerNetworkRoutes(
       ...(body.targets === undefined
         ? {}
         : { targets: body.targets as readonly MessageTargetInput[] }),
+      ...(body.attachments === undefined
+        ? {}
+        : { attachments: body.attachments as readonly MessageAttachmentInput[] }),
     });
     return c.json(result);
   });
@@ -814,4 +905,32 @@ function progressInput(body: Record<string, unknown>): {
       ? {}
       : { leaseSeconds: body.leaseSeconds as number }),
   };
+}
+
+function requireFiles(files: FileService | null): FileService {
+  if (files === null) {
+    throw new AppError('UNAVAILABLE', 'File service is not configured');
+  }
+  return files;
+}
+
+function contentDisposition(fileName: string, inline: boolean): string {
+  const fallback =
+    fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_').slice(0, 180) ||
+    'attachment';
+  const encoded = encodeURIComponent(fileName).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${inline ? 'inline' : 'attachment'}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
+/** HTML/SVG and unknown types are download-only; the CSP sandbox is defense in depth. */
+function isInlineSafe(contentType: string): boolean {
+  const mime = contentType.toLowerCase();
+  return (
+    (mime.startsWith('image/') && mime !== 'image/svg+xml') ||
+    mime === 'application/pdf' ||
+    mime === 'text/plain'
+  );
 }

@@ -48,6 +48,7 @@ import {
   type RoomListRow,
 } from './views.ts';
 import { orderPair } from './ordering.ts';
+import type { RoomWorkspacePort } from './workspace.ts';
 
 const ROOM_LIST_DEFAULT = 50;
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
@@ -58,9 +59,21 @@ interface RoomPageRow extends RoomListRow {
 
 export class RoomService {
   readonly #db: Db;
+  readonly #workspace: RoomWorkspacePort | null;
 
-  constructor(db: Db) {
+  constructor(db: Db, options: { readonly workspace?: RoomWorkspacePort | null } = {}) {
     this.#db = db;
+    this.#workspace = options.workspace ?? null;
+  }
+
+  /** Post-commit, best-effort ACD grant reconciliation for a room workspace. */
+  async notifyWorkspaceChanged(roomId: string): Promise<void> {
+    if (this.#workspace === null) return;
+    try {
+      await this.#workspace.reconcileRoom(roomId);
+    } catch {
+      // The files implementation persists ACD failures on file_spaces.last_error.
+    }
   }
 
   async createDirect(
@@ -456,7 +469,7 @@ export class RoomService {
     const roomId = parseUuid(roomIdInput, 'roomId');
     const userId = parseUuid(userIdInput, 'userId');
 
-    return this.#db.begin(async (tx) => {
+    const member = await this.#db.begin(async (tx) => {
       const access = await loadRoomAccess(tx, principal, roomId, true);
       requireRepresentativeWriter(access);
       requireRoomRole(access.membership, ['owner', 'admin']);
@@ -480,7 +493,7 @@ export class RoomService {
       );
       await assertRoomProjectMember(tx, roomId, userId);
 
-      const member = await this.addMemberInTransaction(tx, {
+      const added = await this.addMemberInTransaction(tx, {
         roomId,
         userId,
         actorUserId: principal.userId,
@@ -497,8 +510,10 @@ export class RoomService {
         onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         ref: { userId, via: 'direct_add' },
       });
-      return member;
+      return added;
     });
+    await this.notifyWorkspaceChanged(roomId);
+    return member;
   }
 
   /**
@@ -598,7 +613,6 @@ export class RoomService {
         if (prior[0]) return;
         throw new AppError('NOT_FOUND', 'Room member not found');
       }
-
       const isSelf = userId === principal.userId;
       if (access.room.kind === 'direct' && !isSelf) {
         throw new AppError('FORBIDDEN', 'Only the member can leave a direct room');
@@ -624,6 +638,7 @@ export class RoomService {
         ref: { userId, reason: isSelf ? 'left' : 'removed' },
       });
     });
+    await this.notifyWorkspaceChanged(roomId);
   }
 
   /**
@@ -792,6 +807,9 @@ export class RoomService {
       order by msg.room_seq desc
       limit 1
     `) as unknown as { preview: string; sender_name: string }[];
+    const projectRows = (await tx`
+      select project_id from project_rooms where room_id = ${access.room.id} limit 1
+    `) as unknown as { project_id: string }[];
 
     const summaryRow: RoomListRow = {
       ...access.room,
@@ -807,6 +825,7 @@ export class RoomService {
       ...roomSummaryFromRow(summaryRow),
       members: members.map((member: MemberRow) => memberView(member)),
       readableFromSeq: seqString(access.membership.readable_from_seq),
+      projectId: projectRows[0]?.project_id ?? null,
     };
   }
 }

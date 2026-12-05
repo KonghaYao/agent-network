@@ -158,6 +158,13 @@ export function truncate(value: string, max: number): string {
   return `${chars.slice(0, max).join('')}…`;
 }
 
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '—';
+  if (bytes < 1024) return `${String(Math.round(bytes))} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function firstGrapheme(value: string): string {
   const trimmed = value.trim();
   if (trimmed === '') return '?';

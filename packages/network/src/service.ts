@@ -9,6 +9,15 @@ import { RoomJoinRequestService } from './room-join-request-service.ts';
 import { RoomService } from './room-service.ts';
 import { SearchService } from './search-service.ts';
 import { StreamService } from './stream-service.ts';
+import type { MessageAttachmentPort } from './attachments.ts';
+import type { RoomWorkspacePort } from './workspace.ts';
+
+export interface NetworkServiceOptions {
+  /** Files-domain post-commit hook for room workspace grants. */
+  readonly workspace?: RoomWorkspacePort | null;
+  /** Files-domain ACD resolver for message attachments. */
+  readonly attachments?: MessageAttachmentPort | null;
+}
 
 export class NetworkService {
   readonly rooms: RoomService;
@@ -22,13 +31,15 @@ export class NetworkService {
   readonly streams: StreamService;
   readonly search: SearchService;
 
-  constructor(db: Db) {
-    this.rooms = new RoomService(db);
+  constructor(db: Db, options: NetworkServiceOptions = {}) {
+    this.rooms = new RoomService(db, { workspace: options.workspace ?? null });
     this.invitations = new RoomInvitationService(db, this.rooms);
     this.joinRequests = new RoomJoinRequestService(db, this.rooms);
     this.governance = new RoomGovernanceService(db, this.rooms);
     this.contacts = new ContactService(db);
-    this.messages = new MessageService(db);
+    this.messages = new MessageService(db, {
+      attachments: options.attachments ?? null,
+    });
     this.deliveries = new DeliveryService(db);
     this.devices = new DeviceService(db);
     this.streams = new StreamService(db);
@@ -36,6 +47,9 @@ export class NetworkService {
   }
 }
 
-export function createNetworkService(db: Db): NetworkService {
-  return new NetworkService(db);
+export function createNetworkService(
+  db: Db,
+  options: NetworkServiceOptions = {},
+): NetworkService {
+  return new NetworkService(db, options);
 }

@@ -169,7 +169,7 @@ export class RoomJoinRequestService {
   ): Promise<RoomMemberView> {
     const roomId = parseUuid(roomIdInput, 'roomId');
     const requestId = parseUuid(requestIdInput, 'requestId');
-    return this.#db.begin(async (tx) => {
+    const member = await this.#db.begin(async (tx) => {
       const access = await loadRoomAccess(tx, principal, roomId, true);
       requireRepresentativeWriter(access);
       requireRoomRole(access.membership, ['owner', 'admin']);
@@ -233,6 +233,8 @@ export class RoomJoinRequestService {
       });
       return member;
     });
+    await this.#rooms.notifyWorkspaceChanged(roomId);
+    return member;
   }
 
   async reject(

@@ -52,6 +52,8 @@ export interface RoomDetail extends RoomSummary {
   readonly members: readonly RoomMemberView[];
   /** First room sequence this member may read; earlier history is not visible. */
   readonly readableFromSeq: string;
+  /** Linked project for project group rooms; direct/personal groups are null. */
+  readonly projectId: string | null;
 }
 
 export interface RoomListCursor {
@@ -98,6 +100,30 @@ export interface SendMessageInput {
   readonly bodyFormat?: MessageBodyFormat;
   readonly replyToMessageId?: string | null;
   readonly targets?: readonly MessageTargetInput[];
+  /**
+   * Immutable ACD versions previously uploaded to this room's workspace.
+   * The send transaction writes the refs and attachment rows atomically.
+   */
+  readonly attachments?: readonly MessageAttachmentInput[];
+}
+
+export interface MessageAttachmentInput {
+  readonly fileId: string;
+  readonly versionId: string;
+}
+
+export interface MessageAttachmentView {
+  readonly fileRefId: string;
+  readonly fileId: string;
+  readonly versionId: string;
+  readonly versionSeq: number;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly hash: string;
+  readonly authorUserId: string;
+  readonly authorName: string | null;
+  readonly createdAt: string;
 }
 
 export interface MessageTargetView {
@@ -126,6 +152,7 @@ export interface MessageView {
   readonly recalledByUserId: string | null;
   readonly createdAt: string;
   readonly targets: readonly MessageTargetView[];
+  readonly attachments: readonly MessageAttachmentView[];
 }
 
 export type ContactRequestStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';

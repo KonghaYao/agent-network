@@ -43,6 +43,7 @@ export interface FileSpaceRow {
   readonly id: string;
   readonly organization_id: string;
   readonly project_id: string | null;
+  readonly room_id: string | null;
   readonly purpose: FileSpacePurpose;
   readonly acd_space_id: string | null;
   readonly template: string[];
@@ -70,6 +71,7 @@ export function spaceView(row: FileSpaceRow): FileSpaceView {
   return {
     id: row.id,
     projectId: row.project_id,
+    roomId: row.room_id,
     organizationId: row.organization_id,
     purpose: row.purpose,
     status: row.status,

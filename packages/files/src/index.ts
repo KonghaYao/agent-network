@@ -11,6 +11,20 @@ export {
   type ProvisioningInput,
 } from './space-service.ts';
 export { userIdFromAcdActor, acdActorForUser } from './helpers.ts';
+export {
+  RoomWorkspaceService,
+  attachmentView,
+  roomSpaceName,
+  type RoomGrantReconcileResult,
+  type RoomGrantReconcileStatus,
+  type RoomWorkspaceServiceOptions,
+} from './room-workspace.ts';
+export {
+  loadRoomWorkspace,
+  assertRoomMember,
+  roomWorkspaceNotFound,
+  type RoomWorkspaceAccess,
+} from './room-access.ts';
 export { spaceView, type FileSpaceAccess, type FileSpaceRow } from './access.ts';
 export {
   assertTaskFileRefBelongsToProject,

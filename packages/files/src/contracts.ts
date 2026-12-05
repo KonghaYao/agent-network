@@ -1,10 +1,11 @@
-export type FileSpacePurpose = 'library' | 'workspace';
+export type FileSpacePurpose = 'library' | 'workspace' | 'room';
 export type FileSpaceStatus = 'provisioning' | 'ready' | 'error';
 export type FileEntryKind = 'folder' | 'file';
 
 export interface FileSpaceView {
   readonly id: string;
   readonly projectId: string | null;
+  readonly roomId: string | null;
   readonly organizationId: string;
   readonly purpose: FileSpacePurpose;
   readonly status: FileSpaceStatus;
@@ -238,4 +239,90 @@ export interface FileDownload {
   readonly contentLength: string | null;
   readonly etag: string | null;
   readonly contentDisposition: string | null;
+}
+
+/** Upload request for one room attachment; bytes never enter the database. */
+export interface RoomAttachmentUploadInput {
+  readonly requestId: string;
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly data: Uint8Array;
+}
+
+/** The immutable ACD version a message may reference. */
+export interface RoomAttachmentInput {
+  readonly fileId: string;
+  readonly versionId: string;
+}
+
+/**
+ * Metadata resolved from ACD before the message transaction. The message
+ * transaction writes `file_refs` and `message_attachments` from this snapshot,
+ * so an attachment can never exist without its message.
+ */
+export interface PreparedRoomAttachment {
+  readonly spaceId: string;
+  readonly fileId: string;
+  readonly versionId: string;
+  readonly path: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly versionSeq: number;
+  readonly hash: string;
+  readonly authorUserId: string;
+  readonly metadata: Readonly<Record<string, unknown>>;
+}
+
+export interface RoomAttachmentUploadResult {
+  readonly space: FileSpaceView;
+  readonly fileId: string;
+  readonly versionId: string;
+  readonly path: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly versionSeq: number;
+  readonly hash: string;
+  readonly authorUserId: string;
+  readonly authorName: string | null;
+}
+
+export interface RoomAttachmentView {
+  readonly fileRefId: string;
+  readonly fileId: string;
+  readonly versionId: string;
+  readonly versionSeq: number;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly hash: string;
+  readonly authorUserId: string;
+  readonly authorName: string | null;
+  readonly createdAt: string;
+}
+
+export interface RoomAttachmentReadResult {
+  readonly attachment: RoomAttachmentView;
+  /** UTF-8 text for small text-like versions; null for binary/PDF/image. */
+  readonly contentText: string | null;
+  /** Stable authenticated endpoints; never a temporary ACD capability URL. */
+  readonly contentUrl: string;
+  readonly downloadUrl: string;
+  readonly previewable: boolean;
+  readonly inlineText: boolean;
+}
+
+export interface RoomAttachmentContent {
+  readonly data: Uint8Array;
+  readonly contentType: string;
+  readonly fileName: string;
+}
+
+export interface RoomAttachmentCopyInput {
+  readonly projectId: string;
+  readonly roomId: string;
+  readonly fileRefId: string;
+  readonly requestId: string;
+  readonly path?: string;
 }

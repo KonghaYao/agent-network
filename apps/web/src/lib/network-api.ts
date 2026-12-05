@@ -10,6 +10,9 @@ export type DeliveryStatus =
   | 'cancelled';
 export type InboxCategory = 'all' | 'notification' | 'pending' | 'receipt';
 
+export const ROOM_ATTACHMENT_MAX_BYTES = 16 * 1024 * 1024;
+export const ROOM_ATTACHMENT_MAX_COUNT = 5;
+
 export interface NetworkPeer {
   readonly userId: string;
   readonly displayName: string;
@@ -46,6 +49,7 @@ export interface NetworkRoomMember {
 export interface NetworkRoomDetail extends NetworkRoomSummary {
   readonly members: readonly NetworkRoomMember[];
   readonly readableFromSeq: string;
+  readonly projectId: string | null;
 }
 
 export interface MessageTargetView {
@@ -54,6 +58,20 @@ export interface MessageTargetView {
   readonly kind: PersonKind;
   readonly mention: boolean;
   readonly invoke: boolean;
+}
+
+export interface NetworkMessageAttachment {
+  readonly fileRefId: string;
+  readonly fileId: string;
+  readonly versionId: string;
+  readonly versionSeq: number;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly hash: string;
+  readonly authorUserId: string;
+  readonly authorName: string | null;
+  readonly createdAt: string;
 }
 
 export interface NetworkMessage {
@@ -73,6 +91,7 @@ export interface NetworkMessage {
   readonly recalledByUserId: string | null;
   readonly createdAt: string;
   readonly targets: readonly MessageTargetView[];
+  readonly attachments: readonly NetworkMessageAttachment[];
 }
 
 export interface MessagePage {
@@ -145,12 +164,52 @@ export interface SendMessageInput {
     readonly mention?: boolean;
     readonly invoke?: boolean;
   }[];
+  readonly attachments?: readonly {
+    readonly fileId: string;
+    readonly versionId: string;
+  }[];
 }
 
 export interface SendMessageResult {
   readonly message: NetworkMessage;
   readonly deliveries: readonly NetworkDelivery[];
   readonly replayed: boolean;
+}
+
+export interface RoomAttachmentUpload {
+  readonly space: {
+    readonly id: string;
+    readonly roomId: string | null;
+    readonly status: 'provisioning' | 'ready' | 'error';
+  };
+  readonly fileId: string;
+  readonly versionId: string;
+  readonly path: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly versionSeq: number;
+  readonly hash: string;
+  readonly authorUserId: string;
+  readonly authorName: string | null;
+}
+
+export interface RoomAttachmentRead {
+  readonly attachment: NetworkMessageAttachment;
+  readonly contentText: string | null;
+  readonly contentUrl: string;
+  readonly downloadUrl: string;
+  readonly previewable: boolean;
+  readonly inlineText: boolean;
+}
+
+export function roomAttachmentContentUrl(
+  roomId: string,
+  fileRefId: string,
+  download = false,
+): string {
+  const base = `/api/network/rooms/${encodeURIComponent(roomId)}/attachments/${encodeURIComponent(fileRefId)}/content`;
+  return download ? `${base}?download=1` : base;
 }
 
 export type ContactRequestStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';
@@ -275,6 +334,27 @@ function csrfHeaders(): Record<string, string> {
   return { 'x-csrf-token': csrf };
 }
 
+function parseXhrBody(text: string): unknown {
+  if (text.trim() === '') return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function xhrError(status: number, body: unknown): ApiError {
+  const failure = (body as {
+    error?: { code?: string; message?: string; details?: readonly { field?: string; reason: string }[] };
+  } | null)?.error;
+  return new ApiError(
+    status,
+    failure?.code ?? 'UNAVAILABLE',
+    failure?.message ?? '上传失败',
+    failure?.details ?? [],
+  );
+}
+
 export async function listRooms(limit = 50): Promise<readonly NetworkRoomSummary[]> {
   const body = await request<{ rooms: NetworkRoomSummary[] }>(
     `/api/network/rooms?limit=${String(limit)}`,
@@ -313,6 +393,108 @@ export async function sendMessage(
       method: 'POST',
       headers: csrfHeaders(),
       body: JSON.stringify(input),
+    },
+  );
+}
+
+/**
+ * Multipart upload with progress and cancellation. The bytes go to the room's
+ * ACD workspace; the message transaction later pins the returned version.
+ */
+export function uploadRoomAttachment(
+  roomId: string,
+  file: File,
+  requestId: string,
+  options: {
+    readonly onProgress?: (loaded: number, total: number) => void;
+    readonly signal?: AbortSignal;
+  } = {},
+): Promise<RoomAttachmentUpload> {
+  if (file.size > ROOM_ATTACHMENT_MAX_BYTES) {
+    return Promise.reject(
+      new ApiError(413, 'INVALID_ARGUMENT', '单个附件不能超过 16 MiB'),
+    );
+  }
+  const csrf = readCsrfToken();
+  if (csrf === null) {
+    return Promise.reject(new ApiError(403, 'FORBIDDEN', '缺少 CSRF 令牌，请刷新页面'));
+  }
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('request_id', requestId);
+    const abort = () => xhr.abort();
+    xhr.open('POST', `/api/network/rooms/${encodeURIComponent(roomId)}/attachments`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('x-csrf-token', csrf);
+    xhr.setRequestHeader('accept', 'application/json');
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) options.onProgress?.(event.loaded, event.total);
+    };
+    xhr.onload = () => {
+      options.signal?.removeEventListener('abort', abort);
+      const body = parseXhrBody(xhr.responseText);
+      if (xhr.status >= 200 && xhr.status < 300) {
+        const attachment = (body as { attachment?: RoomAttachmentUpload } | null)
+          ?.attachment;
+        if (attachment === undefined) {
+          reject(new ApiError(xhr.status, 'UNAVAILABLE', '上传响应无效'));
+          return;
+        }
+        resolve(attachment);
+        return;
+      }
+      reject(xhrError(xhr.status, body));
+    };
+    xhr.onerror = () => {
+      options.signal?.removeEventListener('abort', abort);
+      reject(new ApiError(0, 'UNAVAILABLE', '上传失败，请检查网络后重试'));
+    };
+    xhr.onabort = () => {
+      options.signal?.removeEventListener('abort', abort);
+      const error = new DOMException('Upload aborted', 'AbortError');
+      reject(error);
+    };
+    if (options.signal?.aborted === true) {
+      const error = new DOMException('Upload aborted', 'AbortError');
+      reject(error);
+      return;
+    }
+    options.signal?.addEventListener('abort', abort, { once: true });
+    xhr.send(form);
+  });
+}
+
+export async function readRoomAttachment(
+  roomId: string,
+  fileRefId: string,
+): Promise<RoomAttachmentRead> {
+  return request<RoomAttachmentRead>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/attachments/${encodeURIComponent(fileRefId)}`,
+  );
+}
+
+export async function copyRoomAttachmentToLibrary(
+  projectId: string,
+  input: {
+    readonly roomId: string;
+    readonly fileRefId: string;
+    readonly requestId: string;
+    readonly path?: string;
+  },
+): Promise<{ readonly fileRefId: string; readonly entry: { readonly path: string } }> {
+  return request(
+    `/api/files/projects/${encodeURIComponent(projectId)}/room-refs`,
+    {
+      method: 'POST',
+      headers: csrfHeaders(),
+      body: JSON.stringify({
+        room_id: input.roomId,
+        file_ref_id: input.fileRefId,
+        request_id: input.requestId,
+        ...(input.path === undefined ? {} : { path: input.path }),
+      }),
     },
   );
 }

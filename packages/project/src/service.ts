@@ -633,7 +633,7 @@ export class ProjectService {
     const projectId = parseUuid(projectIdInput, 'projectId');
     const userId = parseUuid(userIdInput, 'userId');
 
-    await this.#db.begin(async (tx) => {
+    const removedRoomIds = await this.#db.begin(async (tx) => {
       const access = await loadProjectAccess(
         tx,
         principal.userId,
@@ -716,8 +716,12 @@ export class ProjectService {
         action: 'project.member.removed',
         ref: { userId, role: target.role },
       });
+      return rooms.map((room) => room.room_id);
     });
     await this.#reconcileLibraryGrants(projectId);
+    for (const roomId of removedRoomIds) {
+      await this.#network.rooms.notifyWorkspaceChanged(roomId);
+    }
   }
 
   async #reconcileLibraryGrants(projectId: string): Promise<void> {

@@ -34,6 +34,7 @@ import type {
   FileSourceInput,
   FileSpacesView,
   FileSpaceView,
+  RoomAttachmentCopyInput,
   FileWriteInput,
   FileWriteResult,
 } from './contracts.ts';
@@ -57,6 +58,8 @@ import {
   upsertFileRef,
 } from './repository.ts';
 import { FileSpaceService, type ProvisioningInput } from './space-service.ts';
+import { RoomWorkspaceService, type RoomWorkspaceServiceOptions } from './room-workspace.ts';
+import { copyRoomAttachmentToProject } from './room-copy.ts';
 import {
   acdSpaceId,
   canInlineText,
@@ -101,6 +104,7 @@ interface ResolvedSource {
 export class FileService {
   readonly #db: Db;
   readonly #spaces: FileSpaceService;
+  readonly #rooms: RoomWorkspaceService;
   readonly #acd: AcdPort;
   readonly #logger: Logger | undefined;
 
@@ -112,12 +116,29 @@ export class FileService {
   ) {
     this.#db = db;
     this.#spaces = spaces;
+    this.#rooms = new RoomWorkspaceService(db, acd, options as RoomWorkspaceServiceOptions);
     this.#acd = acd;
     this.#logger = options.logger;
   }
 
-  get spaces(): FileSpaceService {
-    return this.#spaces;
+  get spaces(): FileSpaceService { return this.#spaces; }
+  get roomWorkspaces(): RoomWorkspaceService { return this.#rooms; }
+
+  async copyRoomAttachmentToProject(
+    principal: ActorPrincipal,
+    input: RoomAttachmentCopyInput,
+  ): Promise<FileWriteResult> {
+    return copyRoomAttachmentToProject(
+      {
+        db: this.#db,
+        spaces: this.#spaces,
+        rooms: this.#rooms,
+        acd: this.#acd,
+        ...(this.#logger === undefined ? {} : { logger: this.#logger }),
+      },
+      principal,
+      input,
+    );
   }
 
   async listSpaces(principal: ActorPrincipal): Promise<FileSpacesView> {

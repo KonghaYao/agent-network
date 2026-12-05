@@ -17,6 +17,7 @@ export const NETWORK_LIMITS = {
   clientMessageIdMax: 128,
   requestIdMax: 128,
   targetsMax: 50,
+  attachmentsMax: 5,
   reportMax: 1000,
   leaseSecondsDefault: 90,
   leaseSecondsMin: 1,

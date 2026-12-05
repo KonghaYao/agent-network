@@ -6,6 +6,7 @@ export type FileSpaceStatus = 'provisioning' | 'ready' | 'error';
 export interface FileSpaceView {
   readonly id: string;
   readonly projectId: string | null;
+  readonly roomId: string | null;
   readonly organizationId: string;
   readonly purpose: 'library' | 'workspace';
   readonly status: FileSpaceStatus;

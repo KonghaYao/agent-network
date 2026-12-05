@@ -6,6 +6,7 @@ import type {
   DeviceBindingView,
   DeviceConnectionView,
   MessageBodyFormat,
+  MessageAttachmentView,
   MessageTargetView,
   MessageView,
   RoomKind,
@@ -83,6 +84,28 @@ export interface TargetRow {
   readonly kind: 'human' | 'agent';
   readonly mention: boolean;
   readonly invoke: boolean;
+}
+
+export interface AttachmentRow {  readonly message_id: string;
+  readonly ordinal: number;
+  readonly id: string;
+  readonly acd_file_id: string;
+  readonly acd_version_id: string;
+  readonly version_seq: string | number | bigint;
+  readonly name: string;
+  readonly mime_type: string;
+  readonly size_bytes: string | number | bigint;
+  readonly sha256: string;
+  readonly author_user_id: string;
+  readonly author_name: string | null;
+  readonly created_at: Date | string;
+}
+
+export interface PinRow extends MessageRow {
+  readonly message_id: string;
+  readonly pinned_by: string;
+  readonly pinned_at: Date | string;
+  readonly pinned_by_display_name: string;
 }
 
 export interface DeliveryRow {
@@ -225,7 +248,11 @@ export function memberView(row: MemberRow): RoomMemberView {
   };
 }
 
-export function messageView(row: MessageRow, targets: readonly TargetRow[]): MessageView {
+export function messageView(
+  row: MessageRow,
+  targets: readonly TargetRow[],
+  attachments: readonly AttachmentRow[] = [],
+): MessageView {
   return {
     id: row.id,
     roomId: row.room_id,
@@ -243,6 +270,23 @@ export function messageView(row: MessageRow, targets: readonly TargetRow[]): Mes
     recalledByUserId: row.recalled_by,
     createdAt: requiredDateString(row.created_at),
     targets: targets.map(targetView),
+    attachments: attachments.map(attachmentViewFromRow),
+  };
+}
+
+function attachmentViewFromRow(row: AttachmentRow): MessageAttachmentView {
+  return {
+    fileRefId: row.id,
+    fileId: row.acd_file_id,
+    versionId: row.acd_version_id,
+    versionSeq: Number(row.version_seq),
+    name: row.name,
+    mimeType: row.mime_type,
+    sizeBytes: Number(row.size_bytes),
+    hash: row.sha256,
+    authorUserId: row.author_user_id,
+    authorName: row.author_name,
+    createdAt: requiredDateString(row.created_at),
   };
 }
 
@@ -302,7 +346,31 @@ export async function loadMessageViews(
     list.push(target);
     byMessage.set(target.message_id, list);
   }
-  return rows.map((row) => messageView(row, byMessage.get(row.id) ?? []));
+
+  const attachments = (await tx`
+    select
+      ma.message_id, ma.ordinal, fr.id, fr.acd_file_id, fr.acd_version_id,
+      fr.version_seq, fr.name, fr.mime_type, fr.size_bytes, fr.sha256,
+      fr.author_user_id, fr.created_at, u.display_name as author_name
+    from message_attachments ma
+    join file_refs fr on fr.id = ma.file_ref_id
+    left join users u on u.id = fr.author_user_id
+    where ma.message_id = any(${ids}::uuid[])
+    order by ma.message_id, ma.ordinal
+  `) as unknown as AttachmentRow[];
+  const attachmentsByMessage = new Map<string, AttachmentRow[]>();
+  for (const attachment of attachments) {
+    const list = attachmentsByMessage.get(attachment.message_id) ?? [];
+    list.push(attachment);
+    attachmentsByMessage.set(attachment.message_id, list);
+  }
+  return rows.map((row) =>
+    messageView(
+      row,
+      byMessage.get(row.id) ?? [],
+      attachmentsByMessage.get(row.id) ?? [],
+    ),
+  );
 }
 
 export async function loadDeliveryRows(

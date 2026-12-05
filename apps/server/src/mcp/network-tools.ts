@@ -76,7 +76,7 @@ function registerRooms(server: McpServer, options: NetworkToolOptions): void {
     {
       title: 'Network rooms',
       description:
-        'List rooms visible to the authenticated user with cursor pagination. Pass room_id to read one room, its active members and the caller\'s readable-from history boundary. Attachments are not implemented yet.',
+        'List rooms visible to the authenticated user with cursor pagination. Pass room_id to read one room, its active members, the linked project and the caller\'s readable-from history boundary. Message attachments are returned as immutable version metadata.',
       inputSchema: schema,
       annotations: {
         readOnlyHint: true,
@@ -302,6 +302,7 @@ type SendInput = {
   reply_to_message_id?: string | null;
   mentions?: string[];
   invoke?: string[];
+  attachments?: { file_id: string; version_id: string }[];
 };
 
 function registerSend(server: McpServer, options: NetworkToolOptions): void {
@@ -321,6 +322,17 @@ function registerSend(server: McpServer, options: NetworkToolOptions): void {
       reply_to_message_id: UUID_SCHEMA.nullable().optional(),
       mentions: z.array(UUID_SCHEMA).max(NETWORK_LIMITS.targetsMax).optional(),
       invoke: z.array(UUID_SCHEMA).max(NETWORK_LIMITS.targetsMax).optional(),
+      attachments: z
+        .array(
+          z
+            .object({
+              file_id: z.string().min(1).max(200),
+              version_id: z.string().min(1).max(200),
+            })
+            .strict(),
+        )
+        .max(NETWORK_LIMITS.attachmentsMax)
+        .optional(),
     })
     .strict();
 
@@ -360,6 +372,14 @@ function registerSend(server: McpServer, options: NetworkToolOptions): void {
               ? {}
               : { replyToMessageId: input.reply_to_message_id }),
             ...(targets === undefined ? {} : { targets }),
+            ...(input.attachments === undefined
+              ? {}
+              : {
+                  attachments: input.attachments.map((attachment) => ({
+                    fileId: attachment.file_id,
+                    versionId: attachment.version_id,
+                  })),
+                }),
           },
         );
         return {
@@ -532,6 +552,7 @@ function roomDetailPayload(room: RoomDetail): Record<string, unknown> {
   return {
     ...roomSummaryPayload(room),
     readable_from_seq: room.readableFromSeq,
+    project_id: room.projectId,
     members: room.members.map((member) => ({
       user_id: member.userId,
       display_name: member.displayName,
@@ -564,6 +585,19 @@ function messageMetaPayload(message: MessageView): Record<string, unknown> {
       kind: target.kind,
       mention: target.mention,
       invoke: target.invoke,
+    })),
+    attachments: message.attachments.map((attachment) => ({
+      file_ref_id: attachment.fileRefId,
+      file_id: attachment.fileId,
+      version_id: attachment.versionId,
+      version_seq: attachment.versionSeq,
+      name: attachment.name,
+      mime_type: attachment.mimeType,
+      size_bytes: attachment.sizeBytes,
+      hash: attachment.hash,
+      author_user_id: attachment.authorUserId,
+      author_name: attachment.authorName,
+      created_at: attachment.createdAt,
     })),
   };
 }

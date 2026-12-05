@@ -16,6 +16,7 @@ import {
   truncate,
 } from './format.ts';
 import { deliveryFor } from './merge.ts';
+import { MessageAttachments } from './MessageAttachments.tsx';
 import { SafeBody } from './SafeBody.tsx';
 
 const RECALL_WINDOW_MS = 120_000;
@@ -245,6 +246,14 @@ export function MessageList({
                       <div className="message-body">
                         <SafeBody body={message.body} format={message.bodyFormat} />
                       </div>
+                    )}
+                    {message.tombstone ? null : (
+                      <MessageAttachments
+                        roomId={room.id}
+                        projectId={room.projectId}
+                        attachments={message.attachments}
+                        disabled={false}
+                      />
                     )}
                     <MessageTargets
                       message={message}

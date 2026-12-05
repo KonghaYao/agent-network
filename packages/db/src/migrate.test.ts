@@ -102,6 +102,7 @@ describe('loadMigrations', () => {
       '0007_coordinator.sql',
       '0008_agent_management.sql',
       '0009_social_governance.sql',
+      '0010_room_workspace.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -272,6 +273,25 @@ describe('loadMigrations', () => {
     }
   });
 
+  test('loads 0010 with the room workspace boundary', async () => {
+    const migrations = await loadMigrations();
+    const room = migrations.find(
+      (item) => item.version === '0010_room_workspace.sql',
+    );
+
+    expect(room?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    for (const fragment of [
+      'ADD COLUMN room_id uuid',
+      "purpose IN ('library', 'workspace', 'room')",
+      'file_spaces_room_purpose_check',
+      'file_spaces_room_organization_fkey',
+      'file_spaces_room_template_check',
+      'file_spaces_room_key',
+      'rooms_id_organization_key',
+    ]) {
+      expect(room?.sql).toContain(fragment);
+    }
+  });
 
   test('loads 0009 with contact requests, reports and room pins', async () => {
     const migrations = await loadMigrations();

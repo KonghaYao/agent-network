@@ -118,6 +118,18 @@ export function registerFileRoutes(app: Hono<AppEnv>, options: FileRouteOptions)
     return c.json(result, result.created ? 201 : 200);
   });
 
+  app.post('/api/files/projects/:projectId/room-refs', async (c) => {
+    const body = await readBody(c);
+    const result = await files.copyRoomAttachmentToProject(principalOf(c), {
+      projectId: c.req.param('projectId'),
+      roomId: requireString(body, 'room_id'),
+      fileRefId: requireString(body, 'file_ref_id'),
+      requestId: requireString(body, 'request_id'),
+      ...(body.path === undefined ? {} : { path: body.path as string }),
+    });
+    return c.json(result, result.created ? 201 : 200);
+  });
+
   app.patch('/api/files/projects/:projectId/files/:fileId', async (c) => {
     const body = await readBody(c);
     const revision = body.expected_revision ?? body.revision;

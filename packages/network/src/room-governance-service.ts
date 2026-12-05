@@ -52,7 +52,7 @@ export class RoomGovernanceService {
     const roomId = parseUuid(roomIdInput, 'roomId');
     const userId = parseUuid(userIdInput, 'userId');
 
-    return this.#db.begin(async (tx) => {
+    const member = await this.#db.begin(async (tx) => {
       const access = await loadRoomAccess(tx, principal, roomId, true);
       requireRoomRole(access.membership, ['owner']);
       if (userId === principal.userId) {
@@ -87,6 +87,8 @@ export class RoomGovernanceService {
       });
       return memberView(await requireActiveMemberRow(tx, roomId, userId));
     });
+    await this.#rooms.notifyWorkspaceChanged(roomId);
+    return member;
   }
 
   async transferOwnership(
@@ -150,6 +152,7 @@ export class RoomGovernanceService {
       return false;
     });
 
+    await this.#rooms.notifyWorkspaceChanged(roomId);
     const room = await this.#rooms.getRoom(principal, roomId);
     return {
       room,
@@ -258,6 +261,7 @@ export class RoomGovernanceService {
       return successor;
     });
 
+    await this.#rooms.notifyWorkspaceChanged(roomId);
     return {
       roomId,
       left: true,
@@ -351,6 +355,7 @@ export class RoomGovernanceService {
       return ids;
     });
 
+    await this.#rooms.notifyWorkspaceChanged(roomId);
     return { roomId, dissolved: true, memberUserIds, replayed: false };
   }
 }

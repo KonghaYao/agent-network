@@ -25,6 +25,7 @@ function message(
     recalledByUserId: null,
     createdAt: '2026-11-04T00:00:00.000Z',
     targets: [],
+    attachments: [],
   };
 }
 

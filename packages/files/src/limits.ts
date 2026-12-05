@@ -5,6 +5,7 @@ export const FILE_LIMITS = {
   metadataMaxBytes: 16 * 1024,
   requestIdMaxLength: 200,
   uploadMaxBytes: 16 * 1024 * 1024,
+  attachmentMaxCount: 5,
   inlineTextMaxBytes: 256 * 1024,
   listPageDefault: 50,
   listPageMax: 200,
