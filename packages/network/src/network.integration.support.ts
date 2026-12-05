@@ -15,7 +15,7 @@ import type {
   NetworkService,
 } from './index.ts';
 
-export const ORG_ID = 'mbprd6p0bkvy';
+export const ORG_ID = process.env.TEST_ORGANIZATION_ID ?? 'mbprd6p0bkvy';
 export const ISSUER = process.env.TEST_LOGTO_ISSUER ?? 'http://127.0.0.1:18081/oidc';
 export const INTERNAL_LOGTO = process.env.TEST_LOGTO_INTERNAL_BASE_URL ?? 'http://logto:3001';
 export const API_RESOURCE =
@@ -98,6 +98,7 @@ export async function seedFixture(db: Db, withSessions: boolean): Promise<Fixtur
       insert into identity_bindings (user_id, issuer, subject, binding_type, last_seen_at)
       values
         (${human1}, ${ISSUER}, 'human-one', 'oidc_user', now()),
+        (${human2}, ${ISSUER}, 'human-two', 'oidc_user', now()),
         (${agentA}, ${ISSUER}, ${AGENT_A_ID ?? 'agent-a-test'}, 'm2m_app', now()),
         (${agentB}, ${ISSUER}, ${AGENT_B_ID ?? 'agent-b-test'}, 'm2m_app', now())
     `;

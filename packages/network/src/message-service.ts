@@ -10,22 +10,29 @@ import type {
   MessageTargetInput,
   MessageView,
   NetworkPrincipal,
+  RecallMessageInput,
+  RoomPinResult,
+  RoomPinView,
   SendMessageInput,
   SendMessageResult,
+  UnpinMessageResult,
 } from './contracts.ts';
 import {
   loadRoomAccess,
   loadTargetMemberships,
   requireMembershipGeneration,
   requireRepresentativeWriter,
+  requireRoomRole,
 } from './access.ts';
 import { adjustInboxPendingCount, appendEvent, inboxStreamKey, roomStreamKey } from './events.ts';
 import { NETWORK_LIMITS } from './limits.ts';
+import { assertNotBlocked, directPeerUserId } from './social.ts';
 import {
   normalizePageLimit,
   optionalString,
   parseSeq,
   parseUuid,
+  requiredDateString,
   requiredString,
   seqString,
 } from './sql.ts';
@@ -59,6 +66,13 @@ interface IdempotentResult {
   readonly deliveryIds?: readonly string[];
 }
 
+interface PinRow extends MessageRow {
+  readonly message_id: string;
+  readonly pinned_by: string;
+  readonly pinned_at: Date | string;
+  readonly pinned_by_display_name: string;
+}
+
 export class MessageService {
   readonly #db: Db;
 
@@ -80,16 +94,32 @@ export class MessageService {
       const access = await loadRoomAccess(tx, principal, roomId, true);
       requireRepresentativeWriter(access);
       requireMembershipGeneration(access.membership, normalized.senderGeneration ?? undefined);
+      if (access.room.kind === 'direct') {
+        const peer = directPeerUserId(
+          access.room.direct_user_low,
+          access.room.direct_user_high,
+          principal.userId,
+        );
+        if (peer !== null) {
+          await assertNotBlocked(
+            tx,
+            principal.userId,
+            peer,
+            'A participant blocked this conversation',
+          );
+        }
+      }
 
       if (normalized.replyToMessageId !== null) {
         const replies = (await tx`
-          select room_seq from messages
+          select room_seq, tombstone from messages
           where room_id = ${roomId} and id = ${normalized.replyToMessageId}
           limit 1
-        `) as unknown as { room_seq: string | number | bigint }[];
+        `) as unknown as { room_seq: string | number | bigint; tombstone: boolean }[];
         const reply = replies[0];
         if (
           !reply ||
+          reply.tombstone ||
           BigInt(reply.room_seq) < BigInt(access.membership.readable_from_seq)
         ) {
           throw new AppError('INVALID_ARGUMENT', 'Reply target is not visible in this room');
@@ -311,7 +341,12 @@ export class MessageService {
       if (input.afterSeq !== undefined) {
         const after = parseSeq(input.afterSeq, 'afterSeq');
         const rows = (await tx`
-          select m.*, u.display_name as sender_display_name, u.kind as sender_kind
+          select
+            m.*, u.display_name as sender_display_name, u.kind as sender_kind,
+            exists (
+              select 1 from room_pins p
+              where p.room_id = m.room_id and p.message_id = m.id
+            ) as pinned
           from messages m
           join users u on u.id = m.sender_user_id
           where m.room_id = ${roomId}
@@ -333,7 +368,12 @@ export class MessageService {
       const upper =
         input.beforeSeq === undefined ? head + 1n : parseSeq(input.beforeSeq, 'beforeSeq');
       const rows = (await tx`
-        select m.*, u.display_name as sender_display_name, u.kind as sender_kind
+        select
+          m.*, u.display_name as sender_display_name, u.kind as sender_kind,
+          exists (
+            select 1 from room_pins p
+            where p.room_id = m.room_id and p.message_id = m.id
+          ) as pinned
         from messages m
         join users u on u.id = m.sender_user_id
         where m.room_id = ${roomId}
@@ -370,7 +410,12 @@ export class MessageService {
     return this.#db.begin(async (tx) => {
       const access = await loadRoomAccess(tx, principal, roomId);
       const rows = (await tx`
-        select m.*, u.display_name as sender_display_name, u.kind as sender_kind
+        select
+          m.*, u.display_name as sender_display_name, u.kind as sender_kind,
+          exists (
+            select 1 from room_pins p
+            where p.room_id = m.room_id and p.message_id = m.id
+          ) as pinned
         from messages m
         join users u on u.id = m.sender_user_id
         where m.room_id = ${roomId}
@@ -418,13 +463,397 @@ export class MessageService {
     });
   }
 
+  async pinMessage(
+    principal: NetworkPrincipal,
+    messageIdInput: string,
+  ): Promise<RoomPinResult> {
+    const messageId = parseUuid(messageIdInput, 'messageId');
+    return this.#db.begin(async (tx) => {
+      const header = await this.#messageHeader(tx, messageId);
+      if (!header) throw new AppError('NOT_FOUND', 'Message not found');
+      const access = await loadRoomAccess(tx, principal, header.room_id, true);
+      requireRepresentativeWriter(access);
+      this.#requirePinPermission(access);
+      this.#requireReadableMessage(access, header);
+      const message = await this.#lockMessage(tx, messageId);
+      if (!message) throw new AppError('NOT_FOUND', 'Message not found');
+      if (message.tombstone) {
+        throw new AppError('CONFLICT', 'Recalled messages cannot be pinned');
+      }
+
+      const existing = (await tx`
+        select 1 from room_pins
+        where room_id = ${message.room_id} and message_id = ${messageId}
+        limit 1
+      `) as unknown as { '?column?': number }[];
+      if (existing.length === 0) {
+        const counts = (await tx`
+          select count(*)::int as count from room_pins where room_id = ${message.room_id}
+        `) as unknown as { count: number }[];
+        if ((counts[0]?.count ?? 0) >= NETWORK_LIMITS.roomPinsMax) {
+          throw new AppError(
+            'LIMIT',
+            `A room can pin at most ${NETWORK_LIMITS.roomPinsMax} messages`,
+          );
+        }
+        const inserted = (await tx`
+          insert into room_pins (room_id, message_id, pinned_by)
+          values (${message.room_id}, ${messageId}, ${principal.userId})
+          on conflict (room_id, message_id) do nothing
+          returning message_id
+        `) as unknown as { message_id: string }[];
+        if (inserted.length > 0) {
+          await appendEvent(tx, {
+            streamKey: roomStreamKey(message.room_id),
+            type: 'room.message.pinned',
+            actorUserId: principal.userId,
+            onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
+            entityType: 'message',
+            entityId: messageId,
+            payload: {
+              roomId: message.room_id,
+              messageId,
+              messageSeq: seqString(message.room_seq),
+            },
+          });
+        }
+      }
+
+      return {
+        pin: await this.#pinView(tx, message.room_id, messageId),
+        replayed: existing.length > 0,
+      };
+    });
+  }
+
+  async unpinMessage(
+    principal: NetworkPrincipal,
+    messageIdInput: string,
+  ): Promise<UnpinMessageResult> {
+    const messageId = parseUuid(messageIdInput, 'messageId');
+    return this.#db.begin(async (tx) => {
+      const header = await this.#messageHeader(tx, messageId);
+      if (!header) throw new AppError('NOT_FOUND', 'Message not found');
+      const access = await loadRoomAccess(tx, principal, header.room_id, true);
+      requireRepresentativeWriter(access);
+      this.#requirePinPermission(access);
+      this.#requireReadableMessage(access, header);
+      const deleted = (await tx`
+        delete from room_pins
+        where room_id = ${header.room_id} and message_id = ${messageId}
+        returning message_id
+      `) as unknown as { message_id: string }[];
+      if (deleted.length > 0) {
+        await appendEvent(tx, {
+          streamKey: roomStreamKey(header.room_id),
+          type: 'room.message.unpinned',
+          actorUserId: principal.userId,
+          onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
+          entityType: 'message',
+          entityId: messageId,
+          payload: {
+            roomId: header.room_id,
+            messageId,
+            messageSeq: seqString(header.room_seq),
+          },
+        });
+      }
+      return { roomId: header.room_id, messageId, unpinned: deleted.length > 0 };
+    });
+  }
+
+  async listPins(
+    principal: NetworkPrincipal,
+    roomIdInput: string,
+  ): Promise<readonly RoomPinView[]> {
+    const roomId = parseUuid(roomIdInput, 'roomId');
+    return this.#db.begin(async (tx) => {
+      const access = await loadRoomAccess(tx, principal, roomId);
+      const rows = (await tx`
+        select
+          p.message_id, p.pinned_by, p.created_at as pinned_at,
+          u.display_name as pinned_by_display_name,
+          m.*, sender.display_name as sender_display_name,
+          sender.kind as sender_kind, true as pinned
+        from room_pins p
+        join messages m on m.id = p.message_id and m.room_id = p.room_id
+        join users sender on sender.id = m.sender_user_id
+        join users u on u.id = p.pinned_by
+        where p.room_id = ${roomId}
+          and m.room_seq >= ${BigInt(access.membership.readable_from_seq).toString()}
+          and m.tombstone = false
+        order by p.created_at desc, p.message_id desc
+        limit ${NETWORK_LIMITS.roomPinsMax}
+      `) as unknown as PinRow[];
+      const messages = await loadMessageViews(tx, rows);
+      return rows.map((row, index) => {
+        const message = messages[index];
+        if (!message) throw new Error('pin message view missing');
+        return pinView(row, message);
+      });
+    });
+  }
+
+  async recallMessage(
+    principal: NetworkPrincipal,
+    messageIdInput: string,
+    input: RecallMessageInput = {},
+  ): Promise<MessageView> {
+    const messageId = parseUuid(messageIdInput, 'messageId');
+    const reason = optionalString(input.reason, 'reason', NETWORK_LIMITS.recallReasonMax);
+
+    return this.#db.begin(async (tx) => {
+      const header = await this.#messageHeader(tx, messageId);
+      if (!header) throw new AppError('NOT_FOUND', 'Message not found');
+      const access = await loadRoomAccess(tx, principal, header.room_id, true);
+      requireRepresentativeWriter(access);
+      this.#requireReadableMessage(access, header);
+      const message = await this.#lockMessage(tx, messageId);
+      if (!message) throw new AppError('NOT_FOUND', 'Message not found');
+
+      if (message.tombstone) {
+        return this.#messageViewById(tx, messageId);
+      }
+
+      const isAuthor = message.sender_user_id === principal.userId;
+      const isModerator =
+        access.room.kind === 'group' &&
+        (access.membership.role === 'owner' || access.membership.role === 'admin');
+      if (!isAuthor && !isModerator) {
+        throw new AppError('FORBIDDEN', 'Only the author or a room moderator can recall');
+      }
+      if (isAuthor && !isModerator) {
+        const within = (await tx`
+          select (clock_timestamp() - ${message.created_at}::timestamptz)
+            <= make_interval(secs => ${NETWORK_LIMITS.recallWindowSeconds}) as within
+        `) as unknown as { within: boolean }[];
+        if (within[0]?.within !== true) {
+          throw new AppError('FORBIDDEN', 'The recall window has expired');
+        }
+      }
+
+      await tx`
+        update messages
+        set body = '', tombstone = true,
+            recalled_at = clock_timestamp(), recalled_by = ${principal.userId}
+        where id = ${messageId} and room_id = ${message.room_id}
+      `;
+      const unpinned = (await tx`
+        delete from room_pins
+        where room_id = ${message.room_id} and message_id = ${messageId}
+        returning message_id
+      `) as unknown as { message_id: string }[];
+      const cancelledDeliveryIds = await this.#cancelMessageDeliveries(
+        tx,
+        principal,
+        message,
+      );
+
+      await appendEvent(tx, {
+        streamKey: roomStreamKey(message.room_id),
+        type: 'message.recalled',
+        actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
+        entityType: 'message',
+        entityId: messageId,
+        payload: {
+          roomId: message.room_id,
+          messageId,
+          messageSeq: seqString(message.room_seq),
+          senderUserId: message.sender_user_id,
+          recalledByUserId: principal.userId,
+          scope: isModerator && !isAuthor ? 'moderator' : 'author',
+          reason,
+          unpinned: unpinned.length > 0,
+          cancelledDeliveryIds,
+        },
+      });
+      return this.#messageViewById(tx, messageId);
+    });
+  }
+
+  #requirePinPermission(access: Awaited<ReturnType<typeof loadRoomAccess>>): void {
+    if (access.room.kind === 'group') {
+      requireRoomRole(access.membership, ['owner', 'admin']);
+    }
+  }
+
+  #requireReadableMessage(
+    access: Awaited<ReturnType<typeof loadRoomAccess>>,
+    message: { readonly room_seq: string | number | bigint },
+  ): void {
+    if (BigInt(message.room_seq) < BigInt(access.membership.readable_from_seq)) {
+      throw new AppError('NOT_FOUND', 'Message not found');
+    }
+  }
+
+  async #messageHeader(
+    tx: DbExecutor,
+    messageId: string,
+  ): Promise<{
+    id: string;
+    room_id: string;
+    sender_user_id: string;
+    room_seq: string | number | bigint;
+    tombstone: boolean;
+    created_at: Date | string;
+  } | null> {
+    const rows = (await tx`
+      select id, room_id, sender_user_id, room_seq, tombstone, created_at
+      from messages where id = ${messageId}
+      limit 1
+    `) as unknown as {
+      id: string;
+      room_id: string;
+      sender_user_id: string;
+      room_seq: string | number | bigint;
+      tombstone: boolean;
+      created_at: Date | string;
+    }[];
+    return rows[0] ?? null;
+  }
+
+  async #lockMessage(
+    tx: DbExecutor,
+    messageId: string,
+  ): Promise<{
+    id: string;
+    room_id: string;
+    sender_user_id: string;
+    room_seq: string | number | bigint;
+    tombstone: boolean;
+    created_at: Date | string;
+  } | null> {
+    const rows = (await tx`
+      select id, room_id, sender_user_id, room_seq, tombstone, created_at
+      from messages where id = ${messageId}
+      for update
+    `) as unknown as {
+      id: string;
+      room_id: string;
+      sender_user_id: string;
+      room_seq: string | number | bigint;
+      tombstone: boolean;
+      created_at: Date | string;
+    }[];
+    return rows[0] ?? null;
+  }
+
+  async #cancelMessageDeliveries(
+    tx: DbExecutor,
+    principal: NetworkPrincipal,
+    message: { readonly id: string; readonly room_id: string },
+  ): Promise<string[]> {
+    const open = (await tx`
+      select id, recipient_user_id, status, attempt from deliveries
+      where source_message_id = ${message.id}
+        and status in ('pending', 'claimed')
+      for update
+    `) as unknown as {
+      id: string;
+      recipient_user_id: string;
+      status: 'pending' | 'claimed';
+      attempt: number;
+    }[];
+    for (const delivery of open) {
+      await tx`
+        update deliveries
+        set status = 'cancelled',
+            cancelled_at = clock_timestamp(),
+            updated_at = clock_timestamp(),
+            last_error = 'message_recalled'
+        where id = ${delivery.id}
+      `;
+      if (delivery.status === 'pending') {
+        await adjustInboxPendingCount(tx, delivery.recipient_user_id, -1);
+      } else if (delivery.attempt > 0) {
+        await tx`
+          update delivery_attempts
+          set outcome = 'cancelled',
+              finished_at = clock_timestamp(),
+              report = 'message_recalled'
+          where delivery_id = ${delivery.id}
+            and attempt = ${delivery.attempt}
+            and outcome is null
+        `;
+      }
+      await appendEvent(tx, {
+        streamKey: inboxStreamKey(delivery.recipient_user_id),
+        type: 'delivery.cancelled',
+        actorUserId: principal.userId,
+        entityType: 'delivery',
+        entityId: delivery.id,
+        payload: {
+          deliveryId: delivery.id,
+          roomId: message.room_id,
+          sourceMessageId: message.id,
+          status: 'cancelled',
+          reason: 'message_recalled',
+        },
+      });
+    }
+    return open.map((delivery) => delivery.id);
+  }
+
+  async #messageViewById(tx: DbExecutor, messageId: string): Promise<MessageView> {
+    const rows = (await tx`
+      select
+        m.*, u.display_name as sender_display_name, u.kind as sender_kind,
+        exists (
+          select 1 from room_pins p
+          where p.room_id = m.room_id and p.message_id = m.id
+        ) as pinned
+      from messages m
+      join users u on u.id = m.sender_user_id
+      where m.id = ${messageId}
+      limit 1
+    `) as unknown as MessageRow[];
+    const row = rows[0];
+    if (!row) throw new AppError('NOT_FOUND', 'Message not found');
+    const views = await loadMessageViews(tx, [row]);
+    const view = views[0];
+    if (!view) throw new AppError('NOT_FOUND', 'Message not found');
+    return view;
+  }
+
+  async #pinView(
+    tx: DbExecutor,
+    roomId: string,
+    messageId: string,
+  ): Promise<RoomPinView> {
+    const rows = (await tx`
+      select
+        p.message_id, p.pinned_by, p.created_at as pinned_at,
+        u.display_name as pinned_by_display_name,
+        m.*, sender.display_name as sender_display_name,
+        sender.kind as sender_kind, true as pinned
+      from room_pins p
+      join messages m on m.id = p.message_id and m.room_id = p.room_id
+      join users sender on sender.id = m.sender_user_id
+      join users u on u.id = p.pinned_by
+      where p.room_id = ${roomId} and p.message_id = ${messageId}
+      limit 1
+    `) as unknown as PinRow[];
+    const row = rows[0];
+    if (!row) throw new AppError('NOT_FOUND', 'Pinned message not found');
+    const views = await loadMessageViews(tx, [row]);
+    const message = views[0];
+    if (!message) throw new Error('pin message view missing');
+    return pinView(row, message);
+  }
+
   async #replay(
     tx: DbExecutor,
     messageId: string,
     replayed: boolean,
   ): Promise<SendMessageResult> {
     const rows = (await tx`
-      select m.*, u.display_name as sender_display_name, u.kind as sender_kind
+      select
+        m.*, u.display_name as sender_display_name, u.kind as sender_kind,
+        exists (
+          select 1 from room_pins p
+          where p.room_id = m.room_id and p.message_id = m.id
+        ) as pinned
       from messages m
       join users u on u.id = m.sender_user_id
       where m.id = ${messageId}
@@ -536,4 +965,15 @@ function normalizeTargets(
 
 function hashJson(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+function pinView(row: PinRow, message: MessageView): RoomPinView {
+  return {
+    roomId: row.room_id,
+    messageId: row.message_id,
+    pinnedByUserId: row.pinned_by,
+    pinnedByDisplayName: row.pinned_by_display_name,
+    createdAt: requiredDateString(row.pinned_at),
+    message,
+  };
 }

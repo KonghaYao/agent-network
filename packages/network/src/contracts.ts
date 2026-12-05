@@ -116,12 +116,187 @@ export interface MessageView {
   readonly senderKind: 'human' | 'agent';
   readonly roomSeq: string;
   readonly clientMessageId: string;
+  /** Empty after recall; the author and timestamps remain for audit. */
   readonly body: string;
   readonly bodyFormat: MessageBodyFormat;
   readonly replyToMessageId: string | null;
   readonly tombstone: boolean;
+  readonly pinned: boolean;
+  readonly recalledAt: string | null;
+  readonly recalledByUserId: string | null;
   readonly createdAt: string;
   readonly targets: readonly MessageTargetView[];
+}
+
+export type ContactRequestStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';
+
+export interface ContactView {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly kind: 'human' | 'agent';
+  readonly linkedAt: string;
+}
+
+export interface ContactRequestView {
+  readonly id: string;
+  readonly requesterUserId: string;
+  readonly requesterDisplayName: string;
+  readonly recipientUserId: string;
+  readonly recipientDisplayName: string;
+  readonly message: string | null;
+  readonly status: ContactRequestStatus;
+  readonly createdAt: string;
+  readonly respondedAt: string | null;
+}
+
+export interface SendContactRequestInput {
+  readonly targetUserId: string;
+  readonly message?: string | null;
+}
+
+export interface ListContactRequestsInput {
+  readonly direction?: 'incoming' | 'outgoing';
+  readonly status?: ContactRequestStatus;
+  readonly limit?: number;
+}
+
+export interface ContactRequestResult {
+  readonly request: ContactRequestView;
+  readonly replayed: boolean;
+}
+
+export interface BlockView {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly kind: 'human' | 'agent';
+  readonly reason: string | null;
+  readonly createdAt: string;
+}
+
+export interface BlockUserInput {
+  readonly userId: string;
+  readonly reason?: string | null;
+}
+
+export interface ReportUserInput {
+  readonly targetUserId: string;
+  readonly reason: string;
+  readonly roomId?: string | null;
+  readonly messageId?: string | null;
+}
+
+export interface ReportView {
+  readonly id: string;
+  readonly targetUserId: string;
+  readonly roomId: string | null;
+  readonly messageId: string | null;
+  readonly reason: string;
+  readonly createdAt: string;
+}
+
+export type RoomInvitationStatus =
+  | 'pending'
+  | 'accepted'
+  | 'declined'
+  | 'cancelled'
+  | 'expired';
+
+export interface RoomInvitationView {
+  readonly id: string;
+  readonly roomId: string;
+  readonly roomTitle: string | null;
+  readonly inviterUserId: string;
+  readonly inviterDisplayName: string;
+  readonly inviteeUserId: string;
+  readonly inviteeDisplayName: string;
+  readonly role: 'admin' | 'member';
+  readonly status: RoomInvitationStatus;
+  readonly createdAt: string;
+  readonly expiresAt: string | null;
+  readonly respondedAt: string | null;
+}
+
+export interface InviteRoomMemberInput {
+  readonly inviteeUserId: string;
+  readonly role?: 'admin' | 'member';
+}
+
+export interface RoomInvitationResult {
+  readonly invitation: RoomInvitationView;
+  readonly replayed: boolean;
+}
+
+export type RoomJoinRequestStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled'
+  | 'expired';
+
+export interface RoomJoinRequestView {
+  readonly id: string;
+  readonly roomId: string;
+  readonly userId: string;
+  readonly displayName: string;
+  readonly message: string | null;
+  readonly status: RoomJoinRequestStatus;
+  readonly createdAt: string;
+  readonly respondedAt: string | null;
+  readonly respondedByUserId: string | null;
+}
+
+export interface RequestRoomJoinInput {
+  readonly message?: string | null;
+}
+
+export interface RoomJoinRequestResult {
+  readonly request: RoomJoinRequestView;
+  readonly replayed: boolean;
+}
+
+export interface RoomPinView {
+  readonly roomId: string;
+  readonly messageId: string;
+  readonly pinnedByUserId: string;
+  readonly pinnedByDisplayName: string;
+  readonly createdAt: string;
+  readonly message: MessageView;
+}
+
+export interface RoomPinResult {
+  readonly pin: RoomPinView;
+  readonly replayed: boolean;
+}
+
+export interface UnpinMessageResult {
+  readonly roomId: string;
+  readonly messageId: string;
+  readonly unpinned: boolean;
+}
+
+export interface RecallMessageInput {
+  readonly reason?: string | null;
+}
+
+export interface LeaveRoomResult {
+  readonly roomId: string;
+  readonly left: true;
+  readonly transferredToUserId: string | null;
+  readonly replayed: boolean;
+}
+
+export interface DissolveRoomResult {
+  readonly roomId: string;
+  readonly dissolved: true;
+  readonly memberUserIds: readonly string[];
+  readonly replayed: boolean;
+}
+
+export interface TransferRoomOwnershipResult {
+  readonly room: RoomDetail;
+  readonly previousOwnerUserId: string;
+  readonly newOwnerUserId: string;
+  readonly replayed: boolean;
 }
 
 export interface DeliveryView {

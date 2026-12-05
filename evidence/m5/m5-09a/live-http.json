@@ -1,0 +1,146 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "health",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "contacts empty",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "contact request",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "contact accept",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "contacts after accept",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "block",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "blocked direct",
+      "status": 403,
+      "ok": true
+    },
+    {
+      "name": "unblock",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "create group",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "member cannot invite",
+      "status": 403,
+      "ok": true
+    },
+    {
+      "name": "invite agent",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "agent accept invitation",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "agent room view",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "send message",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "pin message",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "list pins",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "recall message",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "pins after recall",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "agent join request",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "approve join request",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "agentB room view",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "transfer owner",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "old owner cannot transfer",
+      "status": 403,
+      "ok": true
+    },
+    {
+      "name": "member cannot dissolve",
+      "status": 403,
+      "ok": true
+    },
+    {
+      "name": "dissolve",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "name": "room gone",
+      "status": 404,
+      "ok": true
+    },
+    {
+      "name": "agent room gone",
+      "status": 404,
+      "ok": true
+    },
+    {
+      "name": "history retained + dissolved",
+      "status": 200,
+      "ok": true
+    }
+  ],
+  "count": 28
+}

@@ -1,0 +1,119 @@
+{
+  "milestone": "M5-09a",
+  "status": "PASS",
+  "scope": "social and room-governance backend",
+  "branch": "rewrite/webots-next",
+  "baseCommit": "5b3b158",
+  "migration": "0009_social_governance.sql",
+  "migrationTables": [
+    "contact_requests",
+    "contact_reports",
+    "room_pins"
+  ],
+  "migrationAlterations": [
+    "room_join_requests.message"
+  ],
+  "services": [
+    "ContactService",
+    "RoomInvitationService",
+    "RoomJoinRequestService",
+    "RoomGovernanceService",
+    "RoomService",
+    "MessageService"
+  ],
+  "httpGroups": [
+    "contacts",
+    "contact-requests",
+    "blocks",
+    "reports",
+    "invitations",
+    "join-requests",
+    "member-role",
+    "transfer",
+    "leave",
+    "dissolve",
+    "pins",
+    "recall"
+  ],
+  "checks": {
+    "typecheck": "PASS",
+    "unitAndSkippedDbTests": {
+      "command": "bun run test",
+      "pass": 161,
+      "skip": 198,
+      "fail": 0
+    },
+    "realPostgresNetworkPackage": {
+      "command": "bun test packages/network",
+      "pass": 52,
+      "fail": 0,
+      "files": 4,
+      "realAgentBearer": true
+    },
+    "newRealCases": {
+      "social": 9,
+      "governance": 11,
+      "total": 20
+    },
+    "regressions": {
+      "project": { "pass": 6, "fail": 0 },
+      "board": { "pass": 15, "fail": 0 },
+      "coordinator": { "pass": 19, "skip": 17, "fail": 0 },
+      "agentManagement": { "pass": 12, "fail": 0 },
+      "agents": { "pass": 41, "fail": 0 }
+    },
+    "liveAppHttp": {
+      "image": "webots-next-app:m5-09a",
+      "container": "wbnext-m509a-live",
+      "port": 18091,
+      "database": "webots_m509a_live",
+      "checks": 28,
+      "failures": 0,
+      "humans": 2,
+      "agents": 2,
+      "realLogtoBearer": true
+    },
+    "app18090": {
+      "image": "webots-next-app:m5-09a",
+      "container": "wbnext-m509-app",
+      "healthz": 200,
+      "readyz": 200,
+      "dependencies": {
+        "postgres": "ready",
+        "logto": "ready",
+        "acd": "not_configured",
+        "swarm": "not_configured"
+      },
+      "newRoutesUnauthenticated": 401
+    },
+    "gitDiffCheck": "PASS"
+  },
+  "notDone": [
+    "M5-09b web UI",
+    "M5-10 attachments and room workspace",
+    "PWA",
+    "legacy cleanup",
+    "MCP social/governance tools",
+    "task_personal_hides"
+  ],
+  "constraints": {
+    "oldService8792": "untouched",
+    "oldDatabase": "untouched",
+    "oldPorts": "untouched",
+    "appliedMigrations0001To0008": "unchanged",
+    "dockerDownV": false,
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  },
+  "artifacts": [
+    "typecheck.txt",
+    "test.txt",
+    "network-pg.txt",
+    "regressions.txt",
+    "live-http.json",
+    "healthz.json",
+    "readyz.json",
+    "app-image.txt"
+  ]
+}

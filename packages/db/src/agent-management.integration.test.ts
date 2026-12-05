@@ -17,6 +17,7 @@ const EXPECTED_VERSIONS = [
   '0006_file_refs_foreign_keys.sql',
   '0007_coordinator.sql',
   '0008_agent_management.sql',
+  '0009_social_governance.sql',
 ];
 const REPO_ROOT = join(import.meta.dir, '../../..');
 const MIGRATE_CLI = join(REPO_ROOT, 'apps/server/src/cli/migrate.ts');

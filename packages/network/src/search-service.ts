@@ -102,6 +102,11 @@ export class SearchService {
       join users u on u.id = c.contact_user_id
       where c.owner_user_id = ${ownerUserId}
         and u.status = 'active'
+        and not exists (
+          select 1 from contact_blocks b
+          where (b.blocker_user_id = ${ownerUserId} and b.blocked_user_id = c.contact_user_id)
+             or (b.blocker_user_id = c.contact_user_id and b.blocked_user_id = ${ownerUserId})
+        )
         and u.display_name ilike ${pattern} escape '\\'
       order by u.display_name asc, u.id asc
       limit ${limit + 1} offset ${offset}

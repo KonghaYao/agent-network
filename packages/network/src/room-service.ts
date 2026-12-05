@@ -29,6 +29,11 @@ import {
 } from './events.ts';
 import { NETWORK_LIMITS } from './limits.ts';
 import {
+  assertNotBlocked,
+  assertRoomProjectMember,
+  recordProjectRoomEvent,
+} from './social.ts';
+import {
   normalizePageLimit,
   optionalString,
   parseUuid,
@@ -109,6 +114,12 @@ export class RoomService {
       principal.organizationId,
       [peerUserId],
       'TARGET_INVALID',
+    );
+    await assertNotBlocked(
+      tx,
+      principal.userId,
+      peerUserId,
+      'A direct room cannot be created with this user',
     );
 
     const inserted = (await tx`
@@ -461,47 +472,102 @@ export class RoomService {
         [userId],
         'TARGET_INVALID',
       );
-
-      const existing = (await tx`
-        select id from room_memberships
-        where room_id = ${roomId} and user_id = ${userId} and left_at is null
-        limit 1
-      `) as unknown as { id: string }[];
-      if (existing.length > 0) {
-        throw new AppError('CONFLICT', 'The user is already an active room member');
-      }
-
-      const generations = (await tx`
-        update rooms
-        set membership_generation = membership_generation + 1, updated_at = now()
-        where id = ${roomId}
-        returning membership_generation
-      `) as unknown as { membership_generation: string | number | bigint }[];
-      const generation = BigInt(generations[0]?.membership_generation ?? 0);
-      await this.#insertMembership(
+      await assertNotBlocked(
         tx,
+        principal.userId,
+        userId,
+        'This user cannot be added to the room',
+      );
+      await assertRoomProjectMember(tx, roomId, userId);
+
+      const member = await this.addMemberInTransaction(tx, {
         roomId,
         userId,
-        generation,
-        'member',
-        BigInt(access.room.head_seq) + 1n,
-      );
-
-      await appendEvent(tx, {
-        streamKey: roomStreamKey(roomId),
-        type: 'room.membership.added',
         actorUserId: principal.userId,
         onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
-        entityType: 'room',
-        entityId: roomId,
-        payload: { roomId, userId, membershipGeneration: generation.toString() },
+        role: 'member',
+        via: 'direct_add',
+        invitedByUserId: principal.userId,
       });
-
-      const members = await loadRoomMembers(tx, roomId);
-      const member = members.find((row) => row.user_id === userId);
-      if (!member) throw new Error('membership insert failed');
-      return memberView(member);
+      await recordProjectRoomEvent(tx, {
+        roomId,
+        type: 'project.room.member_added',
+        action: 'project.room.member_added',
+        actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
+        ref: { userId, via: 'direct_add' },
+      });
+      return member;
     });
+  }
+
+  /**
+   * Adds an active membership inside a caller-owned transaction. Callers must
+   * already hold the room lock and enforce their own authorization. Invitation
+   * and join-request approval use this so membership and history boundaries
+   * are written exactly once.
+   */
+  async addMemberInTransaction(
+    tx: DbExecutor,
+    input: {
+      readonly roomId: string;
+      readonly userId: string;
+      readonly actorUserId: string;
+      readonly onBehalfOfUserId?: string | null;
+      readonly role: 'owner' | 'admin' | 'member';
+      readonly via: string;
+      readonly invitedByUserId?: string | null;
+    },
+  ): Promise<RoomMemberView> {
+    const existing = (await tx`
+      select id from room_memberships
+      where room_id = ${input.roomId} and user_id = ${input.userId} and left_at is null
+      limit 1
+    `) as unknown as { id: string }[];
+    if (existing.length > 0) {
+      throw new AppError('CONFLICT', 'The user is already an active room member');
+    }
+
+    const generations = (await tx`
+      update rooms
+      set membership_generation = membership_generation + 1, updated_at = now()
+      where id = ${input.roomId}
+      returning membership_generation, head_seq
+    `) as unknown as {
+      membership_generation: string | number | bigint;
+      head_seq: string | number | bigint;
+    }[];
+    const generation = BigInt(generations[0]?.membership_generation ?? 0);
+    const readableFrom = BigInt(generations[0]?.head_seq ?? 0) + 1n;
+    await this.#insertMembership(
+      tx,
+      input.roomId,
+      input.userId,
+      generation,
+      input.role,
+      readableFrom,
+      input.invitedByUserId ?? null,
+    );
+
+    await appendEvent(tx, {
+      streamKey: roomStreamKey(input.roomId),
+      type: 'room.membership.added',
+      actorUserId: input.actorUserId,
+      onBehalfOfUserId: input.onBehalfOfUserId ?? null,
+      entityType: 'room',
+      entityId: input.roomId,
+      payload: {
+        roomId: input.roomId,
+        userId: input.userId,
+        membershipGeneration: generation.toString(),
+        via: input.via,
+      },
+    });
+
+    const members = await loadRoomMembers(tx, input.roomId);
+    const member = members.find((row) => row.user_id === input.userId);
+    if (!member) throw new Error('membership insert failed');
+    return memberView(member);
   }
 
   async removeMember(
@@ -521,7 +587,17 @@ export class RoomService {
         for update
       `) as unknown as MembershipRow[];
       const target = rows[0];
-      if (!target) throw new AppError('NOT_FOUND', 'Room member not found');
+      if (!target) {
+        // A retried removal after a committed leave/removal is the same intent.
+        const prior = (await tx`
+          select left_at, left_reason from room_memberships
+          where room_id = ${roomId} and user_id = ${userId} and left_at is not null
+          order by left_at desc
+          limit 1
+        `) as unknown as { left_at: Date | null; left_reason: string | null }[];
+        if (prior[0]) return;
+        throw new AppError('NOT_FOUND', 'Room member not found');
+      }
 
       const isSelf = userId === principal.userId;
       if (access.room.kind === 'direct' && !isSelf) {
@@ -538,6 +614,14 @@ export class RoomService {
         actorUserId: principal.userId,
         onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         reason: isSelf ? 'left' : 'removed',
+      });
+      await recordProjectRoomEvent(tx, {
+        roomId,
+        type: 'project.room.member_removed',
+        action: 'project.room.member_removed',
+        actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
+        ref: { userId, reason: isSelf ? 'left' : 'removed' },
       });
     });
   }
@@ -664,6 +748,7 @@ export class RoomService {
     generation: bigint | number,
     role: 'owner' | 'admin' | 'member',
     readableFromSeq: bigint | number,
+    invitedBy: string | null = null,
   ): Promise<void> {
     // Callers hold the room lock, so the event head cannot advance between the
     // boundary read and the membership.insert. A new member starts at the next
@@ -675,7 +760,7 @@ export class RoomService {
         readable_from_event_seq, invited_by
       ) values (
         ${roomId}, ${userId}, ${generation.toString()}, ${role},
-        ${String(readableFromSeq)}, ${(eventHead + 1n).toString()}, ${null}
+        ${String(readableFromSeq)}, ${(eventHead + 1n).toString()}, ${invitedBy}
       )
     `;
   }

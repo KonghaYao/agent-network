@@ -63,6 +63,8 @@ const COORDINATOR_TABLES = ['coordinator_bindings', 'coordinator_runs', 'coordin
 
 const AGENT_MANAGEMENT_TABLES = ['agent_claim_codes', 'agent_transfer_requests'];
 
+const SOCIAL_TABLES = ['contact_requests', 'contact_reports', 'room_pins'];
+
 async function withSqlDirectory(
   files: Record<string, string>,
   run: (directory: string) => Promise<void>,
@@ -99,6 +101,7 @@ describe('loadMigrations', () => {
       '0006_file_refs_foreign_keys.sql',
       '0007_coordinator.sql',
       '0008_agent_management.sql',
+      '0009_social_governance.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -266,6 +269,30 @@ describe('loadMigrations', () => {
       'agent_profiles_suspended_shape_check',
     ]) {
       expect(agentManagement?.sql).toContain(fragment);
+    }
+  });
+
+
+  test('loads 0009 with contact requests, reports and room pins', async () => {
+    const migrations = await loadMigrations();
+    const social = migrations.find(
+      (item) => item.version === '0009_social_governance.sql',
+    );
+
+    expect(social?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    for (const table of SOCIAL_TABLES) {
+      expect(social?.sql).toContain(`CREATE TABLE ${table} `);
+    }
+    for (const fragment of [
+      'contact_requests_pending_key',
+      'contact_requests_status_check',
+      'contact_reports_target_created_idx',
+      'room_pins_message_room_fkey',
+      'room_pins_room_created_idx',
+      'ADD COLUMN message text',
+      'room_join_requests_message_length_check',
+    ]) {
+      expect(social?.sql).toContain(fragment);
     }
   });
 

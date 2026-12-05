@@ -1,0 +1,68 @@
+M5-09a checks
+=============
+
+RUN  bun run typecheck
+RES  PASS (evidence: typecheck.txt)
+
+RUN  bun run test
+RES  161 pass / 198 skip / 0 fail (database suites skipped without env)
+     evidence: test.txt
+
+RUN  bun test packages/network
+ENV  TEST_DATABASE_URL=webots_network_test
+     TEST_SOCIAL_DATABASE_URL=webots_social_test
+     TEST_GOVERNANCE_DATABASE_URL=webots_governance_test
+     TEST_ORGANIZATION_ID=34x6jwro0v72
+     real Logto Agent A/B tokens
+RES  52 pass / 0 fail (18 core + 14 device-stream + 9 social + 11 governance)
+     evidence: network-pg.txt
+
+RUN  bun test packages/project
+ENV  TEST_DATABASE_URL=webots_project_test
+RES  6 pass / 0 fail
+
+RUN  bun test packages/board
+ENV  TEST_DATABASE_URL=webots_project_board_test
+RES  15 pass / 0 fail
+
+RUN  bun test packages/coordinator
+ENV  TEST_DATABASE_URL=webots_coordinator_test
+RES  19 pass / 17 skip / 0 fail
+
+RUN  bun test packages/db/src/agent-management.integration.test.ts
+ENV  TEST_DATABASE_URL=webots_agent_management_test
+RES  12 pass / 0 fail
+
+RUN  bun test packages/agents
+ENV  TEST_DATABASE_URL=webots_agents_test
+RES  41 pass / 0 fail
+
+RUN  live HTTP acceptance against image webots-next-app:m5-09a
+ENV  app 127.0.0.1:18091, DB webots_m509a_live, real Logto Agent A/B
+RES  28/28 checks PASS
+     evidence: live-http.json
+
+RUN  DATABASE_URL=webots_m5_settings bun run db:migrate
+RES  applied 0009_social_governance.sql; skipped 0001-0008
+
+RUN  docker build --build-arg WEB_BUILD_ID=m5-09a -f apps/server/Dockerfile
+RES  webots-next-app:m5-09a built
+
+RUN  restart app on 127.0.0.1:18090
+RES  /healthz 200, /readyz 200, postgres/logto ready
+     evidence: healthz.json, readyz.json, app-image.txt
+
+RUN  unauthenticated new HTTP routes on 18090
+RES  contacts / contact-requests / blocks / invitations / join-requests / pins /
+     pin / recall all 401 (routes mounted, auth enforced)
+
+RUN  git diff --check
+RES  PASS
+
+NOT RUN / NOT CLAIMED
+- M5-09b UI, M5-10 attachments/room workspace, PWA, legacy cleanup
+- MCP social/governance tools
+- Board Agent Bearer case with real tokens: board test support hardcodes the
+  legacy organization mbprd6p0bkvy; current Logto organization is 34x6jwro0v72.
+  Board regression was run without Agent tokens (15 pass), as before this task.
+- No commit, push, deploy, docker compose down, or volume deletion.

@@ -1,0 +1,35 @@
+=== packages/project ===
+(pass) project core (real PostgreSQL) > role changes protect the last owner and block admin escalation [51.32ms]
+
+ 6 pass
+ 0 fail
+ 30 expect() calls
+Ran 6 tests across 1 file. [668.00ms]
+=== packages/board ===
+(pass) project and board (real PostgreSQL) > database guards reject invalid task, todo and project-room shapes [62.01ms]
+
+ 15 pass
+ 0 fail
+ 141 expect() calls
+Ran 15 tests across 1 file. [1350.00ms]
+=== packages/coordinator ===
+
+ 19 pass
+ 17 skip
+ 0 fail
+ 107 expect() calls
+Ran 36 tests across 4 files. [1247.00ms]
+=== packages/db/src/agent-management.integration.test.ts ===
+(pass) agent management schema and db:migrate (real PostgreSQL) > db:migrate reports checksum drift with a non-zero exit [68.46ms]
+
+ 12 pass
+ 0 fail
+ 59 expect() calls
+Ran 12 tests across 1 file. [863.00ms]
+=== packages/agents ===
+(pass) agent claims (real PostgreSQL + HTTP app) > used codes cannot be revoked and claim codes are not leaked [68.06ms]
+
+ 41 pass
+ 0 fail
+ 422 expect() calls
+Ran 41 tests across 3 files. [3.52s]

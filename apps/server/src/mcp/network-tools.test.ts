@@ -52,6 +52,9 @@ function message(body: string): MessageView {
     bodyFormat: 'text',
     replyToMessageId: null,
     tombstone: false,
+    pinned: false,
+    recalledAt: null,
+    recalledByUserId: null,
     createdAt: '2026-12-05T00:00:00.000Z',
     targets: [],
   };

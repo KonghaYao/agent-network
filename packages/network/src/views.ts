@@ -70,6 +70,9 @@ export interface MessageRow {
   readonly body_format: MessageBodyFormat;
   readonly reply_to_message_id: string | null;
   readonly tombstone: boolean;
+  readonly pinned?: boolean;
+  readonly recalled_at: Date | string | null;
+  readonly recalled_by: string | null;
   readonly created_at: Date | string;
 }
 
@@ -235,6 +238,9 @@ export function messageView(row: MessageRow, targets: readonly TargetRow[]): Mes
     bodyFormat: row.body_format,
     replyToMessageId: row.reply_to_message_id,
     tombstone: row.tombstone,
+    pinned: row.pinned === true,
+    recalledAt: dateString(row.recalled_at),
+    recalledByUserId: row.recalled_by,
     createdAt: requiredDateString(row.created_at),
     targets: targets.map(targetView),
   };

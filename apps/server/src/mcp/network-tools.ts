@@ -554,6 +554,9 @@ function messageMetaPayload(message: MessageView): Record<string, unknown> {
     client_message_id: message.clientMessageId,
     reply_to_message_id: message.replyToMessageId,
     tombstone: message.tombstone,
+    pinned: message.pinned,
+    recalled_at: message.recalledAt,
+    recalled_by_user_id: message.recalledByUserId,
     created_at: message.createdAt,
     targets: message.targets.map((target) => ({
       user_id: target.userId,

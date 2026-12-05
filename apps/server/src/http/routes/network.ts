@@ -1,11 +1,14 @@
 import { AppError } from '@webots/contracts';
 import type { Logger } from '@webots/kernel';
 import type {
+  ContactRequestStatus,
   DeliveryStatus,
   InboxCategory,
   MessageTargetInput,
   NetworkPrincipal,
   NetworkService,
+  RoomInvitationStatus,
+  RoomJoinRequestStatus,
   StreamSyncInput,
 } from '@webots/network';
 import type { Context, Hono } from 'hono';
@@ -246,6 +249,268 @@ export function registerNetworkRoutes(
     return c.json({ ok: true });
   });
 
+  app.get('/api/network/contacts', async (c) => {
+    const contacts = await network.contacts.listContacts(principalOf(c));
+    return c.json({ contacts });
+  });
+
+  app.get('/api/network/contacts/search', async (c) => {
+    const query = c.req.query('query');
+    if (query === undefined) {
+      throw new AppError('INVALID_ARGUMENT', 'query is required');
+    }
+    const page = await network.search.search(principalOf(c), {
+      query,
+      scopes: ['contacts'],
+      ...(c.req.query('limit') === undefined
+        ? {}
+        : { limit: optionalNumber(c.req.query('limit')) }),
+    });
+    return c.json({ contacts: page.contacts, hasMore: page.hasMore });
+  });
+
+  app.delete('/api/network/contacts/:userId', async (c) => {
+    const removed = await network.contacts.removeContact(
+      principalOf(c),
+      c.req.param('userId'),
+    );
+    return c.json({ removed });
+  });
+
+  app.get('/api/network/contact-requests', async (c) => {
+    const direction = c.req.query('direction');
+    if (direction !== undefined && direction !== 'incoming' && direction !== 'outgoing') {
+      throw new AppError('INVALID_ARGUMENT', 'direction is invalid');
+    }
+    const status = enumQuery(c, 'status', CONTACT_REQUEST_STATUSES);
+    const requests = await network.contacts.listRequests(principalOf(c), {
+      ...(direction === undefined
+        ? {}
+        : { direction: direction as 'incoming' | 'outgoing' }),
+      ...(status === undefined
+        ? {}
+        : { status: status as ContactRequestStatus }),
+      ...(c.req.query('limit') === undefined
+        ? {}
+        : { limit: optionalNumber(c.req.query('limit')) }),
+    });
+    return c.json({ requests });
+  });
+
+  app.post('/api/network/contact-requests', async (c) => {
+    const body = await readBody(c);
+    const result = await network.contacts.sendRequest(principalOf(c), {
+      targetUserId: requireStringField(body, 'targetUserId'),
+      ...(body.message === undefined ? {} : { message: body.message as string | null }),
+    });
+    return c.json(result);
+  });
+
+  app.post('/api/network/contact-requests/:requestId/accept', async (c) => {
+    const result = await network.contacts.acceptRequest(
+      principalOf(c),
+      c.req.param('requestId'),
+    );
+    return c.json(result);
+  });
+
+  app.post('/api/network/contact-requests/:requestId/decline', async (c) => {
+    const result = await network.contacts.declineRequest(
+      principalOf(c),
+      c.req.param('requestId'),
+    );
+    return c.json(result);
+  });
+
+  app.post('/api/network/contact-requests/:requestId/cancel', async (c) => {
+    const result = await network.contacts.cancelRequest(
+      principalOf(c),
+      c.req.param('requestId'),
+    );
+    return c.json(result);
+  });
+
+  app.get('/api/network/blocks', async (c) => {
+    const blocks = await network.contacts.listBlocks(principalOf(c));
+    return c.json({ blocks });
+  });
+
+  app.post('/api/network/blocks', async (c) => {
+    const body = await readBody(c);
+    const block = await network.contacts.block(principalOf(c), {
+      userId: requireStringField(body, 'userId'),
+      ...(body.reason === undefined ? {} : { reason: body.reason as string | null }),
+    });
+    return c.json({ block });
+  });
+
+  app.delete('/api/network/blocks/:userId', async (c) => {
+    const removed = await network.contacts.unblock(
+      principalOf(c),
+      c.req.param('userId'),
+    );
+    return c.json({ removed });
+  });
+
+  app.post('/api/network/reports', async (c) => {
+    const body = await readBody(c);
+    const report = await network.contacts.report(principalOf(c), {
+      targetUserId: requireStringField(body, 'targetUserId'),
+      reason: requireStringField(body, 'reason'),
+      ...(body.roomId === undefined ? {} : { roomId: body.roomId as string | null }),
+      ...(body.messageId === undefined
+        ? {}
+        : { messageId: body.messageId as string | null }),
+    });
+    return c.json({ report });
+  });
+
+  app.get('/api/network/invitations', async (c) => {
+    const status = enumQuery(c, 'status', INVITATION_STATUSES);
+    const invitations = await network.invitations.listMine(
+      principalOf(c),
+      (status ?? 'pending') as RoomInvitationStatus,
+    );
+    return c.json({ invitations });
+  });
+
+  app.get('/api/network/rooms/:roomId/invitations', async (c) => {
+    const status = enumQuery(c, 'status', INVITATION_STATUSES);
+    const invitations = await network.invitations.listForRoom(
+      principalOf(c),
+      c.req.param('roomId'),
+      (status ?? 'pending') as RoomInvitationStatus,
+    );
+    return c.json({ invitations });
+  });
+
+  app.post('/api/network/rooms/:roomId/invitations', async (c) => {
+    const body = await readBody(c);
+    const role = body.role;
+    if (role !== undefined && role !== 'admin' && role !== 'member') {
+      throw new AppError('INVALID_ARGUMENT', 'role must be admin or member');
+    }
+    const result = await network.invitations.invite(principalOf(c), c.req.param('roomId'), {
+      inviteeUserId: requireStringField(body, 'inviteeUserId'),
+      ...(role === undefined ? {} : { role }),
+    });
+    return c.json(result);
+  });
+
+  app.post('/api/network/invitations/:invitationId/accept', async (c) => {
+    const room = await network.invitations.accept(
+      principalOf(c),
+      c.req.param('invitationId'),
+    );
+    return c.json({ room });
+  });
+
+  app.post('/api/network/invitations/:invitationId/decline', async (c) => {
+    const invitation = await network.invitations.decline(
+      principalOf(c),
+      c.req.param('invitationId'),
+    );
+    return c.json({ invitation });
+  });
+
+  app.post('/api/network/invitations/:invitationId/cancel', async (c) => {
+    const invitation = await network.invitations.cancel(
+      principalOf(c),
+      c.req.param('invitationId'),
+    );
+    return c.json({ invitation });
+  });
+
+  app.get('/api/network/rooms/:roomId/join-requests', async (c) => {
+    const status = enumQuery(c, 'status', JOIN_REQUEST_STATUSES);
+    const requests = await network.joinRequests.list(
+      principalOf(c),
+      c.req.param('roomId'),
+      (status ?? 'pending') as RoomJoinRequestStatus,
+    );
+    return c.json({ requests });
+  });
+
+  app.post('/api/network/rooms/:roomId/join-requests', async (c) => {
+    const body = await readOptionalBody(c);
+    const result = await network.joinRequests.request(
+      principalOf(c),
+      c.req.param('roomId'),
+      {
+        ...(body.message === undefined ? {} : { message: body.message as string | null }),
+      },
+    );
+    return c.json(result);
+  });
+
+  app.post('/api/network/rooms/:roomId/join-requests/:requestId/approve', async (c) => {
+    const member = await network.joinRequests.approve(
+      principalOf(c),
+      c.req.param('roomId'),
+      c.req.param('requestId'),
+    );
+    return c.json({ member });
+  });
+
+  app.post('/api/network/rooms/:roomId/join-requests/:requestId/reject', async (c) => {
+    const request = await network.joinRequests.reject(
+      principalOf(c),
+      c.req.param('roomId'),
+      c.req.param('requestId'),
+    );
+    return c.json({ request });
+  });
+
+  app.post('/api/network/rooms/:roomId/join-requests/:requestId/cancel', async (c) => {
+    const request = await network.joinRequests.cancel(
+      principalOf(c),
+      c.req.param('roomId'),
+      c.req.param('requestId'),
+    );
+    return c.json({ request });
+  });
+
+  app.patch('/api/network/rooms/:roomId/members/:userId', async (c) => {
+    const body = await readBody(c);
+    const role = requireStringField(body, 'role');
+    if (role !== 'admin' && role !== 'member') {
+      throw new AppError('INVALID_ARGUMENT', 'role must be admin or member');
+    }
+    const member = await network.governance.setMemberRole(
+      principalOf(c),
+      c.req.param('roomId'),
+      c.req.param('userId'),
+      role,
+    );
+    return c.json({ member });
+  });
+
+  app.post('/api/network/rooms/:roomId/transfer', async (c) => {
+    const body = await readBody(c);
+    const result = await network.governance.transferOwnership(
+      principalOf(c),
+      c.req.param('roomId'),
+      requireStringField(body, 'targetUserId'),
+    );
+    return c.json(result);
+  });
+
+  app.post('/api/network/rooms/:roomId/leave', async (c) => {
+    const result = await network.governance.leave(
+      principalOf(c),
+      c.req.param('roomId'),
+    );
+    return c.json(result);
+  });
+
+  app.post('/api/network/rooms/:roomId/dissolve', async (c) => {
+    const result = await network.governance.dissolve(
+      principalOf(c),
+      c.req.param('roomId'),
+    );
+    return c.json(result);
+  });
+
   app.post('/api/network/rooms/:roomId/messages', async (c) => {
     const body = await readBody(c);
     const result = await network.messages.sendMessage(principalOf(c), c.req.param('roomId'), {
@@ -295,6 +560,42 @@ export function registerNetworkRoutes(
       { lastReadSeq: requireStringOrNumberField(body, 'lastReadSeq') },
     );
     return c.json(result);
+  });
+
+  app.get('/api/network/rooms/:roomId/pins', async (c) => {
+    const pins = await network.messages.listPins(
+      principalOf(c),
+      c.req.param('roomId'),
+    );
+    return c.json({ pins });
+  });
+
+  app.post('/api/network/messages/:messageId/pin', async (c) => {
+    const result = await network.messages.pinMessage(
+      principalOf(c),
+      c.req.param('messageId'),
+    );
+    return c.json(result);
+  });
+
+  app.delete('/api/network/messages/:messageId/pin', async (c) => {
+    const result = await network.messages.unpinMessage(
+      principalOf(c),
+      c.req.param('messageId'),
+    );
+    return c.json(result);
+  });
+
+  app.post('/api/network/messages/:messageId/recall', async (c) => {
+    const body = await readOptionalBody(c);
+    const message = await network.messages.recallMessage(
+      principalOf(c),
+      c.req.param('messageId'),
+      {
+        ...(body.reason === undefined ? {} : { reason: body.reason as string | null }),
+      },
+    );
+    return c.json({ message });
   });
 
   app.get('/api/network/inbox', async (c) => {
@@ -384,6 +685,40 @@ export function registerNetworkRoutes(
 
 function principalOf(c: Context<AppEnv>): NetworkPrincipal {
   return c.get('networkPrincipal');
+}
+
+const CONTACT_REQUEST_STATUSES = [
+  'pending',
+  'accepted',
+  'declined',
+  'cancelled',
+] as const;
+const INVITATION_STATUSES = [
+  'pending',
+  'accepted',
+  'declined',
+  'cancelled',
+  'expired',
+] as const;
+const JOIN_REQUEST_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+  'cancelled',
+  'expired',
+] as const;
+
+function enumQuery<T extends string>(
+  c: Context<AppEnv>,
+  name: string,
+  values: readonly T[],
+): T | undefined {
+  const value = c.req.query(name);
+  if (value === undefined) return undefined;
+  if (!(values as readonly string[]).includes(value)) {
+    throw new AppError('INVALID_ARGUMENT', `${name} is invalid`);
+  }
+  return value as T;
 }
 
 async function readBody(c: Context<AppEnv>): Promise<Record<string, unknown>> {
