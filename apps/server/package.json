@@ -11,6 +11,7 @@
   "dependencies": {
     "@modelcontextprotocol/server": "2.3.1",
     "@webots/acd": "workspace:*",
+    "@webots/agents": "workspace:*",
     "@webots/board": "workspace:*",
     "@webots/contracts": "workspace:*",
     "@webots/coordinator": "workspace:*",

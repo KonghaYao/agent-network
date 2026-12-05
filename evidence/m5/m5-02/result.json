@@ -1,0 +1,115 @@
+{
+  "task": "M5-02",
+  "status": "PASS (service/API/backfill scope)",
+  "date": "2026-11-04",
+  "scope": [
+    "packages/agents list/get/create/configure/delegate/remove/disable/restore/archive/audit",
+    "HTTP /api/agents with human session and Agent self read",
+    "Worker A/B owner backfill in apps/server/src/cli/provision-agents.ts"
+  ],
+  "not_in_scope": [
+    "claim code redemption",
+    "ownership transfer",
+    "Agent/devices UI",
+    "PWA",
+    "old service/database/port changes"
+  ],
+  "semantics": {
+    "owner": "one active owner per Agent enforced by 0001 agent_managements_active_owner_key",
+    "manager": "owner-delegated; may read, configure and disable; cannot delegate, remove managers, restore or archive",
+    "disable": "users.status=disabled; revokes active identity_bindings, device_bindings, devices, open connections and active agent_claim_codes in one transaction",
+    "restore": "owner only; clears disabled status but never restores a revoked subject; requiresClaim=true until a new binding is claimed",
+    "archive": "owner only; terminal users.status=archived + agent_profiles.archived_at; restore/archive/configure/disable return CONFLICT",
+    "history": "users rows and message/task/file author columns are never updated or deleted",
+    "agent_self_read": "GET /api/agents/:id and list return only the caller Agent; owner/manager names and device count are redacted",
+    "audit": "audit_log rows with actor, target, before/after and requestId; no token, secret, digest or identity subject"
+  },
+  "api": [
+    "GET /api/agents?scope=all|owner|manager&includeArchived=false",
+    "POST /api/agents",
+    "GET /api/agents/:agentId",
+    "PATCH /api/agents/:agentId",
+    "POST /api/agents/:agentId/managers",
+    "DELETE /api/agents/:agentId/managers/:managerUserId",
+    "POST /api/agents/:agentId/disable",
+    "POST /api/agents/:agentId/restore",
+    "POST /api/agents/:agentId/archive",
+    "GET /api/agents/:agentId/audit"
+  ],
+  "worker_backfill": {
+    "cli": "apps/server/src/cli/provision-agents.ts",
+    "owner_selection": "PROVISION_OWNER_USER_ID or first active human organization Owner",
+    "idempotent": "second run reports owner_action=unchanged and keeps one active owner",
+    "coordinator": "not in PROVISION_AGENTS_JSON, so its owner row is untouched"
+  },
+  "real_postgres": {
+    "database": "webots_agents_test",
+    "engine": "PostgreSQL 17.11",
+    "command": "TEST_DATABASE_URL=postgres://.../webots_agents_test bun test packages/agents/src/agents.integration.test.ts",
+    "pass": 17,
+    "fail": 0,
+    "covered": [
+      "create local agent/profile/owner/membership and no credentials",
+      "create idempotency, concurrent replay and payload conflict",
+      "owner/manager/self/outsider/other-org visibility",
+      "configure by owner and manager with before/after audit",
+      "configure idempotency, concurrency and payload conflict",
+      "delegate owner-only, target validation and concurrent uniqueness",
+      "manager read/configure/disable limits",
+      "removeManager and owner immutability",
+      "disable revokes binding/device/device_binding/connection/claim code and AgentIdentityStore rejects the old subject",
+      "restore keeps the old binding revoked and requires a new subject",
+      "archive terminal state and read-only behavior",
+      "message/task/file authors survive archive",
+      "HTTP session/CSRF/idempotency",
+      "HTTP manager authority and 403/404 isolation",
+      "HTTP disable/restore/archive state machine",
+      "audit actors and before/after without secrets",
+      "provisioning backfills Worker A/B owner twice and leaves Coordinator owner unchanged"
+    ]
+  },
+  "existing_regressions": {
+    "coordinator": "14 pass",
+    "network": "32 pass",
+    "project": "6 pass",
+    "board": "15 pass",
+    "files": "10 pass",
+    "db_agent_management": "12 pass",
+    "task_mcp_tools": "5 pass",
+    "total": "94 pass, 0 fail"
+  },
+  "real_app": {
+    "command": "bun apps/server/src/main.ts on 127.0.0.1:18090 with DATABASE_URL and test Logto config",
+    "healthz": 200,
+    "readyz": 503,
+    "readyz_reason": "Logto is not running in this environment (discovery unreachable); PostgreSQL is ready",
+    "http_flow": [
+      "unauthenticated GET /api/agents => 401",
+      "human session GET /api/agents => 200",
+      "POST /api/agents => 201 claimStatus=unclaimed",
+      "PATCH configure => 200",
+      "POST managers => 201",
+      "POST disable => 200 status=disabled",
+      "POST restore => 200 status=active requiresClaim=true",
+      "POST archive => 200 status=archived",
+      "second archive => 409",
+      "GET audit => actions create/configure/manager_delegate/disable/restore/archive",
+      "manager GET => 200 myRole=manager",
+      "other organization GET => 404"
+    ],
+    "agent_bearer_note": "No Logto instance was available for a real client-credentials JWT. The real AgentIdentityStore was exercised against PostgreSQL and rejects revoked subjects; the existing auth tests map that failure to HTTP 403."
+  },
+  "checks": {
+    "typecheck": "pass",
+    "test": "145 pass, 146 skip, 0 fail (without TEST_DATABASE_URL)",
+    "git_diff_check": "pass"
+  },
+  "boundaries": {
+    "committed": false,
+    "pushed": false,
+    "deployed": false,
+    "migrations_0001_0008_changed": false,
+    "old_service_or_database_changed": false,
+    "claim_code_transfer_ui_pwa": false
+  }
+}

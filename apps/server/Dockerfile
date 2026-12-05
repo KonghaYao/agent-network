@@ -7,6 +7,7 @@ COPY apps/server/package.json apps/server/package.json
 COPY apps/worker/package.json apps/worker/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
+COPY packages/agents/package.json packages/agents/package.json
 COPY packages/coordinator/package.json packages/coordinator/package.json
 COPY packages/db/package.json packages/db/package.json
 COPY packages/files/package.json packages/files/package.json

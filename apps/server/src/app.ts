@@ -1,4 +1,5 @@
 import { AppError, toErrorBody } from '@webots/contracts';
+import type { AgentsService } from '@webots/agents';
 import type { BoardService } from '@webots/board';
 import type { CoordinatorController } from '@webots/coordinator';
 import type { FileService } from '@webots/files';
@@ -11,6 +12,7 @@ import { join } from 'node:path';
 import type { AuthService } from './auth/types.ts';
 import type { ServerConfig } from './config.ts';
 import { registerApiRoutes } from './http/routes/api.ts';
+import { registerAgentRoutes } from './http/routes/agents.ts';
 import { registerFileRoutes } from './http/routes/files.ts';
 import {
   registerAuthRoutes,
@@ -58,6 +60,8 @@ export interface CreateAppOptions {
   readonly board?: BoardService | null;
   /** Files use cases; omitted leaves `/api/files/*` and file MCP tools unregistered. */
   readonly files?: FileService | null;
+  /** Agent administration use cases; omitted leaves `/api/agents/*` unregistered. */
+  readonly agents?: AgentsService | null;
   /** `null` disables static Web serving (tests and API-only deployments). */
   readonly webDistDir?: string | null;
 }
@@ -139,6 +143,15 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
       auth: options.auth,
       projectRoutesRegistered: projectRoutes !== null,
     });
+    if (options.agents) {
+      registerAgentRoutes(app, {
+        config: config.auth,
+        auth: options.auth,
+        agentAuthenticator: options.mcp?.authenticator ?? null,
+        agents: options.agents,
+        logger,
+      });
+    }
     if (options.network) {
       registerNetworkRoutes(app, {
         config: config.auth,

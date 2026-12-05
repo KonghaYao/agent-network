@@ -1,4 +1,5 @@
 import { createAcdAdapter, type AcdAdapter } from '@webots/acd';
+import { createAgentsService } from '@webots/agents';
 import { createBoardService } from '@webots/board';
 import {
   createCoordinatorController,
@@ -69,6 +70,7 @@ if (config.auth !== null && auth === null) {
 }
 
 const network = db === undefined ? null : createNetworkService(db);
+const agents = db === undefined ? null : createAgentsService(db);
 
 let acd: AcdAdapter | null = null;
 if (config.acd !== null) {
@@ -255,6 +257,7 @@ const app = createApp({
   project,
   board,
   files,
+  agents,
   ...(Object.keys(probes).length === 0 ? {} : { readiness: { probes } }),
 });
 
@@ -274,6 +277,7 @@ logger.info('server_started', {
   manual_mcp_configured: manualMcp !== null,
   coordinator_configured: coordinator !== null,
   network_configured: db !== undefined,
+  agents_configured: agents !== null,
   database_configured: db !== undefined,
 });
 

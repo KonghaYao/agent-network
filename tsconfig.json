@@ -6,6 +6,7 @@
     "types": ["bun"],
     "paths": {
       "@webots/acd": ["./adapters/acd/src/index.ts"],
+      "@webots/agents": ["./packages/agents/src/index.ts"],
       "@webots/board": ["./packages/board/src/index.ts"],
       "@webots/contracts": ["./packages/contracts/src/index.ts"],
       "@webots/coordinator": ["./packages/coordinator/src/index.ts"],

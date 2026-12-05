@@ -22,12 +22,21 @@ interface AgentResult {
   readonly app_id: string;
   readonly user_id: string;
   readonly action: 'created' | 'rebound' | 'updated' | 'unchanged';
+  readonly owner_user_id: string;
+  readonly owner_action: 'created' | 'unchanged' | 'kept_existing';
 }
 
 interface ProvisionResult {
   readonly organization_id: string;
   readonly organization_name: string;
+  readonly owner_user_id: string;
+  readonly owner_display_name: string;
   readonly agents: readonly AgentResult[];
+}
+
+interface OwnerIdentity {
+  readonly userId: string;
+  readonly displayName: string;
 }
 
 const databaseUrl = readEnv('DATABASE_URL') ?? fail('DATABASE_URL is required');
@@ -40,9 +49,13 @@ const organizationId =
   fail('PROVISION_ORGANIZATION_ID or LOGTO_DEFAULT_ORGANIZATION_ID is required');
 const role = readEnv('PROVISION_AGENT_ROLE') ?? DEFAULT_ROLE;
 const runtimeKind = readEnv('PROVISION_RUNTIME_KIND') ?? DEFAULT_RUNTIME_KIND;
+const ownerUserId = readEnv('PROVISION_OWNER_USER_ID');
 
 if (!/^https?:\/\/[^\s]+$/.test(issuer)) fail('issuer must be an absolute http(s) URL');
 if (!isSafeId(organizationId)) fail('organization id contains unsupported characters');
+if (ownerUserId !== undefined && !isUuid(ownerUserId)) {
+  fail('PROVISION_OWNER_USER_ID must be a UUID');
+}
 if (!/^[A-Za-z0-9_.:-]{1,64}$/.test(role)) fail('agent role contains unsupported characters');
 if (!/^[A-Za-z0-9_.:-]{1,64}$/.test(runtimeKind)) {
   fail('runtime kind contains unsupported characters');
@@ -77,6 +90,8 @@ async function provision(tx: DbExecutor, specs: readonly AgentSpec[]): Promise<P
   if (organization.status !== 'active') {
     throw new Error(`organization ${organizationId} is not active`);
   }
+
+  const owner = await resolveOwner(tx, ownerUserId);
 
   const results: AgentResult[] = [];
   for (const spec of specs) {
@@ -243,6 +258,10 @@ async function provision(tx: DbExecutor, specs: readonly AgentSpec[]): Promise<P
       action = 'updated';
     }
 
+    // Worker A/B previously had no owner row; the backfill is idempotent and
+    // never touches the Coordinator binding, which owns itself separately.
+    const ownerState = await ensureAgentOwner(tx, userId, owner);
+
     const finalAction: AgentResult['action'] =
       action === 'existing' ? 'unchanged' : action;
 
@@ -251,14 +270,103 @@ async function provision(tx: DbExecutor, specs: readonly AgentSpec[]): Promise<P
       app_id: spec.appId,
       user_id: userId,
       action: finalAction,
+      owner_user_id: ownerState.ownerUserId,
+      owner_action: ownerState.action,
     });
   }
 
   return {
     organization_id: organization.id,
     organization_name: organization.name,
+    owner_user_id: owner.userId,
+    owner_display_name: owner.displayName,
     agents: results,
   };
+}
+
+async function resolveOwner(
+  tx: DbExecutor,
+  explicitOwnerUserId: string | undefined,
+): Promise<OwnerIdentity> {
+  if (explicitOwnerUserId !== undefined) {
+    const rows = (await tx`
+      select u.id, u.display_name
+      from users u
+      join organization_members om
+        on om.organization_id = ${organizationId}
+       and om.user_id = u.id
+      where u.id = ${explicitOwnerUserId}
+        and u.kind = 'human'
+        and u.status = 'active'
+        and om.status = 'active'
+      limit 1
+    `) as unknown as { id: string; display_name: string }[];
+    const row = rows[0];
+    if (!row) {
+      throw new Error(
+        `PROVISION_OWNER_USER_ID ${explicitOwnerUserId} is not an active human member of ${organizationId}`,
+      );
+    }
+    return { userId: row.id, displayName: row.display_name };
+  }
+
+  // Deterministic fallback: the first active human with the organization
+  // Owner role. Explicit selection is available for non-standard role names.
+  const rows = (await tx`
+    select u.id, u.display_name
+    from users u
+    join organization_members om
+      on om.organization_id = ${organizationId}
+     and om.user_id = u.id
+    where u.kind = 'human'
+      and u.status = 'active'
+      and om.status = 'active'
+      and 'Owner' = any(om.roles)
+    order by u.created_at, u.id
+    limit 1
+  `) as unknown as { id: string; display_name: string }[];
+  const row = rows[0];
+  if (!row) {
+    throw new Error(
+      'no active organization Owner human found; set PROVISION_OWNER_USER_ID explicitly',
+    );
+  }
+  return { userId: row.id, displayName: row.display_name };
+}
+
+async function ensureAgentOwner(
+  tx: DbExecutor,
+  agentUserId: string,
+  owner: OwnerIdentity,
+): Promise<{ action: AgentResult['owner_action']; ownerUserId: string }> {
+  await tx`
+    select pg_advisory_xact_lock(hashtext(${`agent-owner:${agentUserId}`})::bigint)
+  `;
+
+  const owners = (await tx`
+    select manager_user_id
+    from agent_managements
+    where agent_user_id = ${agentUserId}
+      and role = 'owner'
+      and status = 'active'
+    limit 1
+  `) as unknown as { manager_user_id: string }[];
+
+  const existing = owners[0];
+  if (existing !== undefined) {
+    return existing.manager_user_id === owner.userId
+      ? { action: 'unchanged', ownerUserId: existing.manager_user_id }
+      : { action: 'kept_existing', ownerUserId: existing.manager_user_id };
+  }
+
+  await tx`
+    insert into agent_managements (
+      agent_user_id, manager_user_id, role, status, granted_by
+    ) values (
+      ${agentUserId}, ${owner.userId}, 'owner', 'active', ${owner.userId}
+    )
+  `;
+  return { action: 'created', ownerUserId: owner.userId };
 }
 
 function readAgentSpecs(): AgentSpec[] {
@@ -330,6 +438,12 @@ function sameRoles(actual: readonly string[] | null, expected: readonly string[]
 
 function isSafeId(value: string): boolean {
   return /^[A-Za-z0-9_.:-]{1,256}$/.test(value);
+}
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    value,
+  );
 }
 
 function readEnv(name: string): string | undefined {
