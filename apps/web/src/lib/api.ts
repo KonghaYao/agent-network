@@ -56,15 +56,26 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    credentials: 'same-origin',
-    headers: {
-      accept: 'application/json',
-      ...(init?.body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...init?.headers,
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      credentials: 'same-origin',
+      headers: {
+        accept: 'application/json',
+        ...(init?.body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...init?.headers,
+      },
+    });
+  } catch (error) {
+    if (typeof window !== 'undefined' && !(error instanceof DOMException && error.name === 'AbortError')) {
+      window.dispatchEvent(new Event('webots:network-error'));
+    }
+    throw error;
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('webots:network-ok'));
+  }
 
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as

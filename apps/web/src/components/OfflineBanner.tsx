@@ -1,25 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function OfflineBanner() {
-  const [offline, setOffline] = useState(() => !navigator.onLine);
+  const [navigatorOffline, setNavigatorOffline] = useState(() => !navigator.onLine);
+  const [networkFailed, setNetworkFailed] = useState(false);
   const [recovered, setRecovered] = useState(false);
+  const offline = navigatorOffline || networkFailed;
+  const wasOffline = useRef(offline);
 
   useEffect(() => {
-    const goOffline = () => {
-      setOffline(true);
-      setRecovered(false);
-    };
-    const goOnline = () => {
-      setOffline(false);
-      setRecovered(true);
-    };
-    window.addEventListener('offline', goOffline);
-    window.addEventListener('online', goOnline);
+    const sync = () => setNavigatorOffline(!navigator.onLine);
+    const networkError = () => setNetworkFailed(true);
+    const networkOk = () => setNetworkFailed(false);
+
+    // `navigator.onLine` is unreliable in emulated/partial outages; a failed
+    // same-origin API request is the authoritative signal for this banner.
+    sync();
+    const interval = window.setInterval(sync, 2000);
+    window.addEventListener('offline', sync);
+    window.addEventListener('online', sync);
+    window.addEventListener('webots:network-error', networkError);
+    window.addEventListener('webots:network-ok', networkOk);
     return () => {
-      window.removeEventListener('offline', goOffline);
-      window.removeEventListener('online', goOnline);
+      window.clearInterval(interval);
+      window.removeEventListener('offline', sync);
+      window.removeEventListener('online', sync);
+      window.removeEventListener('webots:network-error', networkError);
+      window.removeEventListener('webots:network-ok', networkOk);
     };
   }, []);
+
+  useEffect(() => {
+    if (offline) {
+      setRecovered(false);
+    } else if (wasOffline.current) {
+      setRecovered(true);
+    }
+    wasOffline.current = offline;
+  }, [offline]);
 
   useEffect(() => {
     if (!recovered) return;

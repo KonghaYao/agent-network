@@ -24,6 +24,10 @@ RUN bun install --frozen-lockfile
 COPY apps ./apps
 COPY packages ./packages
 COPY adapters ./adapters
+# Accepted build identities make the PWA cache generation explicit and let
+# multi-build update tests force a new service worker version.
+ARG WEB_BUILD_ID=
+ENV WEB_BUILD_ID=${WEB_BUILD_ID}
 RUN bun run build:web
 
 FROM oven/bun:1.4.2-alpine AS runtime

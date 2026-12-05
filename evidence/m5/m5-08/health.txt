@@ -1,0 +1,41 @@
+# M5-08 runtime health
+date: 2026-12-05T12:31:57Z
+
+## /healthz
+{"status":"ok","service":"webots-server","version":"0.1.0","uptime_seconds":11}
+HTTP 200
+
+## /readyz
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-05T12:31:57.903Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"not_configured"},{"name":"swarm","status":"not_configured"}]}
+HTTP 200
+
+## PWA headers
+HTTP/1.1 200 OK
+Content-Type: text/javascript; charset=utf-8
+Cache-Control: no-store
+Service-Worker-Allowed: /
+X-Content-Type-Options: nosniff
+x-request-id: e5b4d000-c029-415a-ba06-9b9149d23818
+content-length: 5419
+Date: Sat, 05 Dec 2026 12:31:57 GMT
+
+HTTP/1.1 200 OK
+Content-Type: application/manifest+json; charset=utf-8
+Cache-Control: no-cache
+X-Content-Type-Options: nosniff
+x-request-id: 2803240d-9afd-4a65-a9e3-604e5269b0fe
+content-disposition: filename="manifest.webmanifest"
+content-length: 1533
+Date: Sat, 05 Dec 2026 12:31:57 GMT
+
+## containers
+wbnext-m508-app-b	webots-next-app:m5-08-b	Up 11 seconds	127.0.0.1:18090->18090/tcp
+
+## app image / container
+image=webots-next-app:m5-08-b id=sha256:d8f0dee6565ad5d88dba9e855e0458ff504c148d777046e5975681c41ae0c805
+
+## old port 8792
+(no command was issued to change any service on 8792)
+
+## volume safety
+no compose down, no volume deletion; PostgreSQL data untouched; migrations 0001-0008 unchanged

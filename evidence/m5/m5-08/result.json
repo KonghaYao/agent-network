@@ -1,0 +1,336 @@
+{
+  "milestone": "M5-08",
+  "startedAt": "2026-12-05T12:31:43.854Z",
+  "finishedAt": "2026-12-05T12:31:49.041Z",
+  "baseUrl": "http://127.0.0.1:18090",
+  "secureContext": true,
+  "buildA": "m5-08-a",
+  "buildB": "m5-08-b",
+  "containers": {
+    "a": "wbnext-m508-app-a",
+    "b": "wbnext-m508-app-b"
+  },
+  "passed": 68,
+  "failed": 0,
+  "total": 68,
+  "failure": null,
+  "w22": {
+    "loopback": "PASS",
+    "final": "PARTIAL",
+    "note": "最终 HTTPS/域名 W22 与 W27 仍依赖 M6 TLS；headless 仅验证 Chromium 安装资格，不执行系统级安装。"
+  },
+  "checks": [
+    {
+      "name": "18090 /healthz 与 /readyz 就绪",
+      "ok": true
+    },
+    {
+      "name": "应用运行在 loopback 安全上下文",
+      "ok": true
+    },
+    {
+      "name": "manifest 返回 200",
+      "ok": true
+    },
+    {
+      "name": "manifest content-type 正确",
+      "ok": true,
+      "detail": "application/manifest+json; charset=utf-8"
+    },
+    {
+      "name": "manifest 可重新验证且不被 SW 之外的缓存长期保存",
+      "ok": true
+    },
+    {
+      "name": "manifest 名称/短名/start_url/scope/display 完整",
+      "ok": true
+    },
+    {
+      "name": "manifest 主题色与背景色已设置",
+      "ok": true
+    },
+    {
+      "name": "manifest 包含 192/512/maskable 图标",
+      "ok": true
+    },
+    {
+      "name": "PWA 图标由本地静态资源提供",
+      "ok": true
+    },
+    {
+      "name": "页面使用安全上下文",
+      "ok": true
+    },
+    {
+      "name": "index.html 链接 manifest 与 apple-touch-icon",
+      "ok": true
+    },
+    {
+      "name": "192 图标可解码为 192×192",
+      "ok": true
+    },
+    {
+      "name": "A 账号可读取真实 /api/me",
+      "ok": true
+    },
+    {
+      "name": "登录后 Service Worker 已注册",
+      "ok": true
+    },
+    {
+      "name": "Service Worker 已接管当前页面",
+      "ok": true
+    },
+    {
+      "name": "PWA 状态暴露当前构建版本 A",
+      "ok": true,
+      "detail": "m5-08-a"
+    },
+    {
+      "name": "controller 指向 /sw.js",
+      "ok": true
+    },
+    {
+      "name": "Service Worker scope 为站点根",
+      "ok": true,
+      "detail": "http://127.0.0.1:18090/"
+    },
+    {
+      "name": "Service Worker 已激活",
+      "ok": true,
+      "detail": "activated"
+    },
+    {
+      "name": "只有一个 WeBots 缓存",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "缓存名包含 origin 与构建版本",
+      "ok": true,
+      "detail": "webots-pwa-v1-http://127.0.0.1:18090-m5-08-a"
+    },
+    {
+      "name": "缓存包含 shell 与 manifest",
+      "ok": true
+    },
+    {
+      "name": "缓存包含 hashed JS/CSS 与图标",
+      "ok": true
+    },
+    {
+      "name": "缓存不含 API/认证/MCP/文件/健康检查 URL",
+      "ok": true
+    },
+    {
+      "name": "在线 API 请求仍返回真实数据",
+      "ok": true
+    },
+    {
+      "name": "API 请求后缓存 URL 集合不变",
+      "ok": true
+    },
+    {
+      "name": "Chromium 安装资格检查无错误",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "Chromium 能解析应用清单",
+      "ok": true,
+      "detail": "http://127.0.0.1:18090/manifest.webmanifest"
+    },
+    {
+      "name": "设置页展示 PWA 安装/离线入口",
+      "ok": true
+    },
+    {
+      "name": "设置页展示当前构建版本",
+      "ok": true
+    },
+    {
+      "name": "设置页展示离线缓存已注册",
+      "ok": true
+    },
+    {
+      "name": "安装入口在浏览器提供事件时可点击，否则显示真实降级说明",
+      "ok": true
+    },
+    {
+      "name": "离线前存在 HttpOnly 会话 Cookie",
+      "ok": true
+    },
+    {
+      "name": "离线刷新不白屏（#root 有内容）",
+      "ok": true
+    },
+    {
+      "name": "离线刷新显示离线提示",
+      "ok": true
+    },
+    {
+      "name": "离线刷新显示真实连接错误而不是伪造页面",
+      "ok": true
+    },
+    {
+      "name": "离线 API 请求失败而不是返回缓存假数据",
+      "ok": true
+    },
+    {
+      "name": "离线刷新不清除会话 Cookie",
+      "ok": true
+    },
+    {
+      "name": "恢复网络后仍以原会话登录（无需重新登录）",
+      "ok": true
+    },
+    {
+      "name": "18090 的另一 origin 不可见当前 origin 缓存",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "页面暴露真实的更新检查入口",
+      "ok": true
+    },
+    {
+      "name": "新构建 B 容器已启动并通过健康检查",
+      "ok": true
+    },
+    {
+      "name": "新 build 发布后检测到更新等待激活",
+      "ok": true
+    },
+    {
+      "name": "激活后页面运行新构建版本 B",
+      "ok": true,
+      "detail": "m5-08-b"
+    },
+    {
+      "name": "更新后只剩一个缓存",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "更新后缓存名切到 B",
+      "ok": true,
+      "detail": "webots-pwa-v1-http://127.0.0.1:18090-m5-08-b"
+    },
+    {
+      "name": "更新后 shell 引用新的 hashed 资源",
+      "ok": true,
+      "detail": "/assets/index-BuGX5Zrl.js -> /assets/index-BeVrgtmS.js"
+    },
+    {
+      "name": "更新后缓存仍不含 API/认证/MCP/文件 URL",
+      "ok": true
+    },
+    {
+      "name": "更新后原会话仍有效",
+      "ok": true
+    },
+    {
+      "name": "退出登录后 Cache Storage 为空",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "退出登录后 /sw.js 已注销",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "退出登录后会话 Cookie 已清除",
+      "ok": true
+    },
+    {
+      "name": "B 账号可读取真实 /api/me",
+      "ok": true
+    },
+    {
+      "name": "页面显示 B 而不是 A",
+      "ok": true
+    },
+    {
+      "name": "B 登录后重新建立唯一缓存",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "B 的缓存名属于当前构建且不含 A 的缓存",
+      "ok": true
+    },
+    {
+      "name": "B 的缓存不含 A 的用户/组织数据",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "B 的缓存仍只含静态 shell/assets",
+      "ok": true
+    },
+    {
+      "name": "项目创建 smoke 未退化",
+      "ok": true,
+      "detail": "201"
+    },
+    {
+      "name": "Board smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "Coordinator smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "Messages smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "Settings smoke 未退化",
+      "ok": true
+    },
+    {
+      "name": "smoke 的业务 API 未写入 PWA 缓存",
+      "ok": true
+    },
+    {
+      "name": "390 宽度无横向溢出",
+      "ok": true,
+      "detail": "390/390"
+    },
+    {
+      "name": "390 宽度下 Service Worker 仍已注册",
+      "ok": true
+    },
+    {
+      "name": "未捕获到页面运行时异常",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "未捕获到未预期的控制台错误",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "screenshots": [
+    "01-settings-install-1440.png",
+    "02-offline-reload-1440.png",
+    "03-update-ready-1440.png",
+    "04-updated-1440.png",
+    "05-logged-out-1440.png",
+    "06-second-account-1440.png",
+    "07-pwa-390.png"
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "pageErrors": []
+}

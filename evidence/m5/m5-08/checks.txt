@@ -1,0 +1,50 @@
+# M5-08 checks
+date: 2026-12-05T12:31:51Z
+
+## bun run typecheck
+$ tsc --noEmit -p tsconfig.json
+exit=0
+
+## bun run test
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > non-members cannot read a task and project lists stay inside the project
+(skip) Task MCP tools (real PostgreSQL, real MCP server) > (unnamed)
+
+ 160 pass
+ 174 skip
+ 0 fail
+ 719 expect() calls
+Ran 334 tests across 36 files. [1156.00ms]
+pipeline_exit=0
+
+## bun run build:web
+$ bun run --cwd apps/web build
+$ vite build
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 114 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   1.28 kB │ gzip:   0.60 kB
+dist/assets/index-urmdOQc9.css   95.10 kB │ gzip:  16.28 kB
+dist/assets/index-De_Vf5mK.js   497.45 kB │ gzip: 142.44 kB
+✓ built in 376ms
+exit=0
+
+## git diff --check
+exit=0
+
+## PWA static route tests
+(pass) PWA static routes > SPA deep links still return the static shell [0.57ms]
+
+ 5 pass
+ 0 fail
+ 38 expect() calls
+Ran 5 tests across 1 file. [13.00ms]
+
+## container images
+image=webots-next-app:m5-08-b id=sha256:d8f0dee6565ad5d88dba9e855e0458ff504c148d777046e5975681c41ae0c805
+running=wbnext-m508-app-b webots-next-app:m5-08-b Up 7 seconds
+
+## old service 8792
+no command was issued to change any service, database or port on 8792
+no compose down; no volume deletion; migrations 0001-0008 unchanged

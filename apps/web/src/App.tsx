@@ -17,6 +17,7 @@ import type { SettingsSection } from './settings/SettingsShell.tsx';
 import { SettingsOverviewPage } from './settings/SettingsOverviewPage.tsx';
 import { MyTasksPage } from './tasks/MyTasksPage.tsx';
 import { TaskDetailPage } from './tasks/TaskDetailPage.tsx';
+import { startPwa } from './pwa/register.ts';
 
 type ViewState =
   | { readonly kind: 'loading' }
@@ -64,6 +65,10 @@ export function App() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (view.kind === 'ready') void startPwa();
+  }, [view.kind]);
 
   useEffect(() => {
     if (window.location.search.includes('auth_error=')) {

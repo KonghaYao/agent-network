@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ErrorBlock, InlineNotice, LoadingBlock } from '../components/Feedback.tsx';
 import { request, type MeResponse } from '../lib/api.ts';
 import { describeAgentError } from '../lib/agent-rules.ts';
+import { InstallPrompt } from '../pwa/InstallPrompt.tsx';
 import { SettingsShell } from './SettingsShell.tsx';
 
 interface HealthResponse {
@@ -95,6 +96,8 @@ export function SettingsOverviewPage({ me }: { readonly me: MeResponse }) {
           <span className="settings-card-link">查看组织信息 →</span>
         </a>
       </div>
+
+      <InstallPrompt />
 
       <section className="panel" aria-labelledby="identity-title">
         <div className="panel-head">

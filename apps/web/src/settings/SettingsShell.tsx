@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { AppHeader } from '../components/AppHeader.tsx';
-import { OfflineBanner } from '../components/OfflineBanner.tsx';
 import type { MeResponse } from '../lib/api.ts';
 import './settings.css';
 
@@ -35,7 +34,6 @@ export function SettingsShell({
   return (
     <div className="workspace-shell settings-shell">
       <AppHeader me={me} current="settings" />
-      <OfflineBanner />
       <main className="settings-main">
         <aside className="settings-sidebar" aria-label="设置导航">
           <div className="settings-sidebar-head">

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="WeBots">
+  <rect width="512" height="512" rx="112" fill="#0b1220"/>
+  <rect x="34" y="34" width="444" height="444" rx="86" fill="none" stroke="#67e8f9" stroke-opacity="0.16" stroke-width="3"/>
+  <path d="M128 168L196 344L256 232L316 344L384 168" fill="none" stroke="#67e8f9" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="112" r="18" fill="#22d3ee"/>
+</svg>
