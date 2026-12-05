@@ -257,8 +257,19 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
       bindingId: binding.id,
       projectId,
       requestingUserId: fixture.human1,
+      coordinatorUserId: binding.coordinatorUserId,
+      organizationId: ORG_ID,
       directRoomId: binding.directRoomId,
     });
+    expect(context.effectiveRole).toBe('member');
+    expect(context.scopes).toEqual([
+      'network:read',
+      'task:read',
+      'file:read',
+      'network:write',
+      'task:write',
+      'file:write',
+    ]);
 
     const parts = token.split('.');
     const payload = parts[1];

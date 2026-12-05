@@ -12,9 +12,11 @@ import type {
   RoomSummary,
 } from './contracts.ts';
 import {
+  assertRepresentativeProjectMembership,
   ensureActiveOrganizationUsers,
   loadRoomAccess,
   loadRoomMembers,
+  requireRepresentativeWriter,
   requireRoomRole,
   type RoomAccess,
 } from './access.ts';
@@ -88,6 +90,9 @@ export class RoomService {
     principal: NetworkPrincipal,
     peerUserId: string,
   ): Promise<string> {
+    if (principal.representative !== undefined) {
+      throw new AppError('FORBIDDEN', 'Representative scope cannot create rooms');
+    }
     if (peerUserId === principal.userId) {
       throw new AppError('INVALID_ARGUMENT', 'A direct room needs two different users');
     }
@@ -186,6 +191,9 @@ export class RoomService {
     principal: NetworkPrincipal,
     normalized: NormalizedGroupInput,
   ): Promise<string> {
+    if (principal.representative !== undefined) {
+      throw new AppError('FORBIDDEN', 'Representative scope cannot create rooms');
+    }
     await ensureActiveOrganizationUsers(
       tx,
       principal.organizationId,
@@ -242,6 +250,11 @@ export class RoomService {
       ROOM_LIST_DEFAULT,
       NETWORK_LIMITS.roomListMax,
     );
+    const representative = principal.representative ?? null;
+    const viewerUserId = representative?.requestingUserId ?? principal.userId;
+    const projectId = representative?.projectId ?? null;
+    const directRoomId = representative?.directRoomId ?? null;
+    await assertRepresentativeProjectMembership(this.#db, principal);
     const rows = (await this.#db`
       select
         r.*,
@@ -258,15 +271,17 @@ export class RoomService {
       from rooms r
       join room_memberships m
         on m.room_id = r.id and m.user_id = ${principal.userId} and m.left_at is null
+      left join room_memberships rm
+        on rm.room_id = r.id and rm.user_id = ${viewerUserId} and rm.left_at is null
       left join read_positions rp
-        on rp.room_id = r.id and rp.user_id = ${principal.userId}
+        on rp.room_id = r.id and rp.user_id = ${viewerUserId}
       left join lateral (
         select u.id as user_id, u.display_name, u.kind
         from room_memberships pm
         join users u on u.id = pm.user_id
         where pm.room_id = r.id
           and pm.left_at is null
-          and pm.user_id <> ${principal.userId}
+          and pm.user_id <> ${viewerUserId}
         limit 1
       ) peer on r.kind = 'direct'
       left join lateral (
@@ -276,13 +291,27 @@ export class RoomService {
         from messages msg
         join users sender on sender.id = msg.sender_user_id
         where msg.room_id = r.id
-          and msg.room_seq >= m.readable_from_seq
+          and msg.room_seq >= greatest(
+            m.readable_from_seq,
+            coalesce(rm.readable_from_seq, m.readable_from_seq)
+          )
           and msg.tombstone = false
         order by msg.room_seq desc
         limit 1
       ) last_msg on true
       where r.organization_id = ${principal.organizationId}
         and r.status = 'active'
+        and (
+          ${projectId}::uuid is null
+          or (
+            r.kind = 'group'
+            and exists (
+              select 1 from project_rooms pr
+              where pr.room_id = r.id and pr.project_id = ${projectId}::uuid
+            )
+          )
+          or (r.kind = 'direct' and r.id = ${directRoomId}::uuid)
+        )
       order by r.last_message_at desc nulls last, r.created_at desc, r.id
       limit ${limit}
     `) as unknown as RoomListRow[];
@@ -313,6 +342,12 @@ export class RoomService {
       cursorId = parseUuid(input.cursor.id, 'cursor.id');
     }
 
+    const representative = principal.representative ?? null;
+    const viewerUserId = representative?.requestingUserId ?? principal.userId;
+    const projectId = representative?.projectId ?? null;
+    const directRoomId = representative?.directRoomId ?? null;
+
+    await assertRepresentativeProjectMembership(this.#db, principal);
     const rows = (await this.#db`
       with visible as (
         select
@@ -333,15 +368,17 @@ export class RoomService {
         from rooms r
         join room_memberships m
           on m.room_id = r.id and m.user_id = ${principal.userId} and m.left_at is null
+        left join room_memberships rm
+          on rm.room_id = r.id and rm.user_id = ${viewerUserId} and rm.left_at is null
         left join read_positions rp
-          on rp.room_id = r.id and rp.user_id = ${principal.userId}
+          on rp.room_id = r.id and rp.user_id = ${viewerUserId}
         left join lateral (
           select u.id as user_id, u.display_name, u.kind
           from room_memberships pm
           join users u on u.id = pm.user_id
           where pm.room_id = r.id
             and pm.left_at is null
-            and pm.user_id <> ${principal.userId}
+            and pm.user_id <> ${viewerUserId}
           limit 1
         ) peer on r.kind = 'direct'
         left join lateral (
@@ -351,13 +388,27 @@ export class RoomService {
           from messages msg
           join users sender on sender.id = msg.sender_user_id
           where msg.room_id = r.id
-            and msg.room_seq >= m.readable_from_seq
+            and msg.room_seq >= greatest(
+              m.readable_from_seq,
+              coalesce(rm.readable_from_seq, m.readable_from_seq)
+            )
             and msg.tombstone = false
           order by msg.room_seq desc
           limit 1
         ) last_msg on true
         where r.organization_id = ${principal.organizationId}
           and r.status = 'active'
+          and (
+            ${projectId}::uuid is null
+            or (
+              r.kind = 'group'
+              and exists (
+                select 1 from project_rooms pr
+                where pr.room_id = r.id and pr.project_id = ${projectId}::uuid
+              )
+            )
+            or (r.kind = 'direct' and r.id = ${directRoomId}::uuid)
+          )
       )
       select * from visible
       where ${cursorMicros}::bigint = 0
@@ -396,6 +447,7 @@ export class RoomService {
 
     return this.#db.begin(async (tx) => {
       const access = await loadRoomAccess(tx, principal, roomId, true);
+      requireRepresentativeWriter(access);
       requireRoomRole(access.membership, ['owner', 'admin']);
       if (access.room.kind !== 'group') {
         throw new AppError('INVALID_ARGUMENT', 'Direct rooms have a fixed member pair');
@@ -439,6 +491,7 @@ export class RoomService {
         streamKey: roomStreamKey(roomId),
         type: 'room.membership.added',
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'room',
         entityId: roomId,
         payload: { roomId, userId, membershipGeneration: generation.toString() },
@@ -461,6 +514,7 @@ export class RoomService {
 
     await this.#db.begin(async (tx) => {
       const access = await loadRoomAccess(tx, principal, roomId, true);
+      requireRepresentativeWriter(access);
       const rows = (await tx`
         select * from room_memberships
         where room_id = ${roomId} and user_id = ${userId} and left_at is null
@@ -482,6 +536,7 @@ export class RoomService {
         roomId,
         userId,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         reason: isSelf ? 'left' : 'removed',
       });
     });
@@ -498,6 +553,7 @@ export class RoomService {
       readonly roomId: string;
       readonly userId: string;
       readonly actorUserId: string;
+      readonly onBehalfOfUserId?: string | null;
       readonly reason: string;
       readonly deliveryReason?: string;
     },
@@ -566,6 +622,7 @@ export class RoomService {
       streamKey: roomStreamKey(input.roomId),
       type: 'room.membership.removed',
       actorUserId: input.actorUserId,
+      onBehalfOfUserId: input.onBehalfOfUserId ?? null,
       entityType: 'room',
       entityId: input.roomId,
       payload: {
@@ -581,6 +638,7 @@ export class RoomService {
         streamKey: inboxStreamKey(input.userId),
         type: 'delivery.cancelled',
         actorUserId: input.actorUserId,
+        onBehalfOfUserId: input.onBehalfOfUserId ?? null,
         entityType: 'delivery',
         entityId: delivery.id,
         payload: {

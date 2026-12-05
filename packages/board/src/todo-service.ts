@@ -60,6 +60,7 @@ export class TodoService {
         principal.organizationId,
         taskId,
         true,
+        principal.representative ?? null,
       );
       requireTaskWriter(access, principal.userId);
       assertTaskOpen(access);
@@ -94,6 +95,7 @@ export class TodoService {
         streamKey: projectStreamKey(access.task.project_id),
         type: 'board.todo.created',
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'todo',
         entityId: row.id,
         payload: {
@@ -112,6 +114,7 @@ export class TodoService {
         projectId: access.task.project_id,
         taskId,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         action: 'board.todo.created',
         ref: {
           todoId: row.id,
@@ -144,6 +147,7 @@ export class TodoService {
         taskId,
         todoId,
         true,
+        principal.representative ?? null,
       );
       requireTodoWriter(access, principal.userId);
       assertTaskOpen(access.task);
@@ -227,6 +231,7 @@ export class TodoService {
         streamKey: projectStreamKey(access.task.task.project_id),
         type: action,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'todo',
         entityId: todoId,
         payload: {
@@ -246,6 +251,7 @@ export class TodoService {
         projectId: access.task.task.project_id,
         taskId,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         action,
         ref: {
           todoId,
@@ -279,6 +285,7 @@ export class TodoService {
         taskId,
         todoId,
         true,
+        principal.representative ?? null,
       );
       requireTodoWriter(access, principal.userId);
       assertTaskOpen(access.task);
@@ -288,6 +295,7 @@ export class TodoService {
         streamKey: projectStreamKey(access.task.task.project_id),
         type: 'board.todo.deleted',
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'todo',
         entityId: todoId,
         payload: {
@@ -304,6 +312,7 @@ export class TodoService {
         projectId: access.task.task.project_id,
         taskId,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         action: 'board.todo.deleted',
         ref: {
           todoId,

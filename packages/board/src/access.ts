@@ -1,4 +1,4 @@
-import { AppError } from '@webots/contracts';
+import { AppError, type RepresentativeScope } from '@webots/contracts';
 import type { DbExecutor } from '@webots/db';
 import {
   loadProjectAccess,
@@ -56,46 +56,66 @@ export interface TodoAccess {
   readonly task: TaskAccess;
 }
 
+/**
+ * Source-room visibility follows the requester, not the Coordinator, so a
+ * representative never reveals a room the requester cannot see.
+ */
+export function representativeViewerId(principal: {
+  readonly userId: string;
+  readonly representative?: RepresentativeScope;
+}): string {
+  return principal.representative?.requestingUserId ?? principal.userId;
+}
+
+/**
+ * Task visibility is project visibility plus the task row. A representative
+ * caller must be inside the binding project; tasks from another project are
+ * NOT_FOUND so the response never confirms their existence.
+ */
 export async function loadTaskAccess(
   tx: DbExecutor,
   userId: string,
   organizationId: string,
   taskId: string,
   forUpdate = false,
+  representative: RepresentativeScope | null = null,
 ): Promise<TaskAccess> {
   const rows = forUpdate
     ? ((await tx`
-        select t.*, pm.role
+        select t.*
         from tasks t
         join projects p
           on p.id = t.project_id
          and p.organization_id = ${organizationId}
          and p.status = 'active'
-        join project_members pm
-          on pm.project_id = t.project_id
-         and pm.user_id = ${userId}
-         and pm.removed_at is null
         where t.id = ${taskId}
         for update of t
-      `) as unknown as (TaskRow & { role: ProjectRole })[])
+      `) as unknown as TaskRow[])
     : ((await tx`
-        select t.*, pm.role
+        select t.*
         from tasks t
         join projects p
           on p.id = t.project_id
          and p.organization_id = ${organizationId}
          and p.status = 'active'
-        join project_members pm
-          on pm.project_id = t.project_id
-         and pm.user_id = ${userId}
-         and pm.removed_at is null
         where t.id = ${taskId}
-      `) as unknown as (TaskRow & { role: ProjectRole })[]);
+      `) as unknown as TaskRow[]);
 
-  const row = rows[0];
-  if (!row) throw taskNotFound();
-  const { role, ...task } = row;
-  return { task: task as TaskRow, role };
+  const task = rows[0];
+  if (!task) throw taskNotFound();
+  if (representative !== null && task.project_id !== representative.projectId) {
+    throw taskNotFound();
+  }
+
+  const access = await loadProjectAccess(
+    tx,
+    userId,
+    organizationId,
+    task.project_id,
+    forUpdate,
+    representative,
+  );
+  return { task, role: access.role };
 }
 
 export function requireTaskWriter(access: TaskAccess, userId: string): void {
@@ -134,6 +154,7 @@ export async function loadTodoAccess(
   taskId: string,
   todoId: string,
   forUpdate = false,
+  representative: RepresentativeScope | null = null,
 ): Promise<TodoAccess> {
   const rows = forUpdate
     ? ((await tx`
@@ -144,7 +165,14 @@ export async function loadTodoAccess(
       `) as unknown as TodoRow[]);
   const todo = rows[0];
   if (!todo) throw todoNotFound();
-  const task = await loadTaskAccess(tx, userId, organizationId, taskId, forUpdate);
+  const task = await loadTaskAccess(
+    tx,
+    userId,
+    organizationId,
+    taskId,
+    forUpdate,
+    representative,
+  );
   return { todo, task };
 }
 

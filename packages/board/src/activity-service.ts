@@ -1,7 +1,7 @@
 import { AppError, type ActorPrincipal } from '@webots/contracts';
 import type { Db } from '@webots/db';
 import { loadProjectAccess, parseUint, parseUuid, requiredDateString } from '@webots/project';
-import { visibleRoomIds } from './access.ts';
+import { representativeViewerId, visibleRoomIds } from './access.ts';
 import type { ActivityView, ListActivityInput } from './contracts.ts';
 import { BOARD_LIMITS } from './limits.ts';
 
@@ -38,7 +38,14 @@ export class ActivityService {
     );
 
     return this.#db.begin(async (tx) => {
-      await loadProjectAccess(tx, principal.userId, principal.organizationId, projectId);
+      await loadProjectAccess(
+        tx,
+        principal.userId,
+        principal.organizationId,
+        projectId,
+        false,
+        principal.representative ?? null,
+      );
       if (taskId !== null) {
         const tasks = (await tx`
           select 1 from tasks where id = ${taskId} and project_id = ${projectId} limit 1
@@ -63,7 +70,11 @@ export class ActivityService {
         if (typeof roomId === 'string') roomIds.add(roomId);
         if (typeof sourceRoomId === 'string') roomIds.add(sourceRoomId);
       }
-      const visible = await visibleRoomIds(tx, principal.userId, [...roomIds]);
+      const visible = await visibleRoomIds(
+        tx,
+        representativeViewerId(principal),
+        [...roomIds],
+      );
 
       return rows.map((row) => {
         const ref = filterRef(row.ref, visible);

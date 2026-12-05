@@ -68,7 +68,12 @@ export class FileSpaceService {
 
   async list(principal: ActorPrincipal): Promise<FileSpacesView> {
     const access = await this.#db.begin((tx) =>
-      listAccessibleLibraries(tx, principal.userId, principal.organizationId),
+      listAccessibleLibraries(
+        tx,
+        principal.userId,
+        principal.organizationId,
+        principal.representative ?? null,
+      ),
     );
     return { spaces: access.map((item) => spaceView(item.space)) };
   }
@@ -86,7 +91,14 @@ export class FileSpaceService {
     if (access.space.status !== 'ready') {
       await this.provision(projectId);
       access = await this.#db.begin((tx) =>
-        loadProjectLibrary(tx, principal.userId, principal.organizationId, projectId),
+        loadProjectLibrary(
+          tx,
+          principal.userId,
+          principal.organizationId,
+          projectId,
+          false,
+          principal.representative ?? null,
+        ),
       );
     }
     if (access.space.status !== 'ready') {
@@ -108,7 +120,14 @@ export class FileSpaceService {
     }
     await this.provision(projectId);
     const refreshed = await this.#db.begin((tx) =>
-      loadProjectLibrary(tx, principal.userId, principal.organizationId, projectId),
+      loadProjectLibrary(
+        tx,
+        principal.userId,
+        principal.organizationId,
+        projectId,
+        false,
+        principal.representative ?? null,
+      ),
     );
     return spaceView(refreshed.space);
   }
@@ -117,8 +136,17 @@ export class FileSpaceService {
     userId: string,
     organizationId: string,
     projectId: string,
+    representative: ActorPrincipal['representative'] = undefined,
   ): Promise<void> {
-    await this.#db.begin((tx) => assertProjectMember(tx, userId, organizationId, projectId));
+    await this.#db.begin((tx) =>
+      assertProjectMember(
+        tx,
+        userId,
+        organizationId,
+        projectId,
+        representative ?? null,
+      ),
+    );
   }
 
   /**
@@ -184,16 +212,36 @@ export class FileSpaceService {
   ): Promise<FileSpaceAccess> {
     try {
       return await this.#db.begin((tx) =>
-        loadProjectLibrary(tx, principal.userId, principal.organizationId, projectId),
+        loadProjectLibrary(
+          tx,
+          principal.userId,
+          principal.organizationId,
+          projectId,
+          false,
+          principal.representative ?? null,
+        ),
       );
     } catch (error) {
       if (!(error instanceof AppError) || error.code !== 'NOT_FOUND') throw error;
       await this.#db.begin((tx) =>
-        assertProjectMember(tx, principal.userId, principal.organizationId, projectId),
+        assertProjectMember(
+          tx,
+          principal.userId,
+          principal.organizationId,
+          projectId,
+          principal.representative ?? null,
+        ),
       );
       await this.#insertProvisioningRow(projectId);
       return this.#db.begin((tx) =>
-        loadProjectLibrary(tx, principal.userId, principal.organizationId, projectId),
+        loadProjectLibrary(
+          tx,
+          principal.userId,
+          principal.organizationId,
+          projectId,
+          false,
+          principal.representative ?? null,
+        ),
       );
     }
   }

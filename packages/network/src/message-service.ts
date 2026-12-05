@@ -17,6 +17,7 @@ import {
   loadRoomAccess,
   loadTargetMemberships,
   requireMembershipGeneration,
+  requireRepresentativeWriter,
 } from './access.ts';
 import { adjustInboxPendingCount, appendEvent, inboxStreamKey, roomStreamKey } from './events.ts';
 import { NETWORK_LIMITS } from './limits.ts';
@@ -77,6 +78,7 @@ export class MessageService {
       // Locking the room serializes room_seq allocation and makes the
       // client_message_id lookup race-free without a retry loop.
       const access = await loadRoomAccess(tx, principal, roomId, true);
+      requireRepresentativeWriter(access);
       requireMembershipGeneration(access.membership, normalized.senderGeneration ?? undefined);
 
       if (normalized.replyToMessageId !== null) {
@@ -203,6 +205,7 @@ export class MessageService {
         streamKey: roomStreamKey(roomId),
         type: 'room.message.created',
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'message',
         entityId: messageId,
         payload: {
@@ -246,6 +249,7 @@ export class MessageService {
           streamKey: inboxStreamKey(target.userId),
           type: 'delivery.created',
           actorUserId: principal.userId,
+          onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
           entityType: 'delivery',
           entityId: deliveryId,
           payload: {

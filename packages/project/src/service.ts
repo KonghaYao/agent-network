@@ -118,6 +118,9 @@ export class ProjectService {
     principal: ActorPrincipal,
     input: CreateProjectInput,
   ): Promise<CreateProjectResult> {
+    if (principal.representative !== undefined) {
+      throw new AppError('FORBIDDEN', 'Representative scope cannot create projects');
+    }
     const normalized = normalizeCreateProject(input);
     const idempotencyKey =
       normalized.requestId === null
@@ -215,6 +218,7 @@ export class ProjectService {
         streamKey: projectStreamKey(projectId),
         type: 'project.created',
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'project',
         entityId: projectId,
         payload: {
@@ -228,6 +232,7 @@ export class ProjectService {
         sourceEventId: event.eventId,
         projectId,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         action: 'project.created',
         ref: { name: normalized.name, ...(roomId === null ? {} : { roomId }) },
       });
@@ -247,6 +252,34 @@ export class ProjectService {
   }
 
   async listProjects(principal: ActorPrincipal): Promise<readonly ProjectView[]> {
+    const representative = principal.representative ?? null;
+    if (representative !== null) {
+      return this.#db.begin(async (tx) => {
+        const access = await loadProjectAccess(
+          tx,
+          principal.userId,
+          principal.organizationId,
+          representative.projectId,
+          false,
+          representative,
+        );
+        const rows = (await tx`
+          select
+            p.*,
+            ${access.role}::text as role,
+            (
+              select count(*)::int from project_members m
+              where m.project_id = p.id and m.removed_at is null
+            ) as member_count
+          from projects p
+          where p.id = ${representative.projectId}
+            and p.organization_id = ${principal.organizationId}
+            and p.status = 'active'
+        `) as unknown as ProjectViewRow[];
+        return rows.map(projectView);
+      });
+    }
+
     const rows = (await this.#db`
       select
         p.*,
@@ -281,7 +314,14 @@ export class ProjectService {
   ): Promise<readonly ProjectMemberView[]> {
     const projectId = parseUuid(projectIdInput, 'projectId');
     return this.#db.begin(async (tx) => {
-      await loadProjectAccess(tx, principal.userId, principal.organizationId, projectId);
+      await loadProjectAccess(
+        tx,
+        principal.userId,
+        principal.organizationId,
+        projectId,
+        false,
+        principal.representative ?? null,
+      );
       return this.#members(tx, projectId);
     });
   }
@@ -303,6 +343,7 @@ export class ProjectService {
         principal.organizationId,
         projectId,
         true,
+        principal.representative ?? null,
       );
       requireProjectRole(access, ['owner', 'admin']);
       if ((role === 'owner' || role === 'admin') && access.role !== 'owner') {
@@ -357,6 +398,7 @@ export class ProjectService {
         streamKey: projectStreamKey(projectId),
         type: 'project.member.invited',
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'project_invitation',
         entityId: invitationId,
         payload: { projectId, invitationId, inviteeUserId, role },
@@ -365,6 +407,7 @@ export class ProjectService {
         sourceEventId: event.eventId,
         projectId,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         action: 'project.member.invited',
         ref: { invitationId, inviteeUserId, role },
       });
@@ -387,6 +430,8 @@ export class ProjectService {
         principal.userId,
         principal.organizationId,
         projectId,
+        false,
+        principal.representative ?? null,
       );
       requireProjectRole(access, ['owner', 'admin']);
       return this.#invitations(tx, projectId, null);
@@ -398,6 +443,9 @@ export class ProjectService {
     projectIdInput: string,
     invitationIdInput: string,
   ): Promise<ProjectMemberView> {
+    if (principal.representative !== undefined) {
+      throw new AppError('FORBIDDEN', 'Representative scope cannot accept invitations');
+    }
     const projectId = parseUuid(projectIdInput, 'projectId');
     const invitationId = parseUuid(invitationIdInput, 'invitationId');
 
@@ -472,6 +520,7 @@ export class ProjectService {
           streamKey: projectStreamKey(projectId),
           type: 'project.member.added',
           actorUserId: principal.userId,
+          onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
           entityType: 'project_member',
           entityId: principal.userId,
           payload: {
@@ -485,6 +534,7 @@ export class ProjectService {
           sourceEventId: event.eventId,
           projectId,
           actorUserId: principal.userId,
+          onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
           action: 'project.member.added',
           ref: { userId: principal.userId, role: invitation.role, invitationId },
         });
@@ -514,6 +564,7 @@ export class ProjectService {
         principal.organizationId,
         projectId,
         true,
+        principal.representative ?? null,
       );
       requireProjectRole(access, ['owner', 'admin']);
 
@@ -547,6 +598,7 @@ export class ProjectService {
         streamKey: projectStreamKey(projectId),
         type: 'project.member.role_changed',
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'project_member',
         entityId: userId,
         payload: { projectId, userId, fromRole: target.role, role },
@@ -555,6 +607,7 @@ export class ProjectService {
         sourceEventId: event.eventId,
         projectId,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         action: 'project.member.role_changed',
         ref: { userId, fromRole: target.role, role },
       });
@@ -578,6 +631,7 @@ export class ProjectService {
         principal.organizationId,
         projectId,
         true,
+        principal.representative ?? null,
       );
       requireProjectRole(access, ['owner', 'admin']);
       const target = await this.#activeMember(tx, projectId, userId);
@@ -607,6 +661,7 @@ export class ProjectService {
           roomId: room.room_id,
           userId,
           actorUserId: principal.userId,
+          onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
           reason: 'project_member_removed',
           deliveryReason: 'project_member_removed',
         });
@@ -627,6 +682,7 @@ export class ProjectService {
         streamKey: projectStreamKey(projectId),
         type: 'project.member.removed',
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'project_member',
         entityId: userId,
         payload: {
@@ -640,6 +696,7 @@ export class ProjectService {
         sourceEventId: event.eventId,
         projectId,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         action: 'project.member.removed',
         ref: { userId, role: target.role },
       });
@@ -680,6 +737,7 @@ export class ProjectService {
       streamKey: projectStreamKey(projectId),
       type: 'project.room.linked',
       actorUserId: principal.userId,
+      onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
       entityType: 'room',
       entityId: room.id,
       payload: { projectId, roomId: room.id, created: true },
@@ -688,6 +746,7 @@ export class ProjectService {
       sourceEventId: event.eventId,
       projectId,
       actorUserId: principal.userId,
+      onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
       action: 'project.room.linked',
       ref: { roomId: room.id, created: true },
     });
@@ -755,6 +814,7 @@ export class ProjectService {
       streamKey: projectStreamKey(projectId),
       type: 'project.room.linked',
       actorUserId: principal.userId,
+      onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
       entityType: 'room',
       entityId: roomId,
       payload: { projectId, roomId, created: false },
@@ -763,6 +823,7 @@ export class ProjectService {
       sourceEventId: event.eventId,
       projectId,
       actorUserId: principal.userId,
+      onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
       action: 'project.room.linked',
       ref: { roomId, created: false },
     });
@@ -779,15 +840,18 @@ export class ProjectService {
       principal.userId,
       principal.organizationId,
       projectId,
+      false,
+      principal.representative ?? null,
     );
     const members = await this.#members(tx, projectId);
+    const viewerUserId = principal.representative?.requestingUserId ?? principal.userId;
     const rows = (await tx`
       select pr.room_id, pr.linked_at, r.kind, r.title
       from project_rooms pr
       join rooms r on r.id = pr.room_id
       join room_memberships rm
         on rm.room_id = pr.room_id
-       and rm.user_id = ${principal.userId}
+       and rm.user_id = ${viewerUserId}
        and rm.left_at is null
       where pr.project_id = ${projectId}
       order by pr.linked_at, pr.room_id

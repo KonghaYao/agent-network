@@ -12,6 +12,7 @@ import type {
   SearchScope,
 } from './contracts.ts';
 import { NETWORK_LIMITS } from './limits.ts';
+import { assertRepresentativeProjectMembership } from './access.ts';
 import { normalizePageLimit, optionalString } from './sql.ts';
 
 const ALL_SCOPES: readonly SearchScope[] = ['contacts', 'rooms', 'messages'];
@@ -68,6 +69,7 @@ export class SearchService {
     );
     const offset = normalizeOffset(input.offset);
     const pattern = likePattern(trimmed);
+    await assertRepresentativeProjectMembership(this.#db, principal);
 
     const contacts = scopes.includes('contacts')
       ? await this.#searchContacts(principal, pattern, limit, offset)
@@ -93,11 +95,12 @@ export class SearchService {
     limit: number,
     offset: number,
   ): Promise<{ hits: ContactSearchHit[]; hasMore: boolean }> {
+    const ownerUserId = principal.representative?.requestingUserId ?? principal.userId;
     const rows = (await this.#db`
       select u.id, u.display_name, u.kind
       from contact_links c
       join users u on u.id = c.contact_user_id
-      where c.owner_user_id = ${principal.userId}
+      where c.owner_user_id = ${ownerUserId}
         and u.status = 'active'
         and u.display_name ilike ${pattern} escape '\\'
       order by u.display_name asc, u.id asc
@@ -120,6 +123,10 @@ export class SearchService {
     limit: number,
     offset: number,
   ): Promise<{ hits: RoomSearchHit[]; hasMore: boolean }> {
+    const representative = principal.representative ?? null;
+    const viewerUserId = representative?.requestingUserId ?? principal.userId;
+    const projectId = representative?.projectId ?? null;
+    const directRoomId = representative?.directRoomId ?? null;
     const rows = (await this.#db`
       select
         r.id, r.kind, r.title, r.last_message_at,
@@ -129,17 +136,30 @@ export class SearchService {
       from rooms r
       join room_memberships m
         on m.room_id = r.id and m.user_id = ${principal.userId} and m.left_at is null
+      join room_memberships req
+        on req.room_id = r.id and req.user_id = ${viewerUserId} and req.left_at is null
       left join lateral (
         select u.id as user_id, u.display_name, u.kind
         from room_memberships pm
         join users u on u.id = pm.user_id
         where pm.room_id = r.id
           and pm.left_at is null
-          and pm.user_id <> ${principal.userId}
+          and pm.user_id <> ${viewerUserId}
         limit 1
       ) peer on r.kind = 'direct'
       where r.organization_id = ${principal.organizationId}
         and r.status = 'active'
+        and (
+          ${projectId}::uuid is null
+          or (
+            r.kind = 'group'
+            and exists (
+              select 1 from project_rooms pr
+              where pr.room_id = r.id and pr.project_id = ${projectId}::uuid
+            )
+          )
+          or (r.kind = 'direct' and r.id = ${directRoomId}::uuid)
+        )
         and (
           coalesce(r.title, '') ilike ${pattern} escape '\\'
           or coalesce(peer.display_name, '') ilike ${pattern} escape '\\'
@@ -166,6 +186,10 @@ export class SearchService {
     limit: number,
     offset: number,
   ): Promise<{ hits: MessageSearchHit[]; hasMore: boolean }> {
+    const representative = principal.representative ?? null;
+    const viewerUserId = representative?.requestingUserId ?? principal.userId;
+    const projectId = representative?.projectId ?? null;
+    const directRoomId = representative?.directRoomId ?? null;
     const rows = (await this.#db`
       select
         msg.id, msg.room_id, msg.room_seq, msg.sender_user_id,
@@ -175,11 +199,24 @@ export class SearchService {
       join rooms r on r.id = msg.room_id
       join room_memberships m
         on m.room_id = msg.room_id and m.user_id = ${principal.userId} and m.left_at is null
+      join room_memberships req
+        on req.room_id = msg.room_id and req.user_id = ${viewerUserId} and req.left_at is null
       join users u on u.id = msg.sender_user_id
       where r.organization_id = ${principal.organizationId}
         and r.status = 'active'
-        and msg.room_seq >= m.readable_from_seq
+        and msg.room_seq >= greatest(m.readable_from_seq, req.readable_from_seq)
         and msg.tombstone = false
+        and (
+          ${projectId}::uuid is null
+          or (
+            r.kind = 'group'
+            and exists (
+              select 1 from project_rooms pr
+              where pr.room_id = r.id and pr.project_id = ${projectId}::uuid
+            )
+          )
+          or (r.kind = 'direct' and r.id = ${directRoomId}::uuid)
+        )
         and msg.body ilike ${pattern} escape '\\'
       order by msg.created_at desc, msg.id desc
       limit ${limit + 1} offset ${offset}

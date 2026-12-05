@@ -47,6 +47,9 @@ export async function resolveApiPrincipal(
       organizationId: outcome.principal.organization.id,
       kind: 'agent',
       scopes: outcome.principal.scopes,
+      ...(outcome.principal.representative === undefined
+        ? {}
+        : { representative: outcome.principal.representative }),
     };
   } else {
     const sessionId = readSessionId(c);

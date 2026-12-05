@@ -26,6 +26,7 @@ import {
   assertSourceRoom,
   loadTaskAccess,
   nextTaskSortKey,
+  representativeViewerId,
   requireTaskWriter,
   validateProjectAssignee,
   type TaskAccess,
@@ -113,6 +114,7 @@ export class TaskService {
         principal.organizationId,
         projectId,
         true,
+        principal.representative ?? null,
       );
       if (access.role === 'viewer') {
         throw new AppError('FORBIDDEN', 'Project viewers cannot create tasks');
@@ -130,11 +132,16 @@ export class TaskService {
             principal.userId,
             principal.organizationId,
             taskId,
+            false,
+            principal.representative ?? null,
           );
           if (replay.task.project_id !== projectId) {
             throw new AppError('CONFLICT', 'Idempotent result belongs to another project');
           }
-          return { task: await taskDetail(tx, principal.userId, replay), replayed: true };
+          return {
+            task: await taskDetail(tx, representativeViewerId(principal), replay),
+            replayed: true,
+          };
         }
       }
 
@@ -144,7 +151,7 @@ export class TaskService {
       if (normalized.sourceRoomId !== null) {
         await assertSourceRoom(
           tx,
-          principal.userId,
+          representativeViewerId(principal),
           projectId,
           normalized.sourceRoomId,
           normalized.sourceMessageId,
@@ -184,6 +191,7 @@ export class TaskService {
         streamKey: projectStreamKey(projectId),
         type: action,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'task',
         entityId: task.id,
         payload: {
@@ -204,6 +212,7 @@ export class TaskService {
         projectId,
         taskId: task.id,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         action,
         ref: {
           title: task.title,
@@ -223,7 +232,10 @@ export class TaskService {
       }
 
       return {
-        task: await taskDetail(tx, principal.userId, { task, role: access.role }),
+        task: await taskDetail(tx, representativeViewerId(principal), {
+          task,
+          role: access.role,
+        }),
         replayed: false,
       };
     });
@@ -244,6 +256,7 @@ export class TaskService {
         principal.organizationId,
         taskId,
         true,
+        principal.representative ?? null,
       );
       requireTaskWriter(access, principal.userId);
 
@@ -335,7 +348,9 @@ export class TaskService {
         blockedReason === task.blocked_reason &&
         closedReason === task.closed_reason &&
         resultSummary === task.result_summary;
-      if (unchanged) return taskDetail(tx, principal.userId, access);
+      if (unchanged) {
+        return taskDetail(tx, representativeViewerId(principal), access);
+      }
 
       const updated = (await tx`
         update tasks
@@ -362,6 +377,7 @@ export class TaskService {
         streamKey: projectStreamKey(task.project_id),
         type: action,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'task',
         entityId: taskId,
         payload: {
@@ -384,6 +400,7 @@ export class TaskService {
         projectId: task.project_id,
         taskId,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         action,
         ref: {
           title,
@@ -399,7 +416,10 @@ export class TaskService {
         },
       });
 
-      return taskDetail(tx, principal.userId, { ...access, task: updatedTask });
+      return taskDetail(tx, representativeViewerId(principal), {
+        ...access,
+        task: updatedTask,
+      });
     });
   }
 
@@ -421,6 +441,7 @@ export class TaskService {
         principal.organizationId,
         taskId,
         true,
+        principal.representative ?? null,
       );
       requireTaskWriter(access, principal.userId);
 
@@ -467,6 +488,7 @@ export class TaskService {
         streamKey: projectStreamKey(access.task.project_id),
         type: 'board.dependency.added',
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'task',
         entityId: taskId,
         payload: {
@@ -482,6 +504,7 @@ export class TaskService {
         projectId: access.task.project_id,
         taskId,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         action: 'board.dependency.added',
         ref: {
           taskId,
@@ -511,6 +534,7 @@ export class TaskService {
         principal.organizationId,
         taskId,
         true,
+        principal.representative ?? null,
       );
       requireTaskWriter(access, principal.userId);
 
@@ -525,6 +549,7 @@ export class TaskService {
         streamKey: projectStreamKey(access.task.project_id),
         type: 'board.dependency.removed',
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         entityType: 'task',
         entityId: taskId,
         payload: { taskId, dependsOnTaskId },
@@ -534,6 +559,7 @@ export class TaskService {
         projectId: access.task.project_id,
         taskId,
         actorUserId: principal.userId,
+        onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
         action: 'board.dependency.removed',
         ref: { taskId, dependsOnTaskId },
       });

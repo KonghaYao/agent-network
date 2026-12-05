@@ -826,6 +826,7 @@ export class FileService {
       principal.userId,
       principal.organizationId,
       access.space.project_id,
+      principal.representative,
     );
   }
 

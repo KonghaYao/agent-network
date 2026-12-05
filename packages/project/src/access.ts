@@ -1,4 +1,4 @@
-import { AppError } from '@webots/contracts';
+import { AppError, type RepresentativeScope } from '@webots/contracts';
 import type { DbExecutor } from '@webots/db';
 import type { ProjectRole } from './contracts.ts';
 import { projectNotFound } from './sql.ts';
@@ -30,9 +30,49 @@ export interface ProjectAccess {
   readonly role: ProjectRole;
 }
 
+const PROJECT_ROLE_RANK: Readonly<Record<ProjectRole, number>> = {
+  viewer: 0,
+  member: 1,
+  admin: 2,
+  owner: 3,
+};
+
+/** The representative never gains a role the requester does not already have. */
+export function effectiveProjectRole(
+  coordinatorRole: ProjectRole,
+  requesterRole: ProjectRole,
+): ProjectRole {
+  return PROJECT_ROLE_RANK[coordinatorRole] <= PROJECT_ROLE_RANK[requesterRole]
+    ? coordinatorRole
+    : requesterRole;
+}
+
+function assertRepresentativeTarget(
+  representative: RepresentativeScope,
+  userId: string,
+  organizationId: string,
+  projectId: string,
+): void {
+  if (
+    representative.projectId !== projectId ||
+    representative.organizationId !== organizationId ||
+    representative.coordinatorUserId !== userId
+  ) {
+    throw new AppError(
+      'FORBIDDEN',
+      'Representative scope does not allow access to this project',
+    );
+  }
+}
+
 /**
  * Project visibility is membership-based: non-members receive NOT_FOUND so the
  * API does not confirm that a project exists. Role checks come afterwards.
+ *
+ * A representative caller (Coordinator) must also be an active member of the
+ * requesting user, and receives the lower of the two project roles. Both
+ * memberships are re-read on every call; a removed requester or Coordinator
+ * fails closed immediately.
  */
 export async function loadProjectAccess(
   tx: DbExecutor,
@@ -40,7 +80,12 @@ export async function loadProjectAccess(
   organizationId: string,
   projectId: string,
   forUpdate = false,
+  representative: RepresentativeScope | null = null,
 ): Promise<ProjectAccess> {
+  if (representative !== null) {
+    assertRepresentativeTarget(representative, userId, organizationId, projectId);
+  }
+
   const projects = forUpdate
     ? ((await tx`
         select * from projects
@@ -59,15 +104,30 @@ export async function loadProjectAccess(
   const project = projects[0];
   if (!project) throw projectNotFound();
 
+  const memberIds =
+    representative === null
+      ? [userId]
+      : [userId, representative.requestingUserId];
   const members = (await tx`
     select * from project_members
-    where project_id = ${projectId} and user_id = ${userId} and removed_at is null
-    limit 1
+    where project_id = ${projectId}
+      and user_id = any(${memberIds}::uuid[])
+      and removed_at is null
+    order by user_id
   `) as unknown as ProjectMemberRow[];
-  const membership = members[0];
+  const membership = members.find((row) => row.user_id === userId);
   if (!membership) throw projectNotFound();
 
-  return { project, membership, role: membership.role };
+  let role = membership.role;
+  if (representative !== null) {
+    const requester = members.find(
+      (row) => row.user_id === representative.requestingUserId,
+    );
+    if (!requester) throw projectNotFound();
+    role = effectiveProjectRole(membership.role, requester.role);
+  }
+
+  return { project, membership, role };
 }
 
 export function requireProjectRole(

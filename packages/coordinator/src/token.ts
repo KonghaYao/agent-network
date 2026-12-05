@@ -1,12 +1,27 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import {
+  AppError,
+  type ActorPrincipal,
+  type RepresentativeScope,
+} from '@webots/contracts';
 import type { Db } from '@webots/db';
 import { systemClock, type Clock } from '@webots/kernel';
-import { AppError } from '@webots/contracts';
+import { effectiveProjectRole, type ProjectRole } from '@webots/project';
 import { assertBindingAccess, loadBindingAccess } from './access.ts';
 import type { CoordinatorBinding } from './contracts.ts';
 import { forbiddenBinding, invalidToken } from './sql.ts';
 
 export const COORDINATOR_TOKEN_ENV = 'COORDINATOR_TOKEN_SECRET';
+export const COORDINATOR_READ_SCOPES = [
+  'network:read',
+  'task:read',
+  'file:read',
+] as const;
+export const COORDINATOR_WRITE_SCOPES = [
+  'network:write',
+  'task:write',
+  'file:write',
+] as const;
 export const COORDINATOR_TOKEN_SECRET_MIN_BYTES = 32;
 export const COORDINATOR_TOKEN_PREFIX = 'wbc1';
 export const COORDINATOR_TOKEN_DEFAULT_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -27,17 +42,16 @@ export interface CoordinatorTokenClaims {
   readonly exp: number;
 }
 
-export interface CoordinatorRepresentative {
-  readonly bindingId: string;
-  readonly projectId: string;
-  readonly requestingUserId: string;
-  readonly directRoomId: string;
-}
+export type CoordinatorRepresentative = RepresentativeScope;
 
 export interface CoordinatorTokenContext {
   readonly binding: CoordinatorBinding;
   readonly claims: CoordinatorTokenClaims;
   readonly representative: CoordinatorRepresentative;
+  /** Lower of the Coordinator and requester project roles. */
+  readonly effectiveRole: ProjectRole;
+  /** Full scopes for writers; read-only scopes when the effective role is viewer. */
+  readonly scopes: readonly string[];
 }
 
 export interface TokenServiceOptions {
@@ -104,6 +118,17 @@ export class TokenService {
       throw forbiddenBinding('Coordinator token does not match the binding');
     }
 
+    if (
+      state.coordinatorProjectRole === null ||
+      state.requesterProjectRole === null
+    ) {
+      throw forbiddenBinding();
+    }
+    const effectiveRole = effectiveProjectRole(
+      state.coordinatorProjectRole,
+      state.requesterProjectRole,
+    );
+
     return {
       binding,
       claims,
@@ -111,8 +136,15 @@ export class TokenService {
         bindingId: binding.id,
         projectId: binding.projectId,
         requestingUserId: binding.requestingUserId,
+        coordinatorUserId: binding.coordinatorUserId,
+        organizationId: binding.organizationId,
         directRoomId: binding.directRoomId,
       },
+      effectiveRole,
+      scopes:
+        effectiveRole === 'viewer'
+          ? [...COORDINATOR_READ_SCOPES]
+          : [...COORDINATOR_READ_SCOPES, ...COORDINATOR_WRITE_SCOPES],
     };
   }
 
@@ -230,4 +262,19 @@ function parseClaims(value: unknown): CoordinatorTokenClaims {
 
 export function isCoordinatorTokenError(error: unknown): error is AppError {
   return error instanceof AppError && (error.code === 'UNAUTHORIZED' || error.code === 'FORBIDDEN');
+}
+
+/**
+ * Maps a verified capability token to the shared actor shape. The token's
+ * project/requester are never authorization by themselves: each access loader
+ * re-reads the binding, both memberships and the target resource.
+ */
+export function coordinatorPrincipal(context: CoordinatorTokenContext): ActorPrincipal {
+  return {
+    userId: context.binding.coordinatorUserId,
+    organizationId: context.binding.organizationId,
+    kind: 'agent',
+    scopes: [...context.scopes],
+    representative: context.representative,
+  };
 }

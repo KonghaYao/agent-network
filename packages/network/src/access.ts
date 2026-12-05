@@ -15,14 +15,47 @@ import type {
 export interface RoomAccess {
   readonly room: RoomRow;
   readonly membership: MembershipRow;
+  /** True when the effective representative project role is `viewer`. */
+  readonly representativeReadOnly: boolean;
 }
 
+type ProjectRole = 'owner' | 'admin' | 'member' | 'viewer';
+type RoomRole = 'owner' | 'admin' | 'member';
+
+const PROJECT_ROLE_RANK: Readonly<Record<ProjectRole, number>> = {
+  viewer: 0,
+  member: 1,
+  admin: 2,
+  owner: 3,
+};
+
+const ROOM_ROLE_RANK: Readonly<Record<RoomRole, number>> = {
+  member: 0,
+  admin: 1,
+  owner: 2,
+};
+
+function minProjectRole(a: ProjectRole, b: ProjectRole): ProjectRole {
+  return PROJECT_ROLE_RANK[a] <= PROJECT_ROLE_RANK[b] ? a : b;
+}
+
+function minRoomRole(a: RoomRole, b: RoomRole): RoomRole {
+  return ROOM_ROLE_RANK[a] <= ROOM_ROLE_RANK[b] ? a : b;
+}
+
+/**
+ * A Coordinator may only touch the requester's project groups and the one
+ * direct room created for that binding. Requester history and membership are
+ * intersected on every call; nothing is cached across requests.
+ */
 export async function loadRoomAccess(
   tx: DbExecutor,
   principal: NetworkPrincipal,
   roomId: string,
   forUpdate = false,
 ): Promise<RoomAccess> {
+  const representative = principal.representative ?? null;
+
   const rooms = forUpdate
     ? ((await tx`
         select * from rooms
@@ -37,15 +70,125 @@ export async function loadRoomAccess(
   const room = rooms[0];
   if (!room || room.status !== 'active') throw roomNotFound();
 
+  const memberIds =
+    representative === null
+      ? [principal.userId]
+      : [principal.userId, representative.requestingUserId];
   const memberships = (await tx`
     select * from room_memberships
-    where room_id = ${roomId} and user_id = ${principal.userId} and left_at is null
-    limit 1
+    where room_id = ${roomId}
+      and user_id = any(${memberIds}::uuid[])
+      and left_at is null
+    order by user_id
   `) as unknown as MembershipRow[];
-  const membership = memberships[0];
+  const membership = memberships.find((row) => row.user_id === principal.userId);
   if (!membership) throw roomNotFound();
 
-  return { room, membership };
+  if (representative === null) {
+    return { room, membership, representativeReadOnly: false };
+  }
+
+  if (
+    representative.organizationId !== principal.organizationId ||
+    representative.coordinatorUserId !== principal.userId
+  ) {
+    throw roomNotFound();
+  }
+
+  const requesterMembership = memberships.find(
+    (row) => row.user_id === representative.requestingUserId,
+  );
+  if (!requesterMembership) throw roomNotFound();
+
+  if (room.kind === 'direct') {
+    if (room.id !== representative.directRoomId) throw roomNotFound();
+  } else {
+    const scoped = (await tx`
+      select 1
+      from project_rooms pr
+      join projects p
+        on p.id = pr.project_id
+       and p.organization_id = ${principal.organizationId}
+       and p.status = 'active'
+      where pr.room_id = ${roomId}
+        and pr.project_id = ${representative.projectId}
+      limit 1
+    `) as unknown as { '?column?': number }[];
+    if (scoped.length === 0) throw roomNotFound();
+  }
+
+  const roleRows = (await tx`
+    select pm.user_id, pm.role
+    from project_members pm
+    join projects p
+      on p.id = pm.project_id
+     and p.organization_id = ${principal.organizationId}
+     and p.status = 'active'
+    where pm.project_id = ${representative.projectId}
+      and pm.removed_at is null
+      and pm.user_id = any(${[principal.userId, representative.requestingUserId]}::uuid[])
+  `) as unknown as { user_id: string; role: ProjectRole }[];
+  const coordinatorRole = roleRows.find((row) => row.user_id === principal.userId)?.role;
+  const requesterRole = roleRows.find(
+    (row) => row.user_id === representative.requestingUserId,
+  )?.role;
+  if (coordinatorRole === undefined || requesterRole === undefined) {
+    throw roomNotFound();
+  }
+  const effectiveRole = minProjectRole(coordinatorRole, requesterRole);
+
+  const readableFrom =
+    BigInt(requesterMembership.readable_from_seq) > BigInt(membership.readable_from_seq)
+      ? requesterMembership.readable_from_seq
+      : membership.readable_from_seq;
+
+  return {
+    room,
+    membership: {
+      ...membership,
+      role: minRoomRole(membership.role, requesterMembership.role),
+      readable_from_seq: readableFrom,
+    },
+    representativeReadOnly: effectiveRole === 'viewer',
+  };
+}
+
+/**
+ * List/search entries do not read one room, so they still need the same
+ * representative prerequisites: active project, active Coordinator membership
+ * and active requester membership. Nothing is cached across requests.
+ */
+export async function assertRepresentativeProjectMembership(
+  tx: DbExecutor,
+  principal: NetworkPrincipal,
+): Promise<void> {
+  const representative = principal.representative;
+  if (representative === undefined) return;
+  if (
+    representative.organizationId !== principal.organizationId ||
+    representative.coordinatorUserId !== principal.userId
+  ) {
+    throw new AppError('FORBIDDEN', 'Representative scope does not match the caller');
+  }
+  const rows = (await tx`
+    select 1
+    from projects p
+    join project_members cpm
+      on cpm.project_id = p.id
+     and cpm.user_id = ${principal.userId}
+     and cpm.removed_at is null
+    join project_members rpm
+      on rpm.project_id = p.id
+     and rpm.user_id = ${representative.requestingUserId}
+     and rpm.removed_at is null
+    where p.id = ${representative.projectId}
+      and p.organization_id = ${principal.organizationId}
+      and p.status = 'active'
+    limit 1
+  `) as unknown as { '?column?': number }[];
+  if (rows.length === 0) {
+    throw new AppError('FORBIDDEN', 'Representative scope is not active');
+  }
 }
 
 export async function loadRoomMembers(
@@ -80,6 +223,16 @@ export function requireRoomRole(
 ): void {
   if (!roles.includes(membership.role)) {
     throw new AppError('FORBIDDEN', 'Room role does not allow this action');
+  }
+}
+
+/** Viewer is read-only even when the requester owns the room. */
+export function requireRepresentativeWriter(access: RoomAccess): void {
+  if (access.representativeReadOnly) {
+    throw new AppError(
+      'FORBIDDEN',
+      'Representative project role does not allow this action',
+    );
   }
 }
 

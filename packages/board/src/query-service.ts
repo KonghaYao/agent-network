@@ -8,6 +8,7 @@ import {
 } from '@webots/project';
 import {
   loadTaskAccess,
+  representativeViewerId,
   roomMembership,
   type TaskRow,
 } from './access.ts';
@@ -49,8 +50,11 @@ export class QueryService {
         principal.userId,
         principal.organizationId,
         projectId,
+        false,
+        principal.representative ?? null,
       );
-      if (roomId !== null && (await roomMembership(tx, principal.userId, roomId)) === null) {
+      const viewerUserId = representativeViewerId(principal);
+      if (roomId !== null && (await roomMembership(tx, viewerUserId, roomId)) === null) {
         throw new AppError('FORBIDDEN', 'Not a member of the source room');
       }
 
@@ -64,7 +68,7 @@ export class QueryService {
         order by t.sort_key, t.id
         limit ${limit}
       `) as unknown as TaskRow[];
-      return taskViews(tx, principal.userId, rows);
+      return taskViews(tx, viewerUserId, rows);
     });
   }
 
@@ -78,32 +82,50 @@ export class QueryService {
       throw new AppError('INVALID_ARGUMENT', 'filter must be assigned or created');
     }
     const limit = parseUint(input.limit, 'limit', BOARD_LIMITS.listDefault, BOARD_LIMITS.listMax);
+    const representative = principal.representative ?? null;
+    const viewerUserId = representativeViewerId(principal);
 
-    const rows = (await this.#db`
-      select t.*, p.name as project_name
-      from tasks t
-      join projects p
-        on p.id = t.project_id
-       and p.organization_id = ${principal.organizationId}
-       and p.status = 'active'
-      join project_members pm
-        on pm.project_id = t.project_id
-       and pm.user_id = ${principal.userId}
-       and pm.removed_at is null
-      where (
-          (${filter} = 'assigned' and t.assignee_user_id = ${principal.userId})
-          or (${filter} = 'created' and t.created_by = ${principal.userId})
-        )
-        and (${status}::text is null or t.status = ${status})
-      order by t.updated_at desc, t.id
-      limit ${limit}
-    `) as unknown as TaskRowWithProject[];
+    return this.#db.begin(async (tx) => {
+      if (representative !== null) {
+        await loadProjectAccess(
+          tx,
+          principal.userId,
+          principal.organizationId,
+          representative.projectId,
+          false,
+          representative,
+        );
+      }
+      const rows = (await tx`
+        select t.*, p.name as project_name
+        from tasks t
+        join projects p
+          on p.id = t.project_id
+         and p.organization_id = ${principal.organizationId}
+         and p.status = 'active'
+        join project_members pm
+          on pm.project_id = t.project_id
+         and pm.user_id = ${principal.userId}
+         and pm.removed_at is null
+        where (
+            (${filter} = 'assigned' and t.assignee_user_id = ${principal.userId})
+            or (${filter} = 'created' and t.created_by = ${principal.userId})
+          )
+          and (${status}::text is null or t.status = ${status})
+          and (
+            ${representative?.projectId ?? null}::uuid is null
+            or t.project_id = ${representative?.projectId ?? null}::uuid
+          )
+        order by t.updated_at desc, t.id
+        limit ${limit}
+      `) as unknown as TaskRowWithProject[];
 
-    const projectNames = new Map<string, string>();
-    for (const row of rows) {
-      if (row.project_name !== null) projectNames.set(row.project_id, row.project_name);
-    }
-    return taskViews(this.#db, principal.userId, rows, { projectNames });
+      const projectNames = new Map<string, string>();
+      for (const row of rows) {
+        if (row.project_name !== null) projectNames.set(row.project_id, row.project_name);
+      }
+      return taskViews(tx, viewerUserId, rows, { projectNames });
+    });
   }
 
   async getTask(
@@ -117,8 +139,10 @@ export class QueryService {
         principal.userId,
         principal.organizationId,
         taskId,
+        false,
+        principal.representative ?? null,
       );
-      return taskDetail(tx, principal.userId, access);
+      return taskDetail(tx, representativeViewerId(principal), access);
     });
   }
 }

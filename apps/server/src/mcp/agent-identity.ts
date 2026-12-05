@@ -1,3 +1,4 @@
+import type { RepresentativeScope } from '@webots/contracts';
 import type { Db } from '@webots/db';
 
 export interface AgentProfileSummary {
@@ -19,6 +20,8 @@ export interface AgentPrincipal {
   /** M1 has no device/session tables; both are intentionally null. */
   readonly agentSession: null;
   readonly device: null;
+  /** Set only by the Coordinator capability-token authenticator. */
+  readonly representative?: RepresentativeScope;
 }
 
 export type AgentIdentityFailure =

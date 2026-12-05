@@ -1,3 +1,5 @@
+import type { RepresentativeScope } from '@webots/contracts';
+
 export type RoomKind = 'direct' | 'group';
 export type RoomStatus = 'active' | 'dissolved';
 export type MessageBodyFormat = 'markdown' | 'text';
@@ -9,6 +11,7 @@ export interface NetworkPrincipal {
   readonly organizationId: string;
   readonly kind: 'human' | 'agent';
   readonly scopes: readonly string[];
+  readonly representative?: RepresentativeScope;
 }
 
 export interface DirectPeerView {

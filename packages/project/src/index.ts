@@ -10,7 +10,9 @@ export {
   type ProjectServiceOptions,
 } from './service.ts';
 export {
+  effectiveProjectRole,
   ensureActiveOrganizationMembers,
+  isWriter,
   loadProjectAccess,
   requireProjectRole,
   type ProjectAccess,

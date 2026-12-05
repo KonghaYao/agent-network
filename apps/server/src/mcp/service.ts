@@ -74,6 +74,9 @@ function networkPrincipal(principal: AgentPrincipal): NetworkPrincipal {
     organizationId: principal.organization.id,
     kind: 'agent',
     scopes: [...principal.scopes],
+    ...(principal.representative === undefined
+      ? {}
+      : { representative: principal.representative }),
   };
 }
 
@@ -83,6 +86,9 @@ function filePrincipal(principal: AgentPrincipal): ActorPrincipal {
     organizationId: principal.organization.id,
     kind: 'agent',
     scopes: [...principal.scopes],
+    ...(principal.representative === undefined
+      ? {}
+      : { representative: principal.representative }),
   };
 }
 
