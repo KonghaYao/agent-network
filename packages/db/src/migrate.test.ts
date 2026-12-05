@@ -57,6 +57,8 @@ const BOARD_TABLES = [
   'activity',
 ];
 
+const FILE_TABLES = ['file_spaces', 'file_refs', 'file_shares'];
+
 async function withSqlDirectory(
   files: Record<string, string>,
   run: (directory: string) => Promise<void>,
@@ -86,9 +88,11 @@ describe('loadMigrations', () => {
 
     expect(migrations.map((item) => item.version)).toEqual([
       '0001_identity_project.sql',
+      '0002_files.sql',
       '0003_network_core.sql',
       '0004_device_connections.sql',
       '0005_project_board.sql',
+      '0006_file_refs_foreign_keys.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -134,8 +138,7 @@ describe('loadMigrations', () => {
     }
   });
 
-  test('loads 0005 with the project room and Board tables', async () => {
-    const migrations = await loadMigrations();
+  test('loads 0005 with the project room and Board tables', async () => {    const migrations = await loadMigrations();
     const board = migrations.find((item) => item.version === '0005_project_board.sql');
 
     expect(board?.checksum).toMatch(/^[0-9a-f]{64}$/);
@@ -163,6 +166,39 @@ describe('loadMigrations', () => {
     }
     // One level only: no parent_todo_id column may reappear.
     expect(board?.sql).not.toContain('parent_todo_id');
+  });
+
+  test('loads 0002 with file spaces, pinned refs and share audit', async () => {
+    const migrations = await loadMigrations();
+    const files = migrations.find((item) => item.version === '0002_files.sql');
+
+    expect(files?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    for (const table of FILE_TABLES) {
+      expect(files?.sql).toContain(`CREATE TABLE ${table} `);
+    }
+    for (const fragment of [
+      'file_spaces_project_library_key',
+      'file_spaces_acd_space_key',
+      'file_spaces_ready_state_check',
+      'file_spaces_project_org_fkey',
+      'file_refs_version_key',
+      'file_refs_sha256_check',
+      'file_shares_acd_share_key',
+      'file_shares_expiry_check',
+    ]) {
+      expect(files?.sql).toContain(fragment);
+    }
+  });
+
+  test('loads 0006 with the deferred file reference foreign keys', async () => {
+    const migrations = await loadMigrations();
+    const foreignKeys = migrations.find(
+      (item) => item.version === '0006_file_refs_foreign_keys.sql',
+    );
+
+    expect(foreignKeys?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    expect(foreignKeys?.sql).toContain('message_attachments_file_ref_fkey');
+    expect(foreignKeys?.sql).toContain('tasks_result_file_ref_fkey');
   });
 
 

@@ -2,7 +2,13 @@ export * from './activity.ts';
 export * from './contracts.ts';
 export * from './idempotency.ts';
 export { PROJECT_LIMITS } from './limits.ts';
-export { createProjectService, ProjectService } from './service.ts';
+export {
+  createProjectService,
+  ProjectService,
+  type ProjectLibraryPort,
+  type ProjectLibraryProvisioningInput,
+  type ProjectServiceOptions,
+} from './service.ts';
 export {
   ensureActiveOrganizationMembers,
   loadProjectAccess,

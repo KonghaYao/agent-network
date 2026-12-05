@@ -80,13 +80,38 @@ interface ProjectViewRow extends ProjectRow {
   readonly member_count: number;
 }
 
+export interface ProjectLibraryProvisioningInput {
+  readonly projectId: string;
+  readonly organizationId: string;
+  readonly name: string;
+  readonly memberUserIds: readonly string[];
+}
+
+/**
+ * Files owns file_spaces. The project transaction asks it to insert the
+ * provisioning row atomically, then asks it to provision after commit.
+ */
+export interface ProjectLibraryPort {
+  ensureProvisioning(
+    tx: DbExecutor,
+    input: ProjectLibraryProvisioningInput,
+  ): Promise<void>;
+  provision(projectId: string): Promise<unknown>;
+}
+
+export interface ProjectServiceOptions {
+  readonly library?: ProjectLibraryPort | null;
+}
+
 export class ProjectService {
   readonly #db: Db;
   readonly #network: NetworkService;
+  readonly #library: ProjectLibraryPort | null;
 
-  constructor(db: Db, network: NetworkService) {
+  constructor(db: Db, network: NetworkService, options: ProjectServiceOptions = {}) {
     this.#db = db;
     this.#network = network;
+    this.#library = options.library ?? null;
   }
 
   async createProject(
@@ -105,7 +130,7 @@ export class ProjectService {
             requestHash: hashIdempotencyInput({ operation: 'project.create', ...normalized }),
           };
 
-    return this.#db.begin(async (tx) => {
+    const result = await this.#db.begin(async (tx) => {
       if (idempotencyKey !== null) {
         const claim = await claimIdempotency(tx, idempotencyKey);
         if (claim.replay !== null) {
@@ -159,6 +184,15 @@ export class ProjectService {
         `;
       }
 
+      if (this.#library !== null) {
+        await this.#library.ensureProvisioning(tx, {
+          projectId,
+          organizationId: principal.organizationId,
+          name: normalized.name,
+          memberUserIds: memberIds,
+        });
+      }
+
       let roomId: string | null = null;
       if (normalized.createGroup !== null) {
         roomId = await this.#createProjectGroup(
@@ -203,6 +237,13 @@ export class ProjectService {
       }
       return { project: await this.#detail(tx, principal, projectId), replayed: false };
     });
+
+    if (!result.replayed && this.#library !== null) {
+      // Provisioning persists its own failure state; the project commit stands
+      // and a retry reuses the same file_spaces request key.
+      await this.#library.provision(result.project.project.id).catch(() => undefined);
+    }
+    return result;
   }
 
   async listProjects(principal: ActorPrincipal): Promise<readonly ProjectView[]> {
@@ -864,8 +905,12 @@ export class ProjectService {
   }
 }
 
-export function createProjectService(db: Db, network: NetworkService): ProjectService {
-  return new ProjectService(db, network);
+export function createProjectService(
+  db: Db,
+  network: NetworkService,
+  options: ProjectServiceOptions = {},
+): ProjectService {
+  return new ProjectService(db, network, options);
 }
 
 function memberView(row: MemberRow): ProjectMemberView {

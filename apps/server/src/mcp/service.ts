@@ -4,9 +4,12 @@ import {
   type AuthInfo,
   type CallToolResult,
 } from '@modelcontextprotocol/server';
+import type { ActorPrincipal } from '@webots/contracts';
 import type { Logger } from '@webots/kernel';
+import type { FileService } from '@webots/files';
 import type { NetworkPrincipal, NetworkService } from '@webots/network';
 import type { AgentPrincipal } from './agent-identity.ts';
+import { registerFileTools } from './file-tools.ts';
 import { registerNetworkTools } from './network-tools.ts';
 
 export interface McpService {
@@ -20,6 +23,8 @@ export interface CreateMcpServiceOptions {
   readonly logger: Logger;
   /** Network use cases for the five tools beyond `network_me`. */
   readonly network: NetworkService;
+  /** Files use cases; omitted leaves the six file tools unregistered. */
+  readonly files?: FileService | null;
 }
 
 const NETWORK_ME_TOOL = 'network_me';
@@ -40,6 +45,13 @@ export function createMcpService(options: CreateMcpServiceOptions): McpService {
         network: options.network,
         logger: options.logger,
       });
+      if (options.files) {
+        registerFileTools(server, {
+          principal: filePrincipal(principal),
+          files: options.files,
+          logger: options.logger,
+        });
+      }
       return server;
     },
     {
@@ -57,6 +69,15 @@ export function createMcpService(options: CreateMcpServiceOptions): McpService {
 }
 
 function networkPrincipal(principal: AgentPrincipal): NetworkPrincipal {
+  return {
+    userId: principal.userId,
+    organizationId: principal.organization.id,
+    kind: 'agent',
+    scopes: [...principal.scopes],
+  };
+}
+
+function filePrincipal(principal: AgentPrincipal): ActorPrincipal {
   return {
     userId: principal.userId,
     organizationId: principal.organization.id,

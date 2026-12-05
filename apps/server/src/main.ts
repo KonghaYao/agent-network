@@ -1,9 +1,12 @@
+import { createAcdAdapter, type AcdAdapter } from '@webots/acd';
 import { createBoardService } from '@webots/board';
 import { createDb } from '@webots/db';
+import { createFileService } from '@webots/files';
 import { LogtoClient, LogtoResourceVerifier } from '@webots/identity';
 import { createLogger } from '@webots/kernel';
 import { createNetworkService } from '@webots/network';
 import { createProjectService } from '@webots/project';
+import { readFileSync } from 'node:fs';
 import { createApp } from './app.ts';
 import { AuthServiceImpl } from './auth/service.ts';
 import { SessionStore } from './auth/store.ts';
@@ -11,7 +14,12 @@ import { loadConfig } from './config.ts';
 import { AgentIdentityStore } from './mcp/agent-identity.ts';
 import { McpAuthenticator } from './mcp/auth.ts';
 import { createMcpService } from './mcp/service.ts';
-import { logtoProbe, postgresProbe, type ReadinessOptions } from './readiness.ts';
+import {
+  acdProbe,
+  logtoProbe,
+  postgresProbe,
+  type ReadinessOptions,
+} from './readiness.ts';
 
 const config = loadConfig();
 const logger = createLogger({ service: config.service });
@@ -51,8 +59,36 @@ if (config.auth !== null && auth === null) {
 }
 
 const network = db === undefined ? null : createNetworkService(db);
+
+let acd: AcdAdapter | null = null;
+if (config.acd !== null) {
+  try {
+    acd = createAcdAdapter({
+      baseUrl: config.acd.url,
+      serviceToken: config.acd.serviceToken,
+      issuer: config.acd.issuer,
+      audience: config.acd.audience,
+      privateKeyPem: readFileSync(config.acd.signingPrivateKeyFile, 'utf8'),
+      timeoutMs: config.acd.timeoutMs,
+      tokenTtlSeconds: config.acd.tokenTtlSeconds,
+    });
+  } catch (error) {
+    // Fail closed: no file tools/routes are advertised without signing config.
+    logger.error('acd_adapter_initialization_failed', {
+      error_name: error instanceof Error ? error.name : typeof error,
+    });
+  }
+}
+if (config.dependencies.acdUrl !== undefined && config.acd === null) {
+  logger.warn('acd_configuration_incomplete');
+}
+
+const files =
+  db === undefined || acd === null ? null : createFileService(db, acd, { logger });
 const project =
-  db === undefined || network === null ? null : createProjectService(db, network);
+  db === undefined || network === null
+    ? null
+    : createProjectService(db, network, { library: files?.spaces ?? null });
 const board = db === undefined ? null : createBoardService(db);
 
 const mcp =
@@ -75,6 +111,7 @@ const mcp =
           version: config.version,
           logger,
           network,
+          files,
         }),
       }
     : null;
@@ -92,6 +129,9 @@ if (db !== undefined) {
 if (logto !== undefined) {
   probes.logto = logtoProbe(() => logto.refreshDiscovery());
 }
+if (acd !== null) {
+  probes.acd = acdProbe(() => acd.ready());
+}
 
 const app = createApp({
   config,
@@ -101,6 +141,7 @@ const app = createApp({
   network,
   project,
   board,
+  files,
   ...(Object.keys(probes).length === 0 ? {} : { readiness: { probes } }),
 });
 

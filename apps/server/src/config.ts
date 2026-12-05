@@ -14,6 +14,8 @@ export const DEFAULT_API_SCOPES = [
 export const DEFAULT_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 export const DEFAULT_MCP_REQUIRED_SCOPES = ['network:read'] as const;
 export const DEFAULT_MCP_CLOCK_TOLERANCE_SECONDS = 30;
+export const DEFAULT_ACD_TIMEOUT_MS = 5000;
+export const DEFAULT_ACD_TOKEN_TTL_SECONDS = 45;
 
 export type EnvSource = Readonly<Record<string, string | undefined>>;
 
@@ -59,6 +61,16 @@ export interface McpConfig {
   readonly clockToleranceSeconds: number;
 }
 
+export interface AcdConfig {
+  readonly url: string;
+  readonly serviceToken: string;
+  readonly issuer: string;
+  readonly audience: string;
+  readonly signingPrivateKeyFile: string;
+  readonly timeoutMs: number;
+  readonly tokenTtlSeconds: number;
+}
+
 export interface ServerConfig {
   readonly service: string;
   readonly version: string;
@@ -67,6 +79,7 @@ export interface ServerConfig {
   readonly dependencies: DependencyEndpoints;
   readonly auth: AuthConfig | null;
   readonly mcp: McpConfig | null;
+  readonly acd: AcdConfig | null;
   readonly webDistDir: string | undefined;
 }
 
@@ -77,6 +90,8 @@ export function loadConfig(env: EnvSource = process.env): ServerConfig {
   const logtoClientId = normalized(env.LOGTO_CLIENT_ID);
   const logtoClientSecret = normalized(env.LOGTO_CLIENT_SECRET);
   const sessionSecret = normalized(env.SESSION_SECRET);
+  const acdUrl = normalizeBaseUrl(normalized(env.ACD_URL));
+  const acd = parseAcd(env, acdUrl);
 
   const auth: AuthConfig | null =
     databaseUrl !== undefined &&
@@ -123,7 +138,7 @@ export function loadConfig(env: EnvSource = process.env): ServerConfig {
     dependencies: {
       databaseUrl,
       logtoIssuer,
-      acdUrl: normalized(env.ACD_URL),
+      acdUrl,
       swarmUrl: normalized(env.SWARM_URL),
     },
     auth,
@@ -143,6 +158,7 @@ export function loadConfig(env: EnvSource = process.env): ServerConfig {
             ),
           }
         : null,
+    acd,
     webDistDir: normalized(env.WEB_DIST_DIR),
   };
 }
@@ -162,6 +178,40 @@ export function normalizeIssuer(value: string | undefined): string | undefined {
     url.pathname = '/oidc';
   }
   return url.toString().replace(/\/$/, '');
+}
+
+function parseAcd(env: EnvSource, url: string | undefined): AcdConfig | null {
+  const serviceToken = normalized(env.ACD_SERVICE_TOKEN);
+  const issuer = normalized(env.ACD_TRUSTED_ISSUER);
+  const audience = normalized(env.ACD_TRUSTED_AUDIENCE);
+  const signingPrivateKeyFile = normalized(env.ACD_SIGNING_PRIVATE_KEY_FILE);
+  if (
+    url === undefined ||
+    serviceToken === undefined ||
+    issuer === undefined ||
+    audience === undefined ||
+    signingPrivateKeyFile === undefined
+  ) {
+    return null;
+  }
+  if (issuer.length > 512) throw new Error('ACD_TRUSTED_ISSUER must be at most 512 characters');
+  if (audience.length > 256) {
+    throw new Error('ACD_TRUSTED_AUDIENCE must be at most 256 characters');
+  }
+  return {
+    url,
+    serviceToken,
+    issuer,
+    audience,
+    signingPrivateKeyFile,
+    timeoutMs: parseInteger(env.ACD_TIMEOUT_MS, DEFAULT_ACD_TIMEOUT_MS, 500, 30_000),
+    tokenTtlSeconds: parseInteger(
+      env.ACD_TOKEN_TTL_SECONDS,
+      DEFAULT_ACD_TOKEN_TTL_SECONDS,
+      5,
+      60,
+    ),
+  };
 }
 
 function parseManagement(env: EnvSource): LogtoManagementEnv | undefined {
@@ -184,6 +234,23 @@ function parseManagement(env: EnvSource): LogtoManagementEnv | undefined {
     resource,
     scope: normalized(env.LOGTO_M2M_SCOPE) ?? 'all',
   };
+}
+
+function normalizeBaseUrl(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('ACD_URL must be an absolute http(s) URL');
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error('ACD_URL must use http or https');
+  }
+  if (url.search !== '' || url.hash !== '') {
+    throw new Error('ACD_URL must not contain a query or fragment');
+  }
+  return url.toString().replace(/\/$/, '');
 }
 
 function normalizeOrigin(value: string): string {

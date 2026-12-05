@@ -1,5 +1,6 @@
 import { AppError, toErrorBody } from '@webots/contracts';
 import type { BoardService } from '@webots/board';
+import type { FileService } from '@webots/files';
 import { createLogger, type Logger } from '@webots/kernel';
 import type { NetworkService } from '@webots/network';
 import type { ProjectService } from '@webots/project';
@@ -9,6 +10,7 @@ import { join } from 'node:path';
 import type { AuthService } from './auth/types.ts';
 import type { ServerConfig } from './config.ts';
 import { registerApiRoutes } from './http/routes/api.ts';
+import { registerFileRoutes } from './http/routes/files.ts';
 import {
   registerAuthRoutes,
   registerUnavailableAuthRoutes,
@@ -40,6 +42,8 @@ export interface CreateAppOptions {
   /** Project and Board use cases; both are required for `/api/projects` and `/api/tasks`. */
   readonly project?: ProjectService | null;
   readonly board?: BoardService | null;
+  /** Files use cases; omitted leaves `/api/files/*` and file MCP tools unregistered. */
+  readonly files?: FileService | null;
   /** `null` disables static Web serving (tests and API-only deployments). */
   readonly webDistDir?: string | null;
 }
@@ -119,6 +123,15 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
         auth: options.auth,
         agentAuthenticator: options.mcp?.authenticator ?? null,
         network: options.network,
+        logger,
+      });
+    }
+    if (options.files) {
+      registerFileRoutes(app, {
+        config: config.auth,
+        auth: options.auth,
+        agentAuthenticator: options.mcp?.authenticator ?? null,
+        files: options.files,
         logger,
       });
     }

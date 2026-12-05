@@ -69,6 +69,17 @@ export function logtoProbe(discover: () => Promise<unknown>): DependencyProbe {
   };
 }
 
+export function acdProbe(check: () => Promise<boolean>): DependencyProbe {
+  return async () => {
+    try {
+      const ready = await withTimeout(check(), 3000);
+      return ready ? { status: 'ready' } : { status: 'unreachable', detail: 'acd_unready' };
+    } catch {
+      return { status: 'unreachable', detail: 'acd_unreachable' };
+    }
+  };
+}
+
 export async function checkReadiness(
   config: ServerConfig,
   options: ReadinessOptions = {},

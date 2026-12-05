@@ -8,16 +8,19 @@ COPY apps/worker/package.json apps/worker/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/db/package.json packages/db/package.json
+COPY packages/files/package.json packages/files/package.json
 COPY packages/identity/package.json packages/identity/package.json
 COPY packages/kernel/package.json packages/kernel/package.json
 COPY packages/network/package.json packages/network/package.json
 COPY packages/project/package.json packages/project/package.json
 COPY packages/board/package.json packages/board/package.json
 COPY packages/sdk/package.json packages/sdk/package.json
+COPY adapters/acd/package.json adapters/acd/package.json
 RUN bun install --frozen-lockfile
 
 COPY apps ./apps
 COPY packages ./packages
+COPY adapters ./adapters
 RUN bun run build:web
 
 FROM oven/bun:1.4.2-alpine AS runtime

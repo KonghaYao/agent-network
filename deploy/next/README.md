@@ -170,6 +170,56 @@ curl -sS -u "$AGENT_1_APP_ID:$AGENT_1_APP_SECRET" \
 M1 的 `tools/list` 只列出已实现的 `network_me`；17 个工具目录在后续里程碑逐步注册，
 不以 stub 冒充已实现。完整验收与错误码见 `docs/next/M1-05-mcp.md`。
 
+## Files / ACD（M3-03a）
+
+app 通过后端网络服务名 `acd:8090` 访问 ACD；不在仓库保存任何 token 或私钥。目标机运行目录需要：
+
+```bash
+# 0600，变量名固定，值来自 ACD spike 的隔离 runtime。
+cat > /opt/webots-next-runtime/acd.env <<EOF
+ACD_SERVICE_TOKEN=...
+ACD_TRUSTED_ISSUER=https://wbnext-m1.test/acd
+ACD_TRUSTED_AUDIENCE=acd.webots-next
+EOF
+chmod 0600 /opt/webots-next-runtime/acd.env
+
+# 只复制 Ed25519 私钥，owner 必须是 app 容器 uid 1000，mode 0400。
+install -o 1000 -g 1000 -m 0400 \
+  /opt/webots-next-runtime/acd-spike/trusted-private.pem \
+  /opt/webots-next-runtime/acd-signing-key.pem
+```
+
+`deploy/next/compose.yaml` 将私钥只读挂载到 `/run/secrets/acd-signing-key.pem`，并通过
+`WEBOTS_ACD_ENV_FILE` 注入服务 token。`.env` 中设置：
+
+```bash
+ACD_URL=http://acd:8090
+WEBOTS_ACD_ENV_FILE=/opt/webots-next-runtime/acd.env
+ACD_SIGNING_KEY_FILE=/opt/webots-next-runtime/acd-signing-key.pem
+ACD_TIMEOUT_MS=5000
+ACD_TOKEN_TTL_SECONDS=45
+```
+
+未配置完整时不注册 `file_*` 工具/路由，`/readyz` 的 ACD 检查为 `unreachable`。ACD 停止时
+app 仍提供 Network/Project/Board，但 `/readyz` 返回 503；项目 Library 保持 `provisioning/error`，
+恢复后 `POST /api/files/projects/:id/library/retry` 重试，不会创建第二个 Space。
+
+迁移顺序：`0002_files.sql` 建文件表，`0006_file_refs_foreign_keys.sql` 在 0003/0005 之后补
+`message_attachments`/`tasks` 的外键；全新库与已应用 0003/0005 的库都可直接运行。
+
+真实验收脚本（在 `wbnext-m1_backend` 网络内，使用真实 Agent token）：
+
+```bash
+docker run --rm --network wbnext-m1_backend \
+  -v /opt/webots-next-runtime/repo:/app -w /app \
+  --env-file /opt/webots-next-runtime/acd.env \
+  --env-file /opt/webots-next-runtime/logto-agents.env \
+  -e APP_INTERNAL_ORIGIN=http://app:18090 \
+  webots-next-app:dev bun scripts/m3-03a/acceptance.ts
+```
+
+详见 `docs/next/M3-03a-files.md`。
+
 ## 未包含（阻塞）
 
 - Nginx vhost / TLS：`v2.<host>` 域名与证书尚未提供，本轮不新增或修改任何 Nginx。

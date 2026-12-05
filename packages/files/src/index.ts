@@ -1,0 +1,7 @@
+export * from './acd-port.ts';
+export * from './contracts.ts';
+export { FILE_LIMITS } from './limits.ts';
+export { FileService, createFileService, type FileServiceOptions } from './service.ts';
+export { FileSpaceService, spaceName, type FileSpaceServiceOptions, type ProvisioningInput } from './space-service.ts';
+export { userIdFromAcdActor, acdActorForUser } from './helpers.ts';
+export { spaceView, type FileSpaceAccess, type FileSpaceRow } from './access.ts';

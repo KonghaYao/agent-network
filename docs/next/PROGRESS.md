@@ -67,6 +67,17 @@
 - 其余 W02/W05–W24/W27/W28 仍 PENDING，未执行、不宣称通过。
 - 未提交、未推送、未部署旧服务；旧 8792、旧 systemd、旧 SQLite 未动。
 
+## M3-03a · 项目 Space、文件表与六个文件工具（工作区，未提交）
+
+- 状态：**PASS（本任务范围）**；详见 `docs/next/M3-03a-files.md`。
+- 迁移：`0002_files.sql`（file_spaces/file_refs/file_shares）；`0006_file_refs_foreign_keys.sql` 补 message_attachments/tasks 外键（解决全新库 0002 早于 0003/0005 的顺序问题）。
+- ACD：`adapters/acd` EdDSA 短期 JWT、用户/服务身份分离、超时对账、错误映射；只从目标机 `acd.env` 与只读私钥挂载读取凭据。
+- 项目 Library：固定模板 Research/Decisions/Deliverables；只有 ACD space id + 全部 Grant 成功才 ready；request_key 重试不重复。
+- 工具：`file_list/search/read/write/move/history` + HTTP 路由；`tools/list` 实际 6 file + 5 network + `network_me` = 12。
+- 真实验收：真实 Logto A/B token、真实 ACD、PostgreSQL；作者/版本/固定版本、冲突、中文搜索、move、跨空间复制、下载票据撤销、跨项目与 Grant 撤销、ACD 停机/恢复重试全部通过。
+- 验证：typecheck PASS；`bun run test` 107 pass/65 skip/0 fail；隔离 PostgreSQL 集成 Files 5、Network 18、Project 6、Board 12；app/ACD healthz/readyz 200；旧 8792 未动。
+- 未提交、未推送、未部署旧服务；未 `down -v`。
+
 ## M2-05 · 万条消息与故障验收（工作区，未提交）
 
 - 结果：**PASS（本任务范围）**；真实验收细节见 `docs/next/M2-05-load-fault.md`。

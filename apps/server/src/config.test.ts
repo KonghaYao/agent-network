@@ -32,6 +32,7 @@ describe('loadConfig', () => {
       },
       auth: null,
       mcp: null,
+      acd: null,
       webDistDir: undefined,
     });
   });
@@ -173,6 +174,29 @@ describe('loadConfig', () => {
       delete env[key];
       expect(loadConfig(env).auth).toBeNull();
     }
+  });
+
+  test('builds ACD config only when every credential field is present', () => {
+    const config = loadConfig({
+      ...AUTH_ENV,
+      ACD_URL: 'http://acd:8090',
+      ACD_SERVICE_TOKEN: 'service-token',
+      ACD_TRUSTED_ISSUER: 'https://wbnext-m1.test/acd',
+      ACD_TRUSTED_AUDIENCE: 'acd.webots-next',
+      ACD_SIGNING_PRIVATE_KEY_FILE: '/run/secrets/acd-signing-key.pem',
+      ACD_TIMEOUT_MS: '7000',
+      ACD_TOKEN_TTL_SECONDS: '30',
+    });
+    expect(config.acd).toEqual({
+      url: 'http://acd:8090',
+      serviceToken: 'service-token',
+      issuer: 'https://wbnext-m1.test/acd',
+      audience: 'acd.webots-next',
+      signingPrivateKeyFile: '/run/secrets/acd-signing-key.pem',
+      timeoutMs: 7000,
+      tokenTtlSeconds: 30,
+    });
+    expect(loadConfig({ ACD_URL: 'http://acd:8090', ACD_SERVICE_TOKEN: 'x' }).acd).toBeNull();
   });
 
   test('rejects invalid ports without echoing the value', () => {

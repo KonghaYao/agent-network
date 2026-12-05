@@ -87,6 +87,7 @@ services:
       - ${WEBOTS_WEB_ENV_FILE:-/opt/webots-next-runtime/logto-web.env}
       - ${WEBOTS_M2M_ENV_FILE:-/opt/webots-next-runtime/logto-m2m.env}
       - ${WEBOTS_APP_SECRET_ENV_FILE:-/opt/webots-next-runtime/app-secrets.env}
+      - ${WEBOTS_ACD_ENV_FILE:-/opt/webots-next-runtime/acd.env}
     environment:
       HOST: 0.0.0.0
       PORT: '18090'
@@ -103,7 +104,14 @@ services:
       MCP_REQUIRED_SCOPES: ${MCP_REQUIRED_SCOPES:-network:read}
       MCP_CLOCK_TOLERANCE_SECONDS: ${MCP_CLOCK_TOLERANCE_SECONDS:-30}
       ACD_URL: ${ACD_URL:-}
+      # ACD service token/issuer/audience come from the 0600 runtime env file.
+      # The Ed25519 key is bind-mounted read-only and owned by the app uid.
+      ACD_SIGNING_PRIVATE_KEY_FILE: /run/secrets/acd-signing-key.pem
+      ACD_TIMEOUT_MS: ${ACD_TIMEOUT_MS:-5000}
+      ACD_TOKEN_TTL_SECONDS: ${ACD_TOKEN_TTL_SECONDS:-45}
       SWARM_URL: ${SWARM_URL:-}
+    volumes:
+      - ${ACD_SIGNING_KEY_FILE:-/opt/webots-next-runtime/acd-signing-key.pem}:/run/secrets/acd-signing-key.pem:ro
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     healthcheck:

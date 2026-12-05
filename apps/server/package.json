@@ -10,9 +10,11 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.3.1",
+    "@webots/acd": "workspace:*",
     "@webots/board": "workspace:*",
     "@webots/contracts": "workspace:*",
     "@webots/db": "workspace:*",
+    "@webots/files": "workspace:*",
     "@webots/identity": "workspace:*",
     "@webots/kernel": "workspace:*",
     "@webots/network": "workspace:*",

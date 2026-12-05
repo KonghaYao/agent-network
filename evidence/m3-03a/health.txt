@@ -1,0 +1,10 @@
+app /healthz: 200
+app /readyz: 200
+acd /healthz: 200
+acd /readyz: 200
+old 8792: 404
+agent-network.service: active
+wbnext-m1-app-1 Up 21 seconds (healthy)
+wbnext-m1-postgres-1 Up 54 minutes (healthy)
+wbnext-m1-acd-1 Up 5 minutes (healthy)
+wbnext-m1-logto-1 Up 54 minutes (healthy)

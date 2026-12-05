@@ -30,9 +30,11 @@ describeDb('project and board (real PostgreSQL)', () => {
     const first = await runMigrations(db);
     expect(first.applied).toEqual([
       '0001_identity_project.sql',
+      '0002_files.sql',
       '0003_network_core.sql',
       '0004_device_connections.sql',
       '0005_project_board.sql',
+      '0006_file_refs_foreign_keys.sql',
     ]);
     const second = await runMigrations(db);
     expect(second.applied).toEqual([]);
@@ -103,9 +105,11 @@ describeDb('project and board (real PostgreSQL)', () => {
     `) as unknown as { version: string; checksum: string }[];
     expect(migrations.map((row) => row.version)).toEqual([
       '0001_identity_project.sql',
+      '0002_files.sql',
       '0003_network_core.sql',
       '0004_device_connections.sql',
       '0005_project_board.sql',
+      '0006_file_refs_foreign_keys.sql',
     ]);
     expect(migrations.every((row) => /^[0-9a-f]{64}$/.test(row.checksum))).toBe(true);
   });
