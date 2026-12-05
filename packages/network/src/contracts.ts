@@ -112,6 +112,7 @@ export interface DeliveryView {
   readonly claimId: string | null;
   readonly claimedByUserId: string | null;
   readonly claimedByDeviceId: string | null;
+  readonly claimedByConnectionId: string | null;
   readonly claimedAt: string | null;
   readonly leaseExpiresAt: string | null;
   readonly nextAttemptAt: string | null;
@@ -167,7 +168,109 @@ export interface InboxPage {
 
 export interface ClaimDeliveryInput {
   readonly deviceId?: string | null;
+  readonly connectionId?: string | null;
   readonly leaseSeconds?: number;
+}
+
+export interface ListDeliveriesInput {
+  readonly status?: DeliveryStatus;
+  readonly limit?: number;
+}
+
+export interface DeviceBindingView {
+  readonly id: string;
+  readonly deviceId: string;
+  readonly userId: string;
+  readonly status: 'active' | 'revoked';
+  readonly connectionGeneration: string;
+  readonly boundAt: string;
+  readonly revokedAt: string | null;
+}
+
+export interface DeviceConnectionView {
+  readonly id: string;
+  readonly bindingId: string;
+  readonly deviceId: string;
+  readonly userId: string;
+  readonly generation: string;
+  readonly connectedAt: string;
+  readonly lastHeartbeatAt: string;
+  readonly closedAt: string | null;
+  readonly closedReason: string | null;
+}
+
+export interface DeviceView {
+  readonly id: string;
+  readonly ownerUserId: string;
+  readonly name: string;
+  readonly platform: string | null;
+  readonly status: 'active' | 'revoked';
+  readonly createdAt: string;
+  readonly lastSeenAt: string | null;
+  readonly revokedAt: string | null;
+  readonly bindings: readonly DeviceBindingView[];
+  readonly activeConnectionCount: number;
+  readonly recentConnections: readonly DeviceConnectionView[];
+}
+
+export interface CreatePairingCodeInput {
+  readonly deviceName: string;
+  readonly ttlSeconds?: number;
+}
+
+export interface PairingCodeView {
+  readonly id: string;
+  /** The plain code is returned once and only its digest is stored. */
+  readonly code: string;
+  readonly deviceName: string;
+  readonly expiresAt: string;
+}
+
+export interface ConfirmPairingCodeInput {
+  readonly deviceName?: string | null;
+}
+
+export interface PairingResult {
+  readonly device: DeviceView;
+  readonly binding: DeviceBindingView;
+}
+
+export interface OpenConnectionInput {
+  readonly bindingId?: string | null;
+}
+
+export type EventStreamScope =
+  | { readonly kind: 'room'; readonly roomId: string }
+  | { readonly kind: 'inbox' };
+
+export interface StreamEventView {
+  readonly id: string;
+  readonly streamKey: string;
+  readonly seq: string;
+  readonly type: string;
+  readonly entityType: string | null;
+  readonly entityId: string | null;
+  readonly payload: Readonly<Record<string, unknown>>;
+  readonly createdAt: string;
+}
+
+export interface StreamPage {
+  readonly streamKey: string;
+  readonly events: readonly StreamEventView[];
+  readonly nextCursor: string;
+  readonly hasMore: boolean;
+  readonly watermark: string;
+  readonly membershipGeneration: string;
+  readonly resetRequired: false;
+}
+
+export interface StreamSyncInput {
+  readonly deviceId: string;
+  readonly connectionId: string;
+  readonly cursor?: string | null;
+  readonly limit?: number;
+  /** Long-poll budget; 0 returns immediately. Capped by NETWORK_LIMITS. */
+  readonly waitMs?: number;
 }
 
 export interface DeliveryProgressInput {

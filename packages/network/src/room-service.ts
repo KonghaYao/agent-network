@@ -16,7 +16,13 @@ import {
   requireRoomRole,
   type RoomAccess,
 } from './access.ts';
-import { adjustInboxPendingCount, appendEvent, inboxStreamKey, roomStreamKey } from './events.ts';
+import {
+  adjustInboxPendingCount,
+  appendEvent,
+  currentStreamHead,
+  inboxStreamKey,
+  roomStreamKey,
+} from './events.ts';
 import { NETWORK_LIMITS } from './limits.ts';
 import {
   normalizePageLimit,
@@ -427,12 +433,17 @@ export class RoomService {
     role: 'owner' | 'admin' | 'member',
     readableFromSeq: bigint | number,
   ): Promise<void> {
+    // Callers hold the room lock, so the event head cannot advance between the
+    // boundary read and the membership.insert. A new member starts at the next
+    // room event and never catches up on pre-join history.
+    const eventHead = await currentStreamHead(tx, roomStreamKey(roomId));
     await tx`
       insert into room_memberships (
-        room_id, user_id, generation, role, readable_from_seq, invited_by
+        room_id, user_id, generation, role, readable_from_seq,
+        readable_from_event_seq, invited_by
       ) values (
         ${roomId}, ${userId}, ${generation.toString()}, ${role},
-        ${String(readableFromSeq)}, ${null}
+        ${String(readableFromSeq)}, ${(eventHead + 1n).toString()}, ${null}
       )
     `;
   }

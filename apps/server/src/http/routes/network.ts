@@ -1,9 +1,11 @@
 import { AppError } from '@webots/contracts';
 import type { Logger } from '@webots/kernel';
 import type {
+  DeliveryStatus,
   MessageTargetInput,
   NetworkPrincipal,
   NetworkService,
+  StreamSyncInput,
 } from '@webots/network';
 import type { Context, Hono } from 'hono';
 import type { AuthConfig } from '../../config.ts';
@@ -81,6 +83,135 @@ export function registerNetworkRoutes(
       limit: optionalNumber(c.req.query('limit')),
     });
     return c.json({ rooms });
+  });
+
+  app.post('/api/network/devices/pairing-codes', async (c) => {
+    const body = await readBody(c);
+    const pairing = await network.devices.createPairingCode(principalOf(c), {
+      deviceName: requireStringField(body, 'deviceName'),
+      ...(body.ttlSeconds === undefined
+        ? {}
+        : { ttlSeconds: body.ttlSeconds as number }),
+    });
+    return c.json({ pairing });
+  });
+
+  // The pairing code travels in the body, never the path, so request logs
+  // cannot capture a one-time credential.
+  app.post('/api/network/devices/pairing-codes/confirm', async (c) => {
+    const body = await readBody(c);
+    const result = await network.devices.confirmPairingCode(
+      principalOf(c),
+      requireStringField(body, 'code'),
+      {
+        ...(body.deviceName === undefined
+          ? {}
+          : { deviceName: body.deviceName as string | null }),
+      },
+    );
+    return c.json(result);
+  });
+
+  app.post('/api/network/devices/pairing-codes/:pairingCodeId/cancel', async (c) => {
+    await network.devices.cancelPairingCode(
+      principalOf(c),
+      c.req.param('pairingCodeId'),
+    );
+    return c.json({ ok: true });
+  });
+
+  app.get('/api/network/devices', async (c) => {
+    const devices = await network.devices.listDevices(principalOf(c));
+    return c.json({ devices });
+  });
+
+  app.get('/api/network/devices/:deviceId', async (c) => {
+    const device = await network.devices.getDevice(
+      principalOf(c),
+      c.req.param('deviceId'),
+    );
+    return c.json({ device });
+  });
+
+  app.delete('/api/network/devices/:deviceId', async (c) => {
+    const device = await network.devices.revokeDevice(
+      principalOf(c),
+      c.req.param('deviceId'),
+    );
+    return c.json({ device });
+  });
+
+  app.post('/api/network/devices/:deviceId/connections', async (c) => {
+    const body = await readOptionalBody(c);
+    const connection = await network.devices.openConnection(
+      principalOf(c),
+      c.req.param('deviceId'),
+      {
+        ...(body.bindingId === undefined
+          ? {}
+          : { bindingId: body.bindingId as string | null }),
+      },
+    );
+    return c.json({ connection });
+  });
+
+  app.post('/api/network/connections/:connectionId/close', async (c) => {
+    const connection = await network.devices.closeConnection(
+      principalOf(c),
+      c.req.param('connectionId'),
+    );
+    return c.json({ connection });
+  });
+
+  app.post('/api/network/connections/:connectionId/heartbeat', async (c) => {
+    const connection = await network.devices.touchConnection(
+      principalOf(c),
+      c.req.param('connectionId'),
+    );
+    return c.json({ connection });
+  });
+
+  app.get('/api/network/streams/room/:roomId/events', async (c) => {
+    const page = await network.streams.sync(
+      principalOf(c),
+      { kind: 'room', roomId: c.req.param('roomId') },
+      streamInput(c),
+    );
+    return c.json(page);
+  });
+
+  app.get('/api/network/streams/inbox/events', async (c) => {
+    const page = await network.streams.sync(
+      principalOf(c),
+      { kind: 'inbox' },
+      streamInput(c),
+    );
+    return c.json(page);
+  });
+
+  app.get('/api/network/deliveries', async (c) => {
+    const status = c.req.query('status');
+    if (
+      status !== undefined &&
+      !['pending', 'claimed', 'completed', 'failed', 'cancelled'].includes(status)
+    ) {
+      throw new AppError('INVALID_ARGUMENT', 'status is invalid');
+    }
+    const deliveries = await network.deliveries.listDeliveries(principalOf(c), {
+      ...(status === undefined ? {} : { status: status as DeliveryStatus }),
+      ...(c.req.query('limit') === undefined
+        ? {}
+        : { limit: optionalNumber(c.req.query('limit')) }),
+    });
+    return c.json({ deliveries });
+  });
+
+  app.get('/api/network/deliveries/:deliveryId', async (c) => {
+    const delivery = await network.deliveries.getDelivery(
+      principalOf(c),
+      c.req.param('deliveryId'),
+    );
+    return c.json({ delivery });
   });
 
   app.post('/api/network/rooms/direct', async (c) => {
@@ -203,6 +334,9 @@ export function registerNetworkRoutes(
       c.req.param('deliveryId'),
       {
         ...(body.deviceId === undefined ? {} : { deviceId: body.deviceId as string | null }),
+        ...(body.connectionId === undefined
+          ? {}
+          : { connectionId: body.connectionId as string | null }),
         ...(body.leaseSeconds === undefined
           ? {}
           : { leaseSeconds: body.leaseSeconds as number }),
@@ -321,6 +455,28 @@ function optionalNumber(value: string | undefined): number | undefined {
     throw new AppError('INVALID_ARGUMENT', 'limit must be an integer');
   }
   return Number(value);
+}
+
+function streamInput(c: Context<AppEnv>): StreamSyncInput {
+  return {
+    deviceId: requireQuery(c, 'deviceId'),
+    connectionId: requireQuery(c, 'connectionId'),
+    ...(c.req.query('cursor') === undefined ? {} : { cursor: c.req.query('cursor') }),
+    ...(c.req.query('limit') === undefined
+      ? {}
+      : { limit: optionalNumber(c.req.query('limit')) }),
+    ...(c.req.query('waitMs') === undefined
+      ? {}
+      : { waitMs: optionalNumber(c.req.query('waitMs')) }),
+  };
+}
+
+function requireQuery(c: Context<AppEnv>, name: string): string {
+  const value = c.req.query(name);
+  if (value === undefined || value === '') {
+    throw new AppError('INVALID_ARGUMENT', `${name} is required`);
+  }
+  return value;
 }
 
 function progressInput(body: Record<string, unknown>): {

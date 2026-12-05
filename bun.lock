@@ -37,6 +37,13 @@
         "vite": "7.3.8",
       },
     },
+    "apps/worker": {
+      "name": "@webots/worker",
+      "version": "0.1.0",
+      "dependencies": {
+        "@webots/sdk": "workspace:*",
+      },
+    },
     "packages/contracts": {
       "name": "@webots/contracts",
       "version": "0.1.0",
@@ -71,6 +78,10 @@
         "@webots/identity": "workspace:*",
         "@webots/kernel": "workspace:*",
       },
+    },
+    "packages/sdk": {
+      "name": "@webots/sdk",
+      "version": "0.1.0",
     },
   },
   "packages": {
@@ -304,9 +315,13 @@
 
     "@webots/network": ["@webots/network@workspace:packages/network"],
 
+    "@webots/sdk": ["@webots/sdk@workspace:packages/sdk"],
+
     "@webots/server": ["@webots/server@workspace:apps/server"],
 
     "@webots/web": ["@webots/web@workspace:apps/web"],
+
+    "@webots/worker": ["@webots/worker@workspace:apps/worker"],
 
     "baseline-browser-mapping": ["baseline-browser-mapping@2.11.42", "", { "bin": { "baseline-browser-mapping": "dist/cli.cjs" } }, "sha512-zZavzWoNo65+3gcv5AQetEgQ86Rbsge3QPe3wjQFjl1D4/mYzqreOR6DkE0SMMBqYr95w0mLi+69+V0SSeOStQ=="],
 

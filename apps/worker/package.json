@@ -1,0 +1,13 @@
+{
+  "name": "@webots/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@webots/sdk": "workspace:*"
+  },
+  "scripts": {
+    "start": "bun src/main.ts",
+    "once": "bun src/main.ts --once"
+  }
+}

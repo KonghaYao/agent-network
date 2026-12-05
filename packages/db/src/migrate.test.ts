@@ -79,6 +79,7 @@ describe('loadMigrations', () => {
     expect(migrations.map((item) => item.version)).toEqual([
       '0001_identity_project.sql',
       '0003_network_core.sql',
+      '0004_device_connections.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -87,6 +88,16 @@ describe('loadMigrations', () => {
         table === 'schema_migrations' ? `CREATE TABLE IF NOT EXISTS ${table}` : `CREATE TABLE ${table}`;
       expect(migrations[0]?.sql).toContain(statement);
     }
+  });
+
+  test('loads 0004 with connection and sync-boundary additions', async () => {
+    const migrations = await loadMigrations();
+    const device = migrations.find((item) => item.version === '0004_device_connections.sql');
+
+    expect(device?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    expect(device?.sql).toContain('CREATE TABLE connections ');
+    expect(device?.sql).toContain('claimed_by_connection_id uuid');
+    expect(device?.sql).toContain('readable_from_event_seq bigint NOT NULL DEFAULT 0');
   });
 
   test('loads 0003 with the network tables and uniqueness constraints', async () => {

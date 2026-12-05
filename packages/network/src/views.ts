@@ -3,6 +3,8 @@ import type {
   DeliveryOriginKind,
   DeliveryStatus,
   DeliveryView,
+  DeviceBindingView,
+  DeviceConnectionView,
   MessageBodyFormat,
   MessageTargetView,
   MessageView,
@@ -44,6 +46,7 @@ export interface MembershipRow {
   readonly generation: string | number | bigint;
   readonly role: 'owner' | 'admin' | 'member';
   readonly readable_from_seq: string | number | bigint;
+  readonly readable_from_event_seq: string | number | bigint;
   readonly joined_at: Date | string;
   readonly left_at: Date | string | null;
 }
@@ -92,6 +95,7 @@ export interface DeliveryRow {
   readonly claim_id: string | null;
   readonly claimed_by_user_id: string | null;
   readonly claimed_by_device_id: string | null;
+  readonly claimed_by_connection_id: string | null;
   readonly claimed_at: Date | string | null;
   readonly lease_expires_at: Date | string | null;
   readonly next_attempt_at: Date | string | null;
@@ -111,6 +115,67 @@ export interface EventRow {
   readonly entity_id: string | null;
   readonly payload: Record<string, unknown>;
   readonly created_at: Date | string;
+}
+
+export interface DeviceRow {
+  readonly id: string;
+  readonly owner_user_id: string;
+  readonly name: string;
+  readonly platform: string | null;
+  readonly status: 'active' | 'revoked';
+  readonly created_at: Date | string;
+  readonly last_seen_at: Date | string | null;
+  readonly revoked_at: Date | string | null;
+  readonly revoked_by: string | null;
+}
+
+export interface BindingRow {
+  readonly id: string;
+  readonly device_id: string;
+  readonly user_id: string;
+  readonly status: 'active' | 'revoked';
+  readonly connection_generation: string | number | bigint;
+  readonly bound_at: Date | string;
+  readonly revoked_at: Date | string | null;
+  readonly revoked_by: string | null;
+}
+
+export interface ConnectionRow {
+  readonly id: string;
+  readonly binding_id: string;
+  readonly device_id: string;
+  readonly user_id: string;
+  readonly generation: string | number | bigint;
+  readonly connected_at: Date | string;
+  readonly last_heartbeat_at: Date | string;
+  readonly closed_at: Date | string | null;
+  readonly closed_reason: string | null;
+}
+
+export function bindingView(row: BindingRow): DeviceBindingView {
+  return {
+    id: row.id,
+    deviceId: row.device_id,
+    userId: row.user_id,
+    status: row.status,
+    connectionGeneration: seqString(row.connection_generation),
+    boundAt: requiredDateString(row.bound_at),
+    revokedAt: dateString(row.revoked_at),
+  };
+}
+
+export function connectionView(row: ConnectionRow): DeviceConnectionView {
+  return {
+    id: row.id,
+    bindingId: row.binding_id,
+    deviceId: row.device_id,
+    userId: row.user_id,
+    generation: seqString(row.generation),
+    connectedAt: requiredDateString(row.connected_at),
+    lastHeartbeatAt: requiredDateString(row.last_heartbeat_at),
+    closedAt: dateString(row.closed_at),
+    closedReason: row.closed_reason,
+  };
 }
 
 export function roomSummaryFromRow(row: RoomListRow): RoomSummary {
@@ -195,6 +260,7 @@ export function deliveryView(row: DeliveryRow): DeliveryView {
     claimId: row.claim_id,
     claimedByUserId: row.claimed_by_user_id,
     claimedByDeviceId: row.claimed_by_device_id,
+    claimedByConnectionId: row.claimed_by_connection_id,
     claimedAt: dateString(row.claimed_at),
     leaseExpiresAt: dateString(row.lease_expires_at),
     nextAttemptAt: dateString(row.next_attempt_at),

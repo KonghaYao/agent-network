@@ -7,13 +7,15 @@ import type {
   DeliveryProgressInput,
   DeliveryView,
   InboxPage,
+  ListDeliveriesInput,
   ListInboxInput,
   NetworkPrincipal,
 } from './contracts.ts';
 import {
   ensureDeliveryMembership,
   lockDelivery,
-  requireDeviceBinding,
+  requireDeviceBindingForClaim,
+  requireDeviceConnection,
 } from './access.ts';
 import { adjustInboxPendingCount, appendEvent, inboxStreamKey } from './events.ts';
 import { NETWORK_LIMITS } from './limits.ts';
@@ -93,6 +95,50 @@ export class DeliveryService {
     });
   }
 
+  async getDelivery(
+    principal: NetworkPrincipal,
+    deliveryIdInput: string,
+  ): Promise<DeliveryView> {
+    const deliveryId = parseUuid(deliveryIdInput, 'deliveryId');
+    return this.#db.begin(async (tx) => {
+      const rows = (await tx`
+        select * from deliveries
+        where id = ${deliveryId} and recipient_user_id = ${principal.userId}
+        limit 1
+      `) as unknown as DeliveryRow[];
+      const row = rows[0];
+      if (!row) throw deliveryNotFound();
+      return deliveryView(row);
+    });
+  }
+
+  async listDeliveries(
+    principal: NetworkPrincipal,
+    input: ListDeliveriesInput = {},
+  ): Promise<DeliveryView[]> {
+    const limit = normalizePageLimit(
+      input.limit,
+      NETWORK_LIMITS.deliveryPageDefault,
+      NETWORK_LIMITS.deliveryPageMax,
+    );
+    return this.#db.begin(async (tx) => {
+      const rows = input.status === undefined
+        ? ((await tx`
+            select * from deliveries
+            where recipient_user_id = ${principal.userId}
+            order by created_at desc, id
+            limit ${limit}
+          `) as unknown as DeliveryRow[])
+        : ((await tx`
+            select * from deliveries
+            where recipient_user_id = ${principal.userId} and status = ${input.status}
+            order by created_at desc, id
+            limit ${limit}
+          `) as unknown as DeliveryRow[]);
+      return rows.map(deliveryView);
+    });
+  }
+
   async claim(
     principal: NetworkPrincipal,
     deliveryIdInput: string,
@@ -100,12 +146,39 @@ export class DeliveryService {
   ): Promise<DeliveryView> {
     const deliveryId = parseUuid(deliveryIdInput, 'deliveryId');
     const leaseSeconds = normalizeLeaseSeconds(input.leaseSeconds);
-    const deviceId =
+    const requestedDeviceId =
       input.deviceId === undefined || input.deviceId === null
         ? null
         : parseUuid(input.deviceId, 'deviceId');
+    const connectionId =
+      input.connectionId === undefined || input.connectionId === null
+        ? null
+        : parseUuid(input.connectionId, 'connectionId');
 
     return this.#db.begin(async (tx) => {
+      let deviceId = requestedDeviceId;
+      if (connectionId !== null) {
+        if (deviceId === null) {
+          const rows = (await tx`
+            select device_id from connections
+            where id = ${connectionId} and user_id = ${principal.userId}
+            limit 1
+          `) as unknown as { device_id: string }[];
+          const row = rows[0];
+          if (!row) throw new AppError('UNAUTHORIZED', 'Device connection is not active');
+          deviceId = row.device_id;
+        }
+        await requireDeviceConnection(
+          tx,
+          principal,
+          deviceId,
+          connectionId,
+          'share',
+        );
+      } else if (deviceId !== null) {
+        await requireDeviceBindingForClaim(tx, principal, deviceId);
+      }
+
       const delivery = await lockDelivery(tx, principal, deliveryId);
       const claimed = (await tx`
         select
@@ -124,9 +197,6 @@ export class DeliveryService {
       }
 
       await ensureDeliveryMembership(tx, principal, delivery);
-      if (deviceId !== null) {
-        await requireDeviceBinding(tx, principal.userId, deviceId);
-      }
 
       if (delivery.status === 'claimed' && delivery.attempt > 0) {
         // The previous lease expired; keep the attempt history honest.
@@ -149,6 +219,7 @@ export class DeliveryService {
             claim_id = ${claimId},
             claimed_by_user_id = ${principal.userId},
             claimed_by_device_id = ${deviceId},
+            claimed_by_connection_id = ${connectionId},
             claimed_at = clock_timestamp(),
             lease_expires_at = clock_timestamp()
               + (${leaseSeconds}::int * interval '1 second'),
@@ -160,11 +231,11 @@ export class DeliveryService {
 
       await tx`
         insert into delivery_attempts (
-          delivery_id, attempt, claim_id, claimed_by_user_id, device_id,
+          delivery_id, attempt, claim_id, claimed_by_user_id, device_id, connection_id,
           claimed_at, lease_expires_at
         ) values (
           ${deliveryId}, ${nextAttempt}, ${claimId}, ${principal.userId}, ${deviceId},
-          clock_timestamp(),
+          ${connectionId}, clock_timestamp(),
           clock_timestamp() + (${leaseSeconds}::int * interval '1 second')
         )
       `;
@@ -221,6 +292,13 @@ export class DeliveryService {
             reported_at = clock_timestamp()
         where delivery_id = ${deliveryId} and attempt = ${attempt}
       `;
+      if (delivery.claimed_by_connection_id !== null) {
+        await tx`
+          update connections
+          set last_heartbeat_at = clock_timestamp()
+          where id = ${delivery.claimed_by_connection_id} and closed_at is null
+        `;
+      }
 
       const next = updated[0];
       if (!next) throw deliveryNotFound();

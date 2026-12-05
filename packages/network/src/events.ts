@@ -64,6 +64,13 @@ export function inboxStreamKey(userId: string): string {
   return `inbox:${userId}`;
 }
 
+export async function currentStreamHead(tx: DbExecutor, streamKey: string): Promise<bigint> {
+  const rows = (await tx`
+    select head_seq from event_streams where stream_key = ${streamKey} limit 1
+  `) as unknown as { head_seq: string | number | bigint }[];
+  return BigInt(rows[0]?.head_seq ?? 0);
+}
+
 /**
  * inbox_state is a repairable counter for pending work, not a watermark.
  * Callers change it in the same transaction as the delivery state transition.

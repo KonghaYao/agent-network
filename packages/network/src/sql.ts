@@ -76,6 +76,40 @@ export function normalizeLeaseSeconds(value: unknown): number {
   return value;
 }
 
+export function normalizePairingTtlSeconds(value: unknown): number {
+  if (value === undefined || value === null) {
+    return NETWORK_LIMITS.pairingCodeTtlSecondsDefault;
+  }
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > NETWORK_LIMITS.pairingCodeTtlSecondsMax
+  ) {
+    throw new AppError(
+      'INVALID_ARGUMENT',
+      `ttlSeconds must be between 1 and ${NETWORK_LIMITS.pairingCodeTtlSecondsMax}`,
+    );
+  }
+  return value;
+}
+
+export function normalizeWaitMs(value: unknown): number {
+  if (value === undefined || value === null) return 0;
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > NETWORK_LIMITS.streamWaitMsMax
+  ) {
+    throw new AppError(
+      'INVALID_ARGUMENT',
+      `waitMs must be between 0 and ${NETWORK_LIMITS.streamWaitMsMax}`,
+    );
+  }
+  return value;
+}
+
 export function optionalString(
   value: unknown,
   field: string,
@@ -112,4 +146,10 @@ export function roomNotFound(): AppError {
 
 export function deliveryNotFound(): AppError {
   return new AppError('NOT_FOUND', 'Delivery not found');
+}
+
+export function resetRequired(reason: string): AppError {
+  return new AppError('RESET_REQUIRED', 'Sync cursor is no longer valid; start a fresh snapshot', {
+    details: [{ field: 'cursor', reason }],
+  });
 }

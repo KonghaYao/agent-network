@@ -43,7 +43,11 @@ describeDb('network core (real PostgreSQL)', () => {
 
     const db = createDb(TEST_URL, { max: 10 });
     const result = await runMigrations(db);
-    expect(result.applied).toEqual(['0001_identity_project.sql', '0003_network_core.sql']);
+    expect(result.applied).toEqual([
+      '0001_identity_project.sql',
+      '0003_network_core.sql',
+      '0004_device_connections.sql',
+    ]);
     const again = await runMigrations(db);
     expect(again.applied).toEqual([]);
     handle = { db, network: createNetworkService(db) };
@@ -84,6 +88,7 @@ describeDb('network core (real PostgreSQL)', () => {
       'outbox',
       'cursors',
       'inbox_state',
+      'connections',
     ]) {
       expect(names).toContain(table);
     }

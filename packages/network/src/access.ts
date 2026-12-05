@@ -2,7 +2,15 @@ import { AppError } from '@webots/contracts';
 import type { DbExecutor } from '@webots/db';
 import type { NetworkPrincipal } from './contracts.ts';
 import { deliveryNotFound, roomNotFound, seqString } from './sql.ts';
-import type { DeliveryRow, MemberRow, MembershipRow, RoomRow } from './views.ts';
+import type {
+  BindingRow,
+  ConnectionRow,
+  DeliveryRow,
+  DeviceRow,
+  MemberRow,
+  MembershipRow,
+  RoomRow,
+} from './views.ts';
 
 export interface RoomAccess {
   readonly room: RoomRow;
@@ -160,6 +168,140 @@ export async function requireDeviceBinding(
   if (rows.length === 0) {
     throw new AppError('INVALID_ARGUMENT', 'Device is not active for this user');
   }
+}
+
+/**
+ * Claim paths lock the device before the delivery. Device revocation takes the
+ * same lock first, so it cannot miss a claim that commits concurrently.
+ */
+export async function requireDeviceBindingForClaim(
+  tx: DbExecutor,
+  principal: NetworkPrincipal,
+  deviceId: string,
+): Promise<void> {
+  const devices = (await tx`
+    select id from devices
+    where id = ${deviceId}
+      and owner_user_id = ${principal.userId}
+      and status = 'active'
+    for share
+  `) as unknown as { id: string }[];
+  if (devices.length === 0) {
+    throw new AppError('INVALID_ARGUMENT', 'Device is not active for this user');
+  }
+  const bindings = (await tx`
+    select id from device_bindings
+    where device_id = ${deviceId} and user_id = ${principal.userId} and status = 'active'
+    limit 1
+  `) as unknown as { id: string }[];
+  if (bindings.length === 0) {
+    throw new AppError('INVALID_ARGUMENT', 'Device binding is not active for this user');
+  }
+}
+
+export interface DeviceConnectionContext {
+  readonly device: DeviceRow;
+  readonly binding: BindingRow;
+  readonly connection: ConnectionRow;
+}
+
+/**
+ * Locks the device row before the delivery row when `lock` is set, so a
+ * concurrent device revocation waits for the claim rather than racing it.
+ */
+export async function requireDeviceConnection(
+  tx: DbExecutor,
+  principal: NetworkPrincipal,
+  deviceIdInput: string,
+  connectionIdInput: string,
+  lock: 'none' | 'share' = 'none',
+): Promise<DeviceConnectionContext> {
+  const devices = lock === 'share'
+    ? ((await tx`
+        select * from devices
+        where id = ${deviceIdInput} and owner_user_id = ${principal.userId}
+        for share
+      `) as unknown as DeviceRow[])
+    : ((await tx`
+        select * from devices
+        where id = ${deviceIdInput} and owner_user_id = ${principal.userId}
+      `) as unknown as DeviceRow[]);
+  const device = devices[0];
+  if (!device || device.status !== 'active') {
+    throw new AppError('UNAUTHORIZED', 'Device is not active');
+  }
+
+  const bindings = (await tx`
+    select * from device_bindings
+    where device_id = ${deviceIdInput}
+      and user_id = ${principal.userId}
+      and status = 'active'
+    limit 1
+  `) as unknown as BindingRow[];
+  const binding = bindings[0];
+  if (!binding) throw new AppError('UNAUTHORIZED', 'Device binding is not active');
+
+  const connections = lock === 'share'
+    ? ((await tx`
+        select * from connections
+        where id = ${connectionIdInput}
+          and binding_id = ${binding.id}
+          and device_id = ${deviceIdInput}
+          and user_id = ${principal.userId}
+          and closed_at is null
+        for share
+      `) as unknown as ConnectionRow[])
+    : ((await tx`
+        select * from connections
+        where id = ${connectionIdInput}
+          and binding_id = ${binding.id}
+          and device_id = ${deviceIdInput}
+          and user_id = ${principal.userId}
+          and closed_at is null
+        limit 1
+      `) as unknown as ConnectionRow[]);
+  const connection = connections[0];
+  if (!connection) {
+    throw new AppError('UNAUTHORIZED', 'Device connection is not active');
+  }
+
+  return { device, binding, connection };
+}
+
+export async function loadDeviceBinding(
+  tx: DbExecutor,
+  userId: string,
+  deviceId: string,
+  options: { readonly forUpdate?: boolean } = {},
+): Promise<{ device: DeviceRow; binding: BindingRow }> {
+  const devices = options.forUpdate === true
+    ? ((await tx`
+        select * from devices
+        where id = ${deviceId} and owner_user_id = ${userId}
+        for update
+      `) as unknown as DeviceRow[])
+    : ((await tx`
+        select * from devices
+        where id = ${deviceId} and owner_user_id = ${userId}
+      `) as unknown as DeviceRow[]);
+  const device = devices[0];
+  if (!device || device.status !== 'active') {
+    throw new AppError('NOT_FOUND', 'Device not found');
+  }
+
+  const bindings = options.forUpdate === true
+    ? ((await tx`
+        select * from device_bindings
+        where device_id = ${deviceId} and user_id = ${userId} and status = 'active'
+        for update
+      `) as unknown as BindingRow[])
+    : ((await tx`
+        select * from device_bindings
+        where device_id = ${deviceId} and user_id = ${userId} and status = 'active'
+      `) as unknown as BindingRow[]);
+  const binding = bindings[0];
+  if (!binding) throw new AppError('NOT_FOUND', 'Device binding not found');
+  return { device, binding };
 }
 
 export async function lockDelivery(
