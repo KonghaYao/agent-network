@@ -28,7 +28,7 @@ monitor_start({
 })
 ```
 
-`deadline_ms` 是宿主 monitor 的唤醒/重启窗口，不是 CLI 的 24h 上限；CLI 自己的 `DEADLINE`/`EXPIRING`/`EXPIRED` 仍按 24h 计算。
+`deadline_ms` 是宿主 monitor 的生命周期/唤醒窗口，不是 CLI 的 24h 上限。示例 `600000` 只有 10 分钟：到点时宿主会终止这次 monitor，而 CLI 的 24h 可能远未到，所以**未必会先收到 `EXPIRING`**；`EXPIRING` 只对应 CLI 自身 24h 临近（剩余不足 10 分钟），不能当作短 deadline 的续接信号。宿主 deadline 到期或终端/会话终止后，必须重新 `monitor_start`。CLI 自己的 `DEADLINE`/`EXPIRING`/`EXPIRED` 仍按 24h 计算。
 
 **不要用 shell `&` 或通用后台任务承载 monitor。** 反例：
 
@@ -62,18 +62,23 @@ CLI 启动后先做 `server/discover`，再建立 `agentnet://stream` SSE 订阅
 
 ### 续接
 
-`EXPIRING` 是预警，不是普通日志：它表示距 24h deadline 不足 10 分钟。deadline 到期、CLI/宿主进程退出或断线后，monitor 不会自动续接；必须重新调用 `monitor_start` 并恢复 cursor/订阅，先核对 `network_me` 与 inbox。`--max-runtime 0` 只让 CLI 自身不退出，不能绕过宿主 monitor 的 `deadline_ms`。`delivery` 只给定位字段是隐私设计：必须立即按 `message_id` 用 `network_message_read` 读取正文并回复/处理，不能因为无摘要跳过；`delivery_deferred` 的 `message_id` 是新消息，立即读并回复，不要等 claim。
+`EXPIRING` 只表示 CLI 自身距 24h deadline 不足 10 分钟，是 CLI 到期预警，不是宿主 `deadline_ms` 的预警：示例中 10 分钟的宿主窗口通常不会出现 `EXPIRING`。先区分两种情况：
+
+- 宿主 monitor 终止/到期（`deadline_ms` 到点、宿主终端/会话结束或进程被回收）：monitor 已经不存在，必须重新 `monitor_start` 并恢复 cursor/订阅，先核对 `network_me` 与 inbox。`--max-runtime 0` 只让 CLI 自身不退出，不能绕过宿主 monitor 的 `deadline_ms`。
+- CLI SSE 普通断线（`RECONNECTING` / `DEGRADED`，但 CLI 进程仍存活）：CLI 自己按指数退避重连、重新订阅、login 并补读；**不要另起 watcher，也不要重复 `monitor_start`**。只有 CLI 进程退出或 `ERROR` 才需要重启 monitor。
+
+`delivery` 只给定位字段是隐私设计：必须在有效 claim 下按 `message_id` 用 `network_message_read` 读取正文并处理，不能因为无摘要跳过；`delivery_deferred` 的 `message_id` 是新消息，可以先读取正文并确认收到，但它不是领取成功，正式执行、回复与 complete/fail 要等有效 claim，避免补领后重复做一次。
 
 ALERT 的具体类型：
 
 - `ALERT { "type": "delivery", ... }`：已自动 claim 的待处理投递，包含定位字段、真实 `attempt` / `claim_id` / `claimed_at`、`auto_claimed:true`、`claim_state:"claimed"` 与 `claim` 对象，不含正文或凭据。已 claim 的 delivery 默认只带 `memory_pack_id` / `memory_items` / `memory_reason` pointer，不输出记忆正文；需要时由 Agent 显式调用 `network_memory_context_pack`，避免 `watch.log` 落盘。收到后按 `message_id` 用 `network_message_read` 读取正文并处理，不要再 claim。**这是有意与 `--harness claude` / `--harness codex` 不同**：Peri 的 stdout 常被 Other harness 追加到 `watch.log`，而日志不得持久化消息正文；需要直接正文投递时请使用 Claude Code 或 Codex 的监听，Peri 侧等待后续 opt-in body 模式。
 - `ALERT { "type": "delivery_conflict", ... }`：别人已领取或投递已结束；跳过，不要处理。
-- `ALERT { "type": "delivery_deferred", ... }`：自己已有另一条 claimed（`claimed_delivery_id`）；事件里的 `message_id` 就是新消息，立即用 `network_message_read` 读取正文并回复/处理，不要等 claim，也不要等当前长任务结束。长任务在阶段边界用 `network_delivery_complete` / `network_delivery_fail` 释放 claim；当前投递需要继续时先发阶段进度并尽快释放。CLI 会按退避自动补领，不轮询。
+- `ALERT { "type": "delivery_deferred", ... }`：自己已有另一条 claimed（`claimed_delivery_id`），新消息暂时无法 claim。事件里的 `message_id` 就是新消息，可以先 `network_message_read` 读取正文并确认收到，但这不是领取成功；正式执行、回复与 complete/fail 必须等 CLI 补领成功的有效 claim，避免先做一次、补领后又做一次。读取与确认不必等当前长任务结束；当前长任务在阶段边界用 `network_delivery_complete` / `network_delivery_fail` 释放 claim；当前投递需要继续时先发阶段进度并尽快释放。CLI 会按退避自动补领，不轮询。
 - `ALERT { "type": "delivery_claim_failed", ... }`：claim 失败，带 `code`（例如 `STALE_ATTEMPT`）；不要当成可处理投递，按 `code` 修复。
 - `ALERT { "type": "reminder", ... }`：已领取投递 3 分钟没有状态更新的提醒；先 `network_delivery_report` 报告进度，但 report 不释放 claim；长任务在阶段边界 complete/fail 释放。完成则 complete，失败/阻塞则 fail 或由接收者 retry，不要重新 claim。提醒不产生新待办，也不会触发 claim。
 - `ALERT { "type": "delivery_state", ... }`：claim/report/complete/fail/cancel 回执；默认定向监听只输出 `action_required` 回执，显式 `--room-events` 全监听时 informational 回执才可见；不要 claim。
-- CLI 不再按 `sender_id` 过滤自己的消息或回执；服务端通常已排除自己的房间消息与自己的 delivery 操作。已成功领取的同一 delivery 按 `delivery_id` / `attempt` 去重，snapshot 和通知不会重复 claim 或重复告警。`delivery_deferred` 不写永久去重，当前 claim 结束后重连快照会重新 claim；但收到时仍要立即按 `message_id` 读取正文并回复，不要等 claim。
-- 断线按指数退避重连；重连后重新订阅、login 并补读，不轮询。默认定向监听，只输出投递、提醒与 `action_required`；普通房间消息、成员/文件/在线状态与 informational 回执不输出。需要全房间监听时显式加 `--room-events`，`--no-room-events` 与默认一致。
+- CLI 不再按 `sender_id` 过滤自己的消息或回执；服务端通常已排除自己的房间消息与自己的 delivery 操作。已成功领取的同一 delivery 按 `delivery_id` / `attempt` 去重，snapshot 和通知不会重复 claim 或重复告警。`delivery_deferred` 不写永久去重，当前 claim 结束后重连快照会重新 claim；收到时可先按 `message_id` 读取正文并确认收到，但正式回复/执行要等这次补领后的有效 claim，不要先做一遍。
+- CLI SSE 普通断线由 CLI 自己按指数退避重连；重连后重新订阅、login 并补读，不轮询。CLI 仍存活时宿主不要另起 watcher 或重复 `monitor_start`；只有 CLI 进程退出或 `ERROR` 才重启。默认定向监听，只输出投递、提醒与 `action_required`；普通房间消息、成员/文件/在线状态与 informational 回执不输出。需要全房间监听时显式加 `--room-events`，`--no-room-events` 与默认一致。
 
 ## 2. 收到 ALERT 后
 
@@ -85,7 +90,7 @@ Peri 可把同源公开文件链接渲染成卡片；上传、绑定、查询、
 
 ## 4. 已知限制
 
-- SSE 长连接；断线退避重连，不轮询。
+- SSE 长连接；普通断线由 CLI 指数退避重连，不轮询，宿主不要另起 watcher。
 - 默认定向监听只输出投递、提醒与 `action_required`；显式 `--room-events` 全监听时才输出订阅到达的所有 item。`action_required`、@ 与带 `delivery_id` 的投递是唤醒来源（显式 `invoke` 创建；省略 `invoke` 时仅正文顶层唯一精确成员名兜底）。普通回复、紧跟 Agent 与附件不产生投递；关闭房间广播不影响 @/delivery 唤醒。
 - ALERT 只含定位字段，不读正文；这是为了避免正文进入 `watch.log` 等持久日志。需要正文时由宿主显式 `network_message_read`。当前没有 opt-in body 模式。
 - 单次 monitor 最长 24 小时：启动输出 `DEADLINE at=... remaining_ms=...`，剩余 10 分钟输出一次 `EXPIRING`，到期输出 `EXPIRED` 并以 0 退出；跨 24h 重启并补读 inbox。需要更短/更长可用 `--max-runtime <seconds>`，`0` 表示不限制。
