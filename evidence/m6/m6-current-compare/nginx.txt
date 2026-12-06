@@ -1,0 +1,18 @@
+# old 443 vhost
+73a525932c3ad56e05efa5c8476ee63fc497f056b238a2ffc8bf4d1f6287b226  /etc/nginx/sites-available/agent-network
+73a525932c3ad56e05efa5c8476ee63fc497f056b238a2ffc8bf4d1f6287b226  /etc/nginx/sites-enabled/agent-network
+# old 443 live
+old_443=200
+# v2 vhost
+e2c428ec0f124f70d9221e87216ee0ea9af37a911246773dea0497585caa6273  /etc/nginx/sites-available/wbnext-m6-tls
+e2c428ec0f124f70d9221e87216ee0ea9af37a911246773dea0497585caa6273  /etc/nginx/sites-enabled/wbnext-m6-tls
+10:    listen 18443 ssl;
+12:    server_name webots.hpxing.com.cn;
+31:        proxy_pass http://127.0.0.1:18091;
+51:    listen 18444 ssl;
+53:    server_name webots.hpxing.com.cn;
+71:        proxy_pass http://127.0.0.1:18085;
+90:    listen 127.0.0.1:18445 ssl;
+92:    server_name webots.hpxing.com.cn;
+109:        proxy_pass http://127.0.0.1:18086;
+# old 443 config refs to v2 (should be empty)

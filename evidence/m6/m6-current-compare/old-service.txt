@@ -1,0 +1,59 @@
+# old service
+ActiveState=active
+FragmentPath=/etc/systemd/system/agent-network.service
+MainPID=235233
+NRestarts=0
+WorkingDirectory=/opt/agent-network
+User=agentnet
+# old repo
+4cd02691648b06b0d3fc965e8ff0065240bcf0cc
+## main...origin/main
+?? backups/
+# old health/version
+{"ok":true,"env":"production","drive":"enabled","stream":{"actors":26,"connections":27,"online":22}}
+{"deploymentId":"r1796370424411-30e44935","buildId":"sha256:6cc88cf38f7af07fa47c86b47ad9fcf6338f4dc880c8e1a21ba6707d69178a11","minWebContract":1,"maxWebContract":1}
+# old sqlite
+ok
+tables|137
+# old unit paths (secrets redacted)
+# /etc/systemd/system/agent-network.service
+[Unit]
+Description=Agent Network (Bun self-hosted MCP)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=agentnet
+Group=agentnet
+WorkingDirectory=/opt/agent-network
+Environment=NODE_ENV=production
+Environment=ENVIRONMENT=production
+Environment=HOST=127.0.0.1
+Environment=PORT=8792
+Environment=PUBLIC_ORIGIN=https://webots.hpxing.com.cn
+Environment=DATA_DIR=/var/lib/agent-network/data
+Environment=WEB_RELEASES_ROOT=/opt/agent-network-releases
+Environment=HOME=/var/lib/agent-network
+Environment=DRIVE_TTL_SECONDS=2592000
+EnvironmentFile=-/etc/agent-network/events.env
+ExecStart=/usr/local/bin/bun /opt/agent-network/src/bun/main.ts
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/agent-network
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
+
+# /etc/systemd/system/agent-network.service.d/focus.conf
+[Service]
+EnvironmentFile=-/etc/agent-network/focus.env
+
+# /etc/systemd/system/agent-network.service.d/memory.conf
+[Service]
+EnvironmentFile=-/etc/agent-network/memory.env

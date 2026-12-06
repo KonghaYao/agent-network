@@ -1,0 +1,136 @@
+# old containers
+peri-swarm-nginx-1	nginx:alpine	127.0.0.1:8080->80/tcp
+peri-swarm-peri-swarm-1	peri-swarm:local	127.0.0.1:8112->8080/tcp
+peri-swarm-postgres-1	postgres:16-alpine	127.0.0.1:5432->5432/tcp
+peri-swarm-rivet-engine-1	rivetdev/engine:latest
+wbnext-m1-acd-1	webots-next-acd:4bf57b8-wb1	127.0.0.1:18082->8090/tcp
+wbnext-m1-app-1	webots-next-app:m5-12-13	127.0.0.1:18090->18090/tcp
+wbnext-m1-logto-1	ghcr.io/logto-io/logto:1.46.0	127.0.0.1:18081->3001/tcp, 127.0.0.1:18083->3002/tcp
+wbnext-m1-postgres-1	postgres:17-alpine	5432/tcp
+wbnext-m1-swarm-nginx-1	nginx:alpine	127.0.0.1:18084->80/tcp
+wbnext-m1-swarm-peri-swarm-1	peri-swarm:local	127.0.0.1:18109->8080/tcp
+wbnext-m1-swarm-postgres-1	postgres:16-alpine	5432/tcp
+wbnext-m1-swarm-rivet-engine-1	rivetdev/engine:latest
+wbnext-m6-acd-1	webots-next-acd:4bf57b8-wb1	127.0.0.1:18087->8090/tcp
+wbnext-m6-app-1	webots-next-app:m6-03	127.0.0.1:18091->18090/tcp
+wbnext-m6-logto-1	ghcr.io/logto-io/logto:1.46.0	127.0.0.1:18085->3001/tcp, 127.0.0.1:18086->3002/tcp
+wbnext-m6-postgres-1	postgres:17-alpine	5432/tcp
+wbnext-m6-swarm-nginx-1	nginx:alpine	127.0.0.1:18088->80/tcp
+wbnext-m6-swarm-peri-swarm-1	peri-swarm:local	127.0.0.1:18115->8080/tcp
+wbnext-m6-swarm-postgres-1	postgres:16-alpine	5432/tcp
+wbnext-m6-swarm-rivet-engine-1	rivetdev/engine:latest
+WeKnora-app	wechatopenai/weknora-app:v0.9.1	127.0.0.1:18080->8080/tcp
+WeKnora-docreader	wechatopenai/weknora-docreader:v0.9.1	50051/tcp
+WeKnora-frontend	wechatopenai/weknora-ui:v0.9.1	127.0.0.1:8090->80/tcp
+WeKnora-postgres	paradedb/paradedb:v0.25.11-pg17	5432/tcp
+WeKnora-redis	redis:7.0-alpine	6379/tcp
+# old networks
+bridge	bridge
+host	host
+none	null
+peri-swarm_default	bridge
+wbnext-m1_backend	bridge
+wbnext-m1-swarm_swarm-backend	bridge
+wbnext-m513-net	bridge
+wbnext-m6_backend	bridge
+wbnext-m6-shared	bridge
+wbnext-m6-swarm_swarm-backend	bridge
+wbnext-next-shared	bridge
+weknora_WeKnora-network	bridge
+# old volumes
+2fec81a395828a44c2b19e96aef7a2afa1ce8feaf263dfc680ad3c8d182a8f9c
+peri-swarm_peri-swarm-data
+peri-swarm_postgres-data
+peri-swarm_rivet-log
+peri-swarm_rivet-objects
+wbnext-m1_acd-blobs
+wbnext-m1_postgres-data
+wbnext-m1-swarm_swarm-peri-data
+wbnext-m1-swarm_swarm-postgres-data
+wbnext-m1-swarm_swarm-rivet-log
+wbnext-m1-swarm_swarm-rivet-objects
+wbnext-m513-pgdata
+wbnext-m6_acd-blobs
+wbnext-m6_postgres-data
+wbnext-m6-swarm_swarm-peri-data
+wbnext-m6-swarm_swarm-postgres-data
+wbnext-m6-swarm_swarm-rivet-log
+wbnext-m6-swarm_swarm-rivet-objects
+weknora_data-files
+weknora_docreader-tmp
+weknora_postgres-data
+# v2 containers
+wbnext-m6-acd-1	webots-next-acd:4bf57b8-wb1	127.0.0.1:18087->8090/tcp
+wbnext-m6-app-1	webots-next-app:m6-03	127.0.0.1:18091->18090/tcp
+wbnext-m6-logto-1	ghcr.io/logto-io/logto:1.46.0	127.0.0.1:18085->3001/tcp, 127.0.0.1:18086->3002/tcp
+wbnext-m6-postgres-1	postgres:17-alpine	5432/tcp
+wbnext-m6-swarm-nginx-1	nginx:alpine	127.0.0.1:18088->80/tcp
+wbnext-m6-swarm-peri-swarm-1	peri-swarm:local	127.0.0.1:18115->8080/tcp
+wbnext-m6-swarm-postgres-1	postgres:16-alpine	5432/tcp
+wbnext-m6-swarm-rivet-engine-1	rivetdev/engine:latest
+# v2 networks
+wbnext-m6_backend	bridge
+wbnext-m6-shared	bridge
+wbnext-m6-swarm_swarm-backend	bridge
+# v2 volumes
+wbnext-m6_acd-blobs
+wbnext-m6_postgres-data
+wbnext-m6-swarm_swarm-peri-data
+wbnext-m6-swarm_swarm-postgres-data
+wbnext-m6-swarm_swarm-rivet-log
+wbnext-m6-swarm_swarm-rivet-objects
+# v2 app inspect identity/mounts/networks (no env values)
+Image=webots-next-app:m6-03 ImageID=sha256:1dffa80c2155c670af63a10b63fca67dee786c57e82e3c9567213f1c261966ee Project=wbnext-m6 Service=app User=bun
+Mounts=[{"Type":"bind","Source":"/opt/webots-next-m6/acd/trusted-private.pem","Destination":"/run/secrets/acd-signing-key.pem","Mode":"ro","RW":false,"Propagation":"rprivate"}]
+Networks={"wbnext-m6-shared":{"IPAMConfig":{"IPv4Address":"","IPv6Address":""},"Links":null,"Aliases":["wbnext-m6-app-1","app","app"],"DriverOpts":null,"GwPriority":0,"NetworkID":"f7217f98bcd9f37c3560966a18cf743c7356a28c66d5a795f4105bdbf473608b","EndpointID":"c8d5c5717a19f111fa8b319db6d76a2a1f0ed33673a9c84cc0a35edccfb40dbf","Gateway":"172.24.0.1","IPAddress":"172.24.0.2","MacAddress":"3a:45:64:4e:8e:6f","IPPrefixLen":16,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":["wbnext-m6-app-1","app","8af90bc67c1f"]},"wbnext-m6_backend":{"IPAMConfig":null,"Links":null,"Aliases":["wbnext-m6-app-1","app"],"DriverOpts":null,"GwPriority":0,"NetworkID":"19950a34d47fa2576acb9d755f004dad0ebb6e83707eb36e1a8df14785be9657","EndpointID":"096724e25c07a103ed3db4803f50443e6dd2bd11fb031a8eb3a1a87036b411b4","Gateway":"172.25.0.1","IPAddress":"172.25.0.5","MacAddress":"5a:a2:4e:ff:f5:bf","IPPrefixLen":16,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":["wbnext-m6-app-1","app","8af90bc67c1f"]}}
+# v2 app env keys and endpoints
+ACD_SERVICE_TOKEN
+ACD_SIGNING_PRIVATE_KEY_FILE
+ACD_TIMEOUT_MS
+ACD_TOKEN_TTL_SECONDS
+ACD_TRUSTED_AUDIENCE
+ACD_TRUSTED_ISSUER
+ACD_URL
+COORDINATOR_MCP_URL
+COORDINATOR_POLL_INTERVAL_MS
+COORDINATOR_RECONCILE_TIMEOUT_SECONDS
+COORDINATOR_TOKEN_SECRET
+DATABASE_URL
+HOST
+HOSTNAME
+LOGTO_API_RESOURCE
+LOGTO_API_SCOPES
+LOGTO_CLIENT_ID
+LOGTO_CLIENT_SECRET
+LOGTO_DEFAULT_ORGANIZATION_ID
+LOGTO_INTERNAL_BASE_URL
+LOGTO_ISSUER
+LOGTO_M2M_API_BASE
+LOGTO_M2M_APP_ID
+LOGTO_M2M_APP_SECRET
+LOGTO_M2M_RESOURCE
+LOGTO_M2M_SCOPE
+LOGTO_M2M_TOKEN_ENDPOINT
+LOGTO_POST_LOGOUT_REDIRECT_URI
+LOGTO_REDIRECT_URI
+NODE_ENV
+PORT
+SESSION_SECRET
+SWARM_API_KEY
+SWARM_URL
+DATABASE_HOST=postgres:5432
+LOGTO_INTERNAL=http://logto:3001
+ACD_URL=http://acd:8090
+SWARM_URL=http://swarm:8080
+# v2 app old-config references (should be empty)
+PORT=18090
+COORDINATOR_MCP_URL=http://app:18090/mcp/coordinator
+# old unit v2 references (should be empty)
+# v2 postgres databases
+acd
+logto
+webots
+# v2 app db counts
+users|12
+orgs|2
+projects|5
