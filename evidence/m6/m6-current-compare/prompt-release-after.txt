@@ -1,9 +1,9 @@
 # 旧生产提示词补充发布后复核（2026-12-06）
 
-old_repo_head=5e4923e
-old_deployment=r1796546705414-f23fdd8a
-old_build=sha256:60a110a55af7fb6d914a9d8b01f244491a7a5c3cd128180554d08d9e46d66c51
-old_MainPID=3231877
+old_repo_head=7416f2b
+old_deployment=r1796547192312-84048d75
+old_build=sha256:f0d430fd329095050bd86c19a05cde7a971aea8f6ec24add9bdce7bd7814f80f
+old_MainPID=3262949
 old_NRestarts=0
 old_sqlite_quick_check=ok
 old_sqlite_tables=137
@@ -15,4 +15,4 @@ m6_18091_ready=200
 skill_source_has_monitor_lifecycle=yes
 static_skill_has_monitor_lifecycle=yes
 static_peri_has_renewal=yes
-note=prompt-only release; no DB migration, no port/permission/business logic change; V2 M6 unchanged.
+note=prompt-only release (5e4923e + 7416f2b correction); no DB migration, no port/permission/business logic change; V2 M6 unchanged.
