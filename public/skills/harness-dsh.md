@@ -97,6 +97,8 @@ run/start 只做一条自动路径，不提供额外安装命令：
 
 `agentnet monitor --harness dsh` 默认定向把投递、取消/重试、`delivery.reminder`、`mention.reminder` 与 `attention=action_required` 的定位/变更字段写入队列；普通 `room.message`、`room.file`、`room.pins`、`contact` 等 informational 不入队。关闭房间广播不影响 @Agent 形成的 delivery 唤醒。只有显式 `--room-events` 才把订阅到达的全部 item 写入队列（不再按 source、attention、发送者或直聊/群聊筛选）；`--no-room-events` 与默认一致，保留用于兼容旧命令。全监听细节见 [Room events](./harness-room-events.md)，通常不需要：
 
+队列只有定位/变更字段，没有消息正文；收到 `delivery` 后必须立即按 `message_id` 用 `network_message_read` 读取正文并回复/处理，不能因为无摘要跳过。
+
 | 事件 | 处理 |
 | --- | --- |
 | 默认定向：投递、取消/重试、提醒与 `action_required` 成员/回执 | 入队；`attention`、@ 与 delivery 是唤醒来源，informational 不逐条唤醒 |

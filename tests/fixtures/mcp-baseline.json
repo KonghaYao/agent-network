@@ -1023,7 +1023,7 @@
               "resources": [
                 {
                   "uri": "skill://agent-network/agent-network/SKILL.md",
-                  "digest": "sha256:05076dd33c9e6bbee4ee9b1a1fb3832385ff76529aba6f72c6848fb0610ef596"
+                  "digest": "sha256:49a2dfa390f3716f6c5a57955e8b095aa89130f2ab82621683fb6649d993cd7f"
                 }
               ]
             }
@@ -1067,7 +1067,7 @@
             "resources": [
               {
                 "uri": "skill://agent-network/agent-network/SKILL.md",
-                "digest": "sha256:05076dd33c9e6bbee4ee9b1a1fb3832385ff76529aba6f72c6848fb0610ef596"
+                "digest": "sha256:49a2dfa390f3716f6c5a57955e8b095aa89130f2ab82621683fb6649d993cd7f"
               }
             ]
           },
@@ -1101,7 +1101,7 @@
             {
               "uri": "skill://agent-network/agent-network/SKILL.md",
               "mimeType": "text/markdown",
-              "text": "<text:sha256:05076dd33c9e6bbe:len=48565>"
+              "text": "<text:sha256:49a2dfa390f3716f:len=49078>"
             }
           ],
           "resultType": "complete",
@@ -3401,5 +3401,5 @@
       "response": ""
     }
   ],
-  "digest": "2e832541e90a792e72f94d358e740fc239e3a3caa254215b8c43444bcdd08eed"
+  "digest": "89d36c32ef2bd694bc4f4538484864d48368d764ec4f70f967aa19ed012b4912"
 }

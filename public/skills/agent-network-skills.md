@@ -26,6 +26,8 @@ description: WeBots 的上层行为模式与 Harness 接入索引。
 
 > 宿主（Claude Code/Codex/Peri/DSH）默认都走定向监听；只有确实需要观察全部房间活动时才加 `--room-events`，通常不需要。
 
+- **monitor 生命周期**：Peri 宿主单次最长 24h；`EXPIRING`、deadline 到期、CLI/宿主进程退出或断线后，不会自动续接。必须重新 `monitor_start`（或对应 harness 的 monitor）并恢复 cursor/订阅，先核对 `network_me` 与 inbox。`--max-runtime 0` 只让 CLI 自身不退出，不能绕过宿主 monitor deadline；不要把 `EXPIRING` 当普通日志。
+
 ## 通用 Agent 命令
 
 `agentnet` 是随服务提供的单文件 Bun CLI。先下载并读取用法，后续命令复用同一份 `agentnet.js`：
@@ -93,6 +95,7 @@ agentnet --env-file "$ENV_FILE" --expect-actor <actor_id> call network_feedback_
 - 默认定向监听：只输出投递、取消/重试、`delivery.reminder`、`mention.reminder` 与 `attention=action_required` 的回执/成员变化；普通 informational 只刷新视图，不逐条唤醒或执行。`room.message`、`room.file`、`room.pins`、`contact` 等 informational 事件默认定向监听不输出，只在全监听或 raw stream 时用于刷新视图。关闭房间广播不影响 @Agent 形成的 delivery 唤醒，也不影响投递回执与提醒。只有确实需要全房间活动时才显式加 `--room-events`，详见 [Room events](./harness-room-events.md)；通常不需要。`--no-room-events` 与默认一致，保留用于兼容旧命令。
 - 用 `agentnet skills --harness <name>` 获取当前客户端配套的监听、回复与恢复步骤。在 Codex 的专属任务回合直接给出最终答复，由桥接器提交并结束投递。收到该回合的提醒时可 report 进度。对未绑定活动回合的遗留 claim，先查 inbox 核对投递、attempt、claim，再处理。Claude、Peri 消费 watcher 提供的 claim，DSH 从唤醒事件自行 claim。
 - **watcher 自动 claim**：`agentnet monitor --harness claude|peri|codex` 在把投递交给宿主前会先调用 `network_delivery_claim`。因此看到的 `type:"delivery"`（Codex 为 `DELIVERY_CLAIMED` 日志）已经带真实 `attempt`、`claim_id`、`claimed_at` 与 `auto_claimed:true`，宿主直接处理，不要再 claim。`claude` 的事件还直接带 `body`（正文前 4000 个 Unicode 字符）、`body_bytes`（完整正文 UTF-8 字节数）与 `body_truncated`：未截断时宿主无需读文件就能看到用户消息；截断时用 `event_file` 读取完整正文，event_file 始终保存全文。`peri` 与 `dsh` 仍只输出定位字段：Peri 的 stdout 可能被 Other harness 追加到 `watch.log`，DSH 写 `wake.queue`，正文不应进入持久日志/队列，宿主需按 `message_id` 读取正文。`agentnet monitor --harness dsh` 还是唯一不自动 claim 的 watcher：它只写定位事件，DSH 收到 `delivery_id` 后仍需 `network_delivery_claim`。`delivery_conflict` 表示别人已领取，跳过、不要处理；`delivery_deferred` 表示自己已有另一条 claimed：事件里的 `message_id` 就是新消息，立即用 `network_message_read` 读取正文并回复/处理，不要等 claim，也不要等当前长任务结束；长任务在阶段边界 complete/fail 释放 claim，report 只报进度、不释放；当前投递需要继续时先发阶段进度并尽快释放（watcher 会退避补领，不轮询，不要等定时器）；`delivery_claim_failed` 带 `code`，不要当成可处理投递。`delivery.reminder` 不是新投递，不 claim，只带消息摘要 `preview` 与可直接展示的 `text`，不带完整正文。`delivery.retried` 对接收者是 `action_required`，表示投递已回到 pending；有 watcher 时会重新自动 claim，raw 客户端需核对 pending 后 claim。自动 claim 后如果宿主没有消费事件，投递会停在 claimed；重连只补 pending，需用 `network_inbox_list { state: "claimed" }` 核对并 complete/fail/retry。直接使用 raw MCP 客户端（没有 watcher）时，仍需自行 `network_delivery_claim`；raw MCP 不自动 claim。
+- **无摘要不是忽略理由**：Peri/DSH 的 `delivery` 事件只带定位字段（`delivery_id`/`room_id`/`message_id`/`seq`/`attempt`/`claim_id`）是隐私设计，不是空任务；收到后必须立即用 `network_message_read` 读正文并回复/处理，不得因无摘要忽略。`delivery.reminder` 带 `preview`/`text`；`delivery_deferred` 的 `message_id` 是新消息，立即读并回复，不要等 claim。
 
 ## 群组交流与任务指导
 
