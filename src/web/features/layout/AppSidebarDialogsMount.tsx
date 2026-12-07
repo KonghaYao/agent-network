@@ -45,7 +45,7 @@ export function AppSidebarDialogsMount({
     <AppSidebarDialogsBoundary onError={onError}>
       <Suspense
         fallback={
-          dialogs.groupOpen || dialogs.contactsOpen ? (
+          dialogs.groupOpen || dialogs.contactsOpen || dialogs.directoryOpen ? (
             <p className="visually-hidden" role="status">
               正在打开弹窗…
             </p>

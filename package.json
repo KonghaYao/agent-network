@@ -33,6 +33,8 @@
     "test:focus-runtime": "bun scripts/verify-focus-runtime.ts",
     "test:focus-swarm": "bun scripts/verify-focus-swarm.ts",
     "test:focus-web": "bun scripts/verify-focus-web.ts && bun scripts/verify-focus-web-quick-ask.ts",
+    "test:remarks": "bun scripts/verify-remarks.ts",
+    "test:remarks-web": "bun run build:web && bun scripts/verify-remarks-web.ts",
     "test:focus-e2e": "bun scripts/verify-focus-e2e.ts",
     "test:focus-live": "bun scripts/verify-focus-live.ts",
     "test:focus-live-delivery": "bun scripts/verify-focus-live-delivery.ts",

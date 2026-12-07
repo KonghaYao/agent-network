@@ -4,6 +4,7 @@ import { lazy, Suspense, useRef, useState } from 'react';
 
 import type { WebIdentity } from '../../lib/identity';
 import { useWebSession } from '../../hooks/useWebSession';
+import { ContactsDirectoryDialog } from '../contacts/ContactsDirectoryDialog';
 import { useFocusEntry } from '../focus/FocusEntry';
 import { openActorIntro } from '../intro/intro-store';
 import { openAgentMemory } from '../memory/memory-store';
@@ -35,6 +36,7 @@ export function AccountMenu({ me }: { me: WebIdentity | null }) {
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [directoryOpen, setDirectoryOpen] = useState(false);
   // 移动端没有侧栏 footer，入口放进菜单第一组；与侧栏共用同一状态与动作。
   const focus = useFocusEntry();
   // 菜单项会随关闭动画卸载；打开时记下当时的稳定入口，供 dialog 归还焦点。
@@ -77,6 +79,12 @@ export function AccountMenu({ me }: { me: WebIdentity | null }) {
     });
   }
   items.push(
+    {
+      id: 'account-contacts-directory',
+      label: '通讯录',
+      disabled: !token || !me,
+      onSelect: () => setDirectoryOpen(true),
+    },
     {
       id: 'account-rename',
       label: '修改我的名称',
@@ -208,6 +216,11 @@ export function AccountMenu({ me }: { me: WebIdentity | null }) {
       <ArchiveAgentsDialog
         open={archiveOpen}
         onOpenChange={closeAndReturnFocus(setArchiveOpen)}
+      />
+      <ContactsDirectoryDialog
+        open={directoryOpen}
+        onOpenChange={closeAndReturnFocus(setDirectoryOpen)}
+        returnFocusRef={toggleFocusRef}
       />
       {memoryOpen ? (
         <Suspense fallback={null}>

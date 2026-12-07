@@ -337,6 +337,10 @@ async function main(): Promise<void> {
     'network_device_list',
     'network_device_revoke',
     'network_contacts_list',
+    'network_contacts_remarks_get',
+    'network_contacts_remark_set',
+    'network_contacts_tag_list',
+    'network_contacts_tag_delete',
     'network_contact_search',
     'network_contact_add',
     'network_contact_remove',
@@ -490,6 +494,10 @@ async function main(): Promise<void> {
     'network_device_list',
     'network_device_revoke',
     'network_contact_search',
+    'network_contacts_remarks_get',
+    'network_contacts_remark_set',
+    'network_contacts_tag_list',
+    'network_contacts_tag_delete',
     'network_message_send',
     'network_message_search',
     'network_message_context',
@@ -558,6 +566,69 @@ async function main(): Promise<void> {
       focusCompleteDescription.includes('idempotent=true') &&
       focusCompleteDescription.includes('不自动归档'),
     focusCompleteDescription,
+  );
+  const remarksGetTool = listed?.tools?.find(
+    (tool) => tool.name === 'network_contacts_remarks_get',
+  );
+  const remarksGetInput = remarksGetTool?.inputSchema as
+    | { properties?: Record<string, unknown>; required?: string[] }
+    | undefined;
+  const remarksSetTool = listed?.tools?.find(
+    (tool) => tool.name === 'network_contacts_remark_set',
+  );
+  const remarksSetInput = remarksSetTool?.inputSchema as
+    | { properties?: Record<string, unknown>; required?: string[] }
+    | undefined;
+  const contactsListTool = listed?.tools?.find(
+    (tool) => tool.name === 'network_contacts_list',
+  );
+  const contactsListInput = contactsListTool?.inputSchema as
+    | { properties?: Record<string, unknown> }
+    | undefined;
+  const contactsListOutput = contactsListTool?.outputSchema as
+    | { properties?: Record<string, unknown> }
+    | undefined;
+  check(
+    '联系人列表支持标签筛选并输出备注/标签',
+    Object.keys(contactsListInput?.properties ?? {}).sort().join(',') ===
+      'cursor,limit,tag_id' &&
+      JSON.stringify(contactsListOutput ?? {}).includes('"remark"') &&
+      JSON.stringify(contactsListOutput ?? {}).includes('"tags"'),
+    contactsListTool,
+  );
+  check(
+    '备注读取声明 owner-only 与无事件',    deviceDescription('network_contacts_remarks_get').includes('Bearer') &&
+      deviceDescription('network_contacts_remarks_get').includes('不接受 owner 参数') &&
+      deviceDescription('network_contacts_remarks_get').includes('不写 events/outbox/inbox') &&
+      Object.keys(remarksGetInput?.properties ?? {}).join(',') === 'actor_ids' &&
+      remarksGetInput?.required?.includes('actor_ids') === true,
+    remarksGetTool,
+  );
+  check(
+    '备注写入声明全量替换、幂等与隐私',
+    deviceDescription('network_contacts_remark_set').includes('全量替换') &&
+      deviceDescription('network_contacts_remark_set').includes('目标永远不可见') &&
+      deviceDescription('network_contacts_remark_set').includes('IDEMPOTENCY_CONFLICT') &&
+      deviceDescription('network_contacts_remark_set').includes('不写 actors') &&
+      deviceDescription('network_contacts_remark_set').includes('events/outbox/inbox') &&
+      Object.keys(remarksSetInput?.properties ?? {}).sort().join(',') ===
+        'actor_id,remark,request_id,tag_ids,tag_names',
+    remarksSetTool,
+  );
+  check(
+    '标签字典只读且按 owner 隔离',
+    deviceDescription('network_contacts_tag_list').includes('自己创建的标签字典') &&
+      deviceDescription('network_contacts_tag_list').includes('不返回其他 owner') &&
+      deviceDescription('network_contacts_tag_list').includes('只读'),
+    listed?.tools?.find((tool) => tool.name === 'network_contacts_tag_list'),
+  );
+  check(
+    '标签删除声明幂等且不泄露他人标签',
+    deviceDescription('network_contacts_tag_delete').includes('deleted=false') &&
+      deviceDescription('network_contacts_tag_delete').includes('idempotent=true') &&
+      deviceDescription('network_contacts_tag_delete').includes('不泄露存在性') &&
+      deviceDescription('network_contacts_tag_delete').includes('不写 events/outbox/inbox'),
+    listed?.tools?.find((tool) => tool.name === 'network_contacts_tag_delete'),
   );
   const contactSearchTool = listed?.tools?.find(
     (tool) => tool.name === 'network_contact_search',

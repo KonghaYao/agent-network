@@ -11,7 +11,15 @@ export const queryKeys = {
   roomFiles: (roomId: string) => ['room', roomId, 'files'] as const,
   history: (roomId: string, timeline: boolean) =>
     ['room', roomId, 'history', timeline ? 'timeline' : 'default'] as const,
-  contacts: (actorId: string | null) => ['contacts', actorId ?? 'anonymous'] as const,
+  contacts: (actorId: string | null, tagId: string | null = null) =>
+    tagId
+      ? (['contacts', actorId ?? 'anonymous', tagId] as const)
+      : (['contacts', actorId ?? 'anonymous'] as const),
+  /** 私有备注批量查询；`['remarks']` 是写操作后的统一失效前缀。 */
+  remarks: (actorId: string | null, actorIds: readonly string[]) =>
+    ['remarks', actorId ?? 'anonymous', [...actorIds].sort().join('|')] as const,
+  remarkTags: (actorId: string | null) =>
+    ['remarks', 'tags', actorId ?? 'anonymous'] as const,
   contactBlocks: (actorId: string | null) => ['contact-blocks', actorId ?? 'anonymous'] as const,
   agentManagement: (actorId: string | null) =>
     ['agent-management', actorId ?? 'anonymous'] as const,

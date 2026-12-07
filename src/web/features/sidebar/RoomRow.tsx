@@ -49,6 +49,7 @@ export function RoomRow({
           hint="右键或长按打开会话操作"
           data-room-id={room.room_id}
           data-room-name={room.name}
+          data-room-remark={room.remark || undefined}
           data-room-kind={room.kind}
           aria-haspopup="menu"
         >
@@ -79,7 +80,7 @@ export function RoomRow({
           </span>
           <div className="room-main">
             <div className="room-top">
-              <span className="room-name">{room.name}</span>
+              <span className="room-name">{room.displayName}</span>
               {preferenceLabel ? (
                 <span className="room-pref-label" aria-label={preferenceLabel}>
                   {preferenceLabel}

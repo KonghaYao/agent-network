@@ -11,6 +11,7 @@ import { sortedPairKeySql } from '../storage/pair-key';
 import { getActor, getContact, visibleActorSql } from '../storage/queries';
 import type { ActorRow } from '../storage/rows';
 import { operationsStatement, runIdempotent } from '../storage/transactions/runner';
+import { loadRemarkStates, type ActorRemarkState, type ActorTagRef } from './actor-remarks';
 import { endRelationStatements, getActiveRelation, relationEndedByBlockSql } from './contact-relations';
 import { resolveContactTarget } from './contact-target';
 import { avatarUrl } from './avatar';
@@ -20,6 +21,10 @@ export interface ContactView {
   actor_id: string;
   kind: 'human' | 'agent';
   name: string;
+  /** 当前 owner 的私有备注；空串表示未设置。 */
+  remark: string;
+  /** 当前 owner 的私有标签，按名称排序。 */
+  tags: ActorTagRef[];
   agent_session_id: string | null;
   avatar_url: string | null;
   relation: 'active' | 'none';
@@ -36,11 +41,14 @@ function contactView(
   actor: ActorRow,
   createdAt: number,
   relation: 'active' | 'none',
+  state: ActorRemarkState | undefined,
 ): ContactView {
   return {
     actor_id: actor.actor_id,
     kind: actor.kind,
     name: actor.name,
+    remark: state?.remark ?? '',
+    tags: state?.tags ?? [],
     agent_session_id: actor.agent_session_id,
     avatar_url: avatarUrl(actor.avatar_file_id),
     relation,
@@ -60,16 +68,47 @@ export async function contactsList(
   input: ContactsListInput,
 ): Promise<ContactPage> {
   const owner = actorId(principal);
-  const scope = `contacts:${owner}`;
+  // 标签筛选改变结果集，必须换 scope，避免旧游标跨筛选继续翻页。
+  const scope = input.tag_id ? `contacts:${owner}:${input.tag_id}` : `contacts:${owner}`;
   const limit = clampPage(input.limit, LIMITS.historyPageDefault, LIMITS.historyPageMax);
   const cursor = input.cursor ? decodeCursor(input.cursor, scope) : null;
 
-  const where = cursor
-    ? 'c.owner_actor_id = ? AND (c.created_at < ? OR (c.created_at = ? AND c.target_actor_id > ?))'
-    : 'c.owner_actor_id = ?';
-  const binds: unknown[] = cursor
-    ? [owner, cursor.seq, cursor.seq, cursor.key ?? '']
-    : [owner];
+  const conditions = [
+    'c.owner_actor_id = ?',
+    visibleActorSql('a'),
+    // 删除好友后关系为 ended 且没有拉黑来源：双方都不再把过期收藏
+    // 当作联系人展示。拉黑保留 relation=none 行，便于解除拉黑与审计。
+    `NOT EXISTS (
+       SELECT 1
+         FROM contact_relations ended
+        WHERE ended.pair_key = ${sortedPairKeySql('c.owner_actor_id', 'c.target_actor_id')}
+          AND ended.status = 'ended'
+          AND NOT ${relationEndedByBlockSql(
+            'c.owner_actor_id',
+            'c.target_actor_id',
+            'ended.ended_at',
+          )}
+     )`,
+  ];
+  const binds: unknown[] = [owner];
+  if (input.tag_id) {
+    conditions.push(
+      `EXISTS (
+         SELECT 1 FROM actor_tag_links filter_link
+          WHERE filter_link.owner_actor_id = c.owner_actor_id
+            AND filter_link.target_actor_id = c.target_actor_id
+            AND filter_link.tag_id = ?
+       )`,
+    );
+    binds.push(input.tag_id);
+  }
+  if (cursor) {
+    conditions.push(
+      '(c.created_at < ? OR (c.created_at = ? AND c.target_actor_id > ?))',
+    );
+    binds.push(cursor.seq, cursor.seq, cursor.key ?? '');
+  }
+
   const rows = await db
     .prepare(
       `SELECT a.*, c.created_at AS contact_created_at,
@@ -79,20 +118,7 @@ export async function contactsList(
          LEFT JOIN contact_relations r
            ON r.pair_key = ${sortedPairKeySql('c.owner_actor_id', 'c.target_actor_id')}
           AND r.status = 'active'
-        WHERE ${where} AND ${visibleActorSql('a')}
-          -- 删除好友后关系为 ended 且没有拉黑来源：双方都不再把过期收藏
-          -- 当作联系人展示。拉黑保留 relation=none 行，便于解除拉黑与审计。
-          AND NOT EXISTS (
-            SELECT 1
-              FROM contact_relations ended
-             WHERE ended.pair_key = ${sortedPairKeySql('c.owner_actor_id', 'c.target_actor_id')}
-               AND ended.status = 'ended'
-               AND NOT ${relationEndedByBlockSql(
-                 'c.owner_actor_id',
-                 'c.target_actor_id',
-                 'ended.ended_at',
-               )}
-          )
+        WHERE ${conditions.join('\n          AND ')}
         ORDER BY c.created_at DESC, c.target_actor_id ASC
         LIMIT ?`,
     )
@@ -102,9 +128,19 @@ export async function contactsList(
   const page = rows.results.slice(0, limit);
   const hasMore = rows.results.length > limit;
   const last = page.at(-1);
+  const remarks = await loadRemarkStates(
+    db,
+    owner,
+    page.map((row) => row.actor_id),
+  );
   return {
     items: page.map((row) =>
-      contactView(row, row.contact_created_at, row.relation_status === 'active' ? 'active' : 'none'),
+      contactView(
+        row,
+        row.contact_created_at,
+        row.relation_status === 'active' ? 'active' : 'none',
+        remarks.get(row.actor_id),
+      ),
     ),
     next_cursor:
       hasMore && last
@@ -134,13 +170,19 @@ export async function contactAdd(
   }
 
   const at = nowMs();
-  const [existing, relationBefore] = await Promise.all([
+  const [existing, relationBefore, remarkStates] = await Promise.all([
     getContact(db, owner, target.actor_id),
     getActiveRelation(db, owner, target.actor_id),
+    loadRemarkStates(db, owner, [target.actor_id]),
   ]);
   const payloadHash = await sha256Hex(stableStringify(input));
   const result = {
-    contact: contactView(target, existing?.created_at ?? at, relationBefore ? 'active' : 'none'),
+    contact: contactView(
+      target,
+      existing?.created_at ?? at,
+      relationBefore ? 'active' : 'none',
+      remarkStates.get(target.actor_id),
+    ),
   };
   await runIdempotent(db, {
     actorId: owner,

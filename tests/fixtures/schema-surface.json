@@ -54,14 +54,15 @@
     "0055_focus_digest.sql",
     "0056_focus_progress.sql",
     "0057_focus_todos.sql",
-    "0058_room_boards.sql"
+    "0058_room_boards.sql",
+    "0059_actor_remarks.sql"
   ],
-  "migrationsDigest": "41537255205461786c457ec2835ebbec2996a468b22c37c5e97d677637eb1077",
+  "migrationsDigest": "4319491497dc63675633480b50eb71d5a9e30a6bb862fb2102cdc9dd730309a1",
   "counts": {
-    "tables": 136,
+    "tables": 139,
     "guardTables": 51,
     "messageSearchTables": 5,
-    "indexes": 256,
+    "indexes": 264,
     "triggers": 8
   },
   "tables": {
@@ -82,6 +83,75 @@
       ],
       "checks": [],
       "sqlDigest": "cd23f90b4fbc28f45904fbdce2c264146e7492719a51fca1585b802835c8db4d"
+    },
+    "actor_remarks": {
+      "type": "table",
+      "virtual": false,
+      "columns": [
+        "owner_actor_id|TEXT|nn=1|d=null|pk=1|h=0",
+        "target_actor_id|TEXT|nn=1|d=null|pk=2|h=0",
+        "remark|TEXT|nn=1|d=''|pk=0|h=0",
+        "created_at|INTEGER|nn=1|d=null|pk=0|h=0",
+        "updated_at|INTEGER|nn=1|d=null|pk=0|h=0"
+      ],
+      "indexes": [
+        "idx_actor_remarks_owner_updated|u=0|o=c|p=0|cols=owner_actor_id,updated_at,target_actor_id|desc=0,1,0",
+        "sqlite_autoindex_actor_remarks_1|u=1|o=pk|p=0|cols=owner_actor_id,target_actor_id|desc=0,0"
+      ],
+      "foreignKeys": [
+        "owner_actor_id->actors.actor_id|on_update=no action|on_delete=no action|match=none",
+        "target_actor_id->actors.actor_id|on_update=no action|on_delete=no action|match=none"
+      ],
+      "checks": [
+        "(length(remark)<=64)",
+        "(owner_actor_id<>target_actor_id)"
+      ],
+      "sqlDigest": "012fadd3a5e9f8232ac6be52bfb896d4e01fad2667cb2a14168920bc6515c22b"
+    },
+    "actor_tag_links": {
+      "type": "table",
+      "virtual": false,
+      "columns": [
+        "owner_actor_id|TEXT|nn=1|d=null|pk=1|h=0",
+        "tag_id|TEXT|nn=1|d=null|pk=2|h=0",
+        "target_actor_id|TEXT|nn=1|d=null|pk=3|h=0",
+        "created_at|INTEGER|nn=1|d=null|pk=0|h=0"
+      ],
+      "indexes": [
+        "idx_actor_tag_links_owner_target|u=0|o=c|p=0|cols=owner_actor_id,target_actor_id|desc=0,0",
+        "idx_actor_tag_links_tag|u=0|o=c|p=0|cols=tag_id|desc=0",
+        "sqlite_autoindex_actor_tag_links_1|u=1|o=pk|p=0|cols=owner_actor_id,tag_id,target_actor_id|desc=0,0,0"
+      ],
+      "foreignKeys": [
+        "owner_actor_id->actors.actor_id|on_update=no action|on_delete=no action|match=none",
+        "tag_id->actor_tags.tag_id|on_update=no action|on_delete=cascade|match=none",
+        "target_actor_id->actors.actor_id|on_update=no action|on_delete=no action|match=none"
+      ],
+      "checks": [],
+      "sqlDigest": "aa20f5cf2f2023cdb63fbe6d50fbe88764d65d2a7896c82cb58a26c45eaae106"
+    },
+    "actor_tags": {
+      "type": "table",
+      "virtual": false,
+      "columns": [
+        "tag_id|TEXT|nn=0|d=null|pk=1|h=0",
+        "owner_actor_id|TEXT|nn=1|d=null|pk=0|h=0",
+        "name|TEXT|nn=1|d=null|pk=0|h=0",
+        "created_at|INTEGER|nn=1|d=null|pk=0|h=0",
+        "updated_at|INTEGER|nn=1|d=null|pk=0|h=0"
+      ],
+      "indexes": [
+        "idx_actor_tags_owner_name|u=0|o=c|p=0|cols=owner_actor_id,name|desc=0,0",
+        "sqlite_autoindex_actor_tags_1|u=1|o=pk|p=0|cols=tag_id|desc=0",
+        "sqlite_autoindex_actor_tags_2|u=1|o=u|p=0|cols=owner_actor_id,name|desc=0,0"
+      ],
+      "foreignKeys": [
+        "owner_actor_id->actors.actor_id|on_update=no action|on_delete=no action|match=none"
+      ],
+      "checks": [
+        "(length(trim(name))between 1 and 16)"
+      ],
+      "sqlDigest": "36b217522305100d39693b0c3ba62791159d259637d8cdeaa5332cf17f292ddc"
     },
     "actors": {
       "type": "table",
@@ -3259,5 +3329,5 @@
     "message_search_fts_au": "af71582b06026e26c1b0acb0e15b6d4e504f8b85450ac9351d70042408abbaf7",
     "room_board_jobs_attempt_immutable": "7f1598db19a69ebc6f251d6714d8626f4601327024d0c77d5de5e0f84e4b2fcf"
   },
-  "digest": "eaf8260df4d597f82f9b6940c1f38005757e630c1ff08cf288fc27fd08993bf2"
+  "digest": "1bd39b608f1001c83d7c2801c89ed6bbee4c4f0961e5c370c770940f2086a4ac"
 }

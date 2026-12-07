@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import {
+  actorRemarkSetSchema,
+  actorRemarksGetSchema,
+  actorTagDeleteSchema,
+  actorTagListSchema,
   contactAddSchema,
   contactBlockSchema,
   contactBlocksListSchema,
@@ -21,6 +25,12 @@ import {
   contactUnblockSchema,
   contactsListSchema,
 } from '../contracts/schemas';
+import {
+  actorRemarkSet,
+  actorRemarksGet,
+  actorTagDelete,
+  actorTagList,
+} from '../domain/actor-remarks';
 import { contactAdd, contactRemove, contactsList } from '../domain/contacts';
 import { contactSearch } from '../domain/contact-search';
 import {
@@ -46,6 +56,10 @@ import {
 } from '../domain/contact-requests';
 import { requireActor } from './auth';
 import {
+  actorRemarkSetResultSchema,
+  actorRemarksResultSchema,
+  actorTagDeleteResultSchema,
+  actorTagListResultSchema,
   contactBlockPageSchema,
   contactBlockResultSchema,
   contactPageSchema,
@@ -77,12 +91,62 @@ export function registerContactTools(
   register(
     server,
     'network_contacts_list',
-    '按创建时间倒序分页读取自己的联系人与收藏。relation=active 才是双向好友；none 只是个人历史收藏，不代表对方同意，也不能用于建群或单聊授权。',
+    '按创建时间倒序分页读取自己的联系人与收藏。relation=active 才是双向好友；none 只是个人历史收藏，不代表对方同意，也不能用于建群或单聊授权。每项包含当前 owner 对该联系人的私有 remark 与 tags；可选 tag_id 只返回挂着该标签的联系人（标签不属于自己时结果为空）。备注/标签只自己可见，不改变好友关系、授权或未读。',
     contactsListSchema,
     contactPageSchema,
     async (input) => {
       requireActor(principal);
       return contactsList(db, principal, input);
+    },
+  );
+
+  register(
+    server,
+    'network_contacts_remarks_get',
+    '按 actor_id 批量读取自己对这些目标的私有备注与标签，最多 100 个且自动去重。owner 只从当前 Bearer 身份推导，不接受 owner 参数；只返回有备注或标签的目标，不返回目标是否存在、是否在线或是否好友。备注/标签永不写入对方可见数据，也不写 events/outbox/inbox 或推进任何序号。',
+    actorRemarksGetSchema,
+    actorRemarksResultSchema,
+    async (input) => {
+      requireActor(principal);
+      return actorRemarksGet(db, principal, input);
+    },
+    { readOnlyHint: true },
+  );
+
+  register(
+    server,
+    'network_contacts_remark_set',
+    '全量替换自己给某个 actor 的私有备注与标签集合。owner 只从当前 Bearer 身份推导，目标永远不可见；remark 可为空串（清除），省略 tag_ids/tag_names 等价于清空标签，要保留原有标签必须显式回传。tag_ids 必须是本 owner 的标签，tag_names 自动创建或复用；每目标最多 10 个标签、每 owner 最多 50 个。幂等键 request_id：同参数重放返回首次结果且 idempotent=true，不同参数返回 IDEMPOTENCY_CONFLICT。只写三张私有表，不写 actors、消息、events/outbox/inbox，不改变好友关系或未读。',
+    actorRemarkSetSchema,
+    actorRemarkSetResultSchema,
+    async (input) => {
+      requireActor(principal);
+      return actorRemarkSet(db, principal, input);
+    },
+  );
+
+  register(
+    server,
+    'network_contacts_tag_list',
+    '读取自己创建的标签字典与使用计数（挂在该标签上的去重目标数），按名称排序。owner 只从当前 Bearer 身份推导，不返回其他 owner 的同名标签；只读，不写 events/outbox/inbox。',
+    actorTagListSchema,
+    actorTagListResultSchema,
+    async (input) => {
+      requireActor(principal);
+      return actorTagList(db, principal, input);
+    },
+    { readOnlyHint: true },
+  );
+
+  register(
+    server,
+    'network_contacts_tag_delete',
+    '删除自己的标签及其全部链接，并清理因此变成“无备注且无标签”的空状态。只影响本 owner，其他 owner 的同名标签不受影响；标签不存在（含已删除或其他 owner 的标签）返回 deleted=false、idempotent=true，不泄露存在性。同一 request_id 重放返回首次结果。不写 events/outbox/inbox，不通知目标。',
+    actorTagDeleteSchema,
+    actorTagDeleteResultSchema,
+    async (input) => {
+      requireActor(principal);
+      return actorTagDelete(db, principal, input);
     },
   );
 

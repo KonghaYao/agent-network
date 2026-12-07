@@ -41,6 +41,7 @@ export function AppSidebar({ notice = null, live = true, streamError = null }: A
   const [query, setQuery] = useState('');
   const [groupOpen, setGroupOpen] = useState(false);
   const [contactsOpen, setContactsOpen] = useState(false);
+  const [directoryOpen, setDirectoryOpen] = useState(false);
   const [actionNotice, setActionNotice] = useState<SidebarNotice | null>(null);
   const filter = useRoomFilterStore((state) => state.filter);
   const changeFilter = useRoomFilterStore((state) => state.setFilter);
@@ -181,6 +182,7 @@ export function AppSidebar({ notice = null, live = true, streamError = null }: A
         onFilterChange={changeFilter}
         onCreateGroup={() => setGroupOpen(true)}
         onOpenContacts={() => setContactsOpen(true)}
+        onOpenContactsDirectory={() => setDirectoryOpen(true)}
         onRetry={retry}
         onLoadMore={() => {
           void roomsState.loadMore();
@@ -190,8 +192,10 @@ export function AppSidebar({ notice = null, live = true, streamError = null }: A
       <AppSidebarDialogsMount
         groupOpen={groupOpen}
         contactsOpen={contactsOpen}
+        directoryOpen={directoryOpen}
         onGroupOpenChange={setGroupOpen}
         onContactsOpenChange={changeContacts}
+        onDirectoryOpenChange={setDirectoryOpen}
         onError={() => showActionStatus('弹窗加载失败，请刷新页面后重试')}
       />
     </>

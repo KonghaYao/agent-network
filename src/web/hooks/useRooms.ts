@@ -5,6 +5,7 @@ import { rememberActorAvatars } from '../lib/actor-avatars';
 import { callTool } from '../lib/mcp-client';
 import { queryKeys } from '../lib/query-keys';
 import { summarizeRoomPages, type RoomSummary, type RoomsPage } from '../lib/rooms';
+import { useRemarks } from './useRemarks';
 import { useWebSession } from './useWebSession';
 
 const PAGE_SIZE = 50;
@@ -44,7 +45,23 @@ export function useRooms(enabled = true): RoomsState {
     getNextPageParam: (last) => (last.has_more ? (last.next_cursor ?? undefined) : undefined),
   });
 
-  const rooms = useMemo(() => summarizeRoomPages(query.data?.pages ?? []), [query.data]);
+  const baseRooms = useMemo(
+    () => summarizeRoomPages(query.data?.pages ?? []),
+    [query.data],
+  );
+  const peerIds = useMemo(
+    () =>
+      baseRooms
+        .map((room) => room.peer_actor_id)
+        .filter((id): id is string => Boolean(id)),
+    [baseRooms],
+  );
+  // 备注只影响 direct 显示名；失败时保留真实名称，不阻塞会话列表。
+  const remarks = useRemarks(peerIds);
+  const rooms = useMemo(
+    () => summarizeRoomPages(query.data?.pages ?? [], remarks.byActor),
+    [query.data, remarks.byActor],
+  );
 
   const lastPage = query.data?.pages[query.data.pages.length - 1];
   const failure = query.error as { message?: string } | null;

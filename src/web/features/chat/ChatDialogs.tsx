@@ -17,6 +17,7 @@ import { MembersDialog } from '../overlays/MembersDialog';
 import { RenameAgentDialog } from '../overlays/RenameAgentDialog';
 import { RenameRoomDialog } from '../overlays/RenameRoomDialog';
 import { ReportDialog } from '../overlays/ReportDialog';
+import { RemarkTagsDialog } from '../remarks/RemarkTagsDialog';
 import type { RoomOverlay } from '../overlays/RoomMenu';
 import { TransferDialog } from '../overlays/TransferDialog';
 import { MessageSearchDialog } from '../search/MessageSearchDialog';
@@ -99,6 +100,14 @@ export function ChatDialogs({
         room={room}
         token={token}
       />
+      {peer ? (
+        <RemarkTagsDialog
+          open={overlay === 'remark'}
+          onOpenChange={(open) => onOverlayChange(open ? 'remark' : null)}
+          target={{ actor_id: peer.actor_id, name: peer.name }}
+          token={token}
+        />
+      ) : null}
       {peer ? (
         <ReportDialog
           open={overlay === 'report'}

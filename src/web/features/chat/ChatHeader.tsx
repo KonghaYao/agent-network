@@ -18,6 +18,8 @@ export interface ChatHeaderProps {
   headerRef: RefObject<HTMLElement | null>;
   loading: boolean;
   title: string;
+  /** 真实 `actors.name`；标题可能显示私有备注，无障碍名称仍用原名。 */
+  originalTitle: string | null;
   subtitle: string;
   groupColor: GroupColor | null;
   room: RoomView | null;
@@ -62,6 +64,7 @@ export function ChatHeader({
   headerRef,
   loading,
   title,
+  originalTitle,
   subtitle,
   groupColor,
   room,
@@ -118,7 +121,7 @@ export function ChatHeader({
               <button
                 type="button"
                 className="chat-title-link"
-                aria-label={`查看 ${title} 的资料`}
+                aria-label={`查看 ${originalTitle ?? title} 的资料`}
                 title="查看资料"
                 onClick={viewIntro}
               >

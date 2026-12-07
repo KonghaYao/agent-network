@@ -23,6 +23,7 @@ import { LeaveRoomDialog } from '../overlays/LeaveRoomDialog';
 import { MembersDialog } from '../overlays/MembersDialog';
 import { RenameRoomDialog } from '../overlays/RenameRoomDialog';
 import { ReportDialog } from '../overlays/ReportDialog';
+import { RemarkTagsDialog } from '../remarks/RemarkTagsDialog';
 import { RoomMenuItems, type RoomOverlay } from '../overlays/RoomMenu';
 import { openActorIntro } from '../intro/intro-store';
 import { TransferDialog } from '../overlays/TransferDialog';
@@ -347,6 +348,14 @@ export function RoomRowMenu({
             room={roomView}
             token={token}
           />
+          {peer ? (
+            <RemarkTagsDialog
+              open={overlay === 'remark'}
+              onOpenChange={(next) => setOverlay(next ? 'remark' : null)}
+              target={{ actor_id: peer.actor_id, name: peer.name }}
+              token={token}
+            />
+          ) : null}
           {peer ? (
             <ReportDialog
               open={overlay === 'report'}

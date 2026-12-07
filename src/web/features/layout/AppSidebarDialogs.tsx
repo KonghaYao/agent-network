@@ -1,11 +1,14 @@
 import { ContactRequestsDialog } from '../overlays/ContactRequestsDialog';
 import { GroupCreateDialog } from '../overlays/GroupCreateDialog';
+import { ContactsDirectoryDialog } from '../contacts/ContactsDirectoryDialog';
 
 export interface AppSidebarDialogsProps {
   groupOpen: boolean;
   contactsOpen: boolean;
+  directoryOpen: boolean;
   onGroupOpenChange: (open: boolean) => void;
   onContactsOpenChange: (open: boolean) => void;
+  onDirectoryOpenChange: (open: boolean) => void;
 }
 
 /**
@@ -17,13 +20,19 @@ export interface AppSidebarDialogsProps {
 export function AppSidebarDialogs({
   groupOpen,
   contactsOpen,
+  directoryOpen,
   onGroupOpenChange,
   onContactsOpenChange,
+  onDirectoryOpenChange,
 }: AppSidebarDialogsProps) {
   return (
     <>
       <GroupCreateDialog open={groupOpen} onOpenChange={onGroupOpenChange} />
       <ContactRequestsDialog open={contactsOpen} onOpenChange={onContactsOpenChange} />
+      <ContactsDirectoryDialog
+        open={directoryOpen}
+        onOpenChange={onDirectoryOpenChange}
+      />
     </>
   );
 }

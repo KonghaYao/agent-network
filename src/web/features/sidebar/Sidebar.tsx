@@ -55,6 +55,7 @@ interface SidebarProps {
   onFilterChange: (value: RoomFilter) => void;
   onCreateGroup: () => void;
   onOpenContacts: () => void;
+  onOpenContactsDirectory: () => void;
   onRetry: () => void;
   onLoadMore: () => void;
   onActionStatus?: (message: string) => void;
@@ -141,6 +142,7 @@ export function Sidebar(props: SidebarProps) {
     onFilterChange,
     onCreateGroup,
     onOpenContacts,
+    onOpenContactsDirectory,
     onRetry,
     onLoadMore,
     onActionStatus,
@@ -478,7 +480,7 @@ export function Sidebar(props: SidebarProps) {
             data-state={streamError.startsWith('实时连接已停止') ? 'stopped' : undefined}
           />
         ) : null}
-        <SidebarAccount me={me} />
+        <SidebarAccount me={me} onOpenContactsDirectory={onOpenContactsDirectory} />
       </footer>
     </aside>
   );

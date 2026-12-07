@@ -21,6 +21,8 @@ function room(overrides: Partial<RoomSummary> & { room_id: string }): RoomSummar
   return {
     kind: 'direct',
     name: overrides.room_id,
+    remark: '',
+    displayName: overrides.room_id,
     peer_kind: 'human',
     peer_actor_id: null,
     peer_online: null,

@@ -42,7 +42,12 @@ export interface RoomsPage {
 export interface RoomSummary {
   room_id: string;
   kind: 'direct' | 'group';
+  /** 真实名称：direct 对端 `actors.name`，群聊 `title`。 */
   name: string;
+  /** 当前 owner 对该 direct 对端的私有备注；群聊为空串。 */
+  remark: string;
+  /** 列表/标题显示名：备注非空显示备注，否则显示真实名称。 */
+  displayName: string;
   peer_kind: ActorKind | null;
   /** direct 对端 actor_id；归档浮层籍此批量读取管理摘要。 */
   peer_actor_id: string | null;
@@ -57,8 +62,11 @@ export interface RoomSummary {
   peer_archived: boolean;
 }
 
+/** `useRemarks` 的 Map 子集；只读取 remark 字段，避免展示层依赖完整条目。 */
+export type RemarkLookup = ReadonlyMap<string, { remark: string }>;
+
 /** direct 优先使用 peer 名称；群聊回退到“群聊”。 */
-export function summarizeRoom(entry: RawRoom): RoomSummary {
+export function summarizeRoom(entry: RawRoom, remarks?: RemarkLookup): RoomSummary {
   const peer = entry.kind === 'direct' && entry.peer ? entry.peer : null;
   const name =
     entry.kind === 'direct'
@@ -67,10 +75,13 @@ export function summarizeRoom(entry: RawRoom): RoomSummary {
         : '单聊'
       : entry.title || '群聊';
   const peerKind = entry.kind === 'direct' ? (peer?.kind ?? null) : null;
+  const remark = peer ? (remarks?.get(peer.actor_id)?.remark ?? '') : '';
   return {
     room_id: entry.room_id,
     kind: entry.kind,
     name,
+    remark,
+    displayName: remark || name,
     peer_kind: peerKind,
     peer_actor_id: peer?.actor_id ?? null,
     peer_online: peerKind === 'agent' ? (peer?.online ?? null) : null,
@@ -85,14 +96,17 @@ export function summarizeRoom(entry: RawRoom): RoomSummary {
 }
 
 /** 补读时房间可能跨页移动；按服务端顺序保留每个房间的第一条。 */
-export function summarizeRoomPages(pages: readonly RoomsPage[]): RoomSummary[] {
+export function summarizeRoomPages(
+  pages: readonly RoomsPage[],
+  remarks?: RemarkLookup,
+): RoomSummary[] {
   const rooms: RoomSummary[] = [];
   const seen = new Set<string>();
   for (const page of pages) {
     for (const item of page.items) {
       if (seen.has(item.room_id)) continue;
       seen.add(item.room_id);
-      rooms.push(summarizeRoom(item));
+      rooms.push(summarizeRoom(item, remarks));
     }
   }
   return rooms;
@@ -150,7 +164,8 @@ export function filterRooms(
   const byFilter = rooms.filter((room) => matchesFilter(room, filter));
   const matched = normalized
     ? byFilter.filter((room) => {
-        if (room.name.toLowerCase().includes(normalized)) return true;
+        if (room.displayName.toLowerCase().includes(normalized)) return true;
+        if (room.remark && room.remark.toLowerCase().includes(normalized)) return true;
         const preview = room.last_message?.preview ?? '';
         return preview.toLowerCase().includes(normalized);
       })

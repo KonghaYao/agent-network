@@ -10,6 +10,7 @@ export type RoomOverlay =
   | 'announcement'
   | 'rename'
   | 'report'
+  | 'remark'
   | 'leave'
   | 'transfer';
 
@@ -88,6 +89,7 @@ export function buildRoomMenuEntries({
   if (canArchive) action('archive', '归档（从名下移除）', onArchive);
   if (canReport || direct) {
     separator('contact-sep');
+    if (direct) action('remark', '备注与标签', () => onOpen('remark'));
     if (canReport) action('report', `举报 ${peerName}`, () => onOpen('report'));
     if (direct && peerName) {
       action('block', blocked ? '解除拉黑' : '拉黑', onToggleBlock);

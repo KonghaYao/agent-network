@@ -123,7 +123,13 @@ function AccountAvatar({ me }: { me: WebIdentity | null }) {
  * 移动端聊天头部仍使用 `AccountMenu`；两个入口不会在同一页面出现。
  * 凭据只从 session 读取，不写入 DOM 或日志。
  */
-export function SidebarAccount({ me }: { me: WebIdentity | null }) {
+export function SidebarAccount({
+  me,
+  onOpenContactsDirectory,
+}: {
+  me: WebIdentity | null;
+  onOpenContactsDirectory?: () => void;
+}) {
   const session = useWebSession();
   const token = session.session?.token ?? null;
   const [renameOpen, setRenameOpen] = useState(false);
@@ -230,6 +236,17 @@ export function SidebarAccount({ me }: { me: WebIdentity | null }) {
                 onClick={() => setNewAgentOpen(true)}
               >
                 新建 Agent
+              </Button>
+              <Button
+                className="account-scan"
+                id="contacts-directory"
+                type="button"
+                variant="borderless"
+                aria-haspopup="dialog"
+                aria-controls="contacts-directory-dialog"
+                onClick={onOpenContactsDirectory}
+              >
+                通讯录
               </Button>
               <Button
                 className="account-scan"

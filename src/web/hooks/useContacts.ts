@@ -12,6 +12,10 @@ export interface Contact {
   actor_id: string;
   kind: 'human' | 'agent';
   name: string;
+  /** 当前 owner 的私有备注；空串表示未设置。 */
+  remark?: string;
+  /** 当前 owner 的私有标签。 */
+  tags?: { tag_id: string; name: string }[];
   agent_session_id: string | null;
   /** 同源 `/f/<fileId>`；无头像为 null。 */
   avatar_url?: string | null;
@@ -40,19 +44,21 @@ export interface ContactsState {
  * 只把 `relation === 'active'` 的条目交给选择器；`none` 只是个人收藏，
  * 不能用于建群或单聊授权。
  */
-export function useContacts(enabled: boolean): ContactsState {
+export function useContacts(enabled: boolean, tagId: string | null = null): ContactsState {
   const { session } = useWebSession();
   const token = session?.token ?? null;
   const actorId = session?.identity.actor_id ?? null;
 
   const query = useInfiniteQuery({
-    queryKey: queryKeys.contacts(actorId),
+    queryKey: queryKeys.contacts(actorId, tagId),
     enabled: enabled && Boolean(token),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
       callTool<ContactsPage>(
         'network_contacts_list',
-        pageParam ? { limit: PAGE_SIZE, cursor: pageParam } : { limit: PAGE_SIZE },
+        pageParam
+          ? { limit: PAGE_SIZE, cursor: pageParam, ...(tagId ? { tag_id: tagId } : {}) }
+          : { limit: PAGE_SIZE, ...(tagId ? { tag_id: tagId } : {}) },
         { token: token ?? undefined, signal },
       ),
     getNextPageParam: (last) => (last.has_more ? (last.next_cursor ?? undefined) : undefined),

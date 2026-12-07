@@ -1,15 +1,57 @@
 import { z } from 'zod';
 
+/** 私有标签引用：只含 id 与名称；不暴露其他 owner 的同名标签。 */
+export const contactTagSchema = z.object({
+  tag_id: z.string(),
+  name: z.string(),
+});
+
 export const contactSchema = z.object({
   actor_id: z.string(),
   kind: z.enum(['human', 'agent']),
   name: z.string(),
+  /** 当前 owner 对该联系人的私有备注；空串表示未设置。 */
+  remark: z.string(),
+  /** 当前 owner 挂在该联系人上的私有标签，按名称排序。 */
+  tags: z.array(contactTagSchema),
   agent_session_id: z.string().nullable(),
   /** 同源 `/f/<fileId>`；无头像为 null。 */
   avatar_url: z.string().nullable(),
   /** active 表示双方已建立好友关系；none 只是自己的历史收藏。 */
   relation: z.enum(['active', 'none']),
   created_at: z.string(),
+});
+
+/** `network_contacts_remarks_get` 的单条结果；无备注且无标签的目标不返回。 */
+export const actorRemarkSchema = z.object({
+  actor_id: z.string(),
+  remark: z.string(),
+  tags: z.array(contactTagSchema),
+  updated_at: z.string(),
+});
+
+export const actorRemarksResultSchema = z.object({
+  items: z.array(actorRemarkSchema),
+});
+
+export const actorRemarkSetResultSchema = actorRemarkSchema.extend({
+  idempotent: z.boolean(),
+});
+
+export const actorTagListItemSchema = contactTagSchema.extend({
+  /** 该标签链接的去重目标数。 */
+  contact_count: z.number(),
+  updated_at: z.string(),
+});
+
+export const actorTagListResultSchema = z.object({
+  items: z.array(actorTagListItemSchema),
+});
+
+export const actorTagDeleteResultSchema = z.object({
+  tag_id: z.string(),
+  deleted: z.boolean(),
+  idempotent: z.boolean(),
 });
 
 export const contactActorSchema = z.object({

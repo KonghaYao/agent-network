@@ -4,7 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import { useContacts } from '../../hooks/useContacts';
+import { useRemarks } from '../../hooks/useRemarks';
 import type { OwnerTransferView, RoomMember, RoomView } from '../../lib/chat';
+import { actorDisplayName, originalNameHint } from '../../lib/remarks';
+import { RemarkTagsDialog } from '../remarks/RemarkTagsDialog';
 import { callTool, type McpError } from '../../lib/mcp-client';
 import { queryKeys } from '../../lib/query-keys';
 import { newRequestId } from '../../lib/request-id';
@@ -85,18 +88,29 @@ export function MembersDialog({
 }) {
   const queryClient = useQueryClient();
   const contacts = useContacts(open);
+  const remarks = useRemarks(
+    members.map((member) => member.actor_id),
+    open,
+  );
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [memberSearch, setMemberSearch] = useState('');
   const [candidateSearch, setCandidateSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [successor, setSuccessor] = useState('');
+  const [remarkTarget, setRemarkTarget] = useState<{ actor_id: string; name: string } | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const memberIds = new Set(members.map((member) => member.actor_id));
   const memberNeedle = memberSearch.trim().toLowerCase();
   const visibleMembers = memberNeedle
-    ? members.filter((member) => member.name.toLowerCase().includes(memberNeedle))
+    ? members.filter((member) => {
+        const remark = remarks.byActor.get(member.actor_id)?.remark ?? '';
+        return (
+          member.name.toLowerCase().includes(memberNeedle) ||
+          remark.toLowerCase().includes(memberNeedle)
+        );
+      })
     : members;
   const candidateNeedle = candidateSearch.trim().toLowerCase();
   const candidates = contacts.contacts.filter(
@@ -444,15 +458,47 @@ export function MembersDialog({
                     <span className="member-roster-main">
                       <span className="member-roster-name">
                         <span className="member-roster-name-text">
-                          {member.name}
+                          {actorDisplayName(
+                            member.name,
+                            remarks.byActor.get(member.actor_id)?.remark,
+                          )}
                           {member.actor_id === identityId ? '（我）' : ''}
                           {offline ? <span className="visually-hidden">（离线）</span> : null}
                         </span>
                         <ActorKindBadge kind={member.kind} />
                       </span>
+                      {originalNameHint(
+                        member.name,
+                        remarks.byActor.get(member.actor_id)?.remark,
+                      ) ? (
+                        <span className="member-roster-original">原名：{member.name}</span>
+                      ) : null}
                       <span className="member-roster-role">{roleText(member)}</span>
+                      {(remarks.byActor.get(member.actor_id)?.tags ?? []).length > 0 ? (
+                        <span className="remark-chips member-remark-chips">
+                          {(remarks.byActor.get(member.actor_id)?.tags ?? []).map((tag) => (
+                            <span className="remark-chip small" key={tag.tag_id}>
+                              {tag.name}
+                            </span>
+                          ))}
+                        </span>
+                      ) : null}
                     </span>
                     <span className="member-roster-actions">
+                      {member.actor_id !== identityId ? (
+                        <Tooltip as={Button}
+                          className="member-action member-remark-action"
+                          type="button"
+                          hint="备注与标签"
+                          aria-label={`编辑 ${member.name} 的备注与标签`}
+                          disabled={busy !== null}
+                          onClick={() =>
+                            setRemarkTarget({ actor_id: member.actor_id, name: member.name })
+                          }
+                        >
+                          备注
+                        </Tooltip>
+                      ) : null}
                       <Tooltip as={Button}
                         className="member-action member-intro-action"
                         type="button"
@@ -691,6 +737,16 @@ export function MembersDialog({
         <GroupInvitesPanel room={room} token={token} active={open} />
         <GroupPoliciesPanel room={room} token={token} active={open} />
       </div>
+      {remarkTarget && open ? (
+        <RemarkTagsDialog
+          open
+          onOpenChange={(next) => {
+            if (!next) setRemarkTarget(null);
+          }}
+          target={remarkTarget}
+          token={token}
+        />
+      ) : null}
     </Modal>
   );
 }

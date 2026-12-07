@@ -227,6 +227,20 @@ export const LIMITS = {
   /** 举报列表默认 / 最大条数。 */
   contactReportsPageDefault: 20,
   contactReportsPageMax: 100,
+  /** 私有联系人备注：字符数 / UTF-8 字节上限。 */
+  remarkMaxChars: 64,
+  remarkMaxBytes: 256,
+  /** 自定义标签名：字符数 / UTF-8 字节上限。 */
+  tagNameMaxChars: 16,
+  tagNameMaxBytes: 64,
+  /** 单个目标最多挂的标签数。 */
+  tagsPerTargetMax: 10,
+  /** 每个 owner 最多创建的标签数。 */
+  tagsPerOwnerMax: 50,
+  /** `network_contacts_remarks_get` 单次批量查询的 actor 数上限。 */
+  remarksLookupMax: 100,
+  /** 标签字典单次返回上限；owner 总量本身受 tagsPerOwnerMax 约束。 */
+  tagListMax: 50,
   /**
    * 同一发送者在一个窗口内对同一 recipient 的定向投递上限。
    * 命中返回 RATE_LIMITED，用于抑制重复 @ 造成的唤醒风暴。

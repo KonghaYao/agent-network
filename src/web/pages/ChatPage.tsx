@@ -39,7 +39,7 @@ import { useRoomBoard } from '../hooks/useRoomBoard';
 import { useRoomBoardQuote } from '../hooks/useRoomBoardQuote';
 import { useChatPaneLayout, readPreference, writePreference } from '../hooks/useChatPaneLayout';
 import { useRoomPreferences } from '../hooks/useRoomPreferences';
-import { useRoomMenuActions, type AgentManagementView } from '../hooks/useRoomMenuActions';
+import { useRemarks } from '../hooks/useRemarks';import { useRoomMenuActions, type AgentManagementView } from '../hooks/useRoomMenuActions';
 import { useRoomModerationEvents } from '../hooks/useRoomModerationEvents';
 import { useSendQueue } from '../hooks/useSendQueue';
 import {
@@ -294,6 +294,10 @@ export function ChatPage({ roomId }: ChatPageProps) {
     return null;
   }, [room, identity, members]);
 
+  // 备注只影响标题与列表显示；消息署名、@ 提及和权限判断继续使用真实名称。
+  const peerRemarks = useRemarks(peer ? [peer.actor_id] : []);
+  const peerRemark = peer ? (peerRemarks.byActor.get(peer.actor_id)?.remark ?? '') : '';
+
   const management = useQuery({
     queryKey: queryKeys.agentManagement(peer?.actor_id ?? null),
     enabled: Boolean(token && room?.kind === 'direct' && peer?.kind === 'agent'),
@@ -329,7 +333,9 @@ export function ChatPage({ roomId }: ChatPageProps) {
   const title = !room
     ? '会话'
     : room.kind === 'direct'
-      ? peer?.name ?? '单聊'
+      ? peer
+        ? peerRemark || peer.name
+        : '单聊'
       : room.title || '群聊';
   const subtitle = !room
     ? '正在加载…'
@@ -682,6 +688,7 @@ export function ChatPage({ roomId }: ChatPageProps) {
                 headerRef={chatHeadRef}
                 loading={loadingShell}
                 title={title}
+                originalTitle={peer?.name ?? null}
                 subtitle={subtitle}
                 groupColor={groupColor}
                 room={room}

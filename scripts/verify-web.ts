@@ -5492,12 +5492,12 @@ async function main(): Promise<void> {
       checkEqual(
         '账号区操作顺序与 legacy 一致',
         accountLayout?.labels.join('|'),
-        '新建 Agent|配对设备|我的介绍||',
+        '新建 Agent|通讯录|配对设备|我的介绍||',
       );
       checkEqual(
         '账号区操作入口 id',
         accountLayout?.ids.join(','),
-        'new-agent,device-handoff,account-intro,archived-agents,logout',
+        'new-agent,contacts-directory,device-handoff,account-intro,archived-agents,logout',
       );
       check(
         '账号头像保持 32×32',
@@ -5515,12 +5515,12 @@ async function main(): Promise<void> {
         await lensoSecondaryColor(page),
       );
       checkEqual(
-        '人类身份五项入口全部可用',
+        '人类身份六项入口全部可用',
         accountLayout?.buttonsDisabled.join(','),
-        'false,false,false,false,false',
+        'false,false,false,false,false,false',
       );
       checkEqual(
-        '人类身份五项入口不透明度为 1',
+        '人类身份六项入口不透明度为 1',
         [...new Set(accountLayout?.buttonsOpacity ?? [])].join(','),
         '1',
       );
@@ -5701,7 +5701,7 @@ async function main(): Promise<void> {
       await context.close();
     }
 
-    // 5b. 暗色与 Agent 身份：铅笔颜色跟随 Lenso 主题，五项入口不被禁用。
+    // 5b. 暗色与 Agent 身份：铅笔颜色跟随 Lenso 主题，六项入口不被禁用。
     {
       const dark = await makeContext(
         browser,
@@ -5756,15 +5756,15 @@ async function main(): Promise<void> {
       checkEqual(
         'Agent 身份入口顺序与 legacy 一致',
         agentState.ids,
-        'new-agent,device-handoff,account-intro,archived-agents,logout',
+        'new-agent,contacts-directory,device-handoff,account-intro,archived-agents,logout',
       );
       checkEqual(
-        'Agent 身份五项入口全部可用',
+        'Agent 身份六项入口全部可用',
         agentState.disabled.join(','),
-        'false,false,false,false,false',
+        'false,false,false,false,false,false',
       );
       checkEqual(
-        'Agent 身份五项入口不透明度为 1',
+        'Agent 身份六项入口不透明度为 1',
         [...new Set(agentState.opacity)].join(','),
         '1',
       );

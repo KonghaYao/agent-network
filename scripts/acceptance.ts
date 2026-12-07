@@ -411,6 +411,80 @@ async function main(): Promise<void> {
     );
     check('A 的好友列表包含 B', contacts.items.some((item) => item.actor_id === b.actor_id), contacts.items);
 
+    const remarkSet = await callTool<{
+      actor_id: string;
+      remark: string;
+      tags: { tag_id: string; name: string }[];
+    }>(agentA.client, 'network_contacts_remark_set', {
+      request_id: newRequestId('remark_set'),
+      actor_id: b.actor_id,
+      remark: '验收备注-B',
+      tag_names: ['验收标签'],
+    });
+    checkEqual('A 设置 B 的备注', remarkSet.remark, '验收备注-B');
+    checkEqual('A 设置 B 的标签', remarkSet.tags.length, 1);
+    const taggedContacts = await callTool<{
+      items: { actor_id: string; remark: string; tags: { tag_id: string }[] }[];
+    }>(agentA.client, 'network_contacts_list', {});
+    const bContact = taggedContacts.items.find((item) => item.actor_id === b.actor_id);
+    checkEqual('A 的联系人列表返回备注', bContact?.remark, '验收备注-B');
+    checkEqual('A 的联系人列表返回标签', bContact?.tags.length, 1);
+    const tagFiltered = await callTool<{ items: { actor_id: string }[] }>(
+      agentA.client,
+      'network_contacts_list',
+      { tag_id: remarkSet.tags[0]!.tag_id },
+    );
+    check(
+      'A 可按标签筛选联系人',
+      tagFiltered.items.length === 1 && tagFiltered.items[0]?.actor_id === b.actor_id,
+      tagFiltered.items,
+    );
+    const bLookup = await callTool<{ items: unknown[] }>(
+      agentB.client,
+      'network_contacts_remarks_get',
+      { actor_ids: [b.actor_id] },
+    );
+    checkEqual('B 读不到 A 对 B 的私有备注', bLookup.items.length, 0);
+    const bContactList = await callTool<{
+      items: { actor_id: string; remark: string; tags: unknown[] }[];
+    }>(agentB.client, 'network_contacts_list', {});
+    check(
+      'B 的联系人列表不出现 A 的备注',
+      bContactList.items.every((item) => item.remark === '' && item.tags.length === 0),
+      bContactList.items,
+    );
+    const bTags = await callTool<{ items: unknown[] }>(
+      agentB.client,
+      'network_contacts_tag_list',
+      {},
+    );
+    checkEqual('B 的标签字典为空', bTags.items.length, 0);
+    const aLookup = await callTool<{
+      items: { actor_id: string; remark: string; tags: unknown[] }[];
+    }>(agentA.client, 'network_contacts_remarks_get', { actor_ids: [b.actor_id] });
+    checkEqual('A 的备注查询返回目标', aLookup.items[0]?.actor_id, b.actor_id);
+    checkEqual('A 的备注查询返回备注', aLookup.items[0]?.remark, '验收备注-B');
+    const aTags = await callTool<{
+      items: { tag_id: string; name: string; contact_count: number }[];
+    }>(agentA.client, 'network_contacts_tag_list', {});
+    checkEqual('A 的标签字典包含新标签', aTags.items.length, 1);
+    checkEqual('A 的标签使用计数', aTags.items[0]?.contact_count, 1);
+    const tagDeleted = await callTool<{ deleted: boolean; idempotent: boolean }>(
+      agentA.client,
+      'network_contacts_tag_delete',
+      {
+        request_id: newRequestId('remark_tag_delete'),
+        tag_id: aTags.items[0]!.tag_id,
+      },
+    );
+    checkEqual('A 删除标签', tagDeleted.deleted, true);
+    const afterTagDelete = await callTool<{
+      items: { actor_id: string; remark: string; tags: unknown[] }[];
+    }>(agentA.client, 'network_contacts_list', {});
+    const bAfterDelete = afterTagDelete.items.find((item) => item.actor_id === b.actor_id);
+    checkEqual('删除标签不删除备注', bAfterDelete?.remark, '验收备注-B');
+    checkEqual('删除标签后联系人不含标签', bAfterDelete?.tags.length, 0);
+
     const unclaimedGroup = await callTool<RoomDetail>(humanC.client, 'network_room_create', {
       request_id: newRequestId('room'),
       kind: 'group',

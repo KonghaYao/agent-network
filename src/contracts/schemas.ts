@@ -285,7 +285,33 @@ export const deviceRevokeSchema = z.object({
   device_id: id(256),
 });
 
-export const contactsListSchema = z.object({ cursor, limit: z.number().int().min(1).max(100).optional() });
+export const contactsListSchema = z.object({
+  cursor,
+  limit: z.number().int().min(1).max(100).optional(),
+  /** 只看挂着该标签的联系人；标签必须属于当前 owner，否则结果为空。 */
+  tag_id: id().optional(),
+});
+
+/** 私有备注查询：去重后最多 LIMITS.remarksLookupMax 个目标。 */
+export const actorRemarksGetSchema = z.object({
+  actor_ids: z.array(id()).min(1).max(LIMITS.remarksLookupMax),
+});
+
+/** 全量替换备注与标签；省略标签数组等价于清空。 */
+export const actorRemarkSetSchema = z.object({
+  request_id: requestId,
+  actor_id: id(),
+  remark: z.string().max(LIMITS.remarkMaxBytes),
+  tag_ids: z.array(id()).max(LIMITS.tagsPerOwnerMax).optional(),
+  tag_names: z.array(z.string().max(LIMITS.tagNameMaxBytes)).max(LIMITS.tagsPerOwnerMax).optional(),
+});
+
+export const actorTagListSchema = z.object({});
+
+export const actorTagDeleteSchema = z.object({
+  request_id: requestId,
+  tag_id: id(),
+});
 
 /** 按展示名称搜索可申请的身份；actor_id 用于同名结果的显式核对。 */
 export const contactSearchSchema = z.object({
@@ -851,6 +877,10 @@ export type DevicePairingRedeemInput = z.infer<typeof devicePairingRedeemSchema>
 export type DeviceListInput = z.infer<typeof deviceListSchema>;
 export type DeviceRevokeInput = z.infer<typeof deviceRevokeSchema>;
 export type ContactsListInput = z.infer<typeof contactsListSchema>;
+export type ActorRemarksGetInput = z.infer<typeof actorRemarksGetSchema>;
+export type ActorRemarkSetInput = z.infer<typeof actorRemarkSetSchema>;
+export type ActorTagListInput = z.infer<typeof actorTagListSchema>;
+export type ActorTagDeleteInput = z.infer<typeof actorTagDeleteSchema>;
 export type ContactSearchInput = z.infer<typeof contactSearchSchema>;
 export type ContactAddInput = z.infer<typeof contactAddSchema>;
 export type ContactRemoveInput = z.infer<typeof contactRemoveSchema>;
