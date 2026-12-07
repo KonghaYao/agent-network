@@ -10,6 +10,8 @@ M6-03 收口把 W13/W14/W16/W23 补为真实 PASS：新增个人 Task 隐藏、C
 公网 `18443/18444` 仍被云安全组阻断（本机 `nc`/`curl` 超时，证据 `evidence/m6/m6-03-deploy/public-access.txt`）。
 当前唯一可用的用户入口是**受控 SSH 隧道 + 真实 TLS**；隧道关闭后该 URL 不可用，不能当作公网地址转发。
 
+> 2026-12-07 起另有 Cloudflare Tunnel 公网入口：`https://tmp-1.peri-code.dev`（app）与 `https://auth.peri-code.dev`（Logto），见第 8 节。
+
 ```bash
 # 在本机执行，保持这个终端打开
 ssh -N -o ExitOnForwardFailure=yes \
@@ -57,7 +59,7 @@ sudo sh -c 'echo "127.0.0.1 webots.hpxing.com.cn" >> /etc/hosts'
 | 进程 | active，NRestarts 0；版本 `r1796370424411-30e44935` | Compose 项目 `wbnext-m6` + 独立 Swarm `wbnext-m6-swarm` |
 | 数据 | 旧 SQLite/旧库未迁移、未清库 | 新 PostgreSQL 卷 `wbnext-m6_postgres-data`；ACD `wbnext-m6_acd-blobs`；Swarm 独立卷 |
 | 端口 | 8792 仍由 PID 235233 监听 | app 18091、Logto 18085/18086、ACD 18087、Swarm 18088/18115、TLS 18443/18444/18445 |
-| 登录/身份 | 旧账号/旧令牌未改 | 新 Logto 1.46.0、新 issuer `https://webots.hpxing.com.cn:18444/oidc`、新组织/资源/Agent app |
+| 登录/身份 | 旧账号/旧令牌未改 | 新 Logto 1.46.0、新组织/资源/Agent app；issuer 已切到 `https://auth.peri-code.dev/oidc`（见第 8 节） |
 
 旧库/旧仓库 `git rev-parse HEAD` 仍为 `4cd02691648b06b0d3fc965e8ff0065240bcf0cc`；旧服务前后 PID、版本、重启计数均未变。旧健康里的 actor/connection 数会随旧客户端自然漂移（验收期间 27/28/23），不是本次操作导致。
 
@@ -90,7 +92,7 @@ dc() { docker compose -p wbnext-m6 -f compose.yaml \
 dc up -d --wait                    # 幂等启动/收敛
 dc restart app                     # 仅重启 app，保留卷
 dc ps
-# 当前 app 是 m6-03 镜像；重建时必须显式覆盖，否则会回退到 env 里的旧镜像
+# 当前 app 是 m6-03 镜像；.env 已固定 WEBOTS_APP_IMAGE=webots-next-app:m6-03，重建时仍显式覆盖以防 env 被改回
 WEBOTS_APP_IMAGE=webots-next-app:m6-03 WEBOTS_REPO_PATH=/opt/webots-next-m6/repo-m6-03   dc up -d --no-deps --force-recreate --wait app
 ```
 
@@ -157,3 +159,65 @@ ls -l /opt/webots-next-m6/workers/   # Worker 运行日志（按任务/设备）
 - 没有修改 0001–0010；只新增 `0011_task_personal_hides.sql` 并应用到新 M6 库。
 - W23 的一次性夹具容器、网络和卷已在取证后删除；live M6、ACD、Swarm 与旧 8792 未被停止或重建。
 - 没有把密码、token、真实私聊或生产配置放入 ZIP/RUNNING/CSV/证据。
+
+## 8. 公网入口（Cloudflare Tunnel，M6-01 扩展）
+
+检查时间：2026-12-07 02:35 UTC（目标机）。隧道、DNS 与 Cloudflare 配置由用户在 Cloudflare 侧管理；`cloudflared.service` 与 `/etc/cloudflared/token` 是用户在 2026-12-07 10:29 CST 接入隧道时新建的；本次切换没有修改它们，也没有修改 Nginx/DNS/Cloudflare 配置。
+
+| 项 | 值 |
+|---|---|
+| app 公网地址 | `https://tmp-1.peri-code.dev` |
+| Logto 公网地址 | `https://auth.peri-code.dev` |
+| 隧道 ID | `80489bec-1abe-4bad-9f45-d5d540de6b16` |
+| ingress | `tmp-1.peri-code.dev → http://127.0.0.1:18091`；`auth.peri-code.dev → http://127.0.0.1:18085` |
+| TLS | 由 Cloudflare 终止；客户端到 Cloudflare 的证书校验通过（`ssl_verify_result=0`，未用 `-k`） |
+
+`/opt/webots-next-m6/.env`（0600 root，备份 `/opt/webots-next-m6/.env.bak-1796610859`）切换的四个非敏感键：
+
+| 键 | 旧值 | 新值 |
+|---|---|---|
+| `APP_ORIGIN` | `https://webots.hpxing.com.cn:18443` | `https://tmp-1.peri-code.dev` |
+| `LOGTO_ISSUER` | `https://webots.hpxing.com.cn:18444` | `https://auth.peri-code.dev` |
+| `LOGTO_REDIRECT_URI` | `https://webots.hpxing.com.cn:18443/auth/callback` | `https://tmp-1.peri-code.dev/auth/callback` |
+| `LOGTO_POST_LOGOUT_REDIRECT_URI` | `https://webots.hpxing.com.cn:18443/` | `https://tmp-1.peri-code.dev/` |
+
+`LOGTO_ADMIN_ENDPOINT` 保持 `https://webots.hpxing.com.cn:18445`；`LOGTO_TRUST_PROXY_HEADER=1`。compose 中 Logto 的 `ENDPOINT` 直接取 `LOGTO_ISSUER`，app 的 issuer 取 `${LOGTO_ISSUER}/oidc`，所以切换必须同时重建 `logto` 与 `app`。
+
+本次曾因 `.env` 历史值 `WEBOTS_APP_IMAGE=webots-next-app:m6` 在重建时把 app 换回旧镜像（该镜像缺 `0011_task_personal_hides.sql`），已把该键固定为 `webots-next-app:m6-03`（备份 `/opt/webots-next-m6/.env.bak-img-1796611608`）并只重建 `app`；当前运行镜像为 `webots-next-app:m6-03`（digest `sha256:1dffa80c2155c670af63a10b63fca67dee786c57e82e3c9567213f1c261966ee`，容器 `wbnext-m6-app-1` healthy）。
+
+Logto Web 应用 `a6t01d4f65bxw509gscby`（WeBots V2 Web M6）回调为并集，旧回调整体保留：
+
+- `redirectUris`：`https://webots.hpxing.com.cn:18443/auth/callback`、`https://tmp-1.peri-code.dev/auth/callback`
+- `postLogoutRedirectUris`：`https://webots.hpxing.com.cn:18443/`、`https://tmp-1.peri-code.dev/`
+
+重建命令（不加 `--remove-orphans`，未动 acd/swarm）：
+
+```bash
+cd /opt/webots-next-m6/repo/deploy/next
+docker compose --env-file /opt/webots-next-m6/.env \
+  -f compose.yaml -f /opt/webots-next-m6/compose.acd.override.yaml \
+  --profile app up -d --wait --wait-timeout 180 app logto
+```
+
+验证命令与结果摘要：
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}' https://tmp-1.peri-code.dev/healthz   # 200
+curl -sS -o /dev/null -w '%{http_code}' https://tmp-1.peri-code.dev/readyz    # 200
+curl -sS https://auth.peri-code.dev/oidc/.well-known/openid-configuration \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["issuer"])'       # https://auth.peri-code.dev/oidc
+curl -sS -D- -o /dev/null https://tmp-1.peri-code.dev/auth/login              # 302 → auth.peri-code.dev/oidc/auth
+curl -sS -o /dev/null -w '%{http_code}' https://auth.peri-code.dev/unknown-session  # 200（无会话时根路径 302 到这里）
+```
+
+- `/auth/login` 的 `Location` 中 `redirect_uri=https%3A%2F%2Ftmp-1.peri-code.dev%2Fauth%2Fcallback`；跟随后为 `303 /sign-in?app_id=...`，不是 `invalid_redirect_uri`/400。
+- 真实登录（`m6_jia`，走公网 DNS → Cloudflare → 隧道）：authorize 303 → `PUT /api/experience` 204 → password 200 → identification 204 → submit 200 → 组织 A consent 200 → `/oidc/auth` 303 → callback 302 到 `/`；`webots_session` 存在且 `Secure`；`GET /api/me` 200，`displayName=甲`，`organizations=["01j6jo4yvept"]`，6 个 scope。
+- 旧生产未变：旧 vhost sha256 `73a5259…b226`、`MainPID=3262949`、`NRestarts=0`、`https://webots.hpxing.com.cn/` 200、`http://127.0.0.1:8792/` 200；近 2 小时 `/etc/nginx` 无文件改动，旧服务未重启。
+
+注意事项：
+
+- `18443/18444` 仍是本机 / SSH 隧道入口，但 issuer 与 `redirect_uri` 已切到公网域名；旧 origin 的浏览器会话不能当作新会话复用，需要重新登录。
+- Cloudflare 免费版请求体上限约 100 MB。当前代码库单个附件上限是 16 MiB（`packages/files/src/limits.ts`），低于该值；若后续把 Drive/附件上限提高到 128 MiB 一类的大文件，会先被 Cloudflare 的请求体上限挡住，需要改为直传或单独分流。
+- `acceptance.csv`、`evidence/` 与 ZIP 是切换前记录，未随本次公网入口切换重新生成；需要时另行复跑。
+- 回滚：恢复 `/opt/webots-next-m6/.env.bak-1796610859` 后，用上面的 compose 命令重建 `app logto`；Logto 回调保留了旧值，无需回滚（如需彻底清理，PATCH 回只保留旧两条）。
+
