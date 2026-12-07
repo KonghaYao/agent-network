@@ -1,6 +1,8 @@
 import { Alert, Button } from '../app/lenso-controls';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -19,10 +21,9 @@ import { Composer, type ComposerReply, type ComposerRestoreDraft, type ComposerS
 import { PinnedMessagesBar } from '../features/chat/PinnedMessagesBar';
 import { Timeline } from '../features/chat/Timeline';
 import { AppSidebar } from '../features/layout/AppSidebar';
+import { FilesPaneFallback } from '../features/panels/FilesPaneFallback';
 import { LazyFilePreviewDialog } from '../features/panels/LazyFilePreviewDialog';
 import type { RoomOverlay } from '../features/overlays/RoomMenu';
-import { RoomTabs } from '../features/workspace/RoomTabs';
-import { RoomWorkspace } from '../features/workspace/RoomWorkspace';
 import { openAgentMemory } from '../features/memory/memory-store';
 import {
   returnToFocusBoard,
@@ -33,14 +34,14 @@ import { useChatSearchNavigation } from '../features/search/useChatSearchNavigat
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useRoomChat } from '../hooks/useRoomChat';
-import { useRoomTabs } from '../hooks/useRoomTabs';
+import { useRoomFiles, type RoomFilesFilter } from '../hooks/useRoomFiles';
+import { useRoomBoard } from '../hooks/useRoomBoard';
 import { useRoomBoardQuote } from '../hooks/useRoomBoardQuote';
-import { useChatPaneLayout } from '../hooks/useChatPaneLayout';
+import { useChatPaneLayout, readPreference, writePreference } from '../hooks/useChatPaneLayout';
 import { useRoomPreferences } from '../hooks/useRoomPreferences';
 import { useRemarks } from '../hooks/useRemarks';import { useRoomMenuActions, type AgentManagementView } from '../hooks/useRoomMenuActions';
 import { useRoomModerationEvents } from '../hooks/useRoomModerationEvents';
 import { useSendQueue } from '../hooks/useSendQueue';
-import { useWorkspacePane } from '../hooks/useWorkspacePane';
 import {
   buildSendPlan,
   composeMessageBody,
@@ -60,6 +61,20 @@ import { SCOPE_RESET_EVENT, type ScopeResetDetail } from '../lib/scope-reset';
 import { outboxUpdateBusy, setUpdateBusy } from '../pwa/update-busy';
 import { useRecoveryState } from '../pwa/recovery';
 import { isUpdateWriteBlocked, useUpdateWriteBlocked } from '../pwa/update-store';
+
+const FilesPane = lazy(() =>
+  import('../features/panels/FilesPane').then((module) => ({ default: module.FilesPane })),
+);
+const RoomBoardPane = lazy(() =>
+  import('../features/panels/RoomBoardPane').then((module) => ({ default: module.RoomBoardPane })),
+);
+
+/**
+ * 文件栏 chunk 到达前的同宽骨架由独立组件承接，避免 ChatPage 继续膨胀。
+ */
+
+const FILES_OPEN_KEY = 'agent-network-files-open';
+const ROOM_BOARD_OPEN_KEY = 'agent-network-board-open';
 
 interface ChatPageProps {
   roomId: string;
@@ -107,10 +122,33 @@ export function ChatPage({ roomId }: ChatPageProps) {
   const [restoreDraft, setRestoreDraft] = useState<ComposerRestoreDraft | null>(null);
   const [forcePinToken, setForcePinToken] = useState(0);
   const [overlay, setOverlay] = useState<RoomOverlay | null>(null);
+  const [filesDesktopOpen, setFilesDesktopOpen] = useState(() =>
+    readPreference(FILES_OPEN_KEY, true),
+  );
+  const [boardDesktopOpen, setBoardDesktopOpen] = useState(() =>
+    readPreference(ROOM_BOARD_OPEN_KEY, false),
+  );
+  const [overlayPane, setOverlayPane] = useState<'files' | 'board' | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [forwardItem, setForwardItem] = useState<HistoryMessage | null>(null);
   const [previewFile, setPreviewFile] = useState<RoomFileItem | null>(null);
+  const [panePreviewFile, setPanePreviewFile] = useState<RoomFileItem | null>(null);
+  const [filesFilter, setFilesFilter] = useState<RoomFilesFilter>({ query: '', kind: 'all' });
 
+  useEffect(() => {
+    const onScopeReset = (event: Event) => {
+      const detail = (event as CustomEvent<ScopeResetDetail>).detail;
+      if (detail?.roomId !== null && detail?.roomId !== undefined && detail.roomId !== roomId) {
+        return;
+      }
+      // 撤权/切号后立即关闭文件预览与右栏预览，卸载组件会中止预览请求。
+      setPreviewFile(null);
+      setPanePreviewFile(null);
+      setOverlayPane(null);
+    };
+    window.addEventListener(SCOPE_RESET_EVENT, onScopeReset);
+    return () => window.removeEventListener(SCOPE_RESET_EVENT, onScopeReset);
+  }, [roomId]);
   // 群成员弹窗从搜索右侧的常驻入口打开；关闭时必须显式回到该按钮。
   const membersButtonRef = useRef<HTMLButtonElement>(null);
   // 搜索弹窗关闭时按 id 取当前节点：Lenso 升级会替换原生按钮 DOM。
@@ -168,37 +206,6 @@ export function ChatPage({ roomId }: ChatPageProps) {
     () => mentionNames(members, identity?.name ?? null),
     [members, identity?.name],
   );
-
-  const ready = chat.status === 'ready' && Boolean(room && identity && token);
-  const pane = useWorkspacePane({
-    roomId,
-    roomKind: room?.kind ?? null,
-    ready,
-    desktop,
-  });
-  const roomTabs = useRoomTabs(identity?.actor_id ?? null);
-
-  // 进入 `/c/:id` 即打开 Tab；满 12 个时拒绝并给一行状态，不静默淘汰。
-  useEffect(() => {
-    if (!identity) return;
-    if (!roomTabs.open(roomId)) {
-      setStatus('最多同时打开 12 个会话，请先关闭一个');
-    }
-  }, [identity, roomId, roomTabs.open]);
-
-  useEffect(() => {
-    const onScopeReset = (event: Event) => {
-      const detail = (event as CustomEvent<ScopeResetDetail>).detail;
-      if (detail?.roomId !== null && detail?.roomId !== undefined && detail.roomId !== roomId) {
-        return;
-      }
-      // 撤权/切号后立即关闭文件预览与右栏预览，卸载组件会中止预览请求。
-      setPreviewFile(null);
-      pane.reset();
-    };
-    window.addEventListener(SCOPE_RESET_EVENT, onScopeReset);
-    return () => window.removeEventListener(SCOPE_RESET_EVENT, onScopeReset);
-  }, [roomId, pane.reset]);
 
   const moderationEvents = useRoomModerationEvents({
     room,
@@ -367,7 +374,7 @@ export function ChatPage({ roomId }: ChatPageProps) {
     [chat.items, identity, members, room?.kind],
   );
 
-  const onQuoteBoardPerson = useRoomBoardQuote(desktop, setReply, pane.closeOverlay);
+  const onQuoteBoardPerson = useRoomBoardQuote(desktop, setReply, setOverlayPane);
 
   const onStatus = useCallback((message: string) => {
     setStatus(message);
@@ -496,6 +503,7 @@ export function ChatPage({ roomId }: ChatPageProps) {
   );
 
   const shownStatus = status || chat.refreshError || chat.streamError || '';
+  const ready = chat.status === 'ready' && Boolean(room && identity && token);
   const dropEnabled = ready && room !== null && !room.read_only && !writeBlocked;
   const onDropFiles = useCallback(
     (files: File[]) => {
@@ -555,47 +563,114 @@ export function ChatPage({ roomId }: ChatPageProps) {
 
   // 首载骨架与静态输入区：错误态让位给错误页，避免骨架长期占位。
   const loadingShell = !ready && chat.status !== 'error';
+  const filesRequested = desktop ? filesDesktopOpen : overlayPane === 'files';
+  const filesVisible = ready && filesRequested;
+  // 用户是否仍希望文件栏打开：断点只改变呈现方式，不改变这个意图。
+  // 桌面缩窄到平板/移动后 overlayPane 为空，但 filesDesktopOpen 仍保留打开状态；
+  // 主动关闭文件栏/toggle 群看板时该值会同步为 false。
+  const filesIntentOpen = desktop
+    ? filesDesktopOpen
+    : overlayPane === 'files' || (overlayPane === null && filesDesktopOpen);
+  // 房间读取失败时不再显示骨架，避免错误页被永久占位；就绪前仍按最终宽度占位。
+  const filesShellVisible = filesRequested && chat.status !== 'error';
+  const boardVisible =
+    ready && room?.kind === 'group' && (desktop ? boardDesktopOpen : overlayPane === 'board');
+  const files = useRoomFiles(roomId, token, filesVisible, filesFilter);
+  const board = useRoomBoard(roomId, token, boardVisible, room?.head_seq, identity?.actor_id);
 
   useEffect(() => {
+    setOverlayPane(null);
     setOverlay(null);
     setPreviewFile(null);
+    setPanePreviewFile(null);
+    setFilesFilter({ query: '', kind: 'all' });
   }, [roomId]);
 
-  useChatPaneLayout({
-    filesVisible: pane.filesVisible,
-    boardVisible: pane.boardVisible,
-    membersVisible: pane.membersVisible,
-    mobile,
-    tablet,
-    overlayPane: pane.overlayTab,
-    closeOverlay: pane.closeOverlay,
-  });
+  useChatPaneLayout({ filesVisible, boardVisible, mobile, tablet, overlayPane,
+    closeOverlay: useCallback(() => setOverlayPane(null), []) });
 
   const openFilePreview = useCallback((item: RoomFileItem) => {
     const kind = filePreviewKind(item);
     if (desktop && (kind === 'html' || kind === 'markdown')) {
       setPreviewFile(null);
-      pane.openTab('files');
-      pane.setPanePreviewFile(item);
+      setPanePreviewFile(item);
+      setBoardDesktopOpen(false);
+      writePreference(ROOM_BOARD_OPEN_KEY, false);
+      setFilesDesktopOpen(true);
+      writePreference(FILES_OPEN_KEY, true);
     } else {
-      pane.clearPanePreview();
+      setPanePreviewFile(null);
       setPreviewFile(item);
     }
-  }, [desktop, pane.openTab, pane.setPanePreviewFile, pane.clearPanePreview]);
+  }, [desktop]);
 
   // 视口离开内联右栏断点时，将正在查看的文档移交给原有弹窗。
   // 不能直接看渲染后的 filesVisible：断点收窄会让它变为 false，但用户并没有关闭文件栏。
   // 只有用户意图也关闭文件栏时才不移交，避免隐藏文件栏后的残留预览凭空弹出 modal。
   useEffect(() => {
-    if (desktop || !pane.filesIntentOpen || !pane.panePreviewFile) return;
-    setPreviewFile(pane.panePreviewFile);
-    pane.clearPanePreview();
-  }, [desktop, pane.filesIntentOpen, pane.panePreviewFile, pane.clearPanePreview]);
+    if (desktop || !filesIntentOpen || !panePreviewFile) return;
+    setPreviewFile(panePreviewFile);
+    setPanePreviewFile(null);
+  }, [desktop, filesIntentOpen, panePreviewFile]);
 
   // 用户主动隐藏文件栏时内联预览不应继续存在；断点导致的不可见不算隐藏。
   useEffect(() => {
-    if (!pane.filesIntentOpen) pane.clearPanePreview();
-  }, [pane.filesIntentOpen, pane.clearPanePreview]);
+    if (!filesIntentOpen) setPanePreviewFile(null);
+  }, [filesIntentOpen]);
+
+  const toggleFiles = useCallback(() => {
+    if (!ready) return;
+    setPanePreviewFile(null);
+    if (desktop) {
+      setBoardDesktopOpen(false);
+      writePreference(ROOM_BOARD_OPEN_KEY, false);
+      setFilesDesktopOpen((open) => {
+        const next = !open;
+        writePreference(FILES_OPEN_KEY, next);
+        return next;
+      });
+      return;
+    }
+    setOverlayPane((current) => (current === 'files' ? null : 'files'));
+  }, [desktop, ready]);
+
+  const toggleBoard = useCallback(() => {
+    if (!ready) return;
+    // 群看板与文件共用右栏；窄屏切换 overlay 隐藏文件栏。
+    setPanePreviewFile(null);
+    if (desktop) {
+      setFilesDesktopOpen(false);
+      writePreference(FILES_OPEN_KEY, false);
+      setBoardDesktopOpen((open) => {
+        const next = !open;
+        writePreference(ROOM_BOARD_OPEN_KEY, next);
+        return next;
+      });
+      return;
+    }
+    setOverlayPane((current) => (current === 'board' ? null : 'board'));
+  }, [desktop, ready]);
+
+  const closeFiles = useCallback(() => {
+    setPanePreviewFile(null);
+    if (desktop) {
+      setFilesDesktopOpen(false);
+      writePreference(FILES_OPEN_KEY, false);
+    } else {
+      setOverlayPane(null);
+    }
+    document.getElementById('files-toggle')?.focus();
+  }, [desktop]);
+
+  const closeBoard = useCallback(() => {
+    if (desktop) {
+      setBoardDesktopOpen(false);
+      writePreference(ROOM_BOARD_OPEN_KEY, false);
+    } else {
+      setOverlayPane(null);
+    }
+    document.getElementById('board-toggle')?.focus();
+  }, [desktop]);
 
   return (
     <>
@@ -609,14 +684,6 @@ export function ChatPage({ roomId }: ChatPageProps) {
         main={
           <>
             <section className="chat-pane" aria-label="聊天区">
-              {desktop ? (
-                <RoomTabs
-                  tabs={roomTabs.tabs}
-                  activeRoomId={roomId}
-                  activeTitle={title}
-                  onClose={roomTabs.close}
-                />
-              ) : null}
               <ChatHeader
                 headerRef={chatHeadRef}
                 loading={loadingShell}
@@ -628,8 +695,8 @@ export function ChatPage({ roomId }: ChatPageProps) {
                 peer={peer}
                 identity={identity}
                 mobile={mobile}
-                filesVisible={pane.filesVisible}
-                boardVisible={pane.boardVisible}
+                filesVisible={filesVisible}
+                boardVisible={boardVisible}
                 membersButtonRef={membersButtonRef}
                 roomMenuToggleRef={roomMenuToggleRef}
                 preference={roomPreferences.preference(roomId)}
@@ -638,8 +705,8 @@ export function ChatPage({ roomId }: ChatPageProps) {
                 onRenameAgent={() => roomActions.setRenameAgentOpen(true)}
                 onSearch={() => setSearchOpen(true)}
                 onOpenMembers={() => setOverlay('members')}
-                onToggleRoomBoard={() => pane.toggleTab('board')}
-                onToggleFiles={() => pane.toggleTab('files')}
+                onToggleRoomBoard={toggleBoard}
+                onToggleFiles={toggleFiles}
                 onTogglePreference={roomActions.onTogglePreference}
                 onArchive={() => void roomActions.onArchive()}
                 onCopyPrompt={() => void roomActions.onCopyPrompt()}
@@ -870,20 +937,43 @@ export function ChatPage({ roomId }: ChatPageProps) {
                 </div>
               </div>
             </section>
-            <RoomWorkspace
-              roomId={roomId}
-              token={token ?? ''}
-              ready={ready}
-              failed={chat.status === 'error'}
-              room={room}
-              identity={identity}
-              members={chat.detail?.members ?? []}
-              desktop={desktop}
-              tablet={tablet}
-              pane={pane}
-              onOpenFile={openFilePreview}
-              onQuotePerson={onQuoteBoardPerson}
-              onManageMembers={() => setOverlay('members')}
+            {filesShellVisible ? (
+              <Suspense fallback={<FilesPaneFallback />}>
+                {filesVisible ? (
+                  <FilesPane
+                    roomId={roomId}
+                    token={token ?? ''}
+                    readOnly={room?.read_only === true}
+                    open={filesVisible}
+                    onClose={closeFiles}
+                    preview={desktop ? panePreviewFile : null}
+                    onOpenPreview={openFilePreview}
+                    onBack={() => setPanePreviewFile(null)}
+                    files={files}
+                    filter={filesFilter}
+                    onFilterChange={setFilesFilter}
+                  />
+                ) : (
+                  <FilesPaneFallback />
+                )}
+              </Suspense>
+            ) : null}
+            {boardVisible ? (
+              <Suspense fallback={null}>
+                <RoomBoardPane open={boardVisible} onClose={closeBoard} board={board} onQuotePerson={onQuoteBoardPerson} />
+              </Suspense>
+            ) : null}
+            <div
+              className="files-backdrop"
+              id="files-backdrop"
+              hidden={!tablet || !filesVisible}
+              onClick={() => setOverlayPane(null)}
+            />
+            <div
+              className="board-backdrop"
+              id="board-backdrop"
+              hidden={!tablet || !boardVisible}
+              onClick={() => setOverlayPane(null)}
             />
           </>
         }

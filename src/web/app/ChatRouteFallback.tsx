@@ -28,7 +28,6 @@ export function ChatRouteFallback() {
       main={
         <>
         <section className="chat-pane" aria-label="聊天区" aria-busy="true" data-chat-route-fallback="">
-          {desktop ? <div className="room-tabs room-tabs--skeleton" aria-hidden="true" /> : null}
           <header className="chat-head chat-head--loading">
             <Link className="back" to="/" aria-label="返回会话列表">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>

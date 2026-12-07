@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { RoomBoardItem, RoomBoardPerson, RoomBoardResult } from '../../../contracts/room-board';
 import { Button } from '../../app/lenso-controls';
 import type { useRoomBoard } from '../../hooks/useRoomBoard';
@@ -174,13 +174,11 @@ function RoomBoardItem({ item, column, onQuotePerson }: {
 }
 
 /** 群看板只有展示与引用，不挂接个人 Focus 的归档、问答或改列动作。 */
-export function RoomBoardPane({ open, onClose, board, onQuotePerson, tabs }: {
+export function RoomBoardPane({ open, onClose, board, onQuotePerson }: {
   open: boolean;
   onClose: () => void;
   board: ReturnType<typeof useRoomBoard>;
   onQuotePerson: (person: RoomBoardPerson) => void;
-  /** 右栏工作区 Tab 条；只由当前激活面板渲染。 */
-  tabs?: ReactNode;
 }) {
   const paneRef = useRef<HTMLElement>(null);
   const dragStart = useRef<{ x: number; width: number } | null>(null);
@@ -255,7 +253,6 @@ export function RoomBoardPane({ open, onClose, board, onQuotePerson, tabs }: {
         resize(currentWidth() + (event.key === 'ArrowLeft' ? KEYBOARD_STEP : -KEYBOARD_STEP));
       }}
     />
-    {tabs}
     <header className="board-toolbar">
       <h2 id="board-title">群看板</h2>
       <Button variant="borderless" size="sm" onClick={() => void board.refetch()} disabled={board.isFetching}>刷新</Button>

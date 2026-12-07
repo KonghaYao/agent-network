@@ -49,8 +49,6 @@ interface SidebarProps {
   loadMoreError: string | null;
   streamError: string | null;
   preferences?: RoomPreferenceMap;
-  /** 当前 `/c/:roomId`，仅用于列表高亮。 */
-  activeRoomId?: string | null;
   unreadCounts?: Record<RoomFilter, number>;
   notice?: { message: string; error: boolean } | null;
   onQueryChange: (value: string) => void;
@@ -138,7 +136,6 @@ export function Sidebar(props: SidebarProps) {
     loadMoreError,
     streamError,
     preferences = {},
-    activeRoomId = null,
     unreadCounts = EMPTY_UNREAD_COUNTS,
     notice = null,
     onQueryChange,
@@ -416,7 +413,6 @@ export function Sidebar(props: SidebarProps) {
                   key={room.room_id}
                   room={room}
                   preferences={preferences}
-                  active={room.room_id === activeRoomId}
                   onStatus={onActionStatus}
                 />
               ))}

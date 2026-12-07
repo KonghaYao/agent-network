@@ -21,8 +21,6 @@
   --app-pane-max: 440px;
   --app-pane-max-ceiling: 1000px;
   --app-chat-min: 320px;
-  /* 中间会话 Tab 与右栏工作区 Tab 共用高度。 */
-  --app-tabs-height: 38px;
   /* 文件栏拉宽时聊天区可以降到的最小可读宽度。 */
   --app-chat-readable-min: 280px;
 

@@ -7,7 +7,6 @@ import { MESSAGE_FILES_STYLE } from './chat-message-files-styles';
 import { MEMORY_STYLE } from './chat-memory-styles';
 import { ROOM_BOARD_STYLE } from './chat-room-board-styles';
 import { UPLOAD_STYLE } from './chat-upload-styles';
-import { WORKSPACE_STYLE } from './chat-workspace-styles';
 import { DEVICE_HANDOFF_STYLE } from './device-handoff-styles';
 import { FOCUS_STYLE } from './focus-styles';
 import { pwaHeadTags } from './pwa/manifest';
@@ -130,8 +129,8 @@ const SPA_STYLE = `${APP_STYLE}${DEVICE_HANDOFF_STYLE}${MEMORY_STYLE}${PWA_STYLE
   body.wide #root > .lenso-root > main { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; }
 `;
 
-/** Chat 复用 Markdown、回执菜单、附件、文件、群看板、画板与工作区 Tab 样式。 */
-const CHAT_STYLE = `${SPA_STYLE}${MARKDOWN_STYLE}${MESSAGE_ACTIONS_STYLE}${MESSAGE_FILES_STYLE}${UPLOAD_STYLE}${FILES_STYLE}${ROOM_BOARD_STYLE}${DRAWBOARD_FALLBACK_STYLE}${WORKSPACE_STYLE}`;
+/** Chat 复用 Markdown、回执菜单、附件、文件、群看板与画板样式。 */
+const CHAT_STYLE = `${SPA_STYLE}${MARKDOWN_STYLE}${MESSAGE_ACTIONS_STYLE}${MESSAGE_FILES_STYLE}${UPLOAD_STYLE}${FILES_STYLE}${ROOM_BOARD_STYLE}${DRAWBOARD_FALLBACK_STYLE}`;
 
 /**
  * 输出 React 壳 HTML。

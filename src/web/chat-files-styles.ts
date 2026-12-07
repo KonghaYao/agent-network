@@ -279,26 +279,21 @@ export const FILES_STYLE = `
     /* 聊天区与右侧文件栏默认 50/50，可拖动分隔条调整；宽度变量由 React 岛写入。 */
     .chat-pane { flex: 1 1 auto; min-width: var(--app-chat-min); }
     /* 文件栏拉宽时允许聊天区降到最小可读宽度，宽度上限由 React 岛按窗口计算。 */
-    body.page-room #root > .lenso-root > main:has(> .files-pane:not([hidden])) > .chat-pane,
-    body.page-room #root > .lenso-root > main:has(> .members-pane:not([hidden])) > .chat-pane {
+    body.page-room #root > .lenso-root > main:has(> .files-pane:not([hidden])) > .chat-pane {
       min-width: var(--app-chat-readable-min); }
     /* 右栏打开时为聊天头留出完整联系人标题与常用操作的空间。比例偏大时
-       允许文件/群看板/成员栏收窄，并让聊天头换行；不要把标题压成几字宽。 */
+       允许文件/群看板栏收窄，并让聊天头换行；不要把标题压成几字宽。 */
     body.page-room:has(.files-pane:not([hidden])) .chat-head,
-    body.page-room:has(#board-pane:not([hidden])) .chat-head,
-    body.page-room:has(#members-pane:not([hidden])) .chat-head {
+    body.page-room:has(#board-pane:not([hidden])) .chat-head {
       flex-wrap: wrap; row-gap: 4px; padding-top: 8px; padding-bottom: 8px; }
     body.page-room:has(.files-pane:not([hidden])) .chat-id,
-    body.page-room:has(#board-pane:not([hidden])) .chat-id,
-    body.page-room:has(#members-pane:not([hidden])) .chat-id {
+    body.page-room:has(#board-pane:not([hidden])) .chat-id {
       flex: 1 1 220px; min-width: 220px; }
     body.page-room:has(.files-pane:not([hidden])) .title-row,
-    body.page-room:has(#board-pane:not([hidden])) .title-row,
-    body.page-room:has(#members-pane:not([hidden])) .title-row {
+    body.page-room:has(#board-pane:not([hidden])) .title-row {
       flex-wrap: wrap; row-gap: 2px; }
     body.page-room:has(.files-pane:not([hidden])) .title-row h2,
-    body.page-room:has(#board-pane:not([hidden])) .title-row h2,
-    body.page-room:has(#members-pane:not([hidden])) .title-row h2 {
+    body.page-room:has(#board-pane:not([hidden])) .title-row h2 {
       flex: 1 1 120px; min-width: 120px; }
     /* 先减去会话栏、分隔条和聊天工作区，再按比例分配；
        分隔条仍可拖动，但文件/群看板栏不会挤掉标题与聊天操作。 */
