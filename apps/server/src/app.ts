@@ -31,6 +31,7 @@ import {
 } from './http/routes/mcp.ts';
 import { registerCoordinatorRoutes } from './http/routes/coordinator.ts';
 import { registerNetworkRoutes } from './http/routes/network.ts';
+import type { WebStreamTiming } from './http/routes/network.ts';
 import { registerProjectRoutes } from './http/routes/projects.ts';
 import { registerWebRoutes } from './http/routes/web.ts';
 import { classifyHttpError } from './http/infrastructure-error.ts';
@@ -61,6 +62,8 @@ export interface CreateAppOptions {
   readonly coordinator?: CoordinatorController | null;
   /** Network use cases; omitted leaves `/api/network/*` unregistered. */
   readonly network?: NetworkService | null;
+  /** Test-only SSE timing overrides; production uses NETWORK_LIMITS. */
+  readonly webStreamTiming?: WebStreamTiming;
   /** Project and Board use cases; both are required for `/api/projects` and `/api/tasks`. */
   readonly project?: ProjectService | null;
   readonly board?: BoardService | null;
@@ -183,6 +186,9 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
         network: options.network,
         files: options.files ?? null,
         logger,
+        ...(options.webStreamTiming === undefined
+          ? {}
+          : { webStreamTiming: options.webStreamTiming }),
       });
     }
     if (options.files) {

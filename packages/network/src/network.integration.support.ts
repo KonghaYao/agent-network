@@ -205,7 +205,11 @@ export async function expectAppError(
   throw new Error(`expected AppError ${code}`);
 }
 
-export function buildTestApp(db: Db, network: NetworkService) {
+export function buildTestApp(
+  db: Db,
+  network: NetworkService,
+  options: { readonly webStreamTiming?: { pollIntervalMs?: number; heartbeatMs?: number } } = {},
+) {
   const config = loadConfig({
     DATABASE_URL: process.env.TEST_DATABASE_URL,
     LOGTO_ISSUER: ISSUER,
@@ -267,6 +271,9 @@ export function buildTestApp(db: Db, network: NetworkService) {
     },
     network,
     webDistDir: null,
+    ...(options.webStreamTiming === undefined
+      ? {}
+      : { webStreamTiming: options.webStreamTiming }),
   });
 }
 

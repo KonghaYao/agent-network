@@ -6,6 +6,9 @@ import type {
   StreamEventView,
   StreamPage,
   StreamSyncInput,
+  WebStreamRead,
+  WebStreamReadInput,
+  WebStreamReset,
 } from './contracts.ts';
 import { loadRoomAccess, requireDeviceConnection } from './access.ts';
 import {
@@ -22,7 +25,8 @@ import {
   resetRequired,
   seqString,
 } from './sql.ts';
-import type { EventRow, MembershipRow } from './views.ts';
+import type { EventRow, MembershipRow, MessageRow } from './views.ts';
+import { loadMessageViews } from './views.ts';
 
 interface CursorEnvelope {
   readonly v: 1;
@@ -109,6 +113,98 @@ export class StreamService {
     });
 
     return page;
+  }
+
+  /**
+   * Browser stream read for a human BFF session. Unlike `sync`, this does not
+   * bind a device connection; every call re-checks room membership/active
+   * state so a revoked member cannot keep reading. The SSE route owns polling
+   * and connection cleanup.
+   */
+  async readWebStream(
+    principal: NetworkPrincipal,
+    scope: EventStreamScope,
+    input: WebStreamReadInput = {},
+  ): Promise<WebStreamRead> {
+    const limit = normalizePageLimit(
+      input.limit,
+      NETWORK_LIMITS.webStreamBatchDefault,
+      NETWORK_LIMITS.webStreamBatchMax,
+    );
+
+    return this.#db.begin(async (tx) => {
+      const context = await this.#context(tx, principal, scope);
+      const rawAfter = input.afterSeq;
+      let cursor = context.head;
+      let reset: WebStreamReset | null = null;
+
+      if (rawAfter !== undefined && rawAfter !== null && rawAfter !== '') {
+        let parsed: bigint | null = null;
+        try {
+          parsed = parseSeq(rawAfter, 'afterSeq');
+        } catch {
+          parsed = null;
+        }
+        if (parsed === null) {
+          reset = { reason: 'cursor_malformed' };
+        } else if (parsed > context.head) {
+          reset = { reason: 'cursor_ahead_of_watermark' };
+        } else if (parsed < context.readableFrom - 1n) {
+          reset = { reason: 'cursor_before_readable_boundary' };
+        } else {
+          cursor = parsed;
+        }
+      }
+
+      const rows = reset
+        ? []
+        : ((await tx`
+            select * from events
+            where stream_key = ${context.streamKey}
+              and stream_seq > ${cursor.toString()}
+              and stream_seq >= ${context.readableFrom.toString()}
+            order by stream_seq asc
+            limit ${limit + 1}
+          `) as unknown as EventRow[]);
+      const hasMore = rows.length > limit;
+      const page = rows.slice(0, limit);
+      const roomId = scope.kind === 'room' ? scope.roomId : null;
+      const messageIds =
+        roomId === null
+          ? []
+          : page
+              .filter((row) => row.type === 'room.message.created' && row.entity_id !== null)
+              .map((row) => row.entity_id as string);
+      const messages =
+        messageIds.length === 0 || roomId === null
+          ? []
+          : await loadMessageViews(
+              tx,
+              (await tx`
+                select
+                  m.*, u.display_name as sender_display_name, u.kind as sender_kind,
+                  exists (
+                    select 1 from room_pins p
+                    where p.room_id = m.room_id and p.message_id = m.id
+                  ) as pinned
+                from messages m
+                join users u on u.id = m.sender_user_id
+                where m.room_id = ${roomId}
+                  and m.id = any(${messageIds}::uuid[])
+              `) as unknown as MessageRow[],
+            );
+
+      return {
+        streamKey: context.streamKey,
+        headSeq: context.head.toString(),
+        readableFromSeq: context.readableFrom.toString(),
+        membershipGeneration: context.membershipGeneration,
+        events: page.map(eventView),
+        messages,
+        hasMore,
+        reset,
+      };
+    });
   }
 
   async #readPage(

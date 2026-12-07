@@ -1,24 +1,37 @@
 import { AppError } from '@webots/contracts';
 import type { FileService } from '@webots/files';
 import type { Logger } from '@webots/kernel';
-import type {
-  ContactRequestStatus,
-  DeliveryStatus,
-  InboxCategory,
-  MessageAttachmentInput,
-  MessageTargetInput,
-  NetworkPrincipal,
-  NetworkService,
-  RoomInvitationStatus,
-  RoomJoinRequestStatus,
-  StreamSyncInput,
+import {
+  NETWORK_LIMITS,
+  type ContactRequestStatus,
+  type DeliveryStatus,
+  type EventStreamScope,
+  type InboxCategory,
+  type MessageAttachmentInput,
+  type MessageTargetInput,
+  type MessageView,
+  type NetworkPrincipal,
+  type NetworkService,
+  type RoomInvitationStatus,
+  type RoomJoinRequestStatus,
+  type StreamEventView,
+  type StreamSyncInput,
+  type WebStreamRead,
 } from '@webots/network';
 import type { Context, Hono } from 'hono';
+import { streamSSE } from 'hono/streaming';
 import type { AuthConfig } from '../../config.ts';
 import type { AuthService } from '../../auth/types.ts';
 import type { McpAuthService } from '../../mcp/auth.ts';
 import { resolveApiPrincipal } from '../principal.ts';
 import type { AppEnv } from '../types.ts';
+import { registerAnnotationRoutes } from './annotations.ts';
+
+/** Test-only overrides; production timing comes from NETWORK_LIMITS. */
+export interface WebStreamTiming {
+  readonly pollIntervalMs?: number;
+  readonly heartbeatMs?: number;
+}
 
 export interface NetworkRouteOptions {
   readonly config: AuthConfig;
@@ -27,6 +40,7 @@ export interface NetworkRouteOptions {
   readonly network: NetworkService;
   readonly files: FileService | null;
   readonly logger: Logger;
+  readonly webStreamTiming?: WebStreamTiming;
 }
 
 const READ_SCOPE = 'network:read';
@@ -163,6 +177,216 @@ export function registerNetworkRoutes(
     );
     return c.json(page);
   });
+
+  const pollIntervalMs =
+    options.webStreamTiming?.pollIntervalMs ?? NETWORK_LIMITS.webStreamPollIntervalMs;
+  const heartbeatMs =
+    options.webStreamTiming?.heartbeatMs ?? NETWORK_LIMITS.webStreamHeartbeatMs;
+  let activeWebStreams = 0;
+
+  /**
+   * Human browser SSE. Auth and the first membership check happen before any
+   * stream bytes are written, so unauthorized callers still get the normal
+   * 401/403/404 JSON contract and cannot probe room existence through HTML.
+   */
+  const openWebStream = async (
+    c: Context<AppEnv>,
+    scope: EventStreamScope,
+  ): Promise<Response> => {
+    const principal = principalOf(c);
+    if (principal.kind !== 'human') {
+      throw new AppError('FORBIDDEN', 'Web streams require a human session');
+    }
+    if (activeWebStreams >= NETWORK_LIMITS.webStreamMaxConnections) {
+      throw new AppError('LIMIT', 'Too many concurrent web streams');
+    }
+
+    const queryAfter = c.req.query('afterSeq');
+    const lastEventId = c.req.header('last-event-id');
+    const afterSeq = queryAfter ?? lastEventId ?? null;
+    const initial = await network.streams.readWebStream(principal, scope, {
+      ...(afterSeq === null ? {} : { afterSeq }),
+    });
+
+    activeWebStreams += 1;
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      activeWebStreams -= 1;
+    };
+
+    const response = streamSSE(c, async (stream) => {
+      const stop = new AbortController();
+      const abort = () => {
+        stop.abort();
+      };
+      stream.onAbort(abort);
+      const requestSignal = c.req.raw.signal;
+      requestSignal.addEventListener('abort', abort, { once: true });
+
+      const wait = (ms: number): Promise<void> =>
+        new Promise((resolve) => {
+          if (stop.signal.aborted) {
+            resolve();
+            return;
+          }
+          const finish = () => {
+            clearTimeout(timer);
+            stop.signal.removeEventListener('abort', finish);
+            resolve();
+          };
+          const timer = setTimeout(finish, ms);
+          stop.signal.addEventListener('abort', finish, { once: true });
+        });
+
+      const writeEvents = async (
+        events: readonly StreamEventView[],
+        messages: readonly MessageView[],
+      ): Promise<string> => {
+        const messageById = new Map(messages.map((message) => [message.id, message]));
+        let cursor = '';
+        for (const event of events) {
+          if (stop.signal.aborted) break;
+          const message =
+            event.type === 'room.message.created' && event.entityId !== null
+              ? messageById.get(event.entityId)
+              : undefined;
+          await stream.writeSSE({
+            event: event.type,
+            id: event.seq,
+            data: JSON.stringify(
+              message === undefined ? event : { ...event, message },
+            ),
+          });
+          cursor = event.seq;
+        }
+        return cursor;
+      };
+
+      const writeReset = async (reason: string, headSeq: string): Promise<void> => {
+        await stream.writeSSE({
+          event: 'reset',
+          id: headSeq,
+          data: JSON.stringify({ streamKey: initial.streamKey, reason, headSeq }),
+        });
+      };
+
+      const readBatch = async (after: string): Promise<WebStreamRead | null> => {
+        try {
+          return await network.streams.readWebStream(principal, scope, {
+            afterSeq: after,
+          });
+        } catch (error) {
+          if (error instanceof AppError && error.code === 'NOT_FOUND') {
+            // The stream is already authorized, so ending it is not a room
+            // existence probe. The client refreshes membership and reconnects.
+            await stream.writeSSE({
+              event: 'membership',
+              data: JSON.stringify({
+                streamKey: initial.streamKey,
+                membershipGeneration: null,
+                headSeq: null,
+                reason: 'access_lost',
+              }),
+            });
+            return null;
+          }
+          logger.warn('network_web_stream_failed', {
+            request_id: c.get('requestId'),
+            stream_key: initial.streamKey,
+            error_code: error instanceof AppError ? error.code : 'UNAVAILABLE',
+          });
+          await stream.writeSSE({
+            event: 'error',
+            data: JSON.stringify({ code: 'UNAVAILABLE', retryable: true }),
+          });
+          return null;
+        }
+      };
+
+      try {
+        let cursor =
+          initial.reset === null && afterSeq !== null && afterSeq !== ''
+            ? afterSeq
+            : initial.headSeq;
+        let lastWrite = Date.now();
+
+        await stream.writeSSE({
+          event: 'ready',
+          id: cursor,
+          data: JSON.stringify({
+            streamKey: initial.streamKey,
+            headSeq: initial.headSeq,
+            readableFromSeq: initial.readableFromSeq,
+            membershipGeneration: initial.membershipGeneration,
+            afterSeq: cursor,
+          }),
+        });
+
+        if (initial.reset !== null) {
+          await writeReset(initial.reset.reason, initial.headSeq);
+          return;
+        }
+
+        const baselineGeneration = initial.membershipGeneration;
+        let batch: WebStreamRead | null = initial;
+
+        while (!stop.signal.aborted && batch !== null) {
+          if (batch.reset !== null) {
+            await writeReset(batch.reset.reason, batch.headSeq);
+            return;
+          }
+          if (batch.membershipGeneration !== baselineGeneration) {
+            await stream.writeSSE({
+              event: 'membership',
+              data: JSON.stringify({
+                streamKey: batch.streamKey,
+                membershipGeneration: batch.membershipGeneration,
+                headSeq: batch.headSeq,
+              }),
+            });
+            return;
+          }
+
+          if (batch.events.length > 0) {
+            const nextCursor = await writeEvents(batch.events, batch.messages);
+            if (nextCursor !== '') cursor = nextCursor;
+            lastWrite = Date.now();
+            if (batch.hasMore) {
+              batch = await readBatch(cursor);
+              continue;
+            }
+          }
+
+          await wait(pollIntervalMs);
+          if (stop.signal.aborted) return;
+          if (Date.now() - lastWrite >= heartbeatMs) {
+            await stream.write(': ping\n\n');
+            lastWrite = Date.now();
+          }
+          batch = await readBatch(cursor);
+        }
+      } finally {
+        requestSignal.removeEventListener('abort', abort);
+        release();
+      }
+    });
+
+    // streamSSE defaults to no-cache; browsers and nginx need no-store and
+    // buffering disabled for long-lived event streams.
+    response.headers.set('cache-control', 'no-store');
+    response.headers.set('x-accel-buffering', 'no');
+    return response;
+  };
+
+  app.get('/api/network/streams/web/rooms/:roomId', async (c) =>
+    openWebStream(c, { kind: 'room', roomId: c.req.param('roomId') }),
+  );
+
+  app.get('/api/network/streams/web/inbox', async (c) =>
+    openWebStream(c, { kind: 'inbox' }),
+  );
 
   app.get('/api/network/deliveries', async (c) => {
     const status = c.req.query('status');
@@ -772,6 +996,8 @@ export function registerNetworkRoutes(
     );
     return c.json({ delivery });
   });
+
+  registerAnnotationRoutes(app, network);
 }
 
 function principalOf(c: Context<AppEnv>): NetworkPrincipal {
