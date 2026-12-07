@@ -36,7 +36,7 @@ The product name is WeBots (formerly Agent Network). Technical identifiers remai
 
 ## 群看板
 
-仅 group 累计 10 条消息后自动开启；0058 迁移补开已有达标群，并删除旧网页监控配置表。聊天头部「群看板」打开右侧只读第三栏，窄屏为抽屉/单栏。所有 active 成员只读，无归档/改列权限；direct 不支持。个人 Focus 保持原语义。
+仅 group 累计 10 条消息后自动开启；0058 迁移补开已有达标群，并删除旧网页监控配置表。聊天头部「群看板」打开右侧只读第三栏，窄屏为抽屉/单栏；桌面 ≥1200px 的右栏顶部提供「群看板 / 资料库 / 成员」页内 Tab（direct 仅资料库，「成员」为只读 roster，管理仍走原群成员弹窗）。中间会话区在桌面 ≥1200px 支持多会话 Tab，Tab 按 actor 存本机，只挂载当前聊天。所有 active 成员只读，无归档/改列权限；direct 不支持群看板。个人 Focus 保持原语义。
 
 秘书服务通过 `network_room_board_context` / `network_room_board_commit` 使用当前有效 `attempt_ref` 读取近期群消息、创建/更新卡和证据。授权来自该作业的来源群及 owner 当前成员/历史权限，不接受 owner 参数；写入需唯一 `request_id`，更新需 `expected_version`。todo `{id,text,state}` 每项最多 40 字，项数不限，进度由服务端按 done/总数计算。卡片任一来源当前不可见时不向该成员返回；群更新通过 outbox 通知，不制造未读。
 

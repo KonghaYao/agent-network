@@ -28,10 +28,13 @@ import { RoomRowMenu } from './RoomRowMenu';
 export function RoomRow({
   room,
   preferences = {},
+  active = false,
   onStatus,
 }: {
   room: RoomSummary;
   preferences?: RoomPreferenceMap;
+  /** 当前 `/c/:roomId`；只负责高亮，不改变打开/未读语义。 */
+  active?: boolean;
   onStatus?: (message: string) => void;
 }) {
   const preference = roomPreference(preferences, room.room_id);
@@ -44,13 +47,14 @@ export function RoomRow({
     <li>
       <RoomRowMenu room={room} onStatus={onStatus}>
         <Tooltip as={Link}
-          className="room-item"
+          className={`room-item${active ? ' active' : ''}`}
           to={`/c/${encodeURIComponent(room.room_id)}`}
           hint="右键或长按打开会话操作"
           data-room-id={room.room_id}
           data-room-name={room.name}
           data-room-remark={room.remark || undefined}
           data-room-kind={room.kind}
+          aria-current={active ? 'page' : undefined}
           aria-haspopup="menu"
         >
           <span className="avatar-wrap">

@@ -9,7 +9,7 @@ import type { ComposerReply } from '../features/chat/Composer';
 export function useRoomBoardQuote(
   desktop: boolean,
   setReply: Dispatch<SetStateAction<ComposerReply | null>>,
-  setOverlayPane: Dispatch<SetStateAction<'files' | 'board' | null>>,
+  closeOverlay: () => void,
 ): (person: RoomBoardPerson) => void {
   return useCallback(
     (person: RoomBoardPerson) => {
@@ -24,13 +24,13 @@ export function useRoomBoardQuote(
         document.getElementById('body')?.focus();
         return;
       }
-      setOverlayPane(null);
+      closeOverlay();
       // 关闭 overlay 的同一帧内聊天区仍不可见；看板布局 effect 也会在下一帧
       // 把焦点还给 board-toggle，所以等它之后再聚焦输入框。
       requestAnimationFrame(() => {
         requestAnimationFrame(() => document.getElementById('body')?.focus());
       });
     },
-    [desktop, setOverlayPane, setReply],
+    [closeOverlay, desktop, setReply],
   );
 }

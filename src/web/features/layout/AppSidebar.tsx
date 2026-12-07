@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useActorStream, type ActorStreamEvent } from '../../app/mcp/useActorStream';
+import { useRoute } from '../../app/router';
 import { LIMITS } from '../../../contracts/limits';
 import { triggerRecovery } from '../../pwa/recovery';
 import { useRoomPreferences } from '../../hooks/useRoomPreferences';
@@ -46,6 +47,8 @@ export function AppSidebar({ notice = null, live = true, streamError = null }: A
   const filter = useRoomFilterStore((state) => state.filter);
   const changeFilter = useRoomFilterStore((state) => state.setFilter);
   const actorId = session.session?.identity.actor_id ?? null;
+  const route = useRoute();
+  const activeRoomId = route.name === 'room' ? route.roomId : null;
   const roomPreferences = useRoomPreferences(actorId);
 
   const streamRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -176,6 +179,7 @@ export function AppSidebar({ notice = null, live = true, streamError = null }: A
         loadMoreError={roomsState.loadMoreError}
         streamError={live ? stream.error : streamError}
         preferences={roomPreferences.preferences}
+        activeRoomId={activeRoomId}
         unreadCounts={unreadCounts}
         notice={actionNotice ?? notice}
         onQueryChange={setQuery}

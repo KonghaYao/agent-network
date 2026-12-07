@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { FileListSkeleton } from './FileListSkeleton';
 
 /**
@@ -7,11 +9,12 @@ import { FileListSkeleton } from './FileListSkeleton';
  * `#files-pane` id：Suspense 切换时 React 会短暂保留旧占位 DOM，两个同名 id
  * 会破坏 `getElementById` 与测试的 strict 定位。
  */
-export function FilesPaneFallback() {
+export function FilesPaneFallback({ tabs }: { tabs?: ReactNode }) {
   return (
     <aside className="files-pane" aria-label="房间文件" aria-busy="true">
+      {tabs}
       <header className="files-head">
-        <h2>文件</h2>
+        <h2>资料库</h2>
       </header>
       <ul className="files-list" aria-label="文件列表">
         <FileListSkeleton />

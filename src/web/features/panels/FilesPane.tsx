@@ -11,7 +11,7 @@ import {
   Surface,
   Toolbar,
 } from '../../app/lenso-controls';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 
 import type { RoomFilesFilter } from '../../hooks/useRoomFiles';
 import type { RoomFileItem } from '../../lib/files-ui';
@@ -94,6 +94,8 @@ interface FilesPaneProps {
   /** 文件名与类型筛选；实际请求由 useRoomFiles 防抖后发出。 */
   filter: RoomFilesFilter;
   onFilterChange: (filter: RoomFilesFilter) => void;
+  /** 右栏工作区 Tab 条；只由当前激活面板渲染。 */
+  tabs?: ReactNode;
 }
 
 interface UploadState {
@@ -116,7 +118,7 @@ interface FailedBind {
  * 上传仍走 XHR + `network_room_file_bind`，删除需要二次确认；所有文件名、
  * 链接与预览内容都用 React 文本/属性写入，不注入 HTML。
  */
-export function FilesPane({ roomId, token, readOnly, open, onClose, preview, onOpenPreview, onBack, files, filter, onFilterChange }: FilesPaneProps) {
+export function FilesPane({ roomId, token, readOnly, open, onClose, preview, onOpenPreview, onBack, files, filter, onFilterChange, tabs }: FilesPaneProps) {
   const [status, setStatus] = useState('');
   const [statusError, setStatusError] = useState(false);
   const writeBlocked = useUpdateWriteBlocked();
@@ -396,6 +398,7 @@ export function FilesPane({ roomId, token, readOnly, open, onClose, preview, onO
                   : { '--app-pane-max': `${currentMax}px` }),
               } as CSSProperties)
         }>
+        {tabs}
         <div id="files-resizer" className="files-resizer" role="separator" tabIndex={0}
           aria-label="调整文件栏宽度" aria-orientation="vertical" aria-controls="files-pane"
           aria-valuemin={readCssPixels('--app-pane-min')}
@@ -435,7 +438,7 @@ export function FilesPane({ roomId, token, readOnly, open, onClose, preview, onO
               borderRadius: 0,
             }}
           >
-          <h2>文件</h2>
+          <h2>资料库</h2>
           <div className="files-head-actions">
             <Separator
               orientation="vertical"

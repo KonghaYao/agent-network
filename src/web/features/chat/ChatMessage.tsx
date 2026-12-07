@@ -38,6 +38,7 @@ import { ActorKindBadge } from '../avatar/ActorKindBadge';
 import { HumanBody } from './MessageBody';
 import { MarkdownIsland } from './MarkdownIsland';
 import { BodyPendingContext } from './body-pending';
+import { ScrollerContext } from './timeline-virtual-scroller';
 import { scrollToMessage } from './scroll-to-message';
 
 /**
@@ -497,6 +498,7 @@ export const ChatMessage = memo(function ChatMessage({
   onForward,
 }: ChatMessageProps) {
   const cachedBody = readExpandedBody(item.message_id);
+  const { hidden: timelineHidden } = useContext(ScrollerContext);
   const [fullBody, setFullBody] = useState<string | null>(cachedBody?.text ?? null);
   const [loadingFull, setLoadingFull] = useState(false);
   const [autoPending, setAutoPending] = useState(false);
@@ -556,7 +558,9 @@ export const ChatMessage = memo(function ChatMessage({
       (entries) => {
         const visible = entries.some((entry) => entry.isIntersecting);
         visibleRef.current = visible;
-        if (!visible || cancelled) return;
+        // 首屏 reveal 前时间线仍在测量/贴底，挂载窗口会短暂变化；此时读取
+        // 会为马上卸载的消息白跑请求。reveal 后重新观察当前视口即可。
+        if (!visible || cancelled || timelineHidden) return;
         if (autoRequestedRef.current || fullBodyRef.current !== null) return;
         autoRequestedRef.current = true;
         setAutoPending(true);
@@ -597,7 +601,7 @@ export const ChatMessage = memo(function ChatMessage({
       controller = null;
       if (fullBodyRef.current === null) autoRequestedRef.current = false;
     };
-  }, [autoEligible, item.message_id]);
+  }, [autoEligible, item.message_id, timelineHidden]);
 
   const recalledDraft = useRecalledDraft(
     item.body_bytes === 0 && mine ? identityId : null,
