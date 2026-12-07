@@ -267,6 +267,9 @@ const app = createApp({
   logger,
   auth,
   mcp,
+  // Static Web assets: explicit WEB_DIST_DIR wins, otherwise createApp falls
+  // back to the legacy apps/web/dist location.
+  webDistDir: config.webDistDir,
   ...(manualMcp === null
     ? {}
     : {
@@ -297,6 +300,9 @@ const server = Bun.serve({
   hostname: config.host,
   port: config.port,
   fetch: app.fetch,
+  // Bun defaults HTTP idle connections to 10s, which is shorter than the SSE
+  // heartbeat (15s). Keep streams alive until the next heartbeat arrives.
+  idleTimeout: 30,
 });
 
 logger.info('server_started', {

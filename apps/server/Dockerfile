@@ -6,6 +6,7 @@ COPY package.json bun.lock tsconfig.base.json tsconfig.json ./
 COPY apps/server/package.json apps/server/package.json
 COPY apps/worker/package.json apps/worker/package.json
 COPY apps/web/package.json apps/web/package.json
+COPY apps/web-next/package.json apps/web-next/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/agents/package.json packages/agents/package.json
 COPY packages/coordinator/package.json packages/coordinator/package.json
@@ -24,17 +25,17 @@ RUN bun install --frozen-lockfile
 COPY apps ./apps
 COPY packages ./packages
 COPY adapters ./adapters
-# Accepted build identities make the PWA cache generation explicit and let
-# multi-build update tests force a new service worker version.
-ARG WEB_BUILD_ID=
-ENV WEB_BUILD_ID=${WEB_BUILD_ID}
-RUN bun run build:web
+# The V2 web app is served from its own dist directory (see WEB_DIST_DIR in
+# the runtime stage). The legacy apps/web sources stay in the repo, and the
+# previous app image remains the rollback target.
+RUN bun run --cwd apps/web-next build
 
 FROM oven/bun:1.4.2-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=18090
+ENV WEB_DIST_DIR=/app/apps/web-next/dist
 
 COPY --from=build /app /app
 USER bun
