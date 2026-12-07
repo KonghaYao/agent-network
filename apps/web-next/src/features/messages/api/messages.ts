@@ -1,0 +1,90 @@
+import { apiRequest } from '@/lib/api/client';
+import type {
+  ChatMessage,
+  ListMessagesInput,
+  MarkRoomReadResult,
+  MessageDelivery,
+  MessagePage,
+  PinResult,
+  RoomPin,
+  SendMessageInput,
+  SendMessageResult,
+  UnpinResult,
+} from './types';
+
+export const SENT_DELIVERIES_LIMIT = 200;
+
+function messagesPath(roomId: string): string {
+  return `/api/network/rooms/${encodeURIComponent(roomId)}/messages`;
+}
+
+export function listMessages(roomId: string, input: ListMessagesInput = {}): Promise<MessagePage> {
+  if (input.beforeSeq !== undefined && input.afterSeq !== undefined) {
+    throw new Error('beforeSeq and afterSeq are mutually exclusive');
+  }
+
+  const params = new URLSearchParams();
+  if (input.beforeSeq !== undefined) params.set('beforeSeq', input.beforeSeq);
+  if (input.afterSeq !== undefined) params.set('afterSeq', input.afterSeq);
+  if (input.limit !== undefined) params.set('limit', String(input.limit));
+
+  const suffix = params.size > 0 ? `?${params.toString()}` : '';
+  return apiRequest<MessagePage>(`${messagesPath(roomId)}${suffix}`, {
+    signal: input.signal,
+  });
+}
+
+export function markRoomRead(roomId: string, lastReadSeq: string): Promise<MarkRoomReadResult> {
+  return apiRequest<MarkRoomReadResult>(`/api/network/rooms/${encodeURIComponent(roomId)}/read`, {
+    method: 'POST',
+    body: JSON.stringify({ lastReadSeq }),
+  });
+}
+
+/**
+ * The BFF owns CSRF; `apiRequest` adds the header and retries once after
+ * refreshing an expired cookie. Idempotency is keyed by `clientMessageId` and
+ * `requestId`, so callers must reuse both when retrying the same draft.
+ */
+export function sendMessage(roomId: string, input: SendMessageInput): Promise<SendMessageResult> {
+  return apiRequest<SendMessageResult>(messagesPath(roomId), {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+function messagePath(messageId: string): string {
+  return `/api/network/messages/${encodeURIComponent(messageId)}`;
+}
+
+export async function listPins(roomId: string): Promise<readonly RoomPin[]> {
+  const body = await apiRequest<{ pins: RoomPin[] }>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/pins`,
+  );
+  return body.pins;
+}
+
+export function pinMessage(messageId: string): Promise<PinResult> {
+  return apiRequest<PinResult>(`${messagePath(messageId)}/pin`, { method: 'POST' });
+}
+
+export function unpinMessage(messageId: string): Promise<UnpinResult> {
+  return apiRequest<UnpinResult>(`${messagePath(messageId)}/pin`, { method: 'DELETE' });
+}
+
+export function recallMessage(messageId: string, reason?: string): Promise<ChatMessage> {
+  return apiRequest<{ message: ChatMessage }>(`${messagePath(messageId)}/recall`, {
+    method: 'POST',
+    body: JSON.stringify(reason === undefined ? {} : { reason }),
+  }).then((body) => body.message);
+}
+
+export async function listSentDeliveries(
+  roomId: string,
+  limit = SENT_DELIVERIES_LIMIT,
+): Promise<readonly MessageDelivery[]> {
+  const body = await apiRequest<{ deliveries: MessageDelivery[] }>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/sent-deliveries?limit=${String(limit)}`,
+  );
+  return body.deliveries;
+}

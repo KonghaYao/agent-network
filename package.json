@@ -19,7 +19,7 @@
     "worker": "bun apps/worker/src/main.ts",
     "worker:once": "bun apps/worker/src/main.ts --once",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "bun test packages apps",
+    "test": "bun test packages apps --path-ignore-patterns 'apps/web-next/**'",
     "check": "bun run typecheck && bun run test"
   },
   "devDependencies": {

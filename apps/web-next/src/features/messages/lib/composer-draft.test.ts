@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import {
+  canonicalSendKey,
+  ensureSendIdentity,
+  validateInvokeTargets,
+  type ComposerTarget,
+} from './composer-draft';
+
+const PERI: ComposerTarget = {
+  userId: 'agent_peri',
+  displayName: 'Peri',
+  kind: 'agent',
+  mention: true,
+  invoke: false,
+};
+const ORION: ComposerTarget = {
+  userId: 'agent_orion',
+  displayName: 'Orion',
+  kind: 'agent',
+  mention: false,
+  invoke: true,
+};
+const LIN: ComposerTarget = {
+  userId: 'user_lin',
+  displayName: '林可',
+  kind: 'human',
+  mention: true,
+  invoke: false,
+};
+
+describe('composer send identity', () => {
+  it('reuses requestId and clientMessageId while the canonical payload is unchanged', () => {
+    const key = canonicalSendKey({
+      body: '你好',
+      bodyFormat: 'markdown',
+      replyToMessageId: null,
+      targets: [PERI, ORION],
+    });
+    const first = ensureSendIdentity(null, key, () => 'id-1');
+    const retry = ensureSendIdentity(first, key);
+    expect(retry).toBe(first);
+    expect(retry.requestId).toBe('id-1');
+  });
+
+  it('creates a new identity when content or target flags change', () => {
+    const first = ensureSendIdentity(null, 'a', () => 'id-a');
+    expect(ensureSendIdentity(first, 'b').clientMessageId).not.toBe(first.clientMessageId);
+  });
+
+  it('normalizes target order so the same selection keeps the same key', () => {
+    const left = canonicalSendKey({
+      body: 'hi',
+      bodyFormat: 'text',
+      replyToMessageId: 'm1',
+      targets: [PERI, ORION],
+    });
+    const right = canonicalSendKey({
+      body: 'hi',
+      bodyFormat: 'text',
+      replyToMessageId: 'm1',
+      targets: [ORION, PERI],
+    });
+    expect(left).toBe(right);
+  });
+
+  it('treats mention and invoke as different payloads for the same member', () => {
+    const mentionOnly = canonicalSendKey({
+      body: 'hi',
+      bodyFormat: 'markdown',
+      replyToMessageId: null,
+      targets: [PERI],
+    });
+    const invoked = canonicalSendKey({
+      body: 'hi',
+      bodyFormat: 'markdown',
+      replyToMessageId: null,
+      targets: [{ ...PERI, invoke: true }],
+    });
+    expect(mentionOnly).not.toBe(invoked);
+  });
+
+  it('rejects humans as invoke targets and caps invoke at eight', () => {
+    expect(validateInvokeTargets([{ ...LIN, invoke: true }])).toContain('只有 Agent');
+    const many = Array.from({ length: 9 }, (_, index) => ({
+      userId: `agent_${String(index)}`,
+      displayName: `Agent ${String(index)}`,
+      kind: 'agent' as const,
+      mention: false,
+      invoke: true,
+    }));
+    expect(validateInvokeTargets(many)).toContain('最多派活');
+    expect(validateInvokeTargets(many.slice(0, 8))).toBeNull();
+  });
+});

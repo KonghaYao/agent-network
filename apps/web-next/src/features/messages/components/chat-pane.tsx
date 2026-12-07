@@ -1,0 +1,481 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { ArrowDown } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { ApiError } from '@/lib/api/types';
+import { queryKeys } from '@/lib/query/keys';
+import type { ChatMessage } from '../api/types';
+import { clearComposerDraft, readComposerDraft, type ReplyTarget } from '../lib/composer-draft';
+import { latestLoadedSeq, oldestLoadedSeq } from '../lib/timeline-cache';
+import { estimateRowSize } from '../lib/timeline-rows';
+import { computeUnreadBoundary } from '../lib/unread';
+import { useMarkRoomRead } from '../hooks/use-mark-room-read';
+import { useMessageSearch, type MessageSearchSource } from '../hooks/use-message-search';
+import { useRoomDetail } from '../hooks/use-room-detail';
+import { useRoomSync } from '../hooks/use-room-sync';
+import { useRoomTimeline } from '../hooks/use-room-timeline';
+import { useSendMessage } from '../hooks/use-send-message';
+import { useTimelineJump } from '../hooks/use-timeline-jump';
+import { useRoomPins, usePinMutations } from '../hooks/use-pins';
+import { useRoomDeliveries } from '../hooks/use-room-deliveries';
+import { useRecallMessage } from '../hooks/use-message-actions';
+import { canPinMessages, canRecallMessage } from '../lib/message-actions';
+import { ChatHeader } from './chat-header';
+import {
+  ChatBanner,
+  ChatErrorState,
+  ChatPaneSkeleton,
+  EmptyTimeline,
+  TimelineErrorState,
+  TimelineLoading,
+} from './chat-states';
+import { Composer } from './composer/composer';
+import { InboxPanel } from './inbox-panel';
+import { MessageSearchPanel } from './message-search-panel';
+import { MessageTimeline } from './message-timeline';
+import { PinnedBar } from './pinned-bar';
+import { PinnedDialog } from './pinned-dialog';
+import { RecallDialog } from './recall-dialog';
+
+interface ChatPaneProps {
+  readonly roomId: string;
+  readonly currentUserId: string;
+  readonly currentUserName: string;
+  /**
+   * The project workspace already renders the room title in its tab strip, so
+   * the standalone room header (including its /messages back link) is hidden.
+   */
+  readonly embedded?: boolean;
+}
+
+export function ChatPane({
+  roomId,
+  currentUserId,
+  currentUserName,
+  embedded = false,
+}: ChatPaneProps) {
+  const queryClient = useQueryClient();
+  const room = useRoomDetail(roomId);
+  // The send contract checks the sender's own membership row. The room-level
+  // counter advances on every member change and would always read as stale.
+  const selfMember = room.data?.members.find((member) => member.userId === currentUserId) ?? null;
+  const senderMembershipGeneration = selfMember?.generation ?? null;
+
+  const [unreadFromSeq, setUnreadFromSeq] = useState<string | null>(null);
+  const [unreadCountAtOpen, setUnreadCountAtOpen] = useState(0);
+  const unreadLockedRef = useRef(false);
+  useEffect(() => {
+    if (room.data === undefined || unreadLockedRef.current) return;
+    unreadLockedRef.current = true;
+    setUnreadCountAtOpen(room.data.unreadCount);
+    setUnreadFromSeq(
+      computeUnreadBoundary(room.data.headSeq, room.data.unreadCount, room.data.readableFromSeq),
+    );
+  }, [room.data]);
+
+  const [replyTo, setReplyTo] = useState<ReplyTarget | null>(
+    () => readComposerDraft(roomId)?.replyTo ?? null,
+  );
+  const [sentTick, setSentTick] = useState(0);
+  const { send, sending, pending } = useSendMessage({
+    roomId,
+    currentUserId,
+    currentUserName,
+    headSeq: room.data?.headSeq ?? null,
+    senderMembershipGeneration,
+    roomMembershipGeneration: room.data?.membershipGeneration ?? null,
+    onSent: () => {
+      setSentTick((current) => current + 1);
+    },
+  });
+
+  const timeline = useRoomTimeline({
+    roomId,
+    currentUserId,
+    unreadFromSeq,
+    unreadCount: unreadCountAtOpen,
+    pending,
+  });
+
+  const [nearBottom, setNearBottom] = useState(true);
+  const nearBottomRef = useRef(true);
+  const [newerCount, setNewerCount] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const handleNearBottomChange = useCallback((next: boolean) => {
+    nearBottomRef.current = next;
+    setNearBottom(next);
+    if (next) setNewerCount(0);
+  }, []);
+
+  const handleNewMessages = useCallback((count: number) => {
+    setNewerCount((current) => current + count);
+  }, []);
+
+  const handleMembershipChanged = useCallback(() => {
+    setNotice('成员已变化，房间信息正在刷新');
+    void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.detail(roomId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.all });
+  }, [queryClient, roomId]);
+
+  const handleStreamReset = useCallback(() => {
+    setNotice('消息流已重置，正在重新加载');
+    void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.detail(roomId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.messages.room(roomId) });
+  }, [queryClient, roomId]);
+
+  const latestSeq = useMemo(
+    () => latestLoadedSeq(timeline.data, room.data?.headSeq ?? null),
+    [room.data?.headSeq, timeline.data],
+  );
+
+  const sync = useRoomSync({
+    roomId,
+    enabled: room.isSuccess && timeline.isSuccess,
+    currentSeq: latestSeq,
+    membershipGeneration: room.data?.membershipGeneration ?? null,
+    isNearBottom: () => nearBottomRef.current,
+    onNewMessages: handleNewMessages,
+    onMembershipChanged: handleMembershipChanged,
+    onReset: handleStreamReset,
+  });
+
+  const { markRead } = useMarkRoomRead(roomId);
+  useEffect(() => {
+    if (room.data === undefined || !nearBottom) return;
+    markRead(room.data.headSeq);
+  }, [markRead, nearBottom, room.data]);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const rows = timeline.rows;
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual's chat mode is not memoizable by React Compiler
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: (index) => estimateRowSize(rows[index]),
+    getItemKey: (index) => rows[index]?.key ?? `row-${String(index)}`,
+    anchorTo: 'end',
+    followOnAppend: true,
+    scrollEndThreshold: 80,
+    overscan: 6,
+    paddingStart: 12,
+    paddingEnd: 12,
+  });
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialMessageId = searchParams.get('message');
+  const hadInitialJumpRef = useRef(initialMessageId !== null);
+  const handleJumpHandled = useCallback(() => {
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete('message');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
+
+  const jump = useTimelineJump({
+    rows,
+    virtualizer,
+    hasOlder: timeline.hasOlder,
+    isFetchingOlder: timeline.isLoadingOlder,
+    loadOlder: timeline.loadOlder,
+    initialMessageId,
+    onJumpHandled: handleJumpHandled,
+    enabled: timeline.isSuccess,
+  });
+
+  const searchSource = useMemo<MessageSearchSource>(
+    () => ({
+      messages: timeline.messages,
+      oldestSeq: oldestLoadedSeq(timeline.data),
+      hasOlder: timeline.hasOlder,
+    }),
+    [timeline.data, timeline.hasOlder, timeline.messages],
+  );
+  const search = useMessageSearch({
+    roomId,
+    source: searchSource,
+    onJump: jump.jumpToMessage,
+  });
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const navigate = useNavigate();
+
+  const pins = useRoomPins(roomId);
+  const pinMutations = usePinMutations(roomId);
+  const deliveries = useRoomDeliveries(roomId, room.isSuccess);
+  const recall = useRecallMessage(roomId);
+  const [pinnedOpen, setPinnedOpen] = useState(false);
+  const [recallTarget, setRecallTarget] = useState<ChatMessage | null>(null);
+
+  const recipientNames = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const member of room.data?.members ?? []) names.set(member.userId, member.displayName);
+    return names;
+  }, [room.data?.members]);
+
+  const canPin = useMemo(
+    () => (room.data === undefined ? false : canPinMessages(room.data, currentUserId)),
+    [currentUserId, room.data],
+  );
+
+  const canRecall = useCallback(
+    (message: ChatMessage) =>
+      room.data === undefined ? false : canRecallMessage(message, room.data, currentUserId),
+    [currentUserId, room.data],
+  );
+
+  const handleRecallConfirm = useCallback(async () => {
+    if (recallTarget === null) return;
+    try {
+      await recall.mutateAsync(recallTarget.id);
+      setRecallTarget(null);
+    } catch {
+      // The mutation already surfaced a toast; keep the dialog open for retry.
+    }
+  }, [recall, recallTarget]);
+
+  const jumpFromOverlay = useCallback(
+    (messageId: string) => {
+      setPinnedOpen(false);
+      jump.jumpToMessage(messageId);
+    },
+    [jump],
+  );
+
+  const scrollToBottom = useCallback(() => {
+    virtualizer.scrollToEnd({ behavior: 'smooth' });
+    nearBottomRef.current = true;
+    setNearBottom(true);
+    setNewerCount(0);
+  }, [virtualizer]);
+
+  useEffect(() => {
+    if (sentTick === 0) return;
+    scrollToBottom();
+  }, [scrollToBottom, sentTick]);
+
+  const handleReplyToMessage = useCallback((message: ChatMessage) => {
+    setReplyTo({
+      id: message.id,
+      senderDisplayName: message.senderDisplayName,
+      body: message.body,
+    });
+    requestAnimationFrame(() => {
+      document.getElementById('composer-body')?.focus();
+    });
+  }, []);
+
+  const handleCancelReply = useCallback(() => {
+    setReplyTo(null);
+  }, []);
+
+  const handleSend = useCallback(
+    async (outgoing: Parameters<typeof send>[0]) => {
+      await send(outgoing);
+      clearComposerDraft(roomId);
+      setReplyTo(null);
+    },
+    [roomId, send],
+  );
+
+  if (room.isPending) return <ChatPaneSkeleton />;
+  if (room.isError) {
+    const notFound = room.error instanceof ApiError && room.error.status === 404;
+    const forbidden = room.error instanceof ApiError && room.error.status === 403;
+    return (
+      <ChatErrorState
+        title={notFound ? '会话不存在或无权访问' : forbidden ? '无权访问该会话' : '无法加载会话'}
+        description={
+          notFound
+            ? '该会话可能已被解散，或你不在成员列表中。'
+            : forbidden
+              ? '请确认你仍是该会话的成员。'
+              : '请检查网络后重试，或返回会话列表。'
+        }
+        {...(notFound || forbidden ? {} : { onRetry: () => void room.refetch() })}
+        embedded={embedded}
+      />
+    );
+  }
+
+  const detail = room.data;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-muted/20">
+      {embedded ? null : (
+        <ChatHeader
+          room={detail}
+          currentUserId={currentUserId}
+          onSync={() => {
+            sync.syncNow();
+            void room.refetch();
+            void pins.refetch();
+            void deliveries.refetch();
+          }}
+          searchOpen={search.open}
+          onToggleSearch={() => {
+            search.setOpen(!search.open);
+          }}
+          onOpenInbox={() => {
+            setInboxOpen(true);
+          }}
+          onExitedRoom={() => {
+            void navigate('/messages');
+          }}
+        />
+      )}
+
+      {search.open ? (
+        <MessageSearchPanel
+          open
+          state={search.state}
+          onSearch={(query) => void search.submit(query)}
+          onJump={search.jump}
+          onClose={search.close}
+        />
+      ) : null}
+
+      <PinnedBar
+        pins={pins.data ?? []}
+        canPin={canPin}
+        busy={pinMutations.isPending}
+        onOpen={() => {
+          setPinnedOpen(true);
+        }}
+        onJump={jumpFromOverlay}
+        onUnpin={pinMutations.unpin}
+      />
+
+      {sync.syncError === null ? null : (
+        <ChatBanner
+          tone="error"
+          action={
+            <Button variant="ghost" size="sm" className="h-7" onClick={sync.syncNow}>
+              立即重试
+            </Button>
+          }
+        >
+          消息同步失败，正在自动重试
+        </ChatBanner>
+      )}
+
+      {notice === null ? null : (
+        <ChatBanner
+          action={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7"
+              onClick={() => {
+                setNotice(null);
+              }}
+            >
+              知道了
+            </Button>
+          }
+        >
+          {notice}
+        </ChatBanner>
+      )}
+
+      {jump.jumpError === null ? null : (
+        <ChatBanner
+          tone="error"
+          action={
+            <Button variant="ghost" size="sm" className="h-7" onClick={jump.clearJumpError}>
+              知道了
+            </Button>
+          }
+        >
+          {jump.jumpError}
+        </ChatBanner>
+      )}
+
+      <div className="relative min-h-0 flex-1">
+        {timeline.isPending ? (
+          <TimelineLoading />
+        ) : timeline.isError ? (
+          <TimelineErrorState onRetry={() => void timeline.refetch()} />
+        ) : timeline.messages.length === 0 ? (
+          <EmptyTimeline />
+        ) : (
+          <MessageTimeline
+            rows={rows}
+            scrollRef={scrollRef}
+            virtualizer={virtualizer}
+            highlightedId={jump.highlightedId}
+            hasOlder={timeline.hasOlder}
+            isLoadingOlder={timeline.isLoadingOlder}
+            olderError={timeline.olderError}
+            onLoadOlder={timeline.loadOlder}
+            onReply={handleReplyToMessage}
+            onNearBottomChange={handleNearBottomChange}
+            initialScrollToEnd={!hadInitialJumpRef.current}
+            newerCount={newerCount}
+            pageCount={timeline.data?.pages.length ?? 0}
+            roomId={roomId}
+            canPin={canPin}
+            canRecall={canRecall}
+            deliveriesByMessage={deliveries.byMessageId}
+            recipientNames={recipientNames}
+            onJumpToMessage={jump.jumpToMessage}
+            onPin={pinMutations.pin}
+            onUnpin={pinMutations.unpin}
+            onRecall={setRecallTarget}
+          />
+        )}
+
+        {timeline.messages.length > 0 && !nearBottom ? (
+          <Button
+            size="sm"
+            className="absolute right-4 bottom-4 z-10 h-8 rounded-full shadow-md"
+            onClick={scrollToBottom}
+          >
+            <ArrowDown />
+            {newerCount > 0 ? `${String(newerCount)} 条新消息` : '回到最新'}
+          </Button>
+        ) : null}
+      </div>
+
+      <Composer
+        roomId={roomId}
+        members={detail.members}
+        currentUserId={currentUserId}
+        replyTo={replyTo}
+        sending={sending}
+        onCancelReply={handleCancelReply}
+        onSend={handleSend}
+      />
+
+      <PinnedDialog
+        open={pinnedOpen}
+        pins={pins.data ?? []}
+        canPin={canPin}
+        busy={pinMutations.isPending}
+        onClose={() => {
+          setPinnedOpen(false);
+        }}
+        onJump={jumpFromOverlay}
+        onUnpin={pinMutations.unpin}
+      />
+
+      <InboxPanel open={inboxOpen} onOpenChange={setInboxOpen} />
+
+      <RecallDialog
+        message={recallTarget}
+        pending={recall.isPending}
+        onClose={() => {
+          setRecallTarget(null);
+        }}
+        onConfirm={() => {
+          void handleRecallConfirm();
+        }}
+      />
+    </div>
+  );
+}

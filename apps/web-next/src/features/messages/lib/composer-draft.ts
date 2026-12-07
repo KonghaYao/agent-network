@@ -1,0 +1,183 @@
+import type { MessageAttachmentInput, MessageBodyFormat, MessageTargetInput } from '../api/types';
+import type { PersonKind } from '@/lib/api/types';
+
+/** Server limits (`packages/network/src/limits.ts`). */
+export const MESSAGE_BODY_MAX = 20_000;
+export const INVOKE_TARGETS_MAX = 8;
+
+export interface ComposerTarget {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly kind: PersonKind;
+  readonly mention: boolean;
+  readonly invoke: boolean;
+}
+
+export interface ReplyTarget {
+  readonly id: string;
+  readonly senderDisplayName: string;
+  readonly body: string;
+}
+
+export interface SendIdentity {
+  readonly key: string;
+  readonly requestId: string;
+  readonly clientMessageId: string;
+}
+
+export interface ComposerDraft {
+  readonly body: string;
+  readonly bodyFormat: MessageBodyFormat;
+  readonly targets: readonly ComposerTarget[];
+  readonly replyTo: ReplyTarget | null;
+  readonly identity: SendIdentity | null;
+}
+
+export interface OutgoingMessage {
+  readonly identity: SendIdentity;
+  readonly body: string;
+  readonly bodyFormat: MessageBodyFormat;
+  readonly replyToMessageId: string | null;
+  readonly targets: readonly ComposerTarget[];
+  readonly attachments: readonly MessageAttachmentInput[];
+}
+
+export function emptyComposerDraft(): ComposerDraft {
+  return { body: '', bodyFormat: 'markdown', targets: [], replyTo: null, identity: null };
+}
+
+/**
+ * Drafts live in memory for the lifetime of the tab. They are keyed by room so
+ * switching conversations keeps work in progress; a successful send (or
+ * emptying the draft) removes the entry. Nothing is written to storage:
+ * attachments/targets can become invalid and message bodies are sensitive.
+ */
+const drafts = new Map<string, ComposerDraft>();
+
+export function readComposerDraft(roomId: string): ComposerDraft | null {
+  return drafts.get(roomId) ?? null;
+}
+
+export function writeComposerDraft(roomId: string, draft: ComposerDraft): void {
+  if (draft.body.trim().length === 0 && draft.targets.length === 0 && draft.replyTo === null) {
+    drafts.delete(roomId);
+    return;
+  }
+  drafts.set(roomId, draft);
+}
+
+export function clearComposerDraft(roomId: string): void {
+  drafts.delete(roomId);
+}
+
+/** Test isolation only; production drafts expire with the tab. */
+export function resetComposerDrafts(): void {
+  drafts.clear();
+}
+
+function compareTargets(left: ComposerTarget, right: ComposerTarget): number {
+  if (left.userId === right.userId) return 0;
+  return left.userId < right.userId ? -1 : 1;
+}
+
+function effectiveTargets(targets: readonly ComposerTarget[]): readonly ComposerTarget[] {
+  return targets
+    .filter((target) => target.mention || target.invoke)
+    .slice()
+    .sort(compareTargets);
+}
+
+/**
+ * Canonical payload used to decide whether a retry is the *same* send. The
+ * server hashes body/bodyFormat/reply/targets; keep this key aligned so a
+ * content edit gets a fresh id while a network retry keeps the original one.
+ */
+export function canonicalSendKey(input: {
+  readonly body: string;
+  readonly bodyFormat: MessageBodyFormat;
+  readonly replyToMessageId: string | null;
+  readonly targets: readonly ComposerTarget[];
+  readonly attachments?: readonly MessageAttachmentInput[];
+}): string {
+  return JSON.stringify({
+    body: input.body,
+    bodyFormat: input.bodyFormat,
+    replyToMessageId: input.replyToMessageId,
+    targets: effectiveTargets(input.targets).map((target) => ({
+      userId: target.userId,
+      mention: target.mention,
+      invoke: target.invoke,
+    })),
+    attachments: (input.attachments ?? []).map((attachment) => ({
+      fileId: attachment.fileId,
+      versionId: attachment.versionId,
+    })),
+  });
+}
+
+export function ensureSendIdentity(
+  previous: SendIdentity | null,
+  key: string,
+  createId: () => string = () => crypto.randomUUID(),
+): SendIdentity {
+  if (previous !== null && previous.key === key) return previous;
+  return { key, requestId: createId(), clientMessageId: createId() };
+}
+
+export function toMessageTargets(targets: readonly ComposerTarget[]): MessageTargetInput[] {
+  return effectiveTargets(targets)
+    .filter((target) => target.kind === 'agent' || target.mention)
+    .map((target) => ({
+      userId: target.userId,
+      ...(target.mention ? { mention: true } : {}),
+      ...(target.invoke ? { invoke: true } : {}),
+    }));
+}
+
+export function countInvokeTargets(targets: readonly ComposerTarget[]): number {
+  return targets.filter((target) => target.invoke).length;
+}
+
+/** Kept as a submit-time guard for restored/legacy drafts. */
+export function validateInvokeTargets(targets: readonly ComposerTarget[]): string | null {
+  const invalidAgent = targets.find((target) => target.invoke && target.kind !== 'agent');
+  if (invalidAgent !== undefined) {
+    return `只有 Agent 可以被派活，请移除 ${invalidAgent.displayName}。`;
+  }
+  if (countInvokeTargets(targets) > INVOKE_TARGETS_MAX) {
+    return `一次最多派活给 ${String(INVOKE_TARGETS_MAX)} 个 Agent，请先移除一个目标。`;
+  }
+  return null;
+}
+
+export function setTargetMode(
+  targets: readonly ComposerTarget[],
+  member: { userId: string; displayName: string; kind: PersonKind },
+  mode: 'mention' | 'invoke',
+): ComposerTarget[] {
+  if (mode === 'invoke' && member.kind !== 'agent') return [...targets];
+
+  const existing = targets.find((target) => target.userId === member.userId);
+  if (existing === undefined) {
+    return [
+      ...targets,
+      {
+        userId: member.userId,
+        displayName: member.displayName,
+        kind: member.kind,
+        mention: mode === 'mention',
+        invoke: mode === 'invoke',
+      },
+    ];
+  }
+
+  const next: ComposerTarget = {
+    ...existing,
+    mention: mode === 'mention' ? !existing.mention : existing.mention,
+    invoke: mode === 'invoke' ? !existing.invoke : existing.invoke,
+  };
+  if (!next.mention && !next.invoke) {
+    return targets.filter((target) => target.userId !== member.userId);
+  }
+  return targets.map((target) => (target.userId === member.userId ? next : target));
+}

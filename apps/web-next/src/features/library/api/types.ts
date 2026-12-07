@@ -1,0 +1,17 @@
+export type {
+  FileDownloadTicket,
+  FileEntryKind,
+  FileEntryView,
+  FileHistoryResult,
+  FileListResult,
+  FileMoveResult,
+  FileReadResult,
+  FileSearchHitView,
+  FileSearchResult,
+  FileShareResult,
+  FileSpacePurpose,
+  FileSpaceStatus,
+  FileSpaceView,
+  FileVersionView,
+  FileWriteResult,
+} from '@/lib/api/types';
