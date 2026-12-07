@@ -113,6 +113,21 @@ export async function archiveFocusItem(
   );
 }
 
+export async function completeFocusItem(
+  token: string,
+  item: Pick<FocusItem, 'item_id' | 'version'>,
+): Promise<void> {
+  await callTool(
+    'network_focus_complete',
+    {
+      item_id: item.item_id,
+      request_id: newRequestId('web_focus_complete'),
+      expected_version: item.version,
+    },
+    { token },
+  );
+}
+
 export function useInvalidateFocus(): () => Promise<void> {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: queryKeys.focus() });

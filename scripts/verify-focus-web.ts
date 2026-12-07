@@ -139,8 +139,18 @@ async function main() {
     );
     checkEqual('卡片：不再渲染「原消息」按钮', await page.locator('.focus-card-source').count(), 0);
     checkEqual(
-      '卡片：当前事项无底部操作栏',
-      await page.locator('[data-focus-item="fit_gate"] .focus-card-foot').count(),
+      '卡片：可完成卡显示完成入口',
+      await page.locator('[data-focus-item="fit_gate"] .focus-card-action--complete').count(),
+      1,
+    );
+    checkEqual(
+      '卡片：已结束卡不显示完成入口',
+      await page.locator('[data-focus-item="fit_done"] .focus-card-action--complete').count(),
+      0,
+    );
+    checkEqual(
+      '卡片：restricted 卡不显示完成入口',
+      await page.locator('[data-focus-item="fit_restricted"] .focus-card-action--complete').count(),
       0,
     );
     const gateMeta = page.locator('[data-focus-item="fit_gate"] .focus-card-meta');
@@ -357,6 +367,7 @@ async function main() {
     check('详情：证据显示会话名', (await page.locator('.focus-evidence-room').allInnerTexts()).some((text) => text.includes('灰度验收群')));
     check('详情：修订历史可折叠', await page.locator('.focus-revisions summary').isVisible());
     check('详情：底部归档按钮', await page.locator('.focus-archive-button').isVisible());
+    check('详情：标记完成按钮与归档并列', await page.locator('.focus-complete-button').isVisible());
     if (process.env.FOCUS_SHOTS === '1') {
       await page.screenshot({ path: '/tmp/focus-desktop-detail.png' });
     }
@@ -372,8 +383,52 @@ async function main() {
       ),
       { before: laneWidthsBeforeDetail, after: laneWidthsAfterClose },
     );
+    // 卡片轻量完成入口：从「跟进中」移到「已结束」，不归档。
+    const trackComplete = page.locator(
+      '[data-focus-item="fit_track_1"] .focus-card-action--complete',
+    );
+    check('卡片：可完成时显示完成入口', await trackComplete.isVisible());
+    await trackComplete.click();
+    await page.locator('#confirm-dialog').waitFor({ state: 'visible' });
+    await page.locator('#confirm-dialog-ok').click();
+    await page
+      .locator('.focus-lane[data-lane="done"] [data-focus-item="fit_track_1"]')
+      .waitFor({ state: 'visible' });
+    check(
+      '卡片完成：移到已结束列',
+      (await page.locator('.focus-lane[data-lane="done"] [data-focus-item="fit_track_1"]').count()) === 1,
+    );
+    check(
+      '卡片完成：提示文案区分归档',
+      (await page.locator('.focus-notice').innerText()).includes('已移到「已结束」'),
+    );
+
+    // 详情完成入口：从未归档卡移到已结束，随后仍从详情手动归档。
     await page.locator('[data-focus-item="fit_gate"] .focus-card-body').click();
     await page.locator('.focus-detail').waitFor({ state: 'visible' });
+    await page.locator('.focus-complete-button').click();
+    await page.locator('#confirm-dialog').waitFor({ state: 'visible' });
+    await page.locator('#confirm-dialog-ok').click();
+    await page
+      .locator('.focus-lane[data-lane="done"] [data-focus-item="fit_gate"]')
+      .waitFor({ state: 'visible' });
+    check(
+      '详情完成：移到已结束列',
+      (await page.locator('.focus-lane[data-lane="done"] [data-focus-item="fit_gate"]').count()) === 1,
+    );
+    check(
+      '详情完成：副标题计数更新',
+      (await page.locator('.focus-board-sub').innerText()).includes('2 件需要我'),
+    );
+    await page.locator('.focus-lane[data-lane="done"] [data-focus-item="fit_gate"] .focus-card-body').click();
+    await page.locator('.focus-detail').waitFor({ state: 'visible' });
+    await page.locator('.focus-detail-done').waitFor({ state: 'visible' });
+    checkEqual('已结束卡不再显示完成按钮', await page.locator('.focus-complete-button').count(), 0);
+    check(
+      '已结束卡显示状态文案',
+      (await page.locator('.focus-detail-done').innerText()).includes('已结束'),
+    );
+    check('已结束卡仍可归档', await page.locator('.focus-archive-button').isVisible());
 
     // 归档确认：从列移除、计数更新、轻提示。
     await page.locator('.focus-archive-button').click();

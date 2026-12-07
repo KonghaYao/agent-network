@@ -68,6 +68,8 @@ export const focusArchiveSchema = z.object({
   expected_version: z.number().int().positive(),
 });
 
+export const focusCompleteSchema = focusArchiveSchema;
+
 export interface FocusCounts {
   needs_me: number;
   tracking: number;
@@ -152,6 +154,13 @@ export interface FocusGetResult {
 export interface FocusArchiveResult {
   item_id: string;
   archived_at: string;
+  version: number;
+  idempotent: boolean;
+}
+
+export interface FocusCompleteResult {
+  item_id: string;
+  column_key: 'done';
   version: number;
   idempotent: boolean;
 }

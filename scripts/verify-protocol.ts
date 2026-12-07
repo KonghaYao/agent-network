@@ -428,6 +428,7 @@ async function main(): Promise<void> {
     'network_focus_disable',
     'network_focus_list',
     'network_focus_get',
+    'network_focus_complete',
     'network_focus_archive',
   ];
   const roomFileTools = [
@@ -549,6 +550,14 @@ async function main(): Promise<void> {
       deviceDescription('network_device_revoke').includes('stream') &&
       deviceDescription('network_device_revoke').includes('不影响其他设备'),
     deviceDescription('network_device_revoke'),
+  );
+  const focusCompleteDescription = deviceDescription('network_focus_complete');
+  check(
+    'focus_complete 描述声明 owner-only、幂等与不自动归档',
+    focusCompleteDescription.includes('PERMISSION_DENIED') &&
+      focusCompleteDescription.includes('idempotent=true') &&
+      focusCompleteDescription.includes('不自动归档'),
+    focusCompleteDescription,
   );
   const contactSearchTool = listed?.tools?.find(
     (tool) => tool.name === 'network_contact_search',

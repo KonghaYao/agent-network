@@ -606,6 +606,11 @@ async function run(): Promise<void> {
       changes: { todo_states: [{ id: todoIds[6]!, state: 'done' }] } }],
   });
   checkEqual('按 id 修改 state 并四舍五入计算', (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress, 58);
+  checkEqual(
+    '部分完成不换列',
+    (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.column_key,
+    'tracking',
+  );
   await focusCommit(d1, {
     attempt_ref: h2Attempt, decision_id: 'dec_rt_h2_todos_keep', complete: false,
     decisions: [{ type: 'update', item_id: h2KeptItemId, expected_version: 2,
@@ -627,7 +632,18 @@ async function run(): Promise<void> {
     decisions: [{ type: 'update', item_id: h2KeptItemId, expected_version: 4,
       changes: { todo_states: addedTodoItem.todos.map((todo) => ({ id: todo.id, state: 'done' })) } }],
   });
-  checkEqual('全部完成为 100', (await focusGet(d1, h2, { item_id: h2KeptItemId })).item.progress, 100);
+  const allDoneItem = (await focusGet(d1, h2, { item_id: h2KeptItemId })).item;
+  checkEqual('全部完成为 100', allDoneItem.progress, 100);
+  checkEqual('全部 todo 完成提升到 done', allDoneItem.column_key, 'done');
+  checkEqual(
+    '更新修订写入实际生效列',
+    (JSON.parse(scalar<{ changes_json: string }>(
+      'SELECT changes_json FROM focus_revisions WHERE item_id = ? AND version = ?',
+      h2KeptItemId,
+      5,
+    ).changes_json) as { column_key?: string }).column_key,
+    'done',
+  );
   const foundTodos = await focusItemsFind(d1, h2Attempt, { query: '跟进 RC2 交付结果' });
   checkEqual('秘书查重可读稳定 id', foundTodos.items[0]?.todos[0]?.id, todoIds[0]);
   for (const [label, changes] of Object.entries({
@@ -644,6 +660,14 @@ async function run(): Promise<void> {
   checkEqual('非法清单不改变版本', scalar<{ version: number }>(
     'SELECT version FROM focus_items WHERE item_id = ?', h2KeptItemId,
   ).version, 5);
+  await focusCommit(d1, {
+    attempt_ref: h2Attempt, decision_id: 'dec_rt_h2_todos_reopen', complete: false,
+    decisions: [{ type: 'update', item_id: h2KeptItemId, expected_version: 5,
+      changes: { todos: [{ text: '新出现的未完成项' }] } }],
+  });
+  const afterReopenTodo = (await focusGet(d1, h2, { item_id: h2KeptItemId })).item;
+  checkEqual('done 新增未完成 todo 不自动重开', afterReopenTodo.column_key, 'done');
+  checkEqual('新 todo 保留在清单', afterReopenTodo.todos.length, 14);
 
   await expectCode(
     '版本不符拒绝',
@@ -725,6 +749,41 @@ async function run(): Promise<void> {
     "SELECT COUNT(*) AS n FROM focus_candidates WHERE candidate_id = ? AND state = 'skipped' AND decision = 'pending'",
     h2DMCandidate.candidate_id,
   ), 1);
+
+  console.log('  · 秘书 create 的生效列');
+  const mCreateDone = seedMessage(G1, A1, '新交付已全部完成');
+  db.prepare(`INSERT INTO message_mentions (message_id, actor_id, actor_kind, source, created_at)
+    VALUES (?, ?, 'human', 'text', ?)`).run(mCreateDone.messageId, H2, AT);
+  await scanFocusEvents(baseEnv());
+  await ensureJobs(baseEnv(), { dispatch: false });
+  let createDoneJob = jobOf(H2);
+  if (createDoneJob.status === 'queued') {
+    await dispatchFocusJob(runtimeEnv(), createDoneJob.job_id);
+    createDoneJob = await waitForJob(createDoneJob.job_id, ['submitted', 'running', 'waiting']);
+  }
+  const createDoneCandidate = candidateByKey(H2, `message:${mCreateDone.messageId}`);
+  const createDoneReceipt = await focusCommit(d1, {
+    attempt_ref: createDoneJob.attempt_ref,
+    decision_id: 'dec_rt_effective_create',
+    complete: true,
+    decisions: [{
+      type: 'create',
+      title: '已完成的交付',
+      column_key: 'tracking',
+      todos: [{ text: '完成交付', state: 'done' }],
+      evidence: [{ candidate_id: createDoneCandidate.candidate_id }],
+    }],
+  });
+  const createDoneId = createDoneReceipt.items[0]?.item_id as string;
+  checkEqual('create 回执提升为 done', createDoneReceipt.items[0]?.column_key, 'done');
+  checkEqual('create 数据库列提升为 done', scalar<{ column_key: string }>(
+    'SELECT column_key FROM focus_items WHERE item_id = ?',
+    createDoneId,
+  ).column_key, 'done');
+  checkEqual('create 修订写入实际列', (JSON.parse(scalar<{ changes_json: string }>(
+    'SELECT changes_json FROM focus_revisions WHERE item_id = ? AND version = 1',
+    createDoneId,
+  ).changes_json) as { column_key?: string }).column_key, 'done');
 
   console.log('  · 暂停、重开与候选重排');
   const mG1b = seedMessage(G1, H2, '新的交付目标：明早交灰度复盘');

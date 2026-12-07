@@ -18,7 +18,7 @@ import { focusTodoProgress } from '../src/domain/focus/progress';
 import { FOCUS_UPDATED_EVENT } from '../src/contracts/events';
 import type { FocusBindingRow, FocusItemRow } from '../src/domain/focus/types';
 import { focusDisable, focusEnable, focusStatus } from '../src/domain/focus/bindings';
-import { focusArchive, focusGet, focusList } from '../src/domain/focus/items';
+import { focusArchive, focusComplete, focusGet, focusList } from '../src/domain/focus/items';
 import type { Principal } from '../src/domain/principal';
 import type { Env } from '../src/env';
 import { drainOutbox } from '../src/realtime/outbox';
@@ -255,6 +255,11 @@ async function run(): Promise<void> {
   await expectCode(
     'Agent 不能归档',
     focusArchive(d1, agent, { item_id: 'fit_missing', request_id: 'req_agent_archive', expected_version: 1 }),
+    'PERMISSION_DENIED',
+  );
+  await expectCode(
+    'Agent 不能标记完成',
+    focusComplete(d1, agent, { item_id: 'fit_missing', request_id: 'req_agent_complete', expected_version: 1 }),
     'PERMISSION_DENIED',
   );
 
@@ -679,6 +684,121 @@ async function run(): Promise<void> {
   );
   checkEqual('归档卡从默认列表移出', (await focusList(d1, owner, { query: '确认灰度放行' })).items.length, 0);
   checkEqual('归档卡可在归档列表回看', (await focusList(d1, owner, { archived: true, query: '确认灰度放行' })).items.length, 1);
+
+  console.log('  · 标记完成');
+  seedItem({
+    itemId: 'fit_complete_target',
+    secretary,
+    column: 'needs_me',
+    title: '完成灰度交付',
+    todos: [
+      { id: 'complete_done', text: '交付安装包', state: 'done' },
+      { id: 'complete_todo', text: '发送回执', state: 'todo' },
+    ],
+    updatedAt: AT + 80,
+  });
+  await expectCode(
+    'owner 隔离：不能完成他人卡',
+    focusComplete(d1, other, {
+      item_id: 'fit_complete_target',
+      request_id: 'req_complete_other',
+      expected_version: 1,
+    }),
+    'NOT_FOUND',
+  );
+  const completeTarget = await itemOf('fit_complete_target');
+  await expectCode(
+    '完成版本冲突',
+    focusComplete(d1, owner, {
+      item_id: 'fit_complete_target',
+      request_id: 'req_complete_conflict',
+      expected_version: completeTarget.version + 5,
+    }),
+    'CONFLICT',
+  );
+  const beforeComplete = snapshot();
+  const completed = await focusComplete(d1, owner, {
+    item_id: 'fit_complete_target',
+    request_id: 'req_complete_first',
+    expected_version: completeTarget.version,
+  });
+  checkEqual('完成非幂等', completed.idempotent, false);
+  checkEqual('完成返回 done', completed.column_key, 'done');
+  checkEqual('完成递增版本', completed.version, completeTarget.version + 1);
+  const completedRow = await itemOf('fit_complete_target');
+  checkEqual('完成写入 done 列', completedRow.column_key, 'done');
+  checkEqual('完成不归档', completedRow.archived_at, null);
+  const completeRevision = scalar<{ decision_id: string; changes_json: string; reason: string }>(
+    'SELECT decision_id, changes_json, reason FROM focus_revisions WHERE item_id = ? AND version = ?',
+    'fit_complete_target',
+    completed.version,
+  );
+  checkEqual('完成修订使用 request_id', completeRevision.decision_id, 'req_complete_first');
+  checkEqual('完成修订 reason=owner_complete', completeRevision.reason, 'owner_complete');
+  checkEqual(
+    '完成修订写入实际列',
+    (JSON.parse(completeRevision.changes_json) as { column_key?: string }).column_key,
+    'done',
+  );
+  checkEqual('完成写 focus_updated', count(
+    "SELECT COUNT(*) AS n FROM events WHERE event_type = ? AND ref_id = ?",
+    FOCUS_UPDATED_EVENT,
+    'fit_complete_target',
+  ), 1);
+  checkEqual(
+    '完成提示 change=completed',
+    (JSON.parse(scalar<{ metadata: string }>(
+      "SELECT metadata FROM events WHERE event_type = ? AND ref_id = ?",
+      FOCUS_UPDATED_EVENT,
+      'fit_complete_target',
+    ).metadata) as { change?: string }).change,
+    'completed',
+  );
+  checkEqual('完成写 actor outbox', count(
+    `SELECT COUNT(*) AS n FROM outbox o JOIN events e ON e.event_seq = o.event_seq
+      WHERE e.event_type = ? AND e.ref_id = ?`,
+    FOCUS_UPDATED_EVENT,
+    'fit_complete_target',
+  ), 1);
+  const completeReplay = await focusComplete(d1, owner, {
+    item_id: 'fit_complete_target',
+    request_id: 'req_complete_first',
+    expected_version: completeTarget.version,
+  });
+  checkEqual('同 request_id 完成重放一致', JSON.stringify(completeReplay), JSON.stringify(completed));
+  const completeAgain = await focusComplete(d1, owner, {
+    item_id: 'fit_complete_target',
+    request_id: 'req_complete_again',
+    expected_version: completeTarget.version,
+  });
+  checkEqual('重复完成标记幂等', completeAgain.idempotent, true);
+  checkEqual('重复完成不再提升版本', completeAgain.version, completed.version);
+  checkEqual('重复完成不新增修订', count(
+    'SELECT COUNT(*) AS n FROM focus_revisions WHERE item_id = ?',
+    'fit_complete_target',
+  ), 1);
+  checkEqual('重复完成不新增提示', count(
+    "SELECT COUNT(*) AS n FROM events WHERE event_type = ? AND ref_id = ?",
+    FOCUS_UPDATED_EVENT,
+    'fit_complete_target',
+  ), 1);
+  await expectCode(
+    '已归档不能完成',
+    focusComplete(d1, owner, {
+      item_id: 'fit_evidence_mixed',
+      request_id: 'req_complete_archived',
+      expected_version: archiveTarget.version + 1,
+    }),
+    'CONFLICT',
+  );
+  const afterComplete = snapshot();
+  checkEqual('完成不写 inbox 事件', afterComplete.inboxEvents, beforeComplete.inboxEvents);
+  checkEqual('完成不改变 pending_count', afterComplete.pending, beforeComplete.pending);
+  checkEqual('完成不推进 inbox head', afterComplete.inboxHead, beforeComplete.inboxHead);
+  checkEqual('完成不推进房间 head_seq', afterComplete.headSeq, beforeComplete.headSeq);
+  checkEqual('完成不产生 delivery', afterComplete.deliveries, beforeComplete.deliveries);
+  checkEqual('完成后从需要我移出', (await focusList(d1, owner, { column: 'needs_me', query: '完成灰度交付' })).items.length, 0);
+  checkEqual('完成后出现在已结束列', (await focusList(d1, owner, { column: 'done', query: '完成灰度交付' })).items.length, 1);
 
   console.log('  · 读取不写库 / 提示只走 actor stream');
   const operationsBeforeReads = snapshot().operations;

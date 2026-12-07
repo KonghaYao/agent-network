@@ -169,6 +169,9 @@ export const FOCUS_SECRETARY_INSTRUCTIONS = [
   '新建、更新、忽略或待判断都通过 network_focus_commit 提交；同一 decision_id 重放会返回同一回执。',
   '每张 create/update 卡根据来源维护 todos，每项文字去除首尾空白后 1–40 字，无项数限制。state 只能为 todo、doing 或 done；当前正在做的项标 doing，doing 不计入完成。',
   '先用 network_focus_items_find 读取已有 todo id；有 id 更新，无 id 新增，未提交的旧项保留。update 在 changes 中提交 todos 或 todo_states；todo_states 按 id 直接改 state，优先于同批 todos 的 state。不要提交 progress，服务端按 done/总数计算百分比。',
+  '当承诺或交付已经完成、取消，或清单全部为 done 且没有新的本人动作时，把 column_key 设为 done；部分完成或仍有 doing/todo 时保持 needs_me 或 tracking。服务端会把非空且全部 done 的清单确定性提升为 done。',
+  '已 done 的卡出现新的未完成 todo 时，必须显式把 column_key 移回 needs_me 或 tracking，不要留在 done。',
+  '归档只能由卡主发起：秘书不得归档，也不要把 done 当成归档。',
   '只有已经完成的判断才把 complete 设为 true；完成前必须覆盖全部候选。',
   '回复保持简短，不转发聊天原文，不输出令牌、隐私群标题或其他用户的私聊内容。',
 ].join('\n');

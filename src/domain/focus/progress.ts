@@ -1,7 +1,7 @@
 /** Todo 增量合并与进度计算；不接受模型百分比。 */
 
 import { BusinessError } from '../../contracts/errors';
-import type { FocusCreateDecision, FocusTodo } from '../../contracts/focus';
+import type { FocusColumn, FocusCreateDecision, FocusTodo } from '../../contracts/focus';
 import { LIMITS } from '../../contracts/limits';
 import { newId } from '../../storage/db';
 
@@ -10,6 +10,21 @@ type TodoChanges = Pick<FocusCreateDecision, 'todos' | 'todo_states'>;
 export function focusTodoProgress(todos: FocusTodo[]): number {
   // doing 只是当前进行项，不改变完成口径。
   return todos.length ? Math.round(todos.filter((todo) => todo.state === 'done').length / todos.length * 100) : 0;
+}
+
+/**
+ * 秘书提交后的实际列：非空清单全部 done 时确定性提升到 done。
+ *
+ * 只提升、不降级/重开：已 done 的卡新增未完成 todo 时保持 done，由秘书在
+ * 提示词要求下显式提交 needs_me / tracking。
+ */
+export function focusEffectiveColumn(
+  column: FocusColumn,
+  todos: FocusTodo[],
+): FocusColumn {
+  return todos.length > 0 && todos.every((todo) => todo.state === 'done')
+    ? 'done'
+    : column;
 }
 
 export function mergeFocusTodos(current: FocusTodo[], changes: TodoChanges): FocusTodo[] {

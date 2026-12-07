@@ -8,6 +8,7 @@
 
 import {
   focusArchiveSchema,
+  focusCompleteSchema,
   focusDisableSchema,
   focusEnableSchema,
   focusGetSchema,
@@ -15,7 +16,7 @@ import {
   focusStatusSchema,
 } from '../contracts/focus';
 import { focusDisable, focusEnable, focusStatus } from '../domain/focus/bindings';
-import { focusArchive, focusGet, focusList } from '../domain/focus/items';
+import { focusArchive, focusComplete, focusGet, focusList } from '../domain/focus/items';
 import type { Principal } from '../domain/principal';
 import type { Env } from '../env';
 import {
@@ -26,6 +27,7 @@ import {
 import { requireActor } from './auth';
 import {
   focusArchiveResultSchema,
+  focusCompleteResultSchema,
   focusGetResultSchema,
   focusListResultSchema,
   focusMutationResultSchema,
@@ -120,6 +122,19 @@ export function registerFocusTools(
       return focusGet(db, principal, input);
     },
     { readOnlyHint: true },
+  );
+
+  register(
+    server,
+    'network_focus_complete',
+    '把本人的一个未归档事项标记为已结束（done）：校验 owner 与 expected_version，只改列，不自动归档；归档仍需单独调用 network_focus_archive。已是 done 或重复请求返回同一完成结果并标记 idempotent=true；版本不一致或已归档返回 CONFLICT。完成会递增卡版本、写修订记录与 actor scope 的 focus_updated 提示，不写 inbox、不增加 pending_count、不产生 delivery、不推进 head_seq。幂等键为 request_id。Agent 身份调用返回 PERMISSION_DENIED。',
+    focusCompleteSchema,
+    focusCompleteResultSchema,
+    async (input) => {
+      requireActor(principal);
+      return focusComplete(db, principal, input);
+    },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   );
 
   register(

@@ -138,7 +138,7 @@ export interface FocusColumnMeta {
 export const FOCUS_COLUMNS: readonly FocusColumnMeta[] = [
   { key: 'needs_me', label: '需要我', empty: '现在没有轮到你的事' },
   { key: 'tracking', label: '跟进中', empty: '暂无事在跟进' },
-  { key: 'done', label: '已结束', empty: '还没有结束的事项' },
+  { key: 'done', label: '已结束', empty: '完成的事项会留在这里，直到你归档' },
 ];
 
 export const FOCUS_COLUMN_LABELS: Record<FocusColumnKey, string> = {

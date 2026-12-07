@@ -1,8 +1,8 @@
 /**
  * 我的看板浮窗：固定标题区、桌面三列、手机三栏、右侧详情与快速跳转。
  *
- * 浮窗覆盖当前聊天但不卸载 ChatPage；收起只改变本机显示。归档是唯一写操作，
- * 确认后失效 `['focus']` 并由 React Query 重读列与计数。
+ * 浮窗覆盖当前聊天但不卸载 ChatPage；收起只改变本机显示。标记完成与归档
+ * 是写操作，确认后失效 `['focus']` 并由 React Query 重读列与计数。
  */
 
 import { useQueryClient } from '@tanstack/react-query';
@@ -35,6 +35,7 @@ import {
 } from './focus-store';
 import {
   archiveFocusItem,
+  completeFocusItem,
   enableFocus,
   useFocusDetail,
   useFocusItems,
@@ -72,7 +73,7 @@ export function FocusBoard() {
   const rooms = useRooms(Boolean(token));
   const status = useFocusStatus(actorId, token, { poll: true });
   const [enabling, setEnabling] = useState(false);
-  const [archivingId, setArchivingId] = useState<string | null>(null);
+  const [mutatingId, setMutatingId] = useState<string | null>(null);
   const [preparingTimedOut, setPreparingTimedOut] = useState(false);
   const laneRefs = useRef<Partial<Record<FocusColumnKey, HTMLDivElement | null>>>({});
 
@@ -196,7 +197,7 @@ export function FocusBoard() {
       cancelText: '取消',
     });
     if (!ok) return;
-    setArchivingId(item.item_id);
+    setMutatingId(item.item_id);
     try {
       await archiveFocusItem(token, item);
       closeFocusItem();
@@ -205,7 +206,29 @@ export function FocusBoard() {
     } catch {
       showFocusNotice('归档没有完成，请重试。', true);
     } finally {
-      setArchivingId(null);
+      setMutatingId(null);
+    }
+  };
+
+  const askComplete = async (item: FocusItem) => {
+    if (!token) return;
+    const ok = await confirmDialog({
+      title: '标记为已结束？',
+      message: `「${item.title || '这个事项'}」会移到「已结束」，仍会保留在列表里，直到你归档。`,
+      confirmText: '标记完成',
+      cancelText: '取消',
+    });
+    if (!ok) return;
+    setMutatingId(item.item_id);
+    try {
+      await completeFocusItem(token, item);
+      closeFocusItem();
+      await invalidate();
+      showFocusNotice(`已移到「已结束」：${item.title || '这个事项'}`);
+    } catch {
+      showFocusNotice('标记完成没有成功，请刷新后重试。', true);
+    } finally {
+      setMutatingId(null);
     }
   };
 
@@ -246,12 +269,13 @@ export function FocusBoard() {
       loading={detail.isLoading}
       error={detailError ? genericError() : null}
       archived={view.tab === 'archived' || Boolean(detail.data?.item.archived_at)}
-      busy={archivingId === view.selectedItemId}
+      busy={mutatingId === view.selectedItemId}
       token={token ?? ''}
       roomName={roomName}
       onRetry={() => void detail.refetch()}
       onClose={closeFocusItem}
       onJump={(evidence) => jumpToEvidence(evidence)}
+      onComplete={(item) => void askComplete(item)}
       onArchive={(item) => void askArchive(item)}
     />
   ) : null;
@@ -262,12 +286,13 @@ export function FocusBoard() {
       counts={counts}
       column={view.column}
       desktop={desktop}
-      archivingId={archivingId}
+      busyId={mutatingId}
       laneRef={(key, node) => {
         laneRefs.current[key] = node;
       }}
       onOpen={(item) => openFocusItem(item.item_id)}
       onArchive={(item) => void askArchive(item)}
+      onComplete={(item) => void askComplete(item)}
     />
   );
 
@@ -278,7 +303,7 @@ export function FocusBoard() {
           key={item.item_id}
           item={item}
           archived
-          busy={archivingId === item.item_id}
+          busy={mutatingId === item.item_id}
           onOpen={() => openFocusItem(item.item_id)}
           onArchive={() => void askArchive(item)}
         />

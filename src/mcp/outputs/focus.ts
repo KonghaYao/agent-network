@@ -94,6 +94,13 @@ export const focusArchiveResultSchema = z.object({
   idempotent: z.boolean(),
 });
 
+export const focusCompleteResultSchema = z.object({
+  item_id: z.string(),
+  column_key: z.literal('done'),
+  version: z.number().int().positive(),
+  idempotent: z.boolean(),
+});
+
 /* 秘书工具（固定服务身份）输出。 */
 
 export const focusJobCandidateSchema = z.object({

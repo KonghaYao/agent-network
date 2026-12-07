@@ -14,6 +14,7 @@ export type FocusUpdatedChange =
   | 'paused'
   | 'created'
   | 'updated'
+  | 'completed'
   | 'archived';
 
 export interface FocusUpdatedSpec {

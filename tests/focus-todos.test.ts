@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { focusCommitSchema } from '../src/contracts/focus';
-import { focusTodoProgress, mergeFocusTodos } from '../src/domain/focus/progress';
+import { focusTodoProgress, focusEffectiveColumn, mergeFocusTodos } from '../src/domain/focus/progress';
 import { focusTodoSchema } from '../src/mcp/outputs/focus';
 import {
   FOCUS_TODO_STATE_META,
@@ -91,6 +91,18 @@ test('卡片外部清单按 doing → todo → done 取前 3，doing 在第 4 �
     doing: { emoji: '🔄', label: '进行中' },
     todo: { emoji: '⬜', label: '待办' },
   });
+});
+
+test('全部 todo 完成才提升到 done，部分完成保持原列且已 done 不自动重开', () => {
+  const todo = (state: 'todo' | 'doing' | 'done', id: string = state) => ({ id, text: state, state });
+  expect(focusEffectiveColumn('needs_me', [])).toBe('needs_me');
+  expect(focusEffectiveColumn('tracking', [])).toBe('tracking');
+  expect(focusEffectiveColumn('needs_me', [todo('done', 'a'), todo('todo', 'b')])).toBe('needs_me');
+  expect(focusEffectiveColumn('tracking', [todo('done', 'a'), todo('doing', 'b')])).toBe('tracking');
+  expect(focusEffectiveColumn('needs_me', [todo('done', 'a'), todo('done', 'b')])).toBe('done');
+  expect(focusEffectiveColumn('tracking', [todo('done')])).toBe('done');
+  // 只提升、不自动降级/重开：新增未完成 todo 由秘书显式移回。
+  expect(focusEffectiveColumn('done', [todo('done', 'a'), todo('todo', 'b')])).toBe('done');
 });
 
 test('0057 升级清除摘要表、触发器和旧百分比，新增合法 JSON 清单', () => {

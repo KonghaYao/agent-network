@@ -33,7 +33,7 @@ import {
 } from '../storage/transactions/runner';
 import { focusVisibleCounts, resolveEvidenceReads } from '../domain/focus/evidence';
 import { focusUpdatedStatements } from '../domain/focus/notify';
-import { focusTodoProgress, mergeFocusTodos } from '../domain/focus/progress';
+import { focusTodoProgress, focusEffectiveColumn, mergeFocusTodos } from '../domain/focus/progress';
 import type {
   FocusCandidateRow,
   FocusEvidenceRow,
@@ -611,6 +611,7 @@ export async function focusCommit(
     const itemId = `fit_${crypto.randomUUID()}`;
     const dueAt = dueAtMs(decision.due_at);
     const todos = mergeFocusTodos([], decision);
+    const columnKey = focusEffectiveColumn(decision.column_key, todos);
     const progress = focusTodoProgress(todos);
     statements.push(
       db
@@ -626,7 +627,7 @@ export async function focusCommit(
           owner,
           job.secretary_actor_id,
           decision.title,
-          decision.column_key,
+          columnKey,
           decision.next_step ?? '',
           decision.waiting_on ?? null,
           dueAt,
@@ -651,7 +652,7 @@ export async function focusCommit(
         1,
         {
           title: decision.title,
-          column_key: decision.column_key,
+          column_key: columnKey,
           next_step: decision.next_step ?? '',
           waiting_on: decision.waiting_on ?? null,
           due_at: dueAt,
@@ -685,7 +686,7 @@ export async function focusCommit(
     receiptItems.push({
       item_id: itemId,
       version: 1,
-      column_key: decision.column_key,
+      column_key: columnKey,
       archived: false,
     });
   }
@@ -695,9 +696,10 @@ export async function focusCommit(
     const version = current.version + 1;
     const changes = decision.changes ?? {};
     const todos = mergeFocusTodos(JSON.parse(current.todos_json), changes);
+    const columnKey = focusEffectiveColumn(changes.column_key ?? current.column_key, todos);
     const next = {
       title: changes.title ?? current.title,
-      column_key: changes.column_key ?? current.column_key,
+      column_key: columnKey,
       next_step: changes.next_step ?? current.next_step,
       waiting_on:
         'waiting_on' in changes ? (changes.waiting_on ?? null) : current.waiting_on,
@@ -759,7 +761,7 @@ export async function focusCommit(
         input.decision_id,
         decision.item_id,
         version,
-        { ...changes, due_at: next.due_at, todos, progress: next.progress },
+        { ...changes, column_key: next.column_key, due_at: next.due_at, todos, progress: next.progress },
         '',
         (decision.evidence ?? [])
           .map((ref) => evidence.get(ref.candidate_id))

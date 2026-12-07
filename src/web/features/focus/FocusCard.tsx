@@ -15,6 +15,7 @@ export function FocusCard({
   busy,
   onOpen,
   onArchive,
+  onComplete,
 }: {
   item: FocusItem;
   column?: FocusColumnKey;
@@ -22,6 +23,7 @@ export function FocusCard({
   busy?: boolean;
   onOpen: () => void;
   onArchive: () => void;
+  onComplete?: () => void;
 }) {
   const updated = focusTimeLabel(item.updated_at);
   const updatedAt = Number(item.updated_at);
@@ -30,6 +32,7 @@ export function FocusCard({
   const due = item.due_text ?? focusTimeLabel(item.due_at);
   const archivedClass = archived ? ' focus-card--archived' : '';
   const cardTodos = focusCardTodos(item.todos);
+  const canComplete = !archived && !item.restricted && item.column_key !== 'done' && Boolean(onComplete);
 
   if (item.restricted) {
     return (
@@ -110,6 +113,18 @@ export function FocusCard({
       {archived ? (
         <footer className="focus-card-foot">
           <span className="focus-card-archived">已归档</span>
+        </footer>
+      ) : canComplete && onComplete ? (
+        <footer className="focus-card-foot">
+          <button
+            type="button"
+            className="focus-card-action focus-card-action--complete"
+            aria-label={`标记完成：${item.title || '未命名事项'}`}
+            disabled={busy}
+            onClick={onComplete}
+          >
+            完成
+          </button>
         </footer>
       ) : null}
     </article>

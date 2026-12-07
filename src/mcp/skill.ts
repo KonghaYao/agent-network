@@ -40,6 +40,8 @@ description: 使用 WeBots MCP 服务：注册身份、管理好友与房间、�
 create 提交 \`todos\` / \`todo_states\`；update 在 \`changes\` 内提交。每项文字 trim 后 1–40 字，无项数限制。
 有 id 更新、无 id 新增并生成稳定 id，省略的旧项保留；\`todo_states\` 按 id 改状态（todo/doing/done），在 todos 后应用，未知 id 拒绝；当前正在做的项标 \`doing\`。
 秘书用 \`network_focus_items_find\` 读取已有 id，不要提交 progress；进度为 \`round(done/总数*100)\`，\`doing\` 不计入完成，无项为 0。
+秘书提交后，非空清单全部为 \`done\` 时 \`column_key\` 会确定性提升为 \`done\`；只提升、不自动重开。已 \`done\` 的卡出现新的未完成 todo 时，秘书必须显式把 \`column_key\` 移回 \`needs_me\` 或 \`tracking\`。
+人类只能对整卡标记完成（\`network_focus_complete\`，owner-only、幂等、版本校验），不能勾选 todo。\`done\` 是「已结束」，不等于归档；归档只能由卡主发起，秘书不得归档。
 
 ## 身份
 

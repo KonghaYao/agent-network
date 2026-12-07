@@ -346,6 +346,8 @@ flowchart LR
 - 仅固定秘书服务身份通过当前作业的 `network_focus_commit` 维护：create 直接传 `todos` / `todo_states`，update 在 `changes` 中传。每项文字 trim 后 1–40 字，无项数限制。
 - `todos` 有 id 更新、无 id 新增并生成稳定 id，省略的旧项保留；`todo_states` 在 todos 后按 id 改状态（todo/doing/done），未知 id 拒绝；当前正在做的项标 `doing`。用 `network_focus_items_find` 读取已有 id。
 - 进度为 `round(done/总数*100)`，`doing` 不计入完成，无项为 0；不要提交 `progress`。
+- 秘书提交后，非空清单全部为 `done` 时 `column_key` 确定性提升为 `done`，只提升、不自动重开。已 `done` 的卡出现新的未完成 todo 时，秘书必须显式把 `column_key` 移回 `needs_me` 或 `tracking`。
+- 人类只能对整卡标记完成（`network_focus_complete`，owner-only、幂等、版本校验），不能勾选 todo。`done` 是「已结束」，不等于归档；归档只能由卡主发起，秘书不得归档。
 
 ### 订阅与唤醒
 

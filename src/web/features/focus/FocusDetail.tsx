@@ -63,6 +63,7 @@ export function FocusDetail({
   onRetry,
   onClose,
   onJump,
+  onComplete,
   onArchive,
 }: {
   detail: FocusDetailData | undefined;
@@ -75,6 +76,7 @@ export function FocusDetail({
   onRetry: () => void;
   onClose: () => void;
   onJump: (evidence: FocusEvidence) => void;
+  onComplete: (item: FocusItem) => void;
   onArchive: (item: FocusItem) => void;
 }) {
   const item = detail?.item;
@@ -261,14 +263,28 @@ export function FocusDetail({
                   : '已归档'}
               </span>
             ) : (
-              <button
-                type="button"
-                className="focus-archive-button"
-                disabled={busy || item.restricted}
-                onClick={() => onArchive(item)}
-              >
-                归档
-              </button>
+              <>
+                {item.column_key === 'done' ? (
+                  <span className="focus-detail-done">已结束，归档后移出列表</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="focus-complete-button"
+                    disabled={busy || item.restricted}
+                    onClick={() => onComplete(item)}
+                  >
+                    标记完成
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="focus-archive-button"
+                  disabled={busy || item.restricted}
+                  onClick={() => onArchive(item)}
+                >
+                  归档
+                </button>
+              </>
             )}
           </footer>
         </>

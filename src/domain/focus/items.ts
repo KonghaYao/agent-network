@@ -10,13 +10,14 @@ import { decodeCursor, encodeCursor } from '../../contracts/cursor';
 import { BusinessError } from '../../contracts/errors';
 import type {
   FocusArchiveResult,
+  FocusCompleteResult,
   FocusGetResult,
   FocusListItem,
   FocusListResult,
   FocusRevisionView,
 } from '../../contracts/focus';
 import { clampPage, LIMITS } from '../../contracts/limits';
-import { nowMs, sha256Hex, stableStringify } from '../../storage/db';
+import { newId, nowMs, sha256Hex, stableStringify } from '../../storage/db';
 import { guardSql } from '../../storage/guards';
 import { operationsStatement, runIdempotent } from '../../storage/transactions/runner';
 import type { Principal } from '../principal';
@@ -246,6 +247,25 @@ async function persistArchive(
   });
 }
 
+async function persistComplete(
+  db: D1Database,
+  owner: string,
+  requestId: string,
+  payloadHash: string,
+  result: FocusCompleteResult,
+  at: number,
+): Promise<unknown> {
+  return runIdempotent(db, {
+    actorId: owner,
+    requestId,
+    payloadHash,
+    result,
+    build: (resultJson) => [
+      operationsStatement(db, owner, requestId, payloadHash, resultJson, at),
+    ],
+  });
+}
+
 /** 归档卡主自己的事项；重复归档返回同一次归档，版本不一致返回 CONFLICT。 */
 async function archiveItem(
   db: D1Database,
@@ -342,6 +362,124 @@ async function archiveItem(
   }
 }
 
+/**
+ * 卡主把事项移到「已结束」。只改列，不归档；重复完成返回当前结果。
+ *
+ * 已归档拒绝；版本不一致拒绝；已经是 done 时不再写卡，只保存幂等结果。
+ */
+async function completeItem(
+  db: D1Database,
+  owner: string,
+  input: { item_id: string; request_id: string; expected_version: number },
+): Promise<FocusCompleteResult> {
+  const payloadHash = await sha256Hex(stableStringify(input));
+  const at = nowMs();
+  const row = await findItem(db, owner, input.item_id);
+  if (!row) throw new BusinessError('NOT_FOUND', '事项不存在或当前不可见');
+
+  if (row.archived_at !== null) {
+    throw new BusinessError('CONFLICT', '事项已归档，不能标记完成');
+  }
+  if (row.column_key === 'done') {
+    const existing: FocusCompleteResult = {
+      item_id: row.item_id,
+      column_key: 'done',
+      version: row.version,
+      idempotent: true,
+    };
+    return (await persistComplete(
+      db,
+      owner,
+      input.request_id,
+      payloadHash,
+      existing,
+      at,
+    )) as FocusCompleteResult;
+  }
+  if (row.version !== input.expected_version) {
+    throw new BusinessError('CONFLICT', '事项版本已变化，请刷新后重试', {
+      expected_version: input.expected_version,
+      actual_version: row.version,
+    });
+  }
+
+  const nextVersion = row.version + 1;
+  const result: FocusCompleteResult = {
+    item_id: row.item_id,
+    column_key: 'done',
+    version: nextVersion,
+    idempotent: false,
+  };
+  try {
+    return (await runIdempotent(db, {
+      actorId: owner,
+      requestId: input.request_id,
+      payloadHash,
+      result,
+      build: (resultJson) => [
+        operationsStatement(db, owner, input.request_id, payloadHash, resultJson, at),
+        db
+          .prepare(
+            `UPDATE focus_items
+                SET column_key = 'done', version = ?, updated_at = ?
+              WHERE item_id = ? AND owner_actor_id = ? AND archived_at IS NULL AND version = ?`,
+          )
+          .bind(nextVersion, at, row.item_id, owner, input.expected_version),
+        // 版本或归档状态在批次内被并发改变时整批回滚（映射为 CONFLICT）。
+        db
+          .prepare(
+            guardSql(
+              'focusArchiveConflict',
+              'NOT EXISTS (SELECT 1 FROM focus_items WHERE item_id = ? AND owner_actor_id = ? AND archived_at IS NULL AND version = ?)',
+            ),
+          )
+          .bind(row.item_id, owner, nextVersion),
+        db
+          .prepare(
+            `INSERT INTO focus_revisions
+               (revision_id, item_id, version, decision_id, changes_json, reason, evidence_json, created_at)
+             VALUES (?, ?, ?, ?, ?, 'owner_complete', '[]', ?)`,
+          )
+          .bind(
+            newId('frev'),
+            row.item_id,
+            nextVersion,
+            input.request_id,
+            JSON.stringify({ column_key: 'done' }),
+            at,
+          ),
+        ...focusUpdatedStatements(db, {
+          ownerActorId: owner,
+          change: 'completed',
+          itemId: row.item_id,
+          version: nextVersion,
+          eventKey: `focus_updated:${row.item_id}:${nextVersion}`,
+          at,
+        }),
+      ],
+    })) as FocusCompleteResult;
+  } catch (error) {
+    if (!(error instanceof BusinessError) || error.code !== 'CONFLICT') throw error;
+    // 并发完成已先提交：返回同一次完成，而不是把重复请求报成失败。
+    const current = await findItem(db, owner, input.item_id);
+    if (!current || current.archived_at !== null || current.column_key !== 'done') throw error;
+    const existing: FocusCompleteResult = {
+      item_id: current.item_id,
+      column_key: 'done',
+      version: current.version,
+      idempotent: true,
+    };
+    return (await persistComplete(
+      db,
+      owner,
+      input.request_id,
+      payloadHash,
+      existing,
+      nowMs(),
+    )) as FocusCompleteResult;
+  }
+}
+
 export async function focusList(
   db: D1Database,
   principal: Principal,
@@ -364,4 +502,12 @@ export async function focusArchive(
   input: { item_id: string; request_id: string; expected_version: number },
 ): Promise<FocusArchiveResult> {
   return archiveItem(db, focusOwner(principal), input);
+}
+
+export async function focusComplete(
+  db: D1Database,
+  principal: Principal,
+  input: { item_id: string; request_id: string; expected_version: number },
+): Promise<FocusCompleteResult> {
+  return completeItem(db, focusOwner(principal), input);
 }

@@ -14,19 +14,21 @@ export function FocusLanes({
   counts,
   column,
   desktop,
-  archivingId,
+  busyId,
   laneRef,
   onOpen,
   onArchive,
+  onComplete,
 }: {
   items: FocusItem[];
   counts: FocusCounts | undefined;
   column: FocusColumnKey;
   desktop: boolean;
-  archivingId: string | null;
+  busyId: string | null;
   laneRef: (key: FocusColumnKey, node: HTMLDivElement | null) => void;
   onOpen: (item: FocusItem) => void;
   onArchive: (item: FocusItem) => void;
+  onComplete: (item: FocusItem) => void;
 }) {
   const grouped: Record<FocusColumnKey, FocusItem[]> = {
     needs_me: [],
@@ -66,9 +68,10 @@ export function FocusLanes({
                     key={item.item_id}
                     item={item}
                     column={entry.key}
-                    busy={archivingId === item.item_id}
+                    busy={busyId === item.item_id}
                     onOpen={() => onOpen(item)}
                     onArchive={() => onArchive(item)}
+                    onComplete={() => onComplete(item)}
                   />
                 ))
               ) : (
