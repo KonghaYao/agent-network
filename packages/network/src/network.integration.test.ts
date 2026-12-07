@@ -55,6 +55,7 @@ describeDb('network core (real PostgreSQL)', () => {
       '0009_social_governance.sql',
       '0010_room_workspace.sql',
       '0011_task_personal_hides.sql',
+      '0012_contact_annotations.sql',
     ]);
     const again = await runMigrations(db);
     expect(again.applied).toEqual([]);

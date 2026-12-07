@@ -42,6 +42,7 @@ describeDb('project and board (real PostgreSQL)', () => {
       '0009_social_governance.sql',
       '0010_room_workspace.sql',
       '0011_task_personal_hides.sql',
+      '0012_contact_annotations.sql',
     ]);
     const second = await runMigrations(db);
     expect(second.applied).toEqual([]);
@@ -122,6 +123,7 @@ describeDb('project and board (real PostgreSQL)', () => {
       '0009_social_governance.sql',
       '0010_room_workspace.sql',
       '0011_task_personal_hides.sql',
+      '0012_contact_annotations.sql',
     ]);
     expect(migrations.every((row) => /^[0-9a-f]{64}$/.test(row.checksum))).toBe(true);
   });

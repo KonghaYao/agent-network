@@ -192,6 +192,32 @@ export interface ContactRequestResult {
   readonly replayed: boolean;
 }
 
+/**
+ * A user's private note and labels for one contact, room member or Agent.
+ * Annotations are read and written only by their owner.
+ */
+export interface ContactTagView {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface ContactAnnotationView {
+  readonly userId: string;
+  readonly remark: string | null;
+  readonly tags: readonly ContactTagView[];
+}
+
+export interface UpdateContactAnnotationInput {
+  /** Omitted leaves the remark unchanged; `null` removes it. */
+  readonly remark?: string | null;
+  /** Omitted leaves links unchanged; an array replaces the target's tags. */
+  readonly tagIds?: readonly string[];
+}
+
+export interface CreateContactTagInput {
+  readonly name: string;
+}
+
 export interface BlockView {
   readonly userId: string;
   readonly displayName: string;
@@ -531,6 +557,38 @@ export interface StreamSyncInput {
   readonly limit?: number;
   /** Long-poll budget; 0 returns immediately. Capped by NETWORK_LIMITS. */
   readonly waitMs?: number;
+}
+
+export type WebStreamResetReason =
+  | 'cursor_malformed'
+  | 'cursor_ahead_of_watermark'
+  | 'cursor_before_readable_boundary';
+
+export interface WebStreamReset {
+  readonly reason: WebStreamResetReason;
+}
+
+/**
+ * Browser (human session) stream read. It deliberately has no device binding:
+ * membership is re-checked on every read, and the caller owns the connection
+ * lifecycle (SSE), not a device connection row.
+ */
+export interface WebStreamReadInput {
+  /** Resume cursor. Omitted starts at the current head. */
+  readonly afterSeq?: string | null;
+  readonly limit?: number;
+}
+
+export interface WebStreamRead {
+  readonly streamKey: string;
+  readonly headSeq: string;
+  readonly readableFromSeq: string;
+  readonly membershipGeneration: string;
+  readonly events: readonly StreamEventView[];
+  /** Full views for `room.message.created` events, resolved at read time. */
+  readonly messages: readonly MessageView[];
+  readonly hasMore: boolean;
+  readonly reset: WebStreamReset | null;
 }
 
 export interface DeliveryProgressInput {

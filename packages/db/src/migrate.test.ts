@@ -65,6 +65,8 @@ const AGENT_MANAGEMENT_TABLES = ['agent_claim_codes', 'agent_transfer_requests']
 
 const SOCIAL_TABLES = ['contact_requests', 'contact_reports', 'room_pins'];
 
+const ANNOTATION_TABLES = ['contact_remarks', 'contact_tags', 'contact_tag_links'];
+
 async function withSqlDirectory(
   files: Record<string, string>,
   run: (directory: string) => Promise<void>,
@@ -104,6 +106,7 @@ describe('loadMigrations', () => {
       '0009_social_governance.sql',
       '0010_room_workspace.sql',
       '0011_task_personal_hides.sql',
+      '0012_contact_annotations.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -335,6 +338,30 @@ describe('loadMigrations', () => {
     }
   });
 
+
+  test('loads 0012 with private contact remarks and tags', async () => {
+    const migrations = await loadMigrations();
+    const annotations = migrations.find(
+      (item) => item.version === '0012_contact_annotations.sql',
+    );
+
+    expect(annotations?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    for (const table of ANNOTATION_TABLES) {
+      expect(annotations?.sql).toContain(`CREATE TABLE ${table} `);
+    }
+    for (const fragment of [
+      'PRIMARY KEY (owner_user_id, target_user_id)',
+      'contact_remarks_length_check',
+      'contact_tags_owner_name_key',
+      'contact_tags_owner_id_key',
+      'contact_tag_links_tag_owner_fkey',
+      'REFERENCES contact_tags (owner_user_id, id)',
+      'contact_tag_links_target_idx',
+      'ON DELETE CASCADE',
+    ]) {
+      expect(annotations?.sql).toContain(fragment);
+    }
+  });
 
   test('orders migrations by file name, not directory order', async () => {
     await withSqlDirectory(

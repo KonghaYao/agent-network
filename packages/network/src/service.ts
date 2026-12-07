@@ -1,4 +1,5 @@
 import type { Db } from '@webots/db';
+import { AnnotationService } from './annotation-service.ts';
 import { ContactService } from './contact-service.ts';
 import { DeliveryService } from './delivery-service.ts';
 import { DeviceService } from './device-service.ts';
@@ -25,6 +26,7 @@ export class NetworkService {
   readonly joinRequests: RoomJoinRequestService;
   readonly governance: RoomGovernanceService;
   readonly contacts: ContactService;
+  readonly annotations: AnnotationService;
   readonly messages: MessageService;
   readonly deliveries: DeliveryService;
   readonly devices: DeviceService;
@@ -37,6 +39,7 @@ export class NetworkService {
     this.joinRequests = new RoomJoinRequestService(db, this.rooms);
     this.governance = new RoomGovernanceService(db, this.rooms);
     this.contacts = new ContactService(db);
+    this.annotations = new AnnotationService(db);
     this.messages = new MessageService(db, {
       attachments: options.attachments ?? null,
     });
