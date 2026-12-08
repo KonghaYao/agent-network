@@ -22,9 +22,9 @@ import {
 } from './access.ts';
 import {
   adjustInboxPendingCount,
+  appendDeliveryStateEvent,
   appendEvent,
   currentStreamHead,
-  inboxStreamKey,
   roomStreamKey,
 } from './events.ts';
 import { NETWORK_LIMITS } from './limits.ts';
@@ -741,20 +741,18 @@ export class RoomService {
     });
 
     for (const delivery of open) {
-      await appendEvent(tx, {
-        streamKey: inboxStreamKey(input.userId),
-        type: 'delivery.cancelled',
+      await appendDeliveryStateEvent(tx, {
         actorUserId: input.actorUserId,
         onBehalfOfUserId: input.onBehalfOfUserId ?? null,
-        entityType: 'delivery',
-        entityId: delivery.id,
-        payload: {
-          deliveryId: delivery.id,
-          roomId: input.roomId,
-          sourceMessageId: delivery.source_message_id,
-          status: 'cancelled',
-          reason: deliveryReason,
-        },
+        deliveryId: delivery.id,
+        recipientUserId: input.userId,
+        roomId: input.roomId,
+        messageId: delivery.source_message_id,
+        eventType: 'cancelled',
+        status: 'cancelled',
+        previousStatus: delivery.status,
+        attempt: delivery.status === 'claimed' ? delivery.attempt : null,
+        reason: deliveryReason,
       });
     }
 

@@ -58,6 +58,7 @@ function message(body: string): MessageView {
     createdAt: '2026-12-05T00:00:00.000Z',
     targets: [],
     attachments: [],
+    deliveryStates: null,
   };
 }
 

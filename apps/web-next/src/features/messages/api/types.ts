@@ -104,6 +104,43 @@ export interface SendMessageInput {
 
 export type DeliveryStatus = 'pending' | 'claimed' | 'completed' | 'failed' | 'cancelled';
 
+/**
+ * Sender-only receipt counts attached to a message view. `null`/absent means
+ * the viewer is not the sender, so another member's delivery progress is never
+ * exposed.
+ */
+export interface MessageDeliveryStates {
+  readonly total: number;
+  readonly pending: number;
+  readonly claimed: number;
+  readonly completed: number;
+  readonly failed: number;
+  readonly cancelled: number;
+  readonly claimedAt: string | null;
+  readonly updatedAt: string | null;
+}
+
+export interface ChatMessage {
+  readonly id: string;
+  readonly roomId: string;
+  readonly senderUserId: string;
+  readonly senderDisplayName: string;
+  readonly senderKind: PersonKind;
+  readonly roomSeq: string;
+  readonly clientMessageId: string;
+  readonly body: string;
+  readonly bodyFormat: 'markdown' | 'text';
+  readonly replyToMessageId: string | null;
+  readonly tombstone: boolean;
+  readonly pinned: boolean;
+  readonly recalledAt: string | null;
+  readonly recalledByUserId: string | null;
+  readonly createdAt: string;
+  readonly targets: readonly MessageTargetView[];
+  readonly attachments: readonly MessageAttachment[];
+  readonly deliveryStates?: MessageDeliveryStates | null;
+}
+
 export interface MessageDelivery {
   readonly id: string;
   readonly recipientUserId: string;

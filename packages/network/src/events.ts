@@ -64,6 +64,82 @@ export function inboxStreamKey(userId: string): string {
   return `inbox:${userId}`;
 }
 
+export interface DeliveryStateEventInput {
+  readonly actorUserId: string | null;
+  readonly onBehalfOfUserId?: string | null;
+  readonly deliveryId: string;
+  readonly recipientUserId: string;
+  readonly roomId: string | null;
+  readonly messageId: string | null;
+  readonly eventType: 'claimed' | 'renewed' | 'completed' | 'failed' | 'cancelled' | 'retried';
+  readonly status: string;
+  readonly previousStatus?: string | null;
+  readonly attempt?: number | null;
+  readonly claimId?: string | null;
+  readonly runId?: string | null;
+  readonly reason?: string | null;
+}
+
+/**
+ * Delivery state changes are visible to both sides:
+ *
+ * - the recipient's inbox stream drives its own queue and pending counter;
+ * - the room stream lets the sender update receipts through SSE without
+ *   advancing `rooms.head_seq` (receipts are not messages, so they must not
+ *   create unread state), and replays correctly after reconnect.
+ *
+ * Both events commit with the delivery update, and each append also writes an
+ * outbox row, so nothing is published before the transaction commits.
+ */
+export async function appendDeliveryStateEvent(
+  tx: DbExecutor,
+  input: DeliveryStateEventInput,
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    deliveryId: input.deliveryId,
+    messageId: input.messageId,
+    sourceMessageId: input.messageId,
+    roomId: input.roomId,
+    recipientUserId: input.recipientUserId,
+    status: input.status,
+    ...(input.previousStatus === undefined || input.previousStatus === null
+      ? {}
+      : { previousStatus: input.previousStatus }),
+    ...(input.attempt === undefined || input.attempt === null
+      ? {}
+      : { attempt: input.attempt }),
+    ...(input.claimId === undefined || input.claimId === null
+      ? {}
+      : { claimId: input.claimId }),
+    ...(input.runId === undefined || input.runId === null ? {} : { runId: input.runId }),
+    ...(input.reason === undefined || input.reason === null
+      ? {}
+      : { reason: input.reason }),
+  };
+
+  await appendEvent(tx, {
+    streamKey: inboxStreamKey(input.recipientUserId),
+    type: `delivery.${input.eventType}`,
+    actorUserId: input.actorUserId,
+    onBehalfOfUserId: input.onBehalfOfUserId ?? null,
+    entityType: 'delivery',
+    entityId: input.deliveryId,
+    payload,
+  });
+
+  if (input.roomId !== null) {
+    await appendEvent(tx, {
+      streamKey: roomStreamKey(input.roomId),
+      type: `delivery.${input.eventType}`,
+      actorUserId: input.actorUserId,
+      onBehalfOfUserId: input.onBehalfOfUserId ?? null,
+      entityType: 'delivery',
+      entityId: input.deliveryId,
+      payload,
+    });
+  }
+}
+
 export async function currentStreamHead(tx: DbExecutor, streamKey: string): Promise<bigint> {
   const rows = (await tx`
     select head_seq from event_streams where stream_key = ${streamKey} limit 1

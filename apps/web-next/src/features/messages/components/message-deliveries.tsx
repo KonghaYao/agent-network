@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils/cn';
-import type { DeliveryStatus, MessageDelivery } from '../api/types';
+import type { DeliveryStatus, MessageDelivery, MessageDeliveryStates } from '../api/types';
 
 const STATUS_LABEL: Readonly<Record<DeliveryStatus, string>> = {
   pending: '等待处理',
@@ -64,6 +64,38 @@ export function MessageDeliveries({ deliveries, recipientNames }: MessageDeliver
           <span>{` · ${STATUS_LABEL[delivery.status]}`}</span>
         </span>
       ))}
+    </div>
+  );
+}
+
+/**
+ * G11 fallback for messages whose per-recipient rows predate the 200-row
+ * `/sent-deliveries` window. The message view still carries aggregate counts,
+ * so older history is auditable instead of showing "状态未知".
+ */
+export function MessageDeliverySummary({ states }: { readonly states: MessageDeliveryStates }) {
+  if (states.total === 0) return null;
+  const reconciled = states.pending + states.claimed === 0;
+  return (
+    <div
+      className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px]"
+      data-testid="message-deliveries-summary"
+      aria-label="派发回执"
+    >
+      <span className="rounded bg-primary-foreground/15 px-1.5 py-0.5 text-primary-foreground">
+        派发 {states.completed}/{states.total}
+        {reconciled ? '' : ' · 处理中'}
+      </span>
+      {states.failed > 0 ? (
+        <span className={cn('rounded px-1.5 py-0.5', STATUS_CLASS.failed)}>
+          {`失败 ${states.failed}`}
+        </span>
+      ) : null}
+      {states.cancelled > 0 ? (
+        <span className={cn('rounded px-1.5 py-0.5', STATUS_CLASS.cancelled)}>
+          {`已取消 ${states.cancelled}`}
+        </span>
+      ) : null}
     </div>
   );
 }

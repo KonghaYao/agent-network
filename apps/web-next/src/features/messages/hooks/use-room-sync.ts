@@ -8,13 +8,20 @@ import {
   TIMELINE_HISTORY_PAGE_SIZE,
   TIMELINE_PAGE_SIZE,
 } from '../api';
-import type { ChatMessage, MessagePage, RoomDetail } from '../api/types';
+import type {
+  ChatMessage,
+  DeliveryStatus,
+  MessageDelivery,
+  MessagePage,
+  RoomDetail,
+} from '../api/types';
 import { patchRoomDetailAfterSend, patchRoomsAfterSend } from '../lib/room-cache';
 import { maxSeq } from '../lib/seq';
 import { subscribeSse, type SseSubscription } from '../lib/sse';
 import {
   appendNewerMessages,
   dedupeMessages,
+  patchTimelineDeliveryState,
   patchTimelineMessage,
   type TimelineData,
 } from '../lib/timeline-cache';
@@ -30,6 +37,12 @@ const ROOM_EVENTS = [
   'room.message.pinned',
   'room.message.unpinned',
   'message.recalled',
+  'delivery.claimed',
+  'delivery.renewed',
+  'delivery.completed',
+  'delivery.failed',
+  'delivery.cancelled',
+  'delivery.retried',
   'room.dissolved',
   'room.membership.added',
   'room.membership.removed',
@@ -38,6 +51,50 @@ const ROOM_EVENTS = [
   'membership',
   'reset',
 ] as const;
+
+const DELIVERY_STATUSES: readonly DeliveryStatus[] = [
+  'pending',
+  'claimed',
+  'completed',
+  'failed',
+  'cancelled',
+];
+
+interface DeliveryEvent {
+  readonly deliveryId: string;
+  readonly messageId: string;
+  readonly status: DeliveryStatus;
+  readonly previousStatus: DeliveryStatus | null;
+  readonly attempt: number | null;
+  readonly claimId: string | null;
+  readonly reason: string | null;
+}
+
+function asDeliveryStatus(value: unknown): DeliveryStatus | null {
+  return typeof value === 'string' && DELIVERY_STATUSES.includes(value as DeliveryStatus)
+    ? (value as DeliveryStatus)
+    : null;
+}
+
+function asDeliveryEvent(value: unknown): DeliveryEvent | null {
+  const event = asRecord(value);
+  const payload = asRecord(event?.payload);
+  if (payload === null) return null;
+  const deliveryId = payload.deliveryId;
+  const status = asDeliveryStatus(payload.status);
+  if (typeof deliveryId !== 'string' || status === null) return null;
+  const messageId = payload.messageId ?? payload.sourceMessageId;
+  if (typeof messageId !== 'string') return null;
+  return {
+    deliveryId,
+    messageId,
+    status,
+    previousStatus: asDeliveryStatus(payload.previousStatus),
+    attempt: typeof payload.attempt === 'number' ? payload.attempt : null,
+    claimId: typeof payload.claimId === 'string' ? payload.claimId : null,
+    reason: typeof payload.reason === 'string' ? payload.reason : null,
+  };
+}
 
 export type MembershipChangeReason = 'self' | 'access_lost';
 
@@ -347,6 +404,50 @@ export function useRoomSync({
       if (!isNearBottomRef.current()) onNewMessagesRef.current(1);
     };
 
+    /**
+     * Delivery receipts arrive on the room stream (never on `rooms.head_seq`),
+     * so patch both the sender's receipt list and the loaded message view. No
+     * refetch or page refresh is needed for the chip to move between states.
+     */
+    const applyDeliveryEvent = (event: DeliveryEvent) => {
+      const at = new Date().toISOString();
+      const deliveriesKey = queryKeys.messages.deliveries(roomId);
+      const current = queryClient.getQueryData<readonly MessageDelivery[]>(deliveriesKey);
+      let previousStatus = event.previousStatus;
+
+      if (current !== undefined) {
+        const index = current.findIndex((delivery) => delivery.id === event.deliveryId);
+        if (index === -1) {
+          void queryClient.invalidateQueries({ queryKey: deliveriesKey });
+        } else {
+          const target = current[index];
+          if (target !== undefined) {
+            previousStatus = target.status;
+            const updated: MessageDelivery = {
+              ...target,
+              status: event.status,
+              attempt: event.attempt ?? target.attempt,
+              claimId: event.claimId ?? target.claimId,
+              claimedAt: event.status === 'claimed' ? (target.claimedAt ?? at) : target.claimedAt,
+              completedAt: event.status === 'completed' ? at : target.completedAt,
+              cancelledAt: event.status === 'cancelled' ? at : target.cancelledAt,
+              lastError: event.reason ?? (event.status === 'failed' ? target.lastError : null),
+              updatedAt: at,
+            };
+            const next = [...current];
+            next[index] = updated;
+            queryClient.setQueryData(deliveriesKey, next);
+          }
+        }
+      }
+
+      queryClient.setQueryData<TimelineData>(
+        queryKeys.messages.infinite(roomId, TIMELINE_PAGE_SIZE),
+        (timeline) =>
+          patchTimelineDeliveryState(timeline, event.messageId, previousStatus, event.status, at),
+      );
+    };
+
     const scheduleSync = (delay = SYNC_DEBOUNCE_MS) => {
       if (cancelled || syncTimer !== null) return;
       syncTimer = setTimeout(() => {
@@ -412,6 +513,11 @@ export function useRoomSync({
           // Room-level membership changes refresh the member list and
           // capabilities, but do not invalidate readable history.
           onRoomMembersChangedRef.current?.();
+          return;
+        }
+        if (type.startsWith('delivery.')) {
+          const delivery = asDeliveryEvent(data);
+          if (delivery !== null) applyDeliveryEvent(delivery);
           return;
         }
         if (type === 'reset') {

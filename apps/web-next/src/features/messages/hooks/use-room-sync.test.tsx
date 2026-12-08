@@ -6,7 +6,8 @@ import type { RoomsResponse } from '@/lib/api/types';
 import { queryKeys } from '@/lib/query/keys';
 import { FakeEventSource } from '@/test/fake-event-source';
 import { listMessages, TIMELINE_PAGE_SIZE } from '../api';
-import type { ChatMessage, MessagePage, RoomDetail } from '../api/types';
+import type { ChatMessage, MessageDelivery, MessagePage, RoomDetail } from '../api/types';
+import type { TimelineData } from '../lib/timeline-cache';
 import { useRoomSync } from './use-room-sync';
 
 vi.mock('../api', async (importOriginal) => {
@@ -453,5 +454,149 @@ describe('useRoomSync over SSE', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('patches receipts and the message chip from room delivery events without refetching', async () => {
+    const client = createQueryClient();
+    const messageId = 'msg_delivery';
+    const deliveryId = 'delivery_1';
+    const ownMessage: ChatMessage = {
+      ...message('5'),
+      id: messageId,
+      senderUserId: 'user_me',
+      deliveryStates: {
+        total: 1,
+        pending: 1,
+        claimed: 0,
+        completed: 0,
+        failed: 0,
+        cancelled: 0,
+        claimedAt: null,
+        updatedAt: null,
+      },
+    };
+    client.setQueryData(queryKeys.messages.infinite(ROOM_ID, TIMELINE_PAGE_SIZE), {
+      pages: [page({ messages: [ownMessage] })],
+      pageParams: [null],
+    });
+    const delivery: MessageDelivery = {
+      id: deliveryId,
+      recipientUserId: 'agent_coordinator',
+      originKind: 'message',
+      originId: messageId,
+      sourceMessageId: messageId,
+      roomId: ROOM_ID,
+      status: 'pending',
+      attempt: 0,
+      maxAttempts: 3,
+      claimId: null,
+      claimedByUserId: null,
+      claimedByDeviceId: null,
+      claimedByConnectionId: null,
+      claimedAt: null,
+      leaseExpiresAt: null,
+      nextAttemptAt: null,
+      lastError: null,
+      completedAt: null,
+      cancelledAt: null,
+      createdAt: '2026-11-04T10:00:00.000Z',
+      updatedAt: '2026-11-04T10:00:00.000Z',
+    };
+    client.setQueryData(queryKeys.messages.deliveries(ROOM_ID), [delivery]);
+    vi.mocked(listMessages).mockResolvedValue(page({ messages: [ownMessage] }));
+
+    renderSync(client);
+    const source = FakeEventSource.instances[0]!;
+    const emitDelivery = (
+      status: 'completed' | 'failed',
+      previousStatus: 'pending' | 'claimed',
+    ) => {
+      act(() => {
+        source.emit(
+          `delivery.${status}`,
+          {
+            id: `evt_${status}`,
+            streamKey: `room:${ROOM_ID}`,
+            seq: '12',
+            type: `delivery.${status}`,
+            entityType: 'delivery',
+            entityId: deliveryId,
+            payload: {
+              deliveryId,
+              messageId,
+              recipientUserId: 'agent_coordinator',
+              previousStatus,
+              status,
+              attempt: 1,
+              claimId: 'claim-1',
+              ...(status === 'failed' ? { reason: 'run failed' } : {}),
+            },
+            createdAt: '2026-11-04T10:00:01.000Z',
+          },
+          '12',
+        );
+      });
+    };
+
+    emitDelivery('completed', 'pending');
+    await waitFor(() => {
+      const deliveries = client.getQueryData<MessageDelivery[]>(
+        queryKeys.messages.deliveries(ROOM_ID),
+      );
+      expect(deliveries?.[0]?.status).toBe('completed');
+      const timeline = client.getQueryData<{ pages: MessagePage[] }>(
+        queryKeys.messages.infinite(ROOM_ID, TIMELINE_PAGE_SIZE),
+      );
+      const view = timeline?.pages[0]?.messages.find((item) => item.id === messageId);
+      expect(view?.deliveryStates).toMatchObject({
+        pending: 0,
+        claimed: 0,
+        completed: 1,
+        total: 1,
+      });
+    });
+    // A delivery event is not a new message: no afterSeq fetch is triggered.
+    expect(listMessages).toHaveBeenCalledTimes(0);
+
+    client.setQueryData(queryKeys.messages.deliveries(ROOM_ID), [
+      { ...delivery, status: 'claimed', claimedAt: '2026-11-04T10:00:01.000Z' },
+    ]);
+    client.setQueryData<TimelineData>(queryKeys.messages.infinite(ROOM_ID, TIMELINE_PAGE_SIZE), {
+      pages: [
+        page({
+          messages: [
+            {
+              ...ownMessage,
+              deliveryStates: {
+                ...ownMessage.deliveryStates!,
+                pending: 0,
+                claimed: 1,
+                completed: 0,
+              },
+            },
+          ],
+        }),
+      ],
+      pageParams: [null],
+    });
+    emitDelivery('failed', 'claimed');
+    await waitFor(() => {
+      const deliveries = client.getQueryData<MessageDelivery[]>(
+        queryKeys.messages.deliveries(ROOM_ID),
+      );
+      expect(deliveries?.[0]?.status).toBe('failed');
+      expect(deliveries?.[0]?.lastError).toBe('run failed');
+      const timeline = client.getQueryData<{ pages: MessagePage[] }>(
+        queryKeys.messages.infinite(ROOM_ID, TIMELINE_PAGE_SIZE),
+      );
+      const view = timeline?.pages[0]?.messages.find((item) => item.id === messageId);
+      expect(view?.deliveryStates).toMatchObject({
+        claimed: 0,
+        failed: 1,
+        completed: 0,
+        total: 1,
+      });
+    });
+    expect(listMessages).toHaveBeenCalledTimes(0);
   });
 });

@@ -139,6 +139,23 @@ export interface MessageTargetView {
   readonly invoke: boolean;
 }
 
+/**
+ * Sender-facing receipt counts for one message. Only messages authored by the
+ * requesting principal carry this projection; other members never see another
+ * sender's delivery progress. `claimedAt`/`updatedAt` are the earliest active
+ * claim and its latest update, used for the "处理中未更新" hint.
+ */
+export interface MessageDeliveryStates {
+  readonly total: number;
+  readonly pending: number;
+  readonly claimed: number;
+  readonly completed: number;
+  readonly failed: number;
+  readonly cancelled: number;
+  readonly claimedAt: string | null;
+  readonly updatedAt: string | null;
+}
+
 export interface MessageView {
   readonly id: string;
   readonly roomId: string;
@@ -158,6 +175,8 @@ export interface MessageView {
   readonly createdAt: string;
   readonly targets: readonly MessageTargetView[];
   readonly attachments: readonly MessageAttachmentView[];
+  /** Null when the viewer is not the sender or no projection was requested. */
+  readonly deliveryStates: MessageDeliveryStates | null;
 }
 
 export type ContactRequestStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';

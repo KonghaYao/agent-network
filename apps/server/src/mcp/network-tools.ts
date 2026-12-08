@@ -603,6 +603,19 @@ function messageMetaPayload(message: MessageView): Record<string, unknown> {
       author_name: attachment.authorName,
       created_at: attachment.createdAt,
     })),
+    ...(message.deliveryStates === null
+      ? {}
+      : {
+          delivery_states: {
+            pending: message.deliveryStates.pending,
+            claimed: message.deliveryStates.claimed,
+            completed: message.deliveryStates.completed,
+            failed: message.deliveryStates.failed,
+            cancelled: message.deliveryStates.cancelled,
+          },
+          delivery_claimed_at: message.deliveryStates.claimedAt,
+          delivery_updated_at: message.deliveryStates.updatedAt,
+        }),
   };
 }
 

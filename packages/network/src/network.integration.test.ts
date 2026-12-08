@@ -834,6 +834,230 @@ describeDb('network core (real PostgreSQL)', () => {
     expect(pending[0]?.pending_count).toBe(0);
   });
 
+  test('delivery state changes emit room receipts without advancing head or unread', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'delivery-events',
+    });
+    const delivery = sent.deliveries[0];
+    if (!delivery) throw new Error('delivery missing');
+    const agent = principal(fixture.agentA, 'agent');
+    const before = await roomState(db, room.id);
+    const beforeRead = (await db`
+      select coalesce(rp.last_read_seq, 0)::text as last_read_seq,
+             (r.head_seq - coalesce(rp.last_read_seq, 0))::int as unread
+      from rooms r
+      left join read_positions rp
+        on rp.room_id = r.id and rp.user_id = ${fixture.human1}
+      where r.id = ${room.id}
+    `) as unknown as { last_read_seq: string; unread: number }[];
+
+    const claimed = await network.deliveries.claim(agent, delivery.id, {});
+    await network.deliveries.renew(agent, delivery.id, {
+      attempt: claimed.attempt,
+      claimId: claimed.claimId ?? '',
+    });
+    await network.deliveries.fail(agent, delivery.id, {
+      attempt: claimed.attempt,
+      claimId: claimed.claimId ?? '',
+      reason: 'needs another pass',
+    });
+    const retried = await network.deliveries.retry(agent, delivery.id, {
+      attempt: claimed.attempt,
+      claimId: claimed.claimId ?? '',
+    });
+    expect(retried.status).toBe('pending');
+    const claimedAgain = await network.deliveries.claim(agent, delivery.id, {});
+    const completed = await network.deliveries.finish(agent, delivery.id, {
+      attempt: claimedAgain.attempt,
+      claimId: claimedAgain.claimId ?? '',
+    });
+    expect(completed.status).toBe('completed');
+
+    const roomEvents = (await db`
+      select type, payload from events
+      where stream_key = ${`room:${room.id}`}
+        and type like 'delivery.%'
+      order by stream_seq
+    `) as unknown as { type: string; payload: Record<string, unknown> }[];
+    expect(roomEvents.map((event) => event.type)).toEqual([
+      'delivery.claimed',
+      'delivery.renewed',
+      'delivery.failed',
+      'delivery.retried',
+      'delivery.claimed',
+      'delivery.completed',
+    ]);
+    for (const event of roomEvents) {
+      expect(event.payload.deliveryId).toBe(delivery.id);
+      expect(event.payload.messageId).toBe(sent.message.id);
+      expect(event.payload.recipientUserId).toBe(fixture.agentA);
+    }
+    expect(roomEvents[2]?.payload.reason).toBe('needs another pass');
+    expect(roomEvents[5]?.payload.attempt).toBe(2);
+
+    const after = await roomState(db, room.id);
+    expect(after.headSeq).toBe(before.headSeq);
+    expect(after.messages).toBe(before.messages);
+    expect(after.events).toBe(before.events + roomEvents.length);
+    const afterRead = (await db`
+      select coalesce(rp.last_read_seq, 0)::text as last_read_seq,
+             (r.head_seq - coalesce(rp.last_read_seq, 0))::int as unread
+      from rooms r
+      left join read_positions rp
+        on rp.room_id = r.id and rp.user_id = ${fixture.human1}
+      where r.id = ${room.id}
+    `) as unknown as { last_read_seq: string; unread: number }[];
+    expect(afterRead[0]).toEqual(beforeRead[0]);
+
+    const outbox = (await db`
+      select count(*)::int as count from outbox o
+      join events e on e.id = o.event_id
+      where e.stream_key = ${`room:${room.id}`}
+        and e.type like 'delivery.%'
+    `) as unknown as { count: number }[];
+    expect(outbox[0]?.count).toBe(roomEvents.length);
+  });
+
+  test('finalizeFromRun is idempotent and maps terminal run states', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const before = await roomState(db, room.id);
+
+    const statuses = ['succeeded', 'failed', 'cancelled'] as const;
+    const expected = ['completed', 'failed', 'cancelled'] as const;
+    for (const [index, runStatus] of statuses.entries()) {
+      const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+        clientMessageId: `finalize-${runStatus}`,
+      });
+      const delivery = sent.deliveries[0];
+      if (!delivery) throw new Error('delivery missing');
+      const runId = crypto.randomUUID();
+      const result = await network.deliveries.finalizeFromRun({
+        deliveryId: delivery.id,
+        runId,
+        runStatus,
+        expectedRecipientUserId: fixture.agentA,
+        expectedSourceMessageId: sent.message.id,
+        reason: runStatus === 'failed' ? 'run_failed' : null,
+      });
+      expect(result?.changed).toBe(true);
+      expect(result?.delivery.status).toBe(expected[index]);
+      expect(result?.delivery.attempt).toBe(1);
+      if (runStatus === 'failed') {
+        expect(result?.delivery.lastError).toBe('run_failed');
+      }
+
+      const replay = await network.deliveries.finalizeFromRun({
+        deliveryId: delivery.id,
+        runId,
+        runStatus,
+        expectedRecipientUserId: fixture.agentA,
+        expectedSourceMessageId: sent.message.id,
+      });
+      expect(replay?.changed).toBe(false);
+      expect(replay?.delivery.status).toBe(expected[index]);
+
+      const events = (await db`
+        select type, payload from events
+        where stream_key = ${`room:${room.id}`}
+          and entity_id = ${delivery.id}
+        order by stream_seq
+      `) as unknown as { type: string; payload: Record<string, unknown> }[];
+      expect(events).toHaveLength(1);
+      expect(events[0]?.type).toBe(`delivery.${expected[index]}`);
+      expect(events[0]?.payload.runId).toBe(runId);
+    }
+
+    const after = await roomState(db, room.id);
+    expect(after.headSeq).toBe(String(Number(before.headSeq) + 3));
+    expect(after.events).toBe(before.events + statuses.length * 2);
+    const pending = (await db`
+      select pending_count from inbox_state where user_id = ${fixture.agentA}
+    `) as unknown as { pending_count: number }[];
+    expect(pending[0]?.pending_count).toBe(0);
+  });
+
+  test('recall cancels open deliveries with a room receipt', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'recall-receipt',
+    });
+    const delivery = sent.deliveries[0];
+    if (!delivery) throw new Error('delivery missing');
+    const before = await roomState(db, room.id);
+
+    await network.messages.recallMessage(principal(fixture.human1), sent.message.id, {});
+
+    const roomEvents = (await db`
+      select type, payload from events
+      where stream_key = ${`room:${room.id}`}
+        and type = 'delivery.cancelled'
+      order by stream_seq
+    `) as unknown as { type: string; payload: Record<string, unknown> }[];
+    expect(roomEvents).toHaveLength(1);
+    expect(roomEvents[0]?.payload.deliveryId).toBe(delivery.id);
+    expect(roomEvents[0]?.payload.reason).toBe('message_recalled');
+    expect((await roomState(db, room.id)).headSeq).toBe(before.headSeq);
+  });
+
+  test('membership removal cancels the member deliveries with room receipts', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'membership-receipt',
+    });
+    await network.rooms.removeMember(principal(fixture.human1), room.id, fixture.agentA);
+
+    const roomEvents = (await db`
+      select type, payload from events
+      where stream_key = ${`room:${room.id}`}
+        and type = 'delivery.cancelled'
+      order by stream_seq
+    `) as unknown as { type: string; payload: Record<string, unknown> }[];
+    expect(roomEvents).toHaveLength(1);
+    expect(roomEvents[0]?.payload.deliveryId).toBe(sent.deliveries[0]?.id);
+  });
+
+  test('message views expose delivery_states only to the sender', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'delivery-projection',
+    });
+    await network.deliveries.claim(principal(fixture.agentA, 'agent'), sent.deliveries[0]?.id ?? '', {});
+
+    const page = await network.messages.listMessages(principal(fixture.human1), room.id, {
+      limit: 10,
+    });
+    const own = page.messages.find((message) => message.id === sent.message.id);
+    expect(own?.deliveryStates).toEqual({
+      total: 1,
+      pending: 0,
+      claimed: 1,
+      completed: 0,
+      failed: 0,
+      cancelled: 0,
+      claimedAt: expect.any(String),
+      updatedAt: expect.any(String),
+    });
+
+    const recipientPage = await network.messages.listMessages(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+      { limit: 10 },
+    );
+    const recipientView = recipientPage.messages.find((message) => message.id === sent.message.id);
+    expect(recipientView?.deliveryStates).toBeNull();
+  });
+
   test('membership removal cancels work and old generations cannot send', async () => {
     const { network, db } = requireHandle();
     const fixture = await seedFixture(db, false);
@@ -1200,7 +1424,7 @@ describeDb('network core (real PostgreSQL)', () => {
       select stream_key, head_seq from event_streams order by stream_key
     `) as unknown as { stream_key: string; head_seq: string | number }[];
     expect(streams).toHaveLength(2);
-    expect(streams.find((row) => row.stream_key === `room:${room.id}`)?.head_seq).toBe('2');
+    expect(streams.find((row) => row.stream_key === `room:${room.id}`)?.head_seq).toBe('3');
     expect(
       streams.find((row) => row.stream_key === `inbox:${fixture.agentA}`)?.head_seq,
     ).toBe('2');
@@ -1208,19 +1432,20 @@ describeDb('network core (real PostgreSQL)', () => {
     const events = (await db`
       select stream_key, stream_seq, type, payload from events order by stream_key, stream_seq
     `) as unknown as { stream_key: string; stream_seq: string; type: string; payload: unknown }[];
-    expect(events).toHaveLength(4);
+    expect(events).toHaveLength(5);
     expect(events.map((row) => row.type)).toEqual([
       'delivery.created',
       'delivery.claimed',
       'room.created',
       'room.message.created',
+      'delivery.claimed',
     ]);
     expect(JSON.stringify(events)).not.toContain('body must not enter event payloads');
 
     const outbox = (await db`select count(*)::int as count from outbox`) as unknown as {
       count: number;
     }[];
-    expect(outbox[0]?.count).toBe(4);
+    expect(outbox[0]?.count).toBe(5);
     const published = (await db`
       select count(*)::int as count from outbox where published_at is not null
     `) as unknown as { count: number }[];

@@ -31,9 +31,14 @@ interface CapturedInput {
  */
 class FakeSwarm {
   readonly inputs: CapturedInput[] = [];
+  readonly #turnStatus: 'completed' | 'failed' | 'cancelled';
   readonly turns: SwarmTurn[] = [];
   readonly createdSessions: CreateSessionInput[] = [];
   #lastItemSeq = 0;
+
+  constructor(turnStatus: 'completed' | 'failed' | 'cancelled' = 'completed') {
+    this.#turnStatus = turnStatus;
+  }
   #session: SwarmSessionStatus = {
     logicalId: '',
     rootSessionId: null,
@@ -74,7 +79,7 @@ class FakeSwarm {
     this.#lastItemSeq += 1;
     this.turns.unshift({
       id: `turn_input_${inputId}`,
-      status: 'completed',
+      status: this.#turnStatus,
       error: null,
       createdAt: Date.now(),
       completedAt: Date.now(),
@@ -129,7 +134,9 @@ function requireServices(): Services {
   return services;
 }
 
-async function makeHarness(): Promise<Harness> {
+async function makeHarness(
+  turnStatus: 'completed' | 'failed' | 'cancelled' = 'completed',
+): Promise<Harness> {
   const current = requireServices();
   const fixture = await seedFixture(current.db);
   const created = await createProject(current, fixture, {
@@ -150,7 +157,7 @@ async function makeHarness(): Promise<Harness> {
     values (${fixture.agentA}, 'logto_m2m', 'agent-a-test', '{}'::jsonb)
   `;
 
-  const swarm = new FakeSwarm();
+  const swarm = new FakeSwarm(turnStatus);
   const controller = createCoordinatorController({
     coordinator: current.coordinator,
     network: current.network,
@@ -201,11 +208,15 @@ async function waitForTerminalRuns(db: Db, count: number): Promise<void> {
   const deadline = Date.now() + 5_000;
   while (Date.now() < deadline) {
     const rows = (await db`
-      select count(*)::int as count
-      from coordinator_runs
-      where status in ('succeeded', 'failed', 'cancelled')
-    `) as unknown as { count: number }[];
-    if ((rows[0]?.count ?? 0) >= count) return;
+      select
+        (select count(*)::int from coordinator_runs
+          where status in ('succeeded', 'failed', 'cancelled')) as terminal,
+        (select count(*)::int from coordinator_runs cr
+          join deliveries d on d.id = cr.source_delivery_id
+          where cr.status in ('succeeded', 'failed', 'cancelled')
+            and d.status in ('pending', 'claimed')) as open_deliveries
+    `) as unknown as { terminal: number; open_deliveries: number }[];
+    if ((rows[0]?.terminal ?? 0) >= count && (rows[0]?.open_deliveries ?? 0) === 0) return;
     await Bun.sleep(20);
   }
   throw new Error(`timed out waiting for ${count} terminal coordinator run(s)`);
@@ -225,6 +236,22 @@ async function runsOf(db: Db): Promise<readonly RunRow[]> {
     select id, source_kind, source_room_id, source_message_id, source_delivery_id, status
     from coordinator_runs order by created_at, id
   `) as unknown as RunRow[];
+}
+
+interface DeliveryRow {
+  readonly id: string;
+  readonly status: string;
+  readonly attempt: number;
+  readonly last_error: string | null;
+}
+
+async function deliveryOf(db: Db, deliveryId: string): Promise<DeliveryRow> {
+  const rows = (await db`
+    select id, status, attempt, last_error from deliveries where id = ${deliveryId}
+  `) as unknown as DeliveryRow[];
+  const row = rows[0];
+  if (!row) throw new Error('delivery missing');
+  return row;
 }
 
 describeDb('coordinator message invoke bridge (real PostgreSQL)', () => {
@@ -318,11 +345,28 @@ describeDb('coordinator message invoke bridge (real PostgreSQL)', () => {
     expect(input).toContain(`network_send to room_id ${harness.groupId}`);
     expect(input).toContain('please check the milestone');
 
-    // The delivery is already represented by a run; a later tick must replay
-    // nothing even though the delivery row is intentionally left untouched.
+    const delivery = await deliveryOf(harness.db, runs[0]?.source_delivery_id ?? '');
+    expect(delivery.status).toBe('completed');
+    expect(delivery.attempt).toBe(1);
+    const events = (await harness.db`
+      select type, payload from events
+      where stream_key = ${`room:${harness.groupId}`}
+        and entity_id = ${delivery.id}
+      order by stream_seq
+    `) as unknown as { type: string; payload: Record<string, unknown> }[];
+    expect(events.map((event) => event.type)).toEqual(['delivery.completed']);
+    expect(events[0]?.payload.runId).toBe(runs[0]?.id);
+
+    // A later tick must not finalize the delivery a second time.
     const second = await harness.controller.tickInvokes();
     expect(second.submitted).toBe(0);
     expect(await runsOf(harness.db)).toHaveLength(1);
+    const after = (await harness.db`
+      select count(*)::int as count from events
+      where stream_key = ${`room:${harness.groupId}`}
+        and entity_id = ${delivery.id}
+    `) as unknown as { count: number }[];
+    expect(after[0]?.count).toBe(1);
   });
 
   test('direct invoke uses the direct room as the receipt room', async () => {
@@ -422,5 +466,100 @@ describeDb('coordinator message invoke bridge (real PostgreSQL)', () => {
     expect(runs).toHaveLength(1);
     expect(runs[0]?.source_kind).toBe('group_invoke');
     expect(runs[0]?.status).toBe('succeeded');
+  });
+
+  test('a failed run finalizes the source delivery as failed', async () => {
+    const harness = await makeHarness('failed');
+    const messageId = await sendInvoke(
+      harness,
+      harness.groupId,
+      harness.fixture.human2,
+      harness.coordinatorUserId,
+      'force a failed run',
+    );
+
+    expect((await harness.controller.tickInvokes()).submitted).toBe(1);
+    await waitForTerminalRuns(harness.db, 1);
+
+    const runs = await runsOf(harness.db);
+    expect(runs[0]?.status).toBe('failed');
+    expect(runs[0]?.source_message_id).toBe(messageId);
+    const delivery = await deliveryOf(harness.db, runs[0]?.source_delivery_id ?? '');
+    expect(delivery.status).toBe('failed');
+    expect(delivery.last_error).toBe('swarm_turn_failed');
+
+    const events = (await harness.db`
+      select type from events
+      where stream_key = ${`room:${harness.groupId}`}
+        and entity_id = ${delivery.id}
+      order by stream_seq
+    `) as unknown as { type: string }[];
+    expect(events.map((event) => event.type)).toEqual(['delivery.failed']);
+  });
+
+  test('a cancelled run finalizes the source delivery as cancelled', async () => {
+    const harness = await makeHarness('cancelled');
+    await sendInvoke(
+      harness,
+      harness.groupId,
+      harness.fixture.human2,
+      harness.coordinatorUserId,
+      'force a cancelled run',
+    );
+
+    expect((await harness.controller.tickInvokes()).submitted).toBe(1);
+    await waitForTerminalRuns(harness.db, 1);
+
+    const runs = await runsOf(harness.db);
+    expect(runs[0]?.status).toBe('cancelled');
+    const delivery = await deliveryOf(harness.db, runs[0]?.source_delivery_id ?? '');
+    expect(delivery.status).toBe('cancelled');
+    const events = (await harness.db`
+      select type from events
+      where stream_key = ${`room:${harness.groupId}`}
+        and entity_id = ${delivery.id}
+      order by stream_seq
+    `) as unknown as { type: string }[];
+    expect(events.map((event) => event.type)).toEqual(['delivery.cancelled']);
+  });
+
+  test('reconcile finalizes deliveries from terminal runs without a second event', async () => {
+    const harness = await makeHarness();
+    const sent = await harness.services.network.messages.sendMessage(
+      actor(harness.fixture.human2),
+      harness.groupId,
+      {
+        clientMessageId: 'reconcile-delivery',
+        body: 'terminal run, pending delivery',
+        bodyFormat: 'text',
+        targets: [{ userId: harness.coordinatorUserId, invoke: true }],
+      },
+    );
+    const delivery = sent.deliveries[0];
+    if (!delivery) throw new Error('delivery missing');
+
+    const created = await harness.services.coordinator.runs.createRun({
+      bindingId: harness.bindingId,
+      requestKey: `invoke:${delivery.id}`,
+      sourceKind: 'group_invoke',
+      sourceRoomId: harness.groupId,
+      sourceMessageId: sent.message.id,
+      sourceDeliveryId: delivery.id,
+    });
+    await harness.services.coordinator.runs.transition(created.run.id, {
+      status: 'succeeded',
+    });
+    expect((await deliveryOf(harness.db, delivery.id)).status).toBe('pending');
+
+    expect(await harness.controller.reconcileInvokedDeliveries()).toBe(1);
+    expect((await deliveryOf(harness.db, delivery.id)).status).toBe('completed');
+    expect(await harness.controller.reconcileInvokedDeliveries()).toBe(0);
+    const events = (await harness.db`
+      select type from events
+      where stream_key = ${`room:${harness.groupId}`}
+        and entity_id = ${delivery.id}
+      order by stream_seq
+    `) as unknown as { type: string }[];
+    expect(events.map((event) => event.type)).toEqual(['delivery.completed']);
   });
 });

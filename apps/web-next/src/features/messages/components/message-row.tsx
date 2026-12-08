@@ -16,7 +16,7 @@ import { isOptimisticMessage } from '../lib/optimistic';
 import { formatMessageTime, type TimelineMessageRow } from '../lib/timeline-rows';
 import { MessageAttachments } from './message-attachments';
 import { MessageBody } from './message-body';
-import { MessageDeliveries } from './message-deliveries';
+import { MessageDeliveries, MessageDeliverySummary } from './message-deliveries';
 
 interface MessageRowProps {
   readonly row: TimelineMessageRow;
@@ -203,6 +203,11 @@ export const MessageRow = memo(function MessageRow({
 
               {isOwn && deliveries.length > 0 ? (
                 <MessageDeliveries deliveries={deliveries} recipientNames={recipientNames} />
+              ) : isOwn &&
+                message.deliveryStates !== null &&
+                message.deliveryStates !== undefined &&
+                message.deliveryStates.total > 0 ? (
+                <MessageDeliverySummary states={message.deliveryStates} />
               ) : null}
             </>
           )}

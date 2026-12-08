@@ -7,6 +7,7 @@ import type {
   DeviceConnectionView,
   MessageBodyFormat,
   MessageAttachmentView,
+  MessageDeliveryStates,
   MessageTargetView,
   MessageView,
   RoomKind,
@@ -258,6 +259,7 @@ export function messageView(
   row: MessageRow,
   targets: readonly TargetRow[],
   attachments: readonly AttachmentRow[] = [],
+  deliveryStates: MessageDeliveryStates | null = null,
 ): MessageView {
   return {
     id: row.id,
@@ -277,6 +279,7 @@ export function messageView(
     createdAt: requiredDateString(row.created_at),
     targets: targets.map(targetView),
     attachments: attachments.map(attachmentViewFromRow),
+    deliveryStates,
   };
 }
 
@@ -335,6 +338,7 @@ export function deliveryView(row: DeliveryRow): DeliveryView {
 export async function loadMessageViews(
   tx: DbExecutor,
   rows: readonly MessageRow[],
+  viewerUserId: string | null = null,
 ): Promise<MessageView[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
@@ -370,13 +374,85 @@ export async function loadMessageViews(
     list.push(attachment);
     attachmentsByMessage.set(attachment.message_id, list);
   }
+
+  const ownMessageIds =
+    viewerUserId === null
+      ? []
+      : rows.filter((row) => row.sender_user_id === viewerUserId).map((row) => row.id);
+  const deliveryStates = await loadMessageDeliveryStates(tx, ids, ownMessageIds, viewerUserId);
+
   return rows.map((row) =>
     messageView(
       row,
       byMessage.get(row.id) ?? [],
       attachmentsByMessage.get(row.id) ?? [],
+      deliveryStates.get(row.id) ?? null,
     ),
   );
+}
+
+interface DeliveryStateGroupRow {
+  readonly source_message_id: string;
+  readonly status: DeliveryStatus;
+  readonly count: number;
+  readonly claimed_at: Date | string | null;
+  readonly updated_at: Date | string | null;
+}
+
+/**
+ * Batched sender-only receipt projection. Counting in SQL keeps history pages
+ * bounded even when a long conversation has many deliveries per message.
+ */
+async function loadMessageDeliveryStates(
+  tx: DbExecutor,
+  messageIds: readonly string[],
+  ownMessageIds: readonly string[],
+  viewerUserId: string | null,
+): Promise<Map<string, MessageDeliveryStates>> {
+  const result = new Map<string, MessageDeliveryStates>();
+  if (viewerUserId === null || ownMessageIds.length === 0) return result;
+
+  for (const messageId of ownMessageIds) {
+    result.set(messageId, {
+      total: 0,
+      pending: 0,
+      claimed: 0,
+      completed: 0,
+      failed: 0,
+      cancelled: 0,
+      claimedAt: null,
+      updatedAt: null,
+    });
+  }
+
+  const rows = (await tx`
+    select
+      d.source_message_id,
+      d.status,
+      count(*)::int as count,
+      min(d.claimed_at) filter (where d.status = 'claimed') as claimed_at,
+      max(d.updated_at) filter (where d.status = 'claimed') as updated_at
+    from deliveries d
+    join messages m on m.id = d.source_message_id
+    where d.source_message_id = any(${messageIds}::uuid[])
+      and d.origin_kind = 'message'
+      and m.sender_user_id = ${viewerUserId}
+    group by d.source_message_id, d.status
+  `) as unknown as DeliveryStateGroupRow[];
+
+  for (const row of rows) {
+    const summary = result.get(row.source_message_id);
+    if (!summary) continue;
+    const count = Number(row.count);
+    result.set(row.source_message_id, {
+      ...summary,
+      total: summary.total + count,
+      [row.status]: summary[row.status] + count,
+      claimedAt: row.claimed_at === null ? summary.claimedAt : dateString(row.claimed_at),
+      updatedAt: row.updated_at === null ? summary.updatedAt : dateString(row.updated_at),
+    });
+  }
+  return result;
 }
 
 export async function loadDeliveryRows(

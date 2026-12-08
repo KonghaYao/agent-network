@@ -20,7 +20,7 @@ import {
   requireDeviceBindingForClaim,
   requireDeviceConnection,
 } from './access.ts';
-import { adjustInboxPendingCount, appendEvent, inboxStreamKey } from './events.ts';
+import { adjustInboxPendingCount, appendDeliveryStateEvent, inboxStreamKey } from './events.ts';
 import { NETWORK_LIMITS } from './limits.ts';
 import {
   deliveryNotFound,
@@ -39,6 +39,25 @@ import {
 
 interface TerminalInput extends DeliveryProgressInput {
   readonly report?: string | null;
+}
+
+export type RunDeliveryOutcome = 'succeeded' | 'failed' | 'cancelled';
+
+export interface FinalizeRunDeliveryInput {
+  readonly deliveryId: string;
+  readonly runId: string;
+  readonly runStatus: RunDeliveryOutcome;
+  /** Expected coordinator recipient; a mismatch is ignored, never overwritten. */
+  readonly expectedRecipientUserId?: string | null;
+  /** Expected source message; guards against a corrupted run link. */
+  readonly expectedSourceMessageId?: string | null;
+  readonly reason?: string | null;
+}
+
+export interface FinalizeRunDeliveryResult {
+  readonly delivery: DeliveryView;
+  /** False when the delivery was already terminal (idempotent replay). */
+  readonly changed: boolean;
 }
 
 export class DeliveryService {
@@ -337,7 +356,7 @@ export class DeliveryService {
       if (delivery.status === 'pending') {
         await adjustInboxPendingCount(tx, principal.userId, -1);
       }
-      await this.#appendDeliveryEvent(tx, principal.userId, 'delivery.claimed', delivery, {
+      await this.#appendDeliveryEvent(tx, principal.userId, 'claimed', delivery, {
         deliveryId,
         roomId: delivery.room_id,
         sourceMessageId: delivery.source_message_id,
@@ -393,6 +412,15 @@ export class DeliveryService {
           where id = ${delivery.claimed_by_connection_id} and closed_at is null
         `;
       }
+
+      await this.#appendDeliveryEvent(tx, principal.userId, 'renewed', delivery, {
+        deliveryId,
+        roomId: delivery.room_id,
+        sourceMessageId: delivery.source_message_id,
+        status: 'claimed',
+        attempt,
+        claimId,
+      });
 
       const next = updated[0];
       if (!next) throw deliveryNotFound();
@@ -460,7 +488,7 @@ export class DeliveryService {
       `) as unknown as DeliveryRow[];
 
       await adjustInboxPendingCount(tx, principal.userId, 1);
-      await this.#appendDeliveryEvent(tx, principal.userId, 'delivery.retried', delivery, {
+      await this.#appendDeliveryEvent(tx, principal.userId, 'retried', delivery, {
         deliveryId,
         roomId: delivery.room_id,
         sourceMessageId: delivery.source_message_id,
@@ -471,6 +499,176 @@ export class DeliveryService {
       const next = updated[0];
       if (!next) throw deliveryNotFound();
       return deliveryView(next);
+    });
+  }
+
+  /**
+   * Finalizes the delivery that triggered a Coordinator run. The run is the
+   * durable unit of work, so a terminal run owns the delivery's terminal
+   * state: succeeded -> completed, failed -> failed, cancelled -> cancelled.
+   *
+   * This intentionally uses the same transaction shape as claim/complete/fail
+   * (attempt row, inbox counter, inbox + room events) instead of updating the
+   * delivery directly. A repeated call, a retried run, or a duplicate tick
+   * sees the terminal row and returns it unchanged, so no event is emitted
+   * twice and an existing terminal state is never overwritten.
+   */
+  async finalizeFromRun(
+    input: FinalizeRunDeliveryInput,
+  ): Promise<FinalizeRunDeliveryResult | null> {
+    const deliveryId = parseUuid(input.deliveryId, 'deliveryId');
+    const runId = parseUuid(input.runId, 'runId');
+    if (!['succeeded', 'failed', 'cancelled'].includes(input.runStatus)) {
+      throw new AppError('INVALID_ARGUMENT', 'runStatus is not terminal');
+    }
+    const outcome =
+      input.runStatus === 'succeeded'
+        ? 'completed'
+        : input.runStatus === 'cancelled'
+          ? 'cancelled'
+          : 'failed';
+    const reason = optionalString(input.reason, 'reason', NETWORK_LIMITS.reportMax);
+
+    return this.#db.begin(async (tx) => {
+      const rows = (await tx`
+        select * from deliveries where id = ${deliveryId} limit 1 for update
+      `) as unknown as DeliveryRow[];
+      const delivery = rows[0];
+      if (!delivery) return null;
+      if (
+        input.expectedRecipientUserId !== undefined &&
+        input.expectedRecipientUserId !== null &&
+        delivery.recipient_user_id !== input.expectedRecipientUserId
+      ) {
+        return null;
+      }
+      if (
+        input.expectedSourceMessageId !== undefined &&
+        input.expectedSourceMessageId !== null &&
+        delivery.source_message_id !== input.expectedSourceMessageId
+      ) {
+        return null;
+      }
+      if (
+        delivery.status === 'completed' ||
+        delivery.status === 'failed' ||
+        delivery.status === 'cancelled'
+      ) {
+        return { delivery: deliveryView(delivery), changed: false };
+      }
+
+      let attempt = delivery.attempt;
+      let claimId = delivery.claim_id;
+
+      if (delivery.status === 'pending') {
+        attempt = delivery.attempt + 1;
+        claimId = crypto.randomUUID();
+        const updated = (await tx`
+          update deliveries
+          set status = ${outcome},
+              attempt = ${attempt},
+              claim_id = ${claimId},
+              claimed_by_user_id = ${delivery.recipient_user_id},
+              claimed_by_device_id = null,
+              claimed_by_connection_id = null,
+              claimed_at = clock_timestamp(),
+              lease_expires_at = clock_timestamp(),
+              next_attempt_at = null,
+              last_error = ${outcome === 'completed' ? null : reason},
+              completed_at = case
+                when ${outcome} = 'completed' then clock_timestamp()
+                else null
+              end,
+              cancelled_at = case
+                when ${outcome} = 'cancelled' then clock_timestamp()
+                else null
+              end,
+              updated_at = clock_timestamp()
+          where id = ${deliveryId} and status = 'pending'
+          returning *
+        `) as unknown as DeliveryRow[];
+        const next = updated[0];
+        if (!next) return { delivery: deliveryView(delivery), changed: false };
+
+        await tx`
+          insert into delivery_attempts (
+            delivery_id, attempt, claim_id, claimed_by_user_id,
+            claimed_at, lease_expires_at, finished_at, outcome, report
+          ) values (
+            ${deliveryId}, ${attempt}, ${claimId}, ${delivery.recipient_user_id},
+            clock_timestamp(), clock_timestamp(), clock_timestamp(),
+            ${outcome}, ${reason}
+          )
+        `;
+        await adjustInboxPendingCount(tx, delivery.recipient_user_id, -1);
+        await this.#appendDeliveryEvent(
+          tx,
+          delivery.recipient_user_id,
+          outcome === 'completed' ? 'completed' : outcome,
+          delivery,
+          {
+            deliveryId,
+            roomId: delivery.room_id,
+            sourceMessageId: delivery.source_message_id,
+            status: outcome,
+            attempt,
+            claimId,
+            runId,
+            ...(reason === null ? {} : { reason }),
+          },
+        );
+        return { delivery: deliveryView(next), changed: true };
+      }
+
+      // The Coordinator may have claimed the delivery through the normal tool
+      // path. Finalizing does not require an unexpired lease: the run result is
+      // authoritative, and an expired claim is exactly the case that needs a
+      // terminal state.
+      const updated = (await tx`
+        update deliveries
+        set status = ${outcome},
+            last_error = ${outcome === 'completed' ? null : reason},
+            completed_at = case
+              when ${outcome} = 'completed' then clock_timestamp()
+              else null
+            end,
+            cancelled_at = case
+              when ${outcome} = 'cancelled' then clock_timestamp()
+              else null
+            end,
+            updated_at = clock_timestamp()
+        where id = ${deliveryId} and status = 'claimed'
+        returning *
+      `) as unknown as DeliveryRow[];
+      const next = updated[0];
+      if (!next) return { delivery: deliveryView(delivery), changed: false };
+
+      await tx`
+        update delivery_attempts
+        set outcome = ${outcome},
+            finished_at = clock_timestamp(),
+            report = ${reason}
+        where delivery_id = ${deliveryId}
+          and attempt = ${delivery.attempt}
+          and outcome is null
+      `;
+      await this.#appendDeliveryEvent(
+        tx,
+        delivery.recipient_user_id,
+        outcome === 'completed' ? 'completed' : outcome,
+        delivery,
+        {
+          deliveryId,
+          roomId: delivery.room_id,
+          sourceMessageId: delivery.source_message_id,
+          status: outcome,
+          attempt,
+          claimId,
+          runId,
+          ...(reason === null ? {} : { reason }),
+        },
+      );
+      return { delivery: deliveryView(next), changed: true };
     });
   }
 
@@ -521,7 +719,7 @@ export class DeliveryService {
       await this.#appendDeliveryEvent(
         tx,
         principal.userId,
-        status === 'completed' ? 'delivery.completed' : 'delivery.failed',
+        status === 'completed' ? 'completed' : 'failed',
         delivery,
         {
           deliveryId,
@@ -542,17 +740,32 @@ export class DeliveryService {
   async #appendDeliveryEvent(
     tx: DbExecutor,
     userId: string,
-    type: string,
+    eventType: 'claimed' | 'renewed' | 'completed' | 'failed' | 'cancelled' | 'retried',
     delivery: DeliveryRow,
     payload: Readonly<Record<string, unknown>>,
   ): Promise<void> {
-    await appendEvent(tx, {
-      streamKey: inboxStreamKey(userId),
-      type,
+    const status = typeof payload.status === 'string' ? payload.status : delivery.status;
+    const attempt =
+      typeof payload.attempt === 'number' ? payload.attempt : delivery.attempt;
+    const claimId =
+      typeof payload.claimId === 'string'
+        ? payload.claimId
+        : delivery.claim_id;
+    const runId = typeof payload.runId === 'string' ? payload.runId : null;
+    const reason = typeof payload.reason === 'string' ? payload.reason : null;
+    await appendDeliveryStateEvent(tx, {
       actorUserId: userId,
-      entityType: 'delivery',
-      entityId: delivery.id,
-      payload,
+      deliveryId: delivery.id,
+      recipientUserId: userId,
+      roomId: delivery.room_id,
+      messageId: delivery.source_message_id,
+      eventType,
+      status,
+      previousStatus: delivery.status,
+      attempt,
+      claimId,
+      runId,
+      reason,
     });
   }
 }

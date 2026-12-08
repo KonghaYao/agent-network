@@ -192,6 +192,7 @@ export class StreamService {
                 where m.room_id = ${roomId}
                   and m.id = any(${messageIds}::uuid[])
               `) as unknown as MessageRow[],
+              principal.userId,
             );
 
       return {

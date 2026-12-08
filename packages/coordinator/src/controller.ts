@@ -20,6 +20,7 @@ import {
 } from './contracts.ts';
 import { COORDINATOR_INSTRUCTIONS, buildCoordinatorRunInput } from './prompt.ts';
 import { normalizeRunResult } from './result.ts';
+import type { RunTransition } from './runs.ts';
 import type { CoordinatorService } from './service.ts';
 
 export interface CoordinatorControllerOptions {
@@ -269,10 +270,45 @@ export class CoordinatorController {
    */
   async tickInvokes(): Promise<InvokeTickSummary> {
     if (this.#invokeTick !== null) return this.#invokeTick;
-    this.#invokeTick = this.#tickInvokes().finally(() => {
-      this.#invokeTick = null;
-    });
+    this.#invokeTick = this.#tickInvokes()
+      .then(async (summary) => {
+        // Runs that reached a terminal state before the delivery was finalized
+        // (crash window, or rows from before this feature) are repaired here.
+        try {
+          await this.reconcileInvokedDeliveries();
+        } catch (error) {
+          this.#logger.warn('coordinator_delivery_reconcile_failed', {
+            error_name: error instanceof Error ? error.name : 'UnknownError',
+          });
+        }
+        return summary;
+      })
+      .finally(() => {
+        this.#invokeTick = null;
+      });
     return this.#invokeTick;
+  }
+
+  /**
+   * Idempotently finalizes the source delivery of every terminal invoke run.
+   * Finalization never overwrites a terminal delivery, so a repeated tick is
+   * safe and a retried run (which has no source delivery) cannot double-apply.
+   */
+  async reconcileInvokedDeliveries(): Promise<number> {
+    const pending = await this.#coordinator.invokes.listReconcilableDeliveries();
+    let finalized = 0;
+    for (const invoke of pending) {
+      const changed = await this.#finalizeDelivery({
+        deliveryId: invoke.deliveryId,
+        runId: invoke.runId,
+        runStatus: invoke.runStatus,
+        coordinatorUserId: invoke.coordinatorUserId,
+        sourceMessageId: invoke.sourceMessageId,
+        reason: invoke.errorCode ?? invoke.errorClass,
+      });
+      if (changed) finalized += 1;
+    }
+    return finalized;
   }
 
   async #tickInvokes(): Promise<InvokeTickSummary> {
@@ -426,7 +462,7 @@ export class CoordinatorController {
 
     const current = await this.#coordinator.runs.getRun(run.id);
     if (current.cancelRequestedAt !== null && current.swarmInputId === null) {
-      return this.#coordinator.runs.transition(run.id, {
+      return this.#transition(run, {
         status: 'cancelled',
         lastConfirmedEvent: 'cancelled_before_dispatch',
       });
@@ -464,7 +500,7 @@ export class CoordinatorController {
       }
       const lastItemSeq = receipt.lastItemSeq ?? 0;
       await this.#coordinator.touchSession(binding.id, lastItemSeq);
-      return await this.#coordinator.runs.transition(run.id, {
+      return await this.#transition(run, {
         status: 'running',
         swarmInputId: receipt.inputId,
         swarmTurnId: `turn_input_${receipt.inputId}`,
@@ -621,7 +657,7 @@ export class CoordinatorController {
       await this.#coordinator.touchSession(binding.id, session.lastItemSeq);
 
       if (session.requiredActions.length > 0) {
-        const waiting = await this.#coordinator.runs.transition(run.id, {
+        const waiting = await this.#transition(run, {
           status: 'waiting',
           lastItemSeq: session.lastItemSeq,
           lastConfirmedEvent: 'requires_action',
@@ -656,7 +692,7 @@ export class CoordinatorController {
           await this.#fail(run, 'reconcile_timeout', 'reconcile_timeout');
           return;
         }
-        run = await this.#coordinator.runs.transition(run.id, {
+        run = await this.#transition(run, {
           status: 'unknown',
           lastItemSeq: session.lastItemSeq,
           lastConfirmedEvent: 'turn_not_found',
@@ -678,7 +714,7 @@ export class CoordinatorController {
           await this.#sleep();
           continue;
         }
-        await this.#coordinator.runs.transition(run.id, {
+        await this.#transition(run, {
           status: 'succeeded',
           swarmTurnId: turn.id,
           lastItemSeq: session.lastItemSeq,
@@ -697,7 +733,7 @@ export class CoordinatorController {
         return;
       }
       if (turnStatus === 'cancelled' || turnStatus === 'canceled') {
-        await this.#coordinator.runs.transition(run.id, {
+        await this.#transition(run, {
           status: 'cancelled',
           swarmTurnId: turn.id,
           lastItemSeq: session.lastItemSeq,
@@ -707,7 +743,7 @@ export class CoordinatorController {
         return;
       }
       if (turnStatus === 'requires_action') {
-        const waiting = await this.#coordinator.runs.transition(run.id, {
+        const waiting = await this.#transition(run, {
           status: 'waiting',
           swarmTurnId: turn.id,
           lastItemSeq: session.lastItemSeq,
@@ -725,7 +761,7 @@ export class CoordinatorController {
         return;
       }
 
-      run = await this.#coordinator.runs.transition(run.id, {
+      run = await this.#transition(run, {
         status: 'running',
         swarmTurnId: turn.id,
         lastItemSeq: session.lastItemSeq,
@@ -738,7 +774,7 @@ export class CoordinatorController {
 
   async #cancel(run: CoordinatorRun): Promise<CoordinatorRun> {
     if (run.swarmInputId === null) {
-      return this.#coordinator.runs.transition(run.id, {
+      return this.#transition(run, {
         status: 'cancelled',
         lastConfirmedEvent: 'cancelled_before_dispatch',
       });
@@ -750,7 +786,7 @@ export class CoordinatorController {
       if (!receipt.accepted) {
         return this.#cancelFailed(run, 'not_accepted');
       }
-      return await this.#coordinator.runs.transition(run.id, {
+      return await this.#transition(run, {
         status: 'cancelled',
         lastItemSeq: receipt.lastItemSeq ?? 0,
         lastConfirmedEvent: 'cancel_accepted',
@@ -759,7 +795,7 @@ export class CoordinatorController {
       });
     } catch (error) {
       if (error instanceof SwarmError && error.category === 'not_found') {
-        return this.#coordinator.runs.transition(run.id, {
+        return this.#transition(run, {
           status: 'cancelled',
           lastConfirmedEvent: 'session_missing',
         });
@@ -771,7 +807,7 @@ export class CoordinatorController {
   async #cancelFailed(run: CoordinatorRun, reason: string): Promise<CoordinatorRun> {
     const attempts = run.cancelAttempts + 1;
     if (attempts >= CANCEL_MAX_ATTEMPTS) {
-      return this.#coordinator.runs.transition(run.id, {
+      return this.#transition(run, {
         status: 'failed',
         errorCode: 'swarm_cancel_failed',
         errorClass: 'swarm_cancel_failed',
@@ -779,7 +815,7 @@ export class CoordinatorController {
         cancelAttemptsDelta: 1,
       });
     }
-    return this.#coordinator.runs.transition(run.id, {
+    return this.#transition(run, {
       status: run.status === 'pending' || run.status === 'dispatching' ? 'unknown' : run.status,
       recovery: { ...run.recovery, cancel_error: reason },
       cancelAttemptsDelta: 1,
@@ -790,11 +826,72 @@ export class CoordinatorController {
     if (this.#reconcileTimedOut(run)) {
       return this.#fail(run, 'reconcile_timeout', 'reconcile_timeout');
     }
-    return this.#coordinator.runs.transition(run.id, {
+    return this.#transition(run, {
       status: 'unknown',
       recovery: { ...run.recovery, last_error: reason, observed_at: new Date().toISOString() },
       lastConfirmedEvent: 'reconcile_pending',
     });
+  }
+
+  async #transition(
+    run: CoordinatorRun,
+    transition: RunTransition,
+  ): Promise<CoordinatorRun> {
+    const updated = await this.#coordinator.runs.transition(run.id, transition);
+    if (isTerminal(updated) && updated.sourceDeliveryId !== null) {
+      try {
+        const binding = await this.#coordinator.getBinding(updated.bindingId);
+        await this.#finalizeDelivery({
+          deliveryId: updated.sourceDeliveryId,
+          runId: updated.id,
+          runStatus: updated.status as 'succeeded' | 'failed' | 'cancelled',
+          coordinatorUserId: binding.coordinatorUserId,
+          sourceMessageId: updated.sourceMessageId,
+          reason: updated.errorCode ?? updated.errorClass,
+        });
+      } catch (error) {
+        this.#logger.warn('coordinator_delivery_finalize_failed', {
+          run_id: updated.id,
+          delivery_id: updated.sourceDeliveryId,
+          error_name: error instanceof Error ? error.name : 'UnknownError',
+        });
+      }
+    }
+    return updated;
+  }
+
+  /**
+   * Finalize through DeliveryService, never by mutating the row here. Returns
+   * true only when this call moved a pending/claimed delivery to a terminal
+   * state, so reconcile counts are stable.
+   */
+  async #finalizeDelivery(input: {
+    readonly deliveryId: string;
+    readonly runId: string;
+    readonly runStatus: 'succeeded' | 'failed' | 'cancelled';
+    readonly coordinatorUserId: string;
+    readonly sourceMessageId: string | null;
+    readonly reason: string | null;
+  }): Promise<boolean> {
+    try {
+      const result = await this.#network.deliveries.finalizeFromRun({
+        deliveryId: input.deliveryId,
+        runId: input.runId,
+        runStatus: input.runStatus,
+        expectedRecipientUserId: input.coordinatorUserId,
+        expectedSourceMessageId: input.sourceMessageId,
+        reason: input.reason,
+      });
+      return result?.changed === true;
+    } catch (error) {
+      this.#logger.warn('coordinator_delivery_finalize_failed', {
+        run_id: input.runId,
+        delivery_id: input.deliveryId,
+        error_code: error instanceof AppError ? error.code : null,
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
+      return false;
+    }
   }
 
   async #fail(
@@ -808,7 +905,7 @@ export class CoordinatorController {
       binding_id: run.bindingId,
       error_class: errorClass,
     });
-    return this.#coordinator.runs.transition(run.id, {
+    return this.#transition(run, {
       status: 'failed',
       ...(turnId === undefined ? {} : { swarmTurnId: turnId }),
       errorCode,

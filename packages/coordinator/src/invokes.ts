@@ -24,6 +24,27 @@ interface PendingInvokeRow {
   readonly source_message_id: string;
 }
 
+/** A terminal invoke run whose source delivery has not reached a terminal state. */
+export interface ReconcilableInvoke {
+  readonly runId: string;
+  readonly runStatus: 'succeeded' | 'failed' | 'cancelled';
+  readonly deliveryId: string;
+  readonly coordinatorUserId: string;
+  readonly sourceMessageId: string;
+  readonly errorCode: string | null;
+  readonly errorClass: string | null;
+}
+
+interface ReconcilableInvokeRow {
+  readonly run_id: string;
+  readonly run_status: 'succeeded' | 'failed' | 'cancelled';
+  readonly delivery_id: string;
+  readonly coordinator_user_id: string;
+  readonly source_message_id: string;
+  readonly error_code: string | null;
+  readonly error_class: string | null;
+}
+
 const PENDING_INVOKE_LIMIT = 20;
 
 /**
@@ -119,6 +140,44 @@ export class InvokeRepository {
       roomId: row.room_id,
       roomKind: row.room_kind,
       sourceMessageId: row.source_message_id,
+    }));
+  }
+
+  /**
+   * Terminal runs whose source delivery is still pending/claimed. This is the
+   * crash-recovery path for the window between the run transition commit and
+   * delivery finalization; it is also the one-time backfill for runs completed
+   * before finalization existed.
+   */
+  async listReconcilableDeliveries(
+    limit = PENDING_INVOKE_LIMIT,
+  ): Promise<readonly ReconcilableInvoke[]> {
+    const rows = (await this.#db`
+      select
+        cr.id as run_id,
+        cr.status as run_status,
+        d.id as delivery_id,
+        b.coordinator_user_id,
+        d.source_message_id,
+        cr.error_code,
+        cr.error_class
+      from coordinator_runs cr
+      join deliveries d on d.id = cr.source_delivery_id
+      join coordinator_bindings b on b.id = cr.binding_id
+      where cr.status in ('succeeded', 'failed', 'cancelled')
+        and d.status in ('pending', 'claimed')
+        and d.source_message_id is not null
+      order by cr.completed_at nulls first, cr.id
+      limit ${limit}
+    `) as unknown as ReconcilableInvokeRow[];
+    return rows.map((row) => ({
+      runId: row.run_id,
+      runStatus: row.run_status,
+      deliveryId: row.delivery_id,
+      coordinatorUserId: row.coordinator_user_id,
+      sourceMessageId: row.source_message_id,
+      errorCode: row.error_code,
+      errorClass: row.error_class,
     }));
   }
 }

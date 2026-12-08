@@ -1,5 +1,5 @@
 import type { InfiniteData } from '@tanstack/react-query';
-import type { ChatMessage, MessagePage } from '../api/types';
+import type { ChatMessage, DeliveryStatus, MessagePage } from '../api/types';
 import { compareSeq, maxSeq } from './seq';
 
 export type TimelineData = InfiniteData<MessagePage, string | null>;
@@ -98,6 +98,48 @@ export function replaceTimelineMessage(
   message: ChatMessage,
 ): TimelineData | undefined {
   return patchTimelineMessage(data, message.id, message);
+}
+
+/**
+ * Adjust one message's sender-only receipt counts after a room delivery event.
+ * Messages without a projection (not authored by the viewer) are untouched,
+ * so a shared room stream cannot leak another sender's progress into the UI.
+ */
+export function patchTimelineDeliveryState(
+  data: TimelineData | undefined,
+  messageId: string,
+  previousStatus: DeliveryStatus | null,
+  status: DeliveryStatus,
+  at: string,
+): TimelineData | undefined {
+  if (data === undefined) return data;
+  let changed = false;
+  const pages = data.pages.map((page) => {
+    if (!page.messages.some((message) => message.id === messageId)) return page;
+    return {
+      ...page,
+      messages: page.messages.map((message) => {
+        if (message.id !== messageId) return message;
+        const current = message.deliveryStates;
+        if (current === undefined || current === null) return message;
+        changed = true;
+        const next = { ...current };
+        if (previousStatus !== null && previousStatus !== status) {
+          next[previousStatus] = Math.max(0, next[previousStatus] - 1);
+        }
+        if (previousStatus !== status) next[status] += 1;
+        if (status === 'claimed') {
+          next.claimedAt = previousStatus === 'claimed' ? current.claimedAt : at;
+          next.updatedAt = at;
+        } else if (previousStatus === 'claimed') {
+          next.claimedAt = next.claimed > 0 ? current.claimedAt : null;
+          next.updatedAt = at;
+        }
+        return { ...message, deliveryStates: next };
+      }),
+    };
+  });
+  return changed ? { ...data, pages } : data;
 }
 
 export interface NewerPageMeta {

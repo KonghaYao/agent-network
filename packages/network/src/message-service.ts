@@ -31,7 +31,13 @@ import {
   requireRepresentativeWriter,
   requireRoomRole,
 } from './access.ts';
-import { adjustInboxPendingCount, appendEvent, inboxStreamKey, roomStreamKey } from './events.ts';
+import {
+  adjustInboxPendingCount,
+  appendDeliveryStateEvent,
+  appendEvent,
+  inboxStreamKey,
+  roomStreamKey,
+} from './events.ts';
 import { NETWORK_LIMITS } from './limits.ts';
 import { resolveGroupTextTargets, type MentionMember } from './mentions.ts';
 import { assertNotBlocked, directPeerUserId } from './social.ts';
@@ -225,7 +231,7 @@ export class MessageService {  readonly #db: Db;
             'clientMessageId was already used with different content',
           );
         }
-        return this.#replay(tx, existing[0].id, true);
+        return this.#replay(tx, existing[0].id, true, principal.userId);
       }
 
       let requestHash: string | null = null;
@@ -264,7 +270,7 @@ export class MessageService {  readonly #db: Db;
           if (typeof row.result.messageId !== 'string') {
             throw new AppError('CONFLICT', 'Request is still being committed');
           }
-          return this.#replay(tx, row.result.messageId, true);
+          return this.#replay(tx, row.result.messageId, true, principal.userId);
         }
       }
 
@@ -404,7 +410,7 @@ export class MessageService {  readonly #db: Db;
         `;
       }
 
-      return this.#replay(tx, messageId, false);
+      return this.#replay(tx, messageId, false, principal.userId);
     });
 
     this.#notifyCommitted(result);
@@ -469,7 +475,7 @@ export class MessageService {  readonly #db: Db;
         const hasMore = rows.length > limit;
         const page = rows.slice(0, limit);
         return {
-          messages: await loadMessageViews(tx, page),
+          messages: await loadMessageViews(tx, page, principal.userId),
           nextCursor: page.length > 0 ? seqString(page[page.length - 1]?.room_seq) : null,
           hasMore,
           ...base,
@@ -496,7 +502,7 @@ export class MessageService {  readonly #db: Db;
       const hasMore = rows.length > limit;
       const page = rows.slice(0, limit).reverse();
       return {
-        messages: await loadMessageViews(tx, page),
+        messages: await loadMessageViews(tx, page, principal.userId),
         nextCursor:
           hasMore && page.length > 0 ? seqString(page[0]?.room_seq) : null,
         hasMore,
@@ -536,7 +542,7 @@ export class MessageService {  readonly #db: Db;
       `) as unknown as MessageRow[];
       const row = rows[0];
       if (!row) throw new AppError('NOT_FOUND', 'Message not found');
-      const views = await loadMessageViews(tx, [row]);
+      const views = await loadMessageViews(tx, [row], principal.userId);
       const view = views[0];
       if (!view) throw new AppError('NOT_FOUND', 'Message not found');
       return view;
@@ -635,7 +641,7 @@ export class MessageService {  readonly #db: Db;
       }
 
       return {
-        pin: await this.#pinView(tx, message.room_id, messageId),
+        pin: await this.#pinView(tx, message.room_id, messageId, principal.userId),
         replayed: existing.length > 0,
       };
     });
@@ -700,7 +706,7 @@ export class MessageService {  readonly #db: Db;
         order by p.created_at desc, p.message_id desc
         limit ${NETWORK_LIMITS.roomPinsMax}
       `) as unknown as PinRow[];
-      const messages = await loadMessageViews(tx, rows);
+      const messages = await loadMessageViews(tx, rows, principal.userId);
       return rows.map((row, index) => {
         const message = messages[index];
         if (!message) throw new Error('pin message view missing');
@@ -727,7 +733,7 @@ export class MessageService {  readonly #db: Db;
       if (!message) throw new AppError('NOT_FOUND', 'Message not found');
 
       if (message.tombstone) {
-        return this.#messageViewById(tx, messageId);
+        return this.#messageViewById(tx, messageId, principal.userId);
       }
 
       const isAuthor = message.sender_user_id === principal.userId;
@@ -783,7 +789,7 @@ export class MessageService {  readonly #db: Db;
           cancelledDeliveryIds,
         },
       });
-      return this.#messageViewById(tx, messageId);
+      return this.#messageViewById(tx, messageId, principal.userId);
     });
   }
 
@@ -892,25 +898,27 @@ export class MessageService {  readonly #db: Db;
             and outcome is null
         `;
       }
-      await appendEvent(tx, {
-        streamKey: inboxStreamKey(delivery.recipient_user_id),
-        type: 'delivery.cancelled',
+      await appendDeliveryStateEvent(tx, {
         actorUserId: principal.userId,
-        entityType: 'delivery',
-        entityId: delivery.id,
-        payload: {
-          deliveryId: delivery.id,
-          roomId: message.room_id,
-          sourceMessageId: message.id,
-          status: 'cancelled',
-          reason: 'message_recalled',
-        },
+        deliveryId: delivery.id,
+        recipientUserId: delivery.recipient_user_id,
+        roomId: message.room_id,
+        messageId: message.id,
+        eventType: 'cancelled',
+        status: 'cancelled',
+        previousStatus: delivery.status,
+        attempt: delivery.status === 'claimed' ? delivery.attempt : null,
+        reason: 'message_recalled',
       });
     }
     return open.map((delivery) => delivery.id);
   }
 
-  async #messageViewById(tx: DbExecutor, messageId: string): Promise<MessageView> {
+  async #messageViewById(
+    tx: DbExecutor,
+    messageId: string,
+    viewerUserId: string,
+  ): Promise<MessageView> {
     const rows = (await tx`
       select
         m.*, u.display_name as sender_display_name, u.kind as sender_kind,
@@ -925,7 +933,7 @@ export class MessageService {  readonly #db: Db;
     `) as unknown as MessageRow[];
     const row = rows[0];
     if (!row) throw new AppError('NOT_FOUND', 'Message not found');
-    const views = await loadMessageViews(tx, [row]);
+    const views = await loadMessageViews(tx, [row], viewerUserId);
     const view = views[0];
     if (!view) throw new AppError('NOT_FOUND', 'Message not found');
     return view;
@@ -935,6 +943,7 @@ export class MessageService {  readonly #db: Db;
     tx: DbExecutor,
     roomId: string,
     messageId: string,
+    viewerUserId: string,
   ): Promise<RoomPinView> {
     const rows = (await tx`
       select
@@ -951,7 +960,7 @@ export class MessageService {  readonly #db: Db;
     `) as unknown as PinRow[];
     const row = rows[0];
     if (!row) throw new AppError('NOT_FOUND', 'Pinned message not found');
-    const views = await loadMessageViews(tx, [row]);
+    const views = await loadMessageViews(tx, [row], viewerUserId);
     const message = views[0];
     if (!message) throw new Error('pin message view missing');
     return pinView(row, message);
@@ -961,6 +970,7 @@ export class MessageService {  readonly #db: Db;
     tx: DbExecutor,
     messageId: string,
     replayed: boolean,
+    viewerUserId: string,
   ): Promise<SendMessageResult> {
     const rows = (await tx`
       select
@@ -982,7 +992,7 @@ export class MessageService {  readonly #db: Db;
       where source_message_id = ${messageId}
       order by recipient_user_id, id
     `) as unknown as DeliveryRow[];
-    const views = await loadMessageViews(tx, [row]);
+    const views = await loadMessageViews(tx, [row], viewerUserId);
     const message = views[0];
     if (!message) throw new Error('message view missing');
 
