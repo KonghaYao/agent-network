@@ -55,6 +55,7 @@ import {
   getMockCoordinatorSnapshot,
   retryMockCoordinatorRun,
   sendMockCoordinatorMessage,
+  setMockCoordinatorProactive,
   setMockCoordinatorWatch,
 } from './coordinator-state';
 import {
@@ -307,6 +308,20 @@ export const handlers = [
       return errorResponse(result.error.status, result.error.code, result.error.message);
     }
     return HttpResponse.json({ binding: result.value });
+  }),
+  http.patch('*/api/projects/:projectId/coordinator/proactive', async ({ params, request }) => {
+    if (request.headers.get('x-csrf-token') === null) {
+      return errorResponse(403, 'FORBIDDEN', 'CSRF token missing');
+    }
+    const body = (await request.json().catch(() => null)) as { enabled?: unknown } | null;
+    if (body === null || typeof body.enabled !== 'boolean') {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'enabled must be a boolean');
+    }
+    const result = setMockCoordinatorProactive(projectIdOf(params), body.enabled);
+    if (!result.ok) {
+      return errorResponse(result.error.status, result.error.code, result.error.message);
+    }
+    return HttpResponse.json(result.value);
   }),
   http.post('*/api/projects/:projectId/coordinator/messages', async ({ params, request }) => {
     if (request.headers.get('x-csrf-token') === null) {

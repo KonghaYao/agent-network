@@ -20,6 +20,8 @@ export interface TaskToolOptions {
   /** Optional metadata lookup for a Task's fixed delivery ref. */
   readonly files?: FileService | null;
   readonly logger: Logger;
+  /** Adds the dependency write tool; only the Coordinator composition sets it. */
+  readonly dependencyTools?: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ export function registerTaskTools(server: McpServer, options: TaskToolOptions): 
     registerCreate(server, options);
     registerUpdate(server, options);
     registerTodoUpdate(server, options);
+    if (options.dependencyTools === true) registerDependencyUpdate(server, options);
   }
 }
 
@@ -405,6 +408,61 @@ function registerTodoUpdate(server: McpServer, options: TaskToolOptions): void {
           },
         );
         return { operation: 'update', todo: todoPayload(todo) };
+      }),
+  );
+}
+
+function registerDependencyUpdate(server: McpServer, options: TaskToolOptions): void {
+  server.registerTool(
+    'task_dependency_update',
+    {
+      title: 'Task dependency update',
+      description:
+        'Add or remove one dependency edge between two tasks in the same project. Adding a dependency that would create a cycle returns INVALID_ARGUMENT; a dependency already present returns CONFLICT on add and NOT_FOUND on remove.',
+      inputSchema: z
+        .object({
+          operation: z.enum(['add', 'remove']),
+          task_id: UUID,
+          depends_on_task_id: UUID,
+        })
+        .strict(),
+      annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (input: {
+      operation: 'add' | 'remove';
+      task_id: string;
+      depends_on_task_id: string;
+    }): Promise<CallToolResult> =>
+      runTool('task_dependency_update', options, async () => {
+        requireScope(options.principal, 'task:write');
+        if (input.operation === 'add') {
+          const dependency = await options.board.tasks.addDependency(
+            options.principal,
+            input.task_id,
+            input.depends_on_task_id,
+          );
+          return {
+            operation: 'add',
+            dependency: {
+              task_id: dependency.taskId,
+              depends_on_task_id: dependency.dependsOnTaskId,
+              depends_on_title: dependency.dependsOnTitle,
+              depends_on_status: dependency.dependsOnStatus,
+              created_at: dependency.createdAt,
+            },
+          };
+        }
+        await options.board.tasks.removeDependency(
+          options.principal,
+          input.task_id,
+          input.depends_on_task_id,
+        );
+        return {
+          operation: 'remove',
+          task_id: input.task_id,
+          depends_on_task_id: input.depends_on_task_id,
+          deleted: true,
+        };
       }),
   );
 }

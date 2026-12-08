@@ -174,6 +174,14 @@ export class BindingService {
       const row = bindings[0];
       if (!row) throw new Error('coordinator binding insert failed');
 
+      // Proactive triage starts from the binding creation time, never from
+      // historical Board activity that predates this Coordinator.
+      await tx`
+        insert into coordinator_proactive_cursors (binding_id, last_event_at)
+        values (${bindingId}, now())
+        on conflict (binding_id) do nothing
+      `;
+
       const event = await appendEvent(tx, {
         streamKey: projectStreamKey(projectId),
         type: 'coordinator.binding.created',

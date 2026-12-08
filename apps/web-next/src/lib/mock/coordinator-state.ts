@@ -1,6 +1,7 @@
 import type {
   CoordinatorBinding,
   CoordinatorPeer,
+  CoordinatorProactiveStatus,
   CoordinatorRun,
   CoordinatorRunStatus,
   CoordinatorSnapshot,
@@ -16,18 +17,30 @@ interface MockCoordinatorState {
   binding: CoordinatorBinding | null;
   runs: CoordinatorRun[];
   watches: CoordinatorWatch[];
+  proactive: CoordinatorProactiveStatus | null;
   coordinator: CoordinatorPeer | null;
 }
+
+const PROACTIVE_STATUS: CoordinatorProactiveStatus = {
+  enabled: true,
+  pendingEvents: 0,
+  lastEventAt: null,
+  runsLastHour: 0,
+  lastRunAt: null,
+  windowSeconds: 20,
+  runsPerHour: 6,
+};
 
 let state: MockCoordinatorState = {
   binding: null,
   runs: [],
   watches: [],
+  proactive: null,
   coordinator: null,
 };
 
 export function resetCoordinatorState(): void {
-  state = { binding: null, runs: [], watches: [], coordinator: null };
+  state = { binding: null, runs: [], watches: [], proactive: null, coordinator: null };
 }
 
 export function createMockCoordinatorBinding(
@@ -49,7 +62,8 @@ export function createMockCoordinatorBinding(
     swarmSessionGeneration: 1,
     swarmLastItemSeq: '0',
     swarmLastSeenAt: timestamp,
-    instructionsVersion: 'm4-02-v1',
+    instructionsVersion: 'm6-24-v1',
+    proactiveEnabled: true,
     pausedAt: null,
     pausedReason: null,
     revokedAt: null,
@@ -126,6 +140,13 @@ export function seedMockCoordinator(input: {
     binding: input.binding ?? null,
     runs: [...(input.runs ?? [])],
     watches: [...(input.watches ?? [])],
+    proactive:
+      input.binding === null || input.binding === undefined
+        ? null
+        : {
+            ...PROACTIVE_STATUS,
+            enabled: input.binding.proactiveEnabled,
+          },
     coordinator: input.coordinator ?? null,
   };
 }
@@ -134,6 +155,7 @@ const EMPTY_SNAPSHOT: CoordinatorSnapshot = {
   binding: null,
   runs: [],
   watches: [],
+  proactive: null,
   coordinator: null,
 };
 
@@ -145,6 +167,7 @@ export function getMockCoordinatorSnapshot(): CoordinatorSnapshot {
     binding: state.binding,
     runs: state.runs,
     watches: state.watches,
+    proactive: state.proactive,
     coordinator: state.coordinator,
   };
 }
@@ -188,6 +211,7 @@ export function enableMockCoordinator(
     binding,
     runs: [],
     watches: [],
+    proactive: { ...PROACTIVE_STATUS, enabled: binding.proactiveEnabled },
     coordinator: {
       userId: binding.coordinatorUserId,
       displayName: `${mockMe.user.displayName} 的 Coordinator`,
@@ -195,6 +219,31 @@ export function enableMockCoordinator(
     },
   };
   return { ok: true, value: { binding, replayed: false } };
+}
+
+export function setMockCoordinatorProactive(
+  projectId: string,
+  enabled: boolean,
+): MockCoordinatorResult<{
+  binding: CoordinatorBinding;
+  proactive: CoordinatorProactiveStatus;
+}> {
+  if (
+    state.binding === null ||
+    state.binding.projectId !== projectId ||
+    state.binding.requestingUserId !== CURRENT_USER_ID
+  ) {
+    return failure(404, 'NOT_FOUND', 'Coordinator binding not found');
+  }
+  const binding = { ...state.binding, proactiveEnabled: enabled, updatedAt: now() };
+  const current = state.proactive ?? PROACTIVE_STATUS;
+  const proactive: CoordinatorProactiveStatus = {
+    ...current,
+    enabled,
+    pendingEvents: enabled ? current.pendingEvents : 0,
+  };
+  state = { ...state, binding, proactive };
+  return { ok: true, value: { binding, proactive } };
 }
 
 export function disableMockCoordinator(

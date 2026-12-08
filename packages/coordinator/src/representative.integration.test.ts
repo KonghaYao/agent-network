@@ -71,11 +71,7 @@ async function makeHarness(): Promise<Harness> {
   const binding = (
     await current.coordinator.ensureBinding(projectA.projectId, fixture.human1)
   ).binding;
-  await current.network.rooms.addMember(
-    actor(fixture.human1),
-    projectA.roomId,
-    binding.coordinatorUserId,
-  );
+  // ensureBinding already adds the Coordinator to the linked project A group.
   // The Coordinator is deliberately a member of the other project's group; the
   // binding project scope still has to hide it.
   await current.db`

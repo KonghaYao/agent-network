@@ -23,6 +23,7 @@ import {
   enableCoordinator,
   retryCoordinatorRun,
   sendCoordinatorMessage,
+  setCoordinatorProactive,
   setCoordinatorWatch,
 } from '@/features/coordinator/api/coordinator';
 import { coordinatorSnapshotQueryOptions } from '@/features/coordinator/api/query-options';
@@ -34,6 +35,7 @@ import type {
 } from '@/features/coordinator/api/types';
 import { CoordinatorBindingCard } from '@/features/coordinator/components/binding-card';
 import { CoordinatorChat } from '@/features/coordinator/components/coordinator-chat';
+import { CoordinatorProactiveCard } from '@/features/coordinator/components/proactive-card';
 import { RunList } from '@/features/coordinator/components/run-list';
 import { CoordinatorWatchList } from '@/features/coordinator/components/watch-list';
 import { describeCoordinatorError } from '@/features/coordinator/lib/coordinator-errors';
@@ -70,6 +72,7 @@ export function CoordinatorPage() {
   const [cancelTarget, setCancelTarget] = useState<CoordinatorRun | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [watchPendingRoomId, setWatchPendingRoomId] = useState<string | null>(null);
+  const [proactivePending, setProactivePending] = useState(false);
 
   const snapshot = snapshotQuery.data ?? null;
   const canWrite =
@@ -205,6 +208,33 @@ export function CoordinatorPage() {
     },
   });
 
+  const proactiveMutation = useMutation({
+    mutationFn: (enabled: boolean) => setCoordinatorProactive(projectId, enabled),
+    onMutate: () => {
+      setProactivePending(true);
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData<CoordinatorSnapshot>(
+        queryKeys.coordinator.snapshot(projectId),
+        (current) =>
+          current === null || current === undefined
+            ? current
+            : {
+                ...current,
+                binding: result.binding,
+                proactive: result.proactive,
+              },
+      );
+      toast.success(result.proactive.enabled ? '已开启 Board 自动整理' : '已关闭 Board 自动整理');
+    },
+    onError: (error) => {
+      toast.error(describeCoordinatorError(error, '更新自动整理设置失败，请重试。'));
+    },
+    onSettled: () => {
+      setProactivePending(false);
+    },
+  });
+
   const busyRunId = cancelMutation.isPending
     ? (cancelMutation.variables?.run.id ?? null)
     : retryMutation.isPending
@@ -298,6 +328,14 @@ export function CoordinatorPage() {
                 pendingRoomId={watchPendingRoomId}
                 onSetWatch={(roomId, enabled, mode) => {
                   watchMutation.mutate({ roomId, enabled, mode });
+                }}
+              />
+              <CoordinatorProactiveCard
+                status={snapshot.proactive}
+                canWrite={canWrite}
+                pending={proactivePending}
+                onSetEnabled={(enabled) => {
+                  proactiveMutation.mutate(enabled);
                 }}
               />
             </div>

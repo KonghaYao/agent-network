@@ -1,0 +1,196 @@
+{
+  "projectId": "0d8daf4a-fda9-46cd-ae75-9f20791c1c0a",
+  "projectName": "Dogfood 复验 m6-22 114610",
+  "bindingId": "49c2bbbf-2bdf-4e06-8541-93edccf17cd8",
+  "coordinatorUserId": "fb38794f-e914-4320-a25d-6af950931124",
+  "proactiveEnabled": true,
+  "start": "2026-12-08T04:46:41.192Z",
+  "createdTask": {
+    "id": "6fe32b51-971b-45bc-8318-14cdda053e4c",
+    "title": "自动整理验证：回滚检查 2026-12-08T04-46-41-570Z",
+    "revision": "1",
+    "status": "pending"
+  },
+  "movedTask": {
+    "status": "running",
+    "revision": "2"
+  },
+  "proactiveRun": {
+    "id": "16c80114-5f6c-439c-a1e3-cf554537f406",
+    "sourceKind": "proactive",
+    "status": "succeeded",
+    "requestKey": "proactive:0d8daf4a-fda9-46cd-ae75-9f20791c1c0a:2026-12-08T04:46:44.135Z:e32a29f859da113edc4a5d985c15d0d5da412f80",
+    "createdAt": "2026-12-08T04:47:04.140Z",
+    "completedAt": "2026-12-08T04:47:17.777Z",
+    "errorCode": null,
+    "result": {
+      "usage": {
+        "calls": 4,
+        "input_tokens": 3109,
+        "total_tokens": 120575,
+        "output_tokens": 2394
+      },
+      "run_id": "16c80114-5f6c-439c-a1e3-cf554537f406",
+      "turn_id": "turn_input_6b4802cc-ba49-5766-9d7a-b3c4ab108020",
+      "task_ids": [
+        "6fe32b51-971b-45bc-8318-14cdda053e4c",
+        "55ab1b8c-2007-476f-82db-65ac6d08f5bd"
+      ],
+      "file_refs": [],
+      "tool_calls": {
+        "count": 4,
+        "names": [
+          "ToolSearch",
+          "mcp__webots_coordinator__task_list",
+          "mcp__webots_coordinator__task_read",
+          "mcp__webots_coordinator__task_create"
+        ],
+        "failed": 0
+      },
+      "message_ids": [],
+      "turn_status": "completed",
+      "delivery_ids": [],
+      "missing_reply": false,
+      "assistant_message_ids": [
+        "itim_01a253fa-32ba-7172-a5b6-b12d76243336"
+      ]
+    }
+  },
+  "proactiveStatus": {
+    "enabled": true,
+    "pendingEvents": 0,
+    "lastEventAt": "2026-12-08T04:46:44.135Z",
+    "runsLastHour": 1,
+    "lastRunAt": "2026-12-08T04:47:04.140Z",
+    "windowSeconds": 20,
+    "runsPerHour": 6
+  },
+  "beforeTaskCount": 0,
+  "afterTaskCount": 2,
+  "afterTask": {
+    "id": "6fe32b51-971b-45bc-8318-14cdda053e4c",
+    "projectId": "0d8daf4a-fda9-46cd-ae75-9f20791c1c0a",
+    "projectName": null,
+    "title": "自动整理验证：回滚检查 2026-12-08T04-46-41-570Z",
+    "description": "负责人：乙（display name 乙，用户 84e7febb-b88f-4b0d-8b52-a135abd70dee，账号 m6_yi）：请补充上线回滚检查步骤。这个任务由验收脚本创建，不要在群聊回复。",
+    "status": "running",
+    "createdBy": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+    "assigneeUserId": null,
+    "assigneeDisplayName": null,
+    "sourceRoomId": null,
+    "sourceRoomTitle": null,
+    "sourceMessageId": null,
+    "sourceHidden": false,
+    "personalHidden": false,
+    "resultSummary": null,
+    "resultFileRefId": null,
+    "blockedReason": null,
+    "closedReason": null,
+    "sortKey": "00000000000000001000",
+    "revision": "2",
+    "assignmentRevision": "1",
+    "createdAt": "2026-12-08T04:46:42.124Z",
+    "updatedAt": "2026-12-08T04:46:42.474Z",
+    "closedAt": null,
+    "progress": null,
+    "todoCount": 0,
+    "doneTodoCount": 0
+  },
+  "coordinatorTasks": [
+    {
+      "id": "55ab1b8c-2007-476f-82db-65ac6d08f5bd",
+      "projectId": "0d8daf4a-fda9-46cd-ae75-9f20791c1c0a",
+      "projectName": null,
+      "title": "指派乙：补充上线回滚检查步骤（承接源任务 6fe32b51）",
+      "description": "承接源任务 6fe32b51-971b-45bc-8318-14cdda053e4c（自动整理验证：回滚检查 2026-12-08T04-46-41-570Z）。源任务当前 running 且未指派执行人，其描述明确指定负责人为乙（用户 84e7febb-b88f-4b0d-8b52-a135abd70dee，账号 m6_yi）：请补充上线回滚检查步骤。此跟进任务用于把该工作正式指派给乙。",
+      "status": "pending",
+      "createdBy": "fb38794f-e914-4320-a25d-6af950931124",
+      "assigneeUserId": "84e7febb-b88f-4b0d-8b52-a135abd70dee",
+      "assigneeDisplayName": "乙",
+      "sourceRoomId": null,
+      "sourceRoomTitle": null,
+      "sourceMessageId": null,
+      "sourceHidden": false,
+      "personalHidden": false,
+      "resultSummary": null,
+      "resultFileRefId": null,
+      "blockedReason": null,
+      "closedReason": null,
+      "sortKey": "00000000000000002000",
+      "revision": "1",
+      "assignmentRevision": "1",
+      "createdAt": "2026-12-08T04:47:13.978Z",
+      "updatedAt": "2026-12-08T04:47:13.978Z",
+      "closedAt": null,
+      "progress": null,
+      "todoCount": 0,
+      "doneTodoCount": 0
+    }
+  ],
+  "activity": [
+    {
+      "id": "31ec8ee0-70ed-43be-ba00-5a16b6dcc470",
+      "projectId": "0d8daf4a-fda9-46cd-ae75-9f20791c1c0a",
+      "taskId": "55ab1b8c-2007-476f-82db-65ac6d08f5bd",
+      "actorUserId": "fb38794f-e914-4320-a25d-6af950931124",
+      "actorDisplayName": "Coordinator · 甲",
+      "action": "board.task.created",
+      "ref": {
+        "title": "指派乙：补充上线回滚检查步骤（承接源任务 6fe32b51）",
+        "status": "pending",
+        "assigneeUserId": "84e7febb-b88f-4b0d-8b52-a135abd70dee",
+        "onBehalfOfUserId": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112"
+      },
+      "createdAt": "2026-12-08T04:47:13.978Z"
+    },
+    {
+      "id": "610b0115-7e8b-4ea2-ba45-feec5f88fa9f",
+      "projectId": "0d8daf4a-fda9-46cd-ae75-9f20791c1c0a",
+      "taskId": "6fe32b51-971b-45bc-8318-14cdda053e4c",
+      "actorUserId": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+      "actorDisplayName": "甲",
+      "action": "board.task.updated",
+      "ref": {
+        "title": "自动整理验证：回滚检查 2026-12-08T04-46-41-570Z",
+        "status": "running",
+        "fromStatus": "pending",
+        "assigneeUserId": null
+      },
+      "createdAt": "2026-12-08T04:46:42.473Z"
+    },
+    {
+      "id": "6a6acb0b-7b47-434f-8c1f-2d6e414082bf",
+      "projectId": "0d8daf4a-fda9-46cd-ae75-9f20791c1c0a",
+      "taskId": "6fe32b51-971b-45bc-8318-14cdda053e4c",
+      "actorUserId": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+      "actorDisplayName": "甲",
+      "action": "board.task.created",
+      "ref": {
+        "title": "自动整理验证：回滚检查 2026-12-08T04-46-41-570Z",
+        "status": "pending",
+        "assigneeUserId": null
+      },
+      "createdAt": "2026-12-08T04:46:42.124Z"
+    }
+  ],
+  "messagesByRoom": [
+    {
+      "roomId": "b3ae6339-dc6b-4d99-afc2-ea9bc029a38c",
+      "coordinatorMessages": 0
+    },
+    {
+      "roomId": "8708979b-59b6-4a4e-b373-36aecbf65220",
+      "coordinatorMessages": 0
+    }
+  ],
+  "noCoordinatorMessages": true,
+  "selfTriggeredRuns": [],
+  "noSelfTriggerLoop": true,
+  "disabledTaskId": "43eea838-cc3f-4e1d-a9c2-83dc728694be",
+  "disabledCheck": {
+    "enabled": false,
+    "pendingEvents": 0,
+    "triggeredRuns": []
+  },
+  "disabledStopsRuns": true
+}

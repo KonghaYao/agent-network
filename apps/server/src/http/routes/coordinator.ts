@@ -48,6 +48,7 @@ export function registerCoordinatorRoutes(
       binding,
       runs: await controller.listRuns(binding.id, 20),
       watches: await controller.listWatches(binding.id),
+      proactive: await controller.proactiveStatus(binding.id, binding.projectId),
       coordinator: {
         userId: binding.coordinatorUserId,
         displayName: member?.displayName ?? null,
@@ -71,6 +72,36 @@ export function registerCoordinatorRoutes(
       { binding: result.binding, replayed: result.replayed },
       result.replayed ? 200 : 201,
     );
+  });
+
+  // Event-driven Board triage switch. Only the requester can change it; the
+  // repository also re-checks ownership and active status in the UPDATE.
+  app.patch('/api/projects/:projectId/coordinator/proactive', async (c) => {
+    const principal = principalOf(c);
+    requireScope(principal, 'network:write');
+    if (principal.kind !== 'human') {
+      throw new AppError('INVALID_ARGUMENT', 'Only a human can change proactive triage');
+    }
+    const binding = await requireRequesterBinding(
+      project,
+      controller,
+      principal,
+      c.req.param('projectId'),
+    );
+    const body = await readBody(c);
+    const enabled = body.enabled;
+    if (typeof enabled !== 'boolean') {
+      throw new AppError('INVALID_ARGUMENT', 'enabled must be a boolean');
+    }
+    const updated = await controller.setProactiveEnabled(
+      binding.id,
+      principal.userId,
+      enabled,
+    );
+    return c.json({
+      binding: updated,
+      proactive: await controller.proactiveStatus(updated.id, updated.projectId),
+    });
   });
 
   // Terminal disable. Local binding revocation commits first; the Files

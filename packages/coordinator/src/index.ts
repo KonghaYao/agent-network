@@ -21,6 +21,7 @@ export {
   createCoordinatorController,
   type CoordinatorControllerOptions,
   type InvokeTickSummary,
+  type ProactiveTickSummary,
   type SubmitRunInput,
   type SubmitRunResult,
   type WatchTickSummary,
@@ -30,6 +31,15 @@ export {
   type PendingCoordinatorInvoke,
 } from './invokes.ts';
 export { normalizeRunResult } from './result.ts';
+export {
+  ProactiveRepository,
+  PROACTIVE_EVENT_TYPES,
+  type ProactiveContext,
+  type ProactiveEvent,
+  type ProactiveStatus,
+  type ProactiveTarget,
+} from './proactive.ts';
+export { PROACTIVE_LIMITS } from './limits.ts';
 export { RunRepository, type RunTransition } from './runs.ts';
 export {
   COORDINATOR_READ_SCOPES,

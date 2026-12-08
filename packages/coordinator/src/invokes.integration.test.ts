@@ -147,11 +147,7 @@ async function makeHarness(
   const binding = (
     await current.coordinator.ensureBinding(created.projectId, fixture.human1)
   ).binding;
-  await current.network.rooms.addMember(
-    actor(fixture.human1),
-    created.roomId,
-    binding.coordinatorUserId,
-  );
+  // ensureBinding already adds the Coordinator to the linked project group.
   await current.db`
     insert into agent_profiles (user_id, runtime_kind, runtime_ref, capabilities)
     values (${fixture.agentA}, 'logto_m2m', 'agent-a-test', '{}'::jsonb)

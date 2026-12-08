@@ -246,7 +246,17 @@ const coordinator: CoordinatorRuntime | null = (() => {
       reconcileTimeoutMs: coordinatorConfig.reconcileTimeoutMs,
     }),
     authenticator: new CoordinatorMcpAuthenticator({ coordinator: service, logger }),
-    mcpService: mcp.service,
+    // A separate handler keeps task_dependency_update out of the regular MCP
+    // catalog while the Coordinator gets the dependency write it needs.
+    mcpService: createMcpService({
+      name: `${config.service}-mcp-coordinator`,
+      version: config.version,
+      logger,
+      network,
+      board,
+      files,
+      dependencyTools: true,
+    }),
   };
 })();
 
@@ -344,8 +354,10 @@ const WATCH_TICK_INTERVAL_MS = 5_000;
 // The invoke bridge is the delivery-to-run path; 1.5s matches the run poll and
 // keeps a just-sent @mention responsive without holding the send request.
 const INVOKE_TICK_INTERVAL_MS = 1_500;
+const PROACTIVE_TICK_INTERVAL_MS = 5_000;
 let watchTimer: ReturnType<typeof setInterval> | null = null;
 let invokeTimer: ReturnType<typeof setInterval> | null = null;
+let proactiveTimer: ReturnType<typeof setInterval> | null = null;
 
 if (coordinator !== null) {
   void coordinator.controller.start().catch((error: unknown) => {
@@ -371,6 +383,16 @@ if (coordinator !== null) {
     });
   }, INVOKE_TICK_INTERVAL_MS);
   invokeTimer.unref();
+  // Board events are committed by the Board service in the same transaction.
+  // This poller only turns them into a coalesced run; no human message needed.
+  proactiveTimer = setInterval(() => {
+    void coordinator.controller.tickProactive().catch((error: unknown) => {
+      logger.warn('coordinator_proactive_tick_crashed', {
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
+    });
+  }, PROACTIVE_TICK_INTERVAL_MS);
+  proactiveTimer.unref();
 }
 
 let shuttingDown = false;
@@ -387,10 +409,12 @@ async function shutdown(signal: string): Promise<void> {
   try {
     if (watchTimer !== null) clearInterval(watchTimer);
     if (invokeTimer !== null) clearInterval(invokeTimer);
+    if (proactiveTimer !== null) clearInterval(proactiveTimer);
     notifyMessageCommitted = null;
     await coordinator?.controller.stop();
     await mcp?.service.close();
     await manualMcp?.service.close();
+    await coordinator?.mcpService.close();
     await server.stop(true);
     await db?.end({ timeout: 4 });
     logger.info('server_stopped');

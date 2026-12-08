@@ -32,6 +32,8 @@ export interface CreateMcpServiceOptions {
   readonly files?: FileService | null;
   /** Adds the three delivery tools; only `/mcp/manual` composes this. */
   readonly manualDeliveryTools?: boolean;
+  /** Adds task_dependency_update; only the Coordinator endpoint composes it. */
+  readonly dependencyTools?: boolean;
 }
 
 const NETWORK_ME_TOOL = 'network_me';
@@ -60,6 +62,7 @@ export function createMcpService(options: CreateMcpServiceOptions): McpService {
           board: options.board,
           files: options.files ?? null,
           logger: options.logger,
+          ...(options.dependencyTools === true ? { dependencyTools: true } : {}),
         });
       }
       if (options.files) {

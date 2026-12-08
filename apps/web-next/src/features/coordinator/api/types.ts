@@ -18,7 +18,8 @@ export type CoordinatorRunSourceKind =
   | 'group_digest'
   | 'task_followup'
   | 'retry'
-  | 'manual';
+  | 'manual'
+  | 'proactive';
 
 export type CoordinatorWatchMode = 'mentions' | 'digest';
 
@@ -38,6 +39,7 @@ export interface CoordinatorBinding {
   readonly swarmLastItemSeq: string;
   readonly swarmLastSeenAt: string | null;
   readonly instructionsVersion: string;
+  readonly proactiveEnabled: boolean;
   readonly pausedAt: string | null;
   readonly pausedReason: string | null;
   readonly revokedAt: string | null;
@@ -91,6 +93,16 @@ export interface CoordinatorWatch {
   readonly updatedAt: string;
 }
 
+export interface CoordinatorProactiveStatus {
+  readonly enabled: boolean;
+  readonly pendingEvents: number;
+  readonly lastEventAt: string | null;
+  readonly runsLastHour: number;
+  readonly lastRunAt: string | null;
+  readonly windowSeconds: number;
+  readonly runsPerHour: number;
+}
+
 export interface CoordinatorPeer {
   readonly userId: string;
   readonly displayName: string | null;
@@ -101,6 +113,7 @@ export interface CoordinatorSnapshot {
   readonly binding: CoordinatorBinding | null;
   readonly runs: readonly CoordinatorRun[];
   readonly watches: readonly CoordinatorWatch[];
+  readonly proactive: CoordinatorProactiveStatus | null;
   readonly coordinator: CoordinatorPeer | null;
 }
 

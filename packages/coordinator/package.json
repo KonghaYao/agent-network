@@ -16,5 +16,8 @@
     "@webots/network": "workspace:*",
     "@webots/peri-swarm": "workspace:*",
     "@webots/project": "workspace:*"
+  },
+  "devDependencies": {
+    "@webots/board": "workspace:*"
   }
 }

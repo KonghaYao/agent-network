@@ -119,6 +119,104 @@ export class RunRepository {
     });
   }
 
+  /**
+   * Proactive runs and their source queue rows commit together. A crash can
+   * therefore leave neither a run without consumed events nor consumed events
+   * without a run. Replaying the same request key attaches any still-pending
+   * rows to the existing run instead of dispatching twice.
+   */
+  async createProactiveRun(
+    input: CreateRunInput,
+    eventIds: readonly string[],
+  ): Promise<CreateRunResult> {
+    if (input.sourceKind !== 'proactive') {
+      throw new AppError('INVALID_ARGUMENT', 'createProactiveRun requires sourceKind proactive');
+    }
+    if (eventIds.length === 0) {
+      throw new AppError('INVALID_ARGUMENT', 'createProactiveRun requires at least one event');
+    }
+    const normalized = normalizeRunInput(input);
+
+    return this.#db.begin(async (tx) => {
+      const existing = await this.#findByRequestKey(
+        tx,
+        normalized.bindingId,
+        normalized.requestKey,
+      );
+      if (existing !== null) {
+        const result = replayOrConflict(existing, normalized.requestHash);
+        await attachProactiveEvents(tx, normalized.bindingId, existing.id, eventIds);
+        return result;
+      }
+
+      const bindings = (await tx`
+        select status, proactive_enabled
+        from coordinator_bindings
+        where id = ${normalized.bindingId}
+      `) as unknown as { status: string; proactive_enabled: boolean }[];
+      const binding = bindings[0];
+      if (!binding) throw bindingNotFound();
+      if (binding.status !== 'active' || !binding.proactive_enabled) {
+        throw new AppError('FORBIDDEN', 'Coordinator proactive triage is not active');
+      }
+
+      const inserted = (await tx`
+        insert into coordinator_runs (
+          binding_id, request_key, request_hash, source_kind,
+          source_room_id, source_message_id, source_delivery_id,
+          trigger_delivery_attempt, trigger_delivery_claim_id, retry_of_run_id,
+          status, swarm_logical_id, swarm_input_id, swarm_session_generation
+        ) values (
+          ${normalized.bindingId}, ${normalized.requestKey},
+          ${normalized.requestHash}, ${normalized.sourceKind},
+          null, null, null, null, null, null,
+          'pending', ${normalized.swarmLogicalId}, ${normalized.swarmInputId},
+          ${normalized.swarmSessionGeneration}
+        )
+        on conflict do nothing
+        returning *
+      `) as unknown as RunRow[];
+
+      const row = inserted[0];
+      if (row !== undefined) {
+        await attachProactiveEvents(tx, normalized.bindingId, row.id, eventIds);
+        return { run: runView(row), replayed: false };
+      }
+
+      const raced = await this.#findByRequestKey(
+        tx,
+        normalized.bindingId,
+        normalized.requestKey,
+      );
+      if (raced !== null) {
+        await attachProactiveEvents(tx, normalized.bindingId, raced.id, eventIds);
+        return replayOrConflict(raced, normalized.requestHash);
+      }
+
+      const active = (await tx`
+        select id from coordinator_runs
+        where binding_id = ${normalized.bindingId}
+          and status = any(${[...COORDINATOR_ACTIVE_RUN_STATUSES]}::text[])
+        limit 1
+      `) as unknown as { id: string }[];
+      if (active.length > 0) {
+        throw new AppError('CONFLICT', 'A coordinator run is already active for this binding');
+      }
+      throw new Error('coordinator run insert conflicted without a known constraint');
+    });
+  }
+
+  async hasActiveRun(bindingIdInput: string): Promise<boolean> {
+    const bindingId = parseUuid(bindingIdInput, 'bindingId');
+    const rows = (await this.#db`
+      select 1 from coordinator_runs
+      where binding_id = ${bindingId}
+        and status = any(${[...COORDINATOR_ACTIVE_RUN_STATUSES]}::text[])
+      limit 1
+    `) as unknown as { '?column?': number }[];
+    return rows.length > 0;
+  }
+
   async getRun(runIdInput: string): Promise<CoordinatorRun> {
     const runId = parseUuid(runIdInput, 'runId');
     const rows = (await this.#db`
@@ -251,6 +349,23 @@ export class RunRepository {
     const row = rows[0];
     return row === undefined ? null : runView(row);
   }
+}
+
+async function attachProactiveEvents(
+  tx: DbExecutor,
+  bindingId: string,
+  runId: string,
+  eventIds: readonly string[],
+): Promise<void> {
+  await tx`
+    update coordinator_proactive_events
+    set processed_at = now(),
+        run_id = ${runId},
+        ignored_reason = null
+    where binding_id = ${bindingId}
+      and id = any(${[...eventIds]}::uuid[])
+      and processed_at is null
+  `;
 }
 
 function replayOrConflict(existing: CoordinatorRun, requestHash: string): CreateRunResult {

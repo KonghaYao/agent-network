@@ -1,6 +1,7 @@
 import { AppError, type ActorPrincipal, type ErrorCode } from '@webots/contracts';
 import { createDb, type Db } from '@webots/db';
-import { createNetworkService, type NetworkService } from '@webots/network';
+import { createNetworkService, createTaskAssignmentPort, type NetworkService } from '@webots/network';
+import { createBoardService, type BoardService } from '@webots/board';
 import { createProjectService, type ProjectService } from '@webots/project';
 import { createCoordinatorService, type CoordinatorService } from './service.ts';
 
@@ -20,6 +21,7 @@ export interface Services {
   readonly db: Db;
   readonly network: NetworkService;
   readonly project: ProjectService;
+  readonly board: BoardService;
   readonly coordinator: CoordinatorService;
 }
 
@@ -29,6 +31,7 @@ export function createServices(db: Db): Services {
     db,
     network,
     project: createProjectService(db, network),
+    board: createBoardService(db, { assignments: createTaskAssignmentPort() }),
     coordinator: createCoordinatorService(db, network, { tokenSecret: TOKEN_SECRET }),
   };
 }

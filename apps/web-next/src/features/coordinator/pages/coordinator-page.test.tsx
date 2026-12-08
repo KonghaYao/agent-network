@@ -177,6 +177,39 @@ describe('coordinator page', () => {
     expect(await screen.findByText('已观察')).toBeInTheDocument();
   });
 
+  it('toggles event-driven board triage from the requester card', async () => {
+    const user = userEvent.setup();
+    let body: Record<string, unknown> | null = null;
+    seedActiveCoordinator();
+    server.use(
+      http.patch('*/api/projects/:projectId/coordinator/proactive', async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          binding: createMockCoordinatorBinding({ proactiveEnabled: false }),
+          proactive: {
+            enabled: false,
+            pendingEvents: 0,
+            lastEventAt: null,
+            runsLastHour: 0,
+            lastRunAt: null,
+            windowSeconds: 20,
+            runsPerHour: 6,
+          },
+        });
+      }),
+    );
+    renderProjectAt(`/projects/${PROJECT_ID}/coordinator`);
+
+    expect(await screen.findByText('Board 自动整理')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '关闭自动整理' }));
+
+    await waitFor(() => {
+      expect(body).toEqual({ enabled: false });
+    });
+    expect(await screen.findByText('已关闭 Board 自动整理')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '开启自动整理' })).toBeInTheDocument();
+  });
+
   it('disables enable actions when the account lacks network:write', async () => {
     server.use(
       http.get('*/api/me', () =>

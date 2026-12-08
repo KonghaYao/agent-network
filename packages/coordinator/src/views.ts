@@ -27,6 +27,7 @@ export interface BindingRow {
   readonly swarm_last_item_seq: string | number | bigint;
   readonly swarm_last_seen_at: Date | string | null;
   readonly instructions_version: string;
+  readonly proactive_enabled: boolean;
   readonly paused_at: Date | string | null;
   readonly paused_reason: string | null;
   readonly revoked_at: Date | string | null;
@@ -97,6 +98,7 @@ export function bindingView(row: BindingRow): CoordinatorBinding {
     swarmLastItemSeq: seqString(row.swarm_last_item_seq),
     swarmLastSeenAt: dateString(row.swarm_last_seen_at),
     instructionsVersion: row.instructions_version,
+    proactiveEnabled: row.proactive_enabled,
     pausedAt: dateString(row.paused_at),
     pausedReason: row.paused_reason,
     revokedAt: dateString(row.revoked_at),

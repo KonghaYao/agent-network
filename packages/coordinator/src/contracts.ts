@@ -6,7 +6,7 @@ export type CoordinatorSessionStatus = 'pending' | 'active' | 'unavailable';
  * passes agent.model through to the provider unchanged (M4-01).
  */
 export const COORDINATOR_SWARM_MODEL = 'deepseek-v4-flash';
-export const COORDINATOR_INSTRUCTIONS_VERSION = 'm4-02-v1';
+export const COORDINATOR_INSTRUCTIONS_VERSION = 'm6-24-v1';
 export const COORDINATOR_MCP_PROTOCOL_VERSION = '2026-07-28';
 
 /** Full implemented catalog, in registration order. */
@@ -21,6 +21,7 @@ export const COORDINATOR_TOOL_NAMES = [
   'task_read',
   'task_create',
   'task_update',
+  'task_dependency_update',
   'todo_update',
   'file_list',
   'file_search',
@@ -60,6 +61,8 @@ export interface CoordinatorBinding {
   readonly swarmLastItemSeq: string;
   readonly swarmLastSeenAt: string | null;
   readonly instructionsVersion: string;
+  /** Automatic Board triage; default true for every binding. */
+  readonly proactiveEnabled: boolean;
   readonly pausedAt: string | null;
   readonly pausedReason: string | null;
   readonly revokedAt: string | null;
@@ -94,6 +97,7 @@ export const COORDINATOR_RUN_SOURCE_KINDS = [
   'task_followup',
   'retry',
   'manual',
+  'proactive',
 ] as const;
 
 export type CoordinatorRunSourceKind = (typeof COORDINATOR_RUN_SOURCE_KINDS)[number];

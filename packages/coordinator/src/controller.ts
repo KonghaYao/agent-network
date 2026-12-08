@@ -18,6 +18,8 @@ import {
   type CreateRunResult,
   type EnsureBindingResult,
 } from './contracts.ts';
+import { PROACTIVE_LIMITS } from './limits.ts';
+import type { ProactiveStatus, ProactiveTarget } from './proactive.ts';
 import { COORDINATOR_INSTRUCTIONS, buildCoordinatorRunInput } from './prompt.ts';
 import { normalizeRunResult } from './result.ts';
 import type { RunTransition } from './runs.ts';
@@ -73,6 +75,14 @@ export interface InvokeTickSummary {
   readonly failed: number;
 }
 
+export interface ProactiveTickSummary {
+  readonly targets: number;
+  readonly enqueued: number;
+  readonly submitted: number;
+  readonly skipped: number;
+  readonly failed: number;
+}
+
 const DEFAULT_POLL_INTERVAL_MS = 1_500;
 const DEFAULT_RECONCILE_TIMEOUT_SECONDS = 900;
 const DEFAULT_WORKSPACE = '/var/lib/peri-swarm/workspace';
@@ -98,6 +108,7 @@ export class CoordinatorController {
   #started = false;
   #watchTick: Promise<WatchTickSummary> | null = null;
   #invokeTick: Promise<InvokeTickSummary> | null = null;
+  #proactiveTick: Promise<ProactiveTickSummary> | null = null;
 
   constructor(options: CoordinatorControllerOptions) {
     this.#coordinator = options.coordinator;
@@ -134,6 +145,7 @@ export class CoordinatorController {
     await Promise.allSettled([
       ...this.#loops.values(),
       ...(this.#invokeTick === null ? [] : [this.#invokeTick]),
+      ...(this.#proactiveTick === null ? [] : [this.#proactiveTick]),
     ]);
   }
 
@@ -287,6 +299,139 @@ export class CoordinatorController {
         this.#invokeTick = null;
       });
     return this.#invokeTick;
+  }
+
+  /**
+   * One proactive tick. Board events are already committed, so enqueueing is
+   * idempotent and a run only starts after the coalescing window. The timer is
+   * only a poller: removing the timer loses latency, never the committed event.
+   */
+  async tickProactive(): Promise<ProactiveTickSummary> {
+    if (this.#proactiveTick !== null) return this.#proactiveTick;
+    this.#proactiveTick = this.#tickProactive().finally(() => {
+      this.#proactiveTick = null;
+    });
+    return this.#proactiveTick;
+  }
+
+  async proactiveStatus(
+    bindingId: string,
+    projectId: string,
+  ): Promise<ProactiveStatus> {
+    return this.#coordinator.proactive.status(bindingId, projectId);
+  }
+
+  setProactiveEnabled(
+    bindingId: string,
+    requestingUserId: string,
+    enabled: boolean,
+  ): Promise<CoordinatorBinding> {
+    return this.#coordinator.proactive.setEnabled(
+      bindingId,
+      requestingUserId,
+      enabled,
+    );
+  }
+
+  async #tickProactive(): Promise<ProactiveTickSummary> {
+    const targets = await this.#coordinator.proactive.listTargets();
+    const summary = {
+      targets: targets.length,
+      enqueued: 0,
+      submitted: 0,
+      skipped: 0,
+      failed: 0,
+    };
+    for (const target of targets) {
+      try {
+        const scan = await this.#coordinator.proactive.enqueueNewEvents(target);
+        summary.enqueued += scan.inserted;
+        const now = this.#now();
+
+        if (
+          (await this.#coordinator.runs.hasActiveRun(target.bindingId)) ||
+          (await this.#coordinator.proactive.projectHasActiveProactiveRun(target.projectId))
+        ) {
+          summary.skipped += 1;
+          continue;
+        }
+
+        const ready = await this.#coordinator.proactive.readyBatch(target, now);
+        if (ready.length === 0) continue;
+
+        const used = await this.#coordinator.proactive.runsLastHour(
+          target.projectId,
+          now,
+        );
+        if (used >= PROACTIVE_LIMITS.runsPerHour) {
+          await this.#coordinator.proactive.ignoreEvents(
+            target,
+            ready.map((event) => event.id),
+            'budget_exhausted',
+          );
+          summary.skipped += 1;
+          this.#logger.info('coordinator_proactive_budget_exhausted', {
+            binding_id: target.bindingId,
+            project_id: target.projectId,
+            runs_last_hour: used,
+            dropped_events: ready.length,
+          });
+          continue;
+        }
+
+        const lastRunAt = await this.#coordinator.proactive.lastProactiveRunAt(
+          target.projectId,
+        );
+        if (
+          lastRunAt !== null &&
+          now - Date.parse(lastRunAt) < PROACTIVE_LIMITS.minIntervalMs
+        ) {
+          summary.skipped += 1;
+          continue;
+        }
+
+        const requestKey = this.#coordinator.proactive.requestKeyFor(
+          target.projectId,
+          ready,
+        );
+        const created = await this.#coordinator.runs.createProactiveRun(
+          {
+            bindingId: target.bindingId,
+            requestKey,
+            sourceKind: 'proactive',
+            swarmLogicalId: target.swarmLogicalId,
+            swarmSessionGeneration: target.swarmSessionGeneration,
+          },
+          ready.map((event) => event.id),
+        );
+        if (!isTerminal(created.run)) this.#kick(created.run.id);
+        summary.submitted += 1;
+        this.#logger.info('coordinator_proactive_run_submitted', {
+          binding_id: target.bindingId,
+          project_id: target.projectId,
+          run_id: created.run.id,
+          event_count: ready.length,
+          event_types: [...new Set(ready.map((event) => event.eventType))].join(','),
+          replayed: created.replayed,
+        });
+      } catch (error) {
+        if (
+          error instanceof AppError &&
+          (error.code === 'CONFLICT' || error.code === 'FORBIDDEN')
+        ) {
+          summary.skipped += 1;
+          continue;
+        }
+        summary.failed += 1;
+        this.#logger.warn('coordinator_proactive_tick_failed', {
+          binding_id: target.bindingId,
+          project_id: target.projectId,
+          error_code: error instanceof AppError ? error.code : null,
+          error_name: error instanceof Error ? error.name : 'UnknownError',
+        });
+      }
+    }
+    return summary;
   }
 
   /**
@@ -590,6 +735,13 @@ export class CoordinatorController {
     run: CoordinatorRun,
     binding: CoordinatorBinding,
   ): Promise<string> {
+    if (run.sourceKind === 'proactive') {
+      return this.#coordinator.proactive.buildRequest(
+        proactiveTargetOf(binding),
+        run,
+        binding.directRoomId,
+      );
+    }
     if (run.sourceMessageId === null || run.sourceRoomId === null) {
       throw new AppError('INVALID_ARGUMENT', 'Coordinator run has no source message');
     }
@@ -603,6 +755,9 @@ export class CoordinatorController {
   }
 
   #runInput(run: CoordinatorRun, binding: CoordinatorBinding, request: string): string {
+    // Proactive input is already fully built from the Board snapshot; it has no
+    // source room and must never acquire a receipt-room instruction.
+    if (run.sourceKind === 'proactive') return request;
     // A group invoke replies in the room where the request arrived. Direct
     // runs (including the panel path) keep the binding direct room.
     const sourceRoomId = run.sourceRoomId ?? binding.directRoomId;
@@ -993,4 +1148,16 @@ export function createCoordinatorController(
   options: CoordinatorControllerOptions,
 ): CoordinatorController {
   return new CoordinatorController(options);
+}
+
+function proactiveTargetOf(binding: CoordinatorBinding): ProactiveTarget {
+  return {
+    bindingId: binding.id,
+    projectId: binding.projectId,
+    requestingUserId: binding.requestingUserId,
+    coordinatorUserId: binding.coordinatorUserId,
+    bindingCreatedAt: binding.createdAt,
+    swarmLogicalId: binding.swarmLogicalId,
+    swarmSessionGeneration: binding.swarmSessionGeneration,
+  };
 }

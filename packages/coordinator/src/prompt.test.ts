@@ -3,8 +3,8 @@ import { COORDINATOR_TOOL_NAMES } from './contracts.ts';
 import { COORDINATOR_INSTRUCTIONS, buildCoordinatorRunInput } from './prompt.ts';
 
 describe('coordinator prompt', () => {
-  test('lists the full 17-tool catalog and forbids implicit invoke', () => {
-    expect(COORDINATOR_TOOL_NAMES).toHaveLength(17);
+  test('lists the full 18-tool catalog and forbids implicit invoke', () => {
+    expect(COORDINATOR_TOOL_NAMES).toHaveLength(18);
     expect(COORDINATOR_INSTRUCTIONS).toContain('network_send');
     expect(COORDINATOR_INSTRUCTIONS).toContain('Mentions are not dispatch');
     expect(COORDINATOR_INSTRUCTIONS).toContain('never ask for it');

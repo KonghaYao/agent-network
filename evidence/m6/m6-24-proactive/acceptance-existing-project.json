@@ -1,0 +1,195 @@
+{
+  "projectId": "34dcd202-36d6-4416-9dc2-94c9baca7179",
+  "projectName": "Dogfood 核心流程 104209",
+  "bindingId": "caec7b0d-9455-44be-a41f-62d9027f8fbf",
+  "coordinatorUserId": "aeb241b5-832a-42d2-b7c6-2effb195808c",
+  "proactiveEnabled": true,
+  "start": "2026-12-08T04:44:17.674Z",
+  "createdTask": {
+    "id": "81a9dbcf-4184-4fdc-8db9-9cdd5abf954c",
+    "title": "自动整理验证：回滚检查 2026-12-08T04-44-18-199Z",
+    "revision": "1",
+    "status": "pending"
+  },
+  "movedTask": {
+    "status": "running",
+    "revision": "2"
+  },
+  "proactiveRun": {
+    "id": "658a5d40-18de-486c-a60b-03f876523ebf",
+    "sourceKind": "proactive",
+    "status": "succeeded",
+    "requestKey": "proactive:34dcd202-36d6-4416-9dc2-94c9baca7179:2026-12-08T04:44:19.122Z:d8ae2b8d38db672cf4def6159aa6ac3bfc100daf",
+    "createdAt": "2026-12-08T04:44:44.122Z",
+    "completedAt": "2026-12-08T04:44:53.202Z",
+    "errorCode": null,
+    "result": {
+      "usage": {
+        "calls": 3,
+        "input_tokens": 9855,
+        "total_tokens": 219919,
+        "output_tokens": 1552
+      },
+      "run_id": "658a5d40-18de-486c-a60b-03f876523ebf",
+      "turn_id": "turn_input_de04e848-3f81-5fc5-a12a-b0f0858d3bc0",
+      "task_ids": [
+        "81a9dbcf-4184-4fdc-8db9-9cdd5abf954c",
+        "2f8a4062-ac30-4073-ae20-131a82c23573"
+      ],
+      "file_refs": [],
+      "tool_calls": {
+        "count": 3,
+        "names": [
+          "mcp__webots_coordinator__task_list",
+          "mcp__webots_coordinator__task_read",
+          "mcp__webots_coordinator__task_create"
+        ],
+        "failed": 0
+      },
+      "message_ids": [],
+      "turn_status": "completed",
+      "delivery_ids": [],
+      "missing_reply": false,
+      "assistant_message_ids": [
+        "itim_01a253f7-fca7-70b2-abea-2e03eb2e458b"
+      ]
+    }
+  },
+  "proactiveStatus": {
+    "enabled": true,
+    "pendingEvents": 0,
+    "lastEventAt": "2026-12-08T04:44:19.122Z",
+    "runsLastHour": 6,
+    "lastRunAt": "2026-12-08T04:44:44.122Z",
+    "windowSeconds": 20,
+    "runsPerHour": 6
+  },
+  "beforeTaskCount": 14,
+  "afterTaskCount": 16,
+  "afterTask": {
+    "id": "81a9dbcf-4184-4fdc-8db9-9cdd5abf954c",
+    "projectId": "34dcd202-36d6-4416-9dc2-94c9baca7179",
+    "projectName": null,
+    "title": "自动整理验证：回滚检查 2026-12-08T04-44-18-199Z",
+    "description": "负责人：乙（display name 乙，用户 84e7febb-b88f-4b0d-8b52-a135abd70dee，账号 m6_yi）：请补充上线回滚检查步骤。这个任务由验收脚本创建，不要在群聊回复。",
+    "status": "running",
+    "createdBy": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+    "assigneeUserId": null,
+    "assigneeDisplayName": null,
+    "sourceRoomId": null,
+    "sourceRoomTitle": null,
+    "sourceMessageId": null,
+    "sourceHidden": false,
+    "personalHidden": false,
+    "resultSummary": null,
+    "resultFileRefId": null,
+    "blockedReason": null,
+    "closedReason": null,
+    "sortKey": "00000000000000015000",
+    "revision": "2",
+    "assignmentRevision": "1",
+    "createdAt": "2026-12-08T04:44:18.696Z",
+    "updatedAt": "2026-12-08T04:44:19.114Z",
+    "closedAt": null,
+    "progress": null,
+    "todoCount": 0,
+    "doneTodoCount": 0
+  },
+  "coordinatorTasks": [
+    {
+      "id": "2f8a4062-ac30-4073-ae20-131a82c23573",
+      "projectId": "34dcd202-36d6-4416-9dc2-94c9baca7179",
+      "projectName": null,
+      "title": "补充上线回滚检查步骤",
+      "description": "源自任务 81a9dbcf-4184-4fdc-8db9-9cdd5abf954c（自动整理验证：回滚检查）：请补充上线回滚检查步骤。该验收任务未指派，Coordinator 无权直接修改，按规则转派给任务文本中指定的负责人乙。",
+      "status": "pending",
+      "createdBy": "aeb241b5-832a-42d2-b7c6-2effb195808c",
+      "assigneeUserId": "84e7febb-b88f-4b0d-8b52-a135abd70dee",
+      "assigneeDisplayName": "乙",
+      "sourceRoomId": null,
+      "sourceRoomTitle": null,
+      "sourceMessageId": null,
+      "sourceHidden": false,
+      "personalHidden": false,
+      "resultSummary": null,
+      "resultFileRefId": null,
+      "blockedReason": null,
+      "closedReason": null,
+      "sortKey": "00000000000000016000",
+      "revision": "1",
+      "assignmentRevision": "1",
+      "createdAt": "2026-12-08T04:44:49.412Z",
+      "updatedAt": "2026-12-08T04:44:49.412Z",
+      "closedAt": null,
+      "progress": null,
+      "todoCount": 0,
+      "doneTodoCount": 0
+    }
+  ],
+  "activity": [
+    {
+      "id": "7531de9b-b8bd-4ec1-9b4a-6040ce6757e6",
+      "projectId": "34dcd202-36d6-4416-9dc2-94c9baca7179",
+      "taskId": "2f8a4062-ac30-4073-ae20-131a82c23573",
+      "actorUserId": "aeb241b5-832a-42d2-b7c6-2effb195808c",
+      "actorDisplayName": "Coordinator · 甲",
+      "action": "board.task.created",
+      "ref": {
+        "title": "补充上线回滚检查步骤",
+        "status": "pending",
+        "assigneeUserId": "84e7febb-b88f-4b0d-8b52-a135abd70dee",
+        "onBehalfOfUserId": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112"
+      },
+      "createdAt": "2026-12-08T04:44:49.412Z"
+    },
+    {
+      "id": "f9f6efbf-7a21-40d2-8cec-a82b2ab1fa7a",
+      "projectId": "34dcd202-36d6-4416-9dc2-94c9baca7179",
+      "taskId": "81a9dbcf-4184-4fdc-8db9-9cdd5abf954c",
+      "actorUserId": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+      "actorDisplayName": "甲",
+      "action": "board.task.updated",
+      "ref": {
+        "title": "自动整理验证：回滚检查 2026-12-08T04-44-18-199Z",
+        "status": "running",
+        "fromStatus": "pending",
+        "assigneeUserId": null
+      },
+      "createdAt": "2026-12-08T04:44:19.113Z"
+    },
+    {
+      "id": "ceb2b072-7c11-42bb-b4d4-fc3e706ad3f1",
+      "projectId": "34dcd202-36d6-4416-9dc2-94c9baca7179",
+      "taskId": "81a9dbcf-4184-4fdc-8db9-9cdd5abf954c",
+      "actorUserId": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+      "actorDisplayName": "甲",
+      "action": "board.task.created",
+      "ref": {
+        "title": "自动整理验证：回滚检查 2026-12-08T04-44-18-199Z",
+        "status": "pending",
+        "assigneeUserId": null
+      },
+      "createdAt": "2026-12-08T04:44:18.696Z"
+    }
+  ],
+  "messagesByRoom": [
+    {
+      "roomId": "5a172839-db37-4b9e-b85f-bef3576adfb9",
+      "coordinatorMessages": 0
+    },
+    {
+      "roomId": "ae6cd7dc-d346-480c-ac0a-03f1e2324576",
+      "coordinatorMessages": 0
+    }
+  ],
+  "noCoordinatorMessages": true,
+  "selfTriggeredRuns": [],
+  "noSelfTriggerLoop": true,
+  "disabledTaskId": "0bfd4446-71b6-4a82-9ea4-7e3ed0550248",
+  "disabledCheck": {
+    "enabled": false,
+    "pendingEvents": 0,
+    "triggeredRuns": []
+  },
+  "disabledStopsRuns": true
+}

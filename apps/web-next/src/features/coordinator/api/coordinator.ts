@@ -2,6 +2,7 @@ import { apiRequest } from '@/lib/api/client';
 import type {
   CoordinatorBinding,
   CoordinatorMessageResponse,
+  CoordinatorProactiveStatus,
   CoordinatorRun,
   CoordinatorSnapshot,
   CoordinatorWatch,
@@ -68,6 +69,22 @@ export function retryCoordinatorRun(
       body: JSON.stringify({}),
     },
   );
+}
+
+export function setCoordinatorProactive(
+  projectId: string,
+  enabled: boolean,
+): Promise<{
+  readonly binding: CoordinatorBinding;
+  readonly proactive: CoordinatorProactiveStatus;
+}> {
+  return apiRequest<{
+    binding: CoordinatorBinding;
+    proactive: CoordinatorProactiveStatus;
+  }>(`${base(projectId)}/proactive`, {
+    method: 'PATCH',
+    body: JSON.stringify({ enabled }),
+  });
 }
 
 export function setCoordinatorWatch(

@@ -107,6 +107,7 @@ describe('loadMigrations', () => {
       '0010_room_workspace.sql',
       '0011_task_personal_hides.sql',
       '0012_contact_annotations.sql',
+      '0013_coordinator_proactive.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -360,6 +361,29 @@ describe('loadMigrations', () => {
       'ON DELETE CASCADE',
     ]) {
       expect(annotations?.sql).toContain(fragment);
+    }
+  });
+
+  test('loads 0013 with proactive state, queue and source kind', async () => {
+    const migrations = await loadMigrations();
+    const proactive = migrations.find(
+      (item) => item.version === '0013_coordinator_proactive.sql',
+    );
+
+    expect(proactive?.checksum).toMatch(/^[0-9a-f]{64}$/);
+    for (const table of [
+      'coordinator_proactive_cursors',
+      'coordinator_proactive_events',
+    ]) {
+      expect(proactive?.sql).toContain(`CREATE TABLE ${table} `);
+    }
+    for (const fragment of [
+      'proactive_enabled boolean NOT NULL DEFAULT true',
+      'coordinator_proactive_events_source_key',
+      'coordinator_proactive_events_pending_idx',
+      "'proactive'",
+    ]) {
+      expect(proactive?.sql).toContain(fragment);
     }
   });
 

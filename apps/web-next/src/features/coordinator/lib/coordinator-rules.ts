@@ -60,6 +60,7 @@ export const RUN_SOURCE_LABELS: Readonly<Record<CoordinatorRunSourceKind, string
   task_followup: '任务跟进',
   retry: '重试',
   manual: '手动',
+  proactive: 'Board 自动整理',
 };
 
 export const WATCH_MODE_LABELS: Readonly<Record<CoordinatorWatchMode, string>> = {

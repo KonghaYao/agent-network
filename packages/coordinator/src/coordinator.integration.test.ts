@@ -48,6 +48,7 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
       '0010_room_workspace.sql',
       '0011_task_personal_hides.sql',
       '0012_contact_annotations.sql',
+      '0013_coordinator_proactive.sql',
     ]);
     const second = await runMigrations(db);
     expect(second.applied).toEqual([]);
@@ -73,6 +74,8 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
     `) as unknown as { table_name: string }[];
     expect(tables.map((row) => row.table_name)).toEqual([
       'coordinator_bindings',
+      'coordinator_proactive_cursors',
+      'coordinator_proactive_events',
       'coordinator_runs',
       'coordinator_watches',
     ]);
