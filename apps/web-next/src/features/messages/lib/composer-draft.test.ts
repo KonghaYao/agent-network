@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   canonicalSendKey,
   ensureSendIdentity,
+  mergeAutoInvokeTarget,
+  setTargetMode,
   validateInvokeTargets,
   type ComposerTarget,
 } from './composer-draft';
@@ -90,5 +92,44 @@ describe('composer send identity', () => {
     }));
     expect(validateInvokeTargets(many)).toContain('最多派活');
     expect(validateInvokeTargets(many.slice(0, 8))).toBeNull();
+  });
+});
+
+describe('composer agent dispatch defaults', () => {
+  it('dispatches work when an Agent is @-mentioned but never for humans', () => {
+    const agent = setTargetMode([], PERI, 'mention');
+    expect(agent).toEqual([{ ...PERI, mention: true, invoke: true }]);
+
+    const human = setTargetMode([], LIN, 'mention');
+    expect(human).toEqual([{ ...LIN, mention: true, invoke: false }]);
+  });
+
+  it('keeps the invoke flag when an already dispatched Agent is @-mentioned again', () => {
+    const existing: ComposerTarget = { ...ORION, mention: true, invoke: true };
+    expect(setTargetMode([existing], PERI, 'mention')[1]).toMatchObject({
+      userId: 'agent_peri',
+      mention: true,
+      invoke: true,
+    });
+    expect(setTargetMode([existing], ORION, 'mention')[0]).toMatchObject({
+      userId: 'agent_orion',
+      mention: false,
+      invoke: true,
+    });
+  });
+
+  it('merges the direct-chat peer once and preserves explicit flags', () => {
+    expect(mergeAutoInvokeTarget([], null)).toEqual([]);
+    expect(mergeAutoInvokeTarget([PERI], { ...PERI, kind: 'agent' })).toEqual([
+      { ...PERI, invoke: true },
+    ]);
+    expect(mergeAutoInvokeTarget([ORION], { ...PERI, kind: 'agent' })).toEqual([
+      ORION,
+      { ...PERI, mention: false, invoke: true },
+    ]);
+    expect(
+      mergeAutoInvokeTarget([{ ...PERI, invoke: true }], { ...PERI, kind: 'agent' }),
+    ).toHaveLength(1);
+    expect(mergeAutoInvokeTarget([LIN], { ...LIN, kind: 'human' })).toEqual([LIN]);
   });
 });

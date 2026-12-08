@@ -21,12 +21,12 @@ interface MentionPickerProps {
 }
 
 const TITLES: Record<PickerMode, string> = {
-  mention: '提醒谁？',
+  mention: '提醒或派活给谁？',
   invoke: '请求谁处理？',
 };
 
 const HINTS: Record<PickerMode, string> = {
-  mention: '只发送提醒，不会派活。正文里的 @ 也不会自动产生待办。',
+  mention: '选中 Agent 会同时派活；选中人类只提醒。正文里手打的 @ 不会自动派活。',
   invoke: '只有在这里明确选择的 Agent 会收到处理请求；最多 8 个。',
 };
 
@@ -144,7 +144,11 @@ export function MentionPicker({
                         : 'bg-muted text-muted-foreground',
                     )}
                   >
-                    {member.kind === 'agent' ? 'Agent' : '人类'}
+                    {member.kind === 'agent'
+                      ? mode === 'mention'
+                        ? 'Agent · 会派活'
+                        : 'Agent'
+                      : '人类'}
                   </span>
                   {active ? (
                     <span className="text-[10px] font-medium text-primary" aria-hidden="true">

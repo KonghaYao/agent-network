@@ -268,3 +268,56 @@ describe('RoomPage sending', () => {
     });
   });
 });
+
+describe('RoomPage agent dispatch defaults', () => {
+  it('sends mention + invoke when an Agent is picked in a group', async () => {
+    const bodies: SendMessageInput[] = [];
+    server.use(postHandler(bodies));
+    renderRoom();
+
+    const textarea = await screen.findByLabelText('消息正文');
+    fireEvent.change(textarea, { target: { value: '@Peri' } });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(textarea).toHaveValue('@Peri ');
+    });
+
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]?.targets).toEqual([{ userId: 'agent_peri', mention: true, invoke: true }]);
+  });
+
+  it('auto-invokes the peer Agent in a direct room', async () => {
+    const bodies: SendMessageInput[] = [];
+    server.use(postHandler(bodies));
+    renderRoom('/messages/room_peri_agent');
+
+    const textarea = await screen.findByLabelText('消息正文');
+    fireEvent.change(textarea, { target: { value: '直聊自动派活' } });
+    expect(screen.getByRole('button', { name: /发送并派活/ })).toBeInTheDocument();
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]?.targets).toEqual([{ userId: 'agent_peri', invoke: true }]);
+  });
+
+  it('does not auto-invoke a direct human peer', async () => {
+    const bodies: SendMessageInput[] = [];
+    server.use(postHandler(bodies));
+    renderRoom('/messages/room_lin_ke');
+
+    const textarea = await screen.findByLabelText('消息正文');
+    fireEvent.change(textarea, { target: { value: '直聊人类不派活' } });
+    expect(screen.queryByRole('button', { name: /发送并派活/ })).not.toBeInTheDocument();
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]?.targets).toEqual([]);
+  });
+});

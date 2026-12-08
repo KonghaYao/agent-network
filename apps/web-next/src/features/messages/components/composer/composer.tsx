@@ -15,6 +15,8 @@ interface ComposerProps {
   readonly roomId: string;
   readonly members: readonly PickableMember[];
   readonly currentUserId: string;
+  /** Direct-chat Agent peer: every message dispatches work to it. */
+  readonly autoInvokeAgent?: PickableMember | null;
   readonly replyTo: ReplyTarget | null;
   readonly sending: boolean;
   readonly onCancelReply: () => void;
@@ -30,6 +32,7 @@ export function Composer({
   roomId,
   members,
   currentUserId,
+  autoInvokeAgent = null,
   replyTo,
   sending,
   onCancelReply,
@@ -39,6 +42,7 @@ export function Composer({
     roomId,
     members,
     currentUserId,
+    autoInvokeAgent,
     replyTo,
     sending,
     onCancelReply,

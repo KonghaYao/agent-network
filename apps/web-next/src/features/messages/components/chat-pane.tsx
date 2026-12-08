@@ -307,6 +307,10 @@ export function ChatPane({
   }
 
   const detail = room.data;
+  const directAgentPeer =
+    detail.kind === 'direct' && detail.directPeer !== null && detail.directPeer.kind === 'agent'
+      ? detail.directPeer
+      : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-muted/20">
@@ -449,6 +453,7 @@ export function ChatPane({
         roomId={roomId}
         members={detail.members}
         currentUserId={currentUserId}
+        autoInvokeAgent={directAgentPeer}
         replyTo={replyTo}
         sending={sending}
         onCancelReply={handleCancelReply}

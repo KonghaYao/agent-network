@@ -16,6 +16,7 @@ import {
   emptyComposerDraft,
   ensureSendIdentity,
   INVOKE_TARGETS_MAX,
+  mergeAutoInvokeTarget,
   readComposerDraft,
   setTargetMode,
   validateInvokeTargets,
@@ -48,6 +49,8 @@ interface UseComposerOptions {
   readonly roomId: string;
   readonly members: readonly PickableMember[];
   readonly currentUserId: string;
+  /** Peer Agent of a direct room; messages to it always dispatch work. */
+  readonly autoInvokeAgent?: PickableMember | null;
   readonly replyTo: ReplyTarget | null;
   readonly sending: boolean;
   readonly onCancelReply: () => void;
@@ -78,6 +81,7 @@ export function useComposer({
   roomId,
   members,
   currentUserId,
+  autoInvokeAgent = null,
   replyTo,
   sending,
   onCancelReply,
@@ -108,7 +112,13 @@ export function useComposer({
   );
 
   const safeActiveIndex = options.length === 0 ? 0 : activeIndex % options.length;
-  const invokeCount = countInvokeTargets(targets);
+  // Direct chats with an Agent dispatch work without an explicit `@` or the
+  // "请求处理" button, matching V1. Explicit targets are never duplicated.
+  const payloadTargets = useMemo(
+    () => mergeAutoInvokeTarget(targets, autoInvokeAgent),
+    [autoInvokeAgent, targets],
+  );
+  const invokeCount = countInvokeTargets(payloadTargets);
   const canSend =
     (body.trim().length > 0 || attachments.ready.length > 0) &&
     !sending &&
@@ -148,24 +158,26 @@ export function useComposer({
   }, []);
 
   const toggleTarget = useCallback(
-    (member: PickableMember, mode: PickerMode) => {
+    (member: PickableMember, mode: PickerMode): boolean => {
       setError(null);
       if (mode === 'invoke' && member.kind !== 'agent') {
         setError('只有 Agent 可以被派活；人类成员只能提醒。');
-        return;
+        return false;
       }
       const existing = targets.find((target) => target.userId === member.userId);
+      const grantsInvoke = mode === 'invoke' || member.kind === 'agent';
       if (
-        mode === 'invoke' &&
+        grantsInvoke &&
         existing?.invoke !== true &&
-        countInvokeTargets(targets) >= INVOKE_TARGETS_MAX
+        countInvokeTargets(payloadTargets) >= INVOKE_TARGETS_MAX
       ) {
         setError(`一次最多派活给 ${String(INVOKE_TARGETS_MAX)} 个 Agent，请先移除一个目标。`);
-        return;
+        return false;
       }
       setTargets((current) => setTargetMode(current, member, mode));
+      return true;
     },
-    [targets],
+    [payloadTargets, targets],
   );
 
   const removeTarget = useCallback((member: PickableMember, mode: PickerMode) => {
@@ -204,7 +216,13 @@ export function useComposer({
       const mode = picker.mode;
       const existing = targets.find((target) => target.userId === member.userId);
       const addingMention = mode === 'mention' && existing?.mention !== true;
-      toggleTarget(member, mode);
+      // Re-selecting an already dispatched Agent must not remove the
+      // assignment; the chips own removal.
+      if (mode === 'invoke' && existing?.invoke === true) {
+        setPicker(null);
+        return;
+      }
+      if (!toggleTarget(member, mode)) return;
 
       if (!addingMention) {
         setPicker(null);
@@ -289,7 +307,7 @@ export function useComposer({
       setError('有附件上传失败，请重试或移除后再发送。');
       return;
     }
-    const invokeError = validateInvokeTargets(targets);
+    const invokeError = validateInvokeTargets(payloadTargets);
     if (invokeError !== null) {
       setError(invokeError);
       return;
@@ -300,7 +318,7 @@ export function useComposer({
       body,
       bodyFormat,
       replyToMessageId: replyTo?.id ?? null,
-      targets,
+      targets: payloadTargets,
       attachments: attachments.readyPayload,
     });
     const nextIdentity = ensureSendIdentity(identity, key);
@@ -314,7 +332,7 @@ export function useComposer({
         body,
         bodyFormat,
         replyToMessageId: replyTo?.id ?? null,
-        targets,
+        targets: payloadTargets,
         attachments: attachments.readyPayload,
       });
       setBody('');
@@ -340,10 +358,10 @@ export function useComposer({
     identity,
     onCancelReply,
     onSend,
+    payloadTargets,
     replyTo,
     roomId,
     sending,
-    targets,
   ]);
 
   const handleKeyDown = useCallback(

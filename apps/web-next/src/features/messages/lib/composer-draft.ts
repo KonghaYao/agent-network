@@ -138,6 +138,39 @@ export function countInvokeTargets(targets: readonly ComposerTarget[]): number {
   return targets.filter((target) => target.invoke).length;
 }
 
+/**
+ * V1 parity: a direct chat with an Agent always dispatches work to that Agent,
+ * even when the body has no `@`. Explicit targets win; the implicit target is
+ * only merged in when it is missing.
+ */
+export function mergeAutoInvokeTarget(
+  targets: readonly ComposerTarget[],
+  agent: {
+    readonly userId: string;
+    readonly displayName: string;
+    readonly kind: PersonKind;
+  } | null,
+): ComposerTarget[] {
+  if (agent === null || agent.kind !== 'agent') return targets.slice();
+  const existing = targets.find((target) => target.userId === agent.userId);
+  if (existing === undefined) {
+    return [
+      ...targets,
+      {
+        userId: agent.userId,
+        displayName: agent.displayName,
+        kind: agent.kind,
+        mention: false,
+        invoke: true,
+      },
+    ];
+  }
+  if (existing.invoke) return targets.slice();
+  return targets.map((target) =>
+    target.userId === agent.userId ? { ...target, invoke: true } : target,
+  );
+}
+
 /** Kept as a submit-time guard for restored/legacy drafts. */
 export function validateInvokeTargets(targets: readonly ComposerTarget[]): string | null {
   const invalidAgent = targets.find((target) => target.invoke && target.kind !== 'agent');
@@ -157,6 +190,9 @@ export function setTargetMode(
 ): ComposerTarget[] {
   if (mode === 'invoke' && member.kind !== 'agent') return [...targets];
 
+  // V1 parity: `@`-ing an Agent in the picker dispatches work to it. Humans
+  // stay mention-only; typing `@` into the body still does nothing.
+  const mentionGrantsInvoke = mode === 'mention' && member.kind === 'agent';
   const existing = targets.find((target) => target.userId === member.userId);
   if (existing === undefined) {
     return [
@@ -166,7 +202,7 @@ export function setTargetMode(
         displayName: member.displayName,
         kind: member.kind,
         mention: mode === 'mention',
-        invoke: mode === 'invoke',
+        invoke: mode === 'invoke' || mentionGrantsInvoke,
       },
     ];
   }
@@ -174,7 +210,7 @@ export function setTargetMode(
   const next: ComposerTarget = {
     ...existing,
     mention: mode === 'mention' ? !existing.mention : existing.mention,
-    invoke: mode === 'invoke' ? !existing.invoke : existing.invoke,
+    invoke: mode === 'invoke' ? !existing.invoke : existing.invoke || mentionGrantsInvoke,
   };
   if (!next.mention && !next.invoke) {
     return targets.filter((target) => target.userId !== member.userId);

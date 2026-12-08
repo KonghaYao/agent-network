@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/types';
 import type { PersonKind } from '@/lib/api/types';
+import type { PickableMember } from '../../hooks/use-composer';
 import type { OutgoingMessage, ReplyTarget } from '../../lib/composer-draft';
 import {
   resetComposerDrafts,
@@ -21,9 +22,10 @@ const MEMBERS: readonly { userId: string; displayName: string; kind: PersonKind 
 interface HarnessProps {
   readonly onSend: (outgoing: OutgoingMessage) => Promise<void>;
   readonly initialReplyTo?: ReplyTarget | null;
+  readonly autoInvokeAgent?: PickableMember | null;
 }
 
-function Harness({ onSend, initialReplyTo = null }: HarnessProps) {
+function Harness({ onSend, initialReplyTo = null, autoInvokeAgent = null }: HarnessProps) {
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(initialReplyTo);
   const [sending, setSending] = useState(false);
 
@@ -32,6 +34,7 @@ function Harness({ onSend, initialReplyTo = null }: HarnessProps) {
       roomId="room_test"
       members={MEMBERS}
       currentUserId="user_self"
+      autoInvokeAgent={autoInvokeAgent}
       replyTo={replyTo}
       sending={sending}
       onCancelReply={() => {
@@ -53,10 +56,17 @@ function renderComposer(
   options: {
     readonly onSend?: (outgoing: OutgoingMessage) => Promise<void>;
     readonly initialReplyTo?: ReplyTarget | null;
+    readonly autoInvokeAgent?: PickableMember | null;
   } = {},
 ) {
   const onSend = vi.fn(options.onSend ?? ((_outgoing: OutgoingMessage) => Promise.resolve()));
-  render(<Harness onSend={onSend} initialReplyTo={options.initialReplyTo ?? null} />);
+  render(
+    <Harness
+      onSend={onSend}
+      initialReplyTo={options.initialReplyTo ?? null}
+      autoInvokeAgent={options.autoInvokeAgent ?? null}
+    />,
+  );
   const textarea = screen.getByLabelText<HTMLTextAreaElement>('消息正文');
   return { onSend, textarea };
 }
@@ -210,7 +220,7 @@ describe('Composer idempotent retry', () => {
 });
 
 describe('Composer mentions and invoke targets', () => {
-  it('inserts a mention from the @ picker and sends mention-only targets', async () => {
+  it('@-mentioning an Agent also dispatches work to it', async () => {
     const { onSend, textarea } = renderComposer();
     fireEvent.change(textarea, { target: { value: '@' } });
 
@@ -222,6 +232,8 @@ describe('Composer mentions and invoke targets', () => {
       expect(textarea.value).toBe('@Peri ');
     });
     expect(screen.getByText('提醒 Peri')).toBeInTheDocument();
+    expect(screen.getByText('派活 Peri')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /发送并派活/ })).toBeInTheDocument();
 
     fireEvent.keyDown(textarea, { key: 'Enter' });
     await waitFor(() => {
@@ -234,9 +246,90 @@ describe('Composer mentions and invoke targets', () => {
         displayName: 'Peri',
         kind: 'agent',
         mention: true,
+        invoke: true,
+      },
+    ]);
+  });
+
+  it('keeps humans mention-only', async () => {
+    const { onSend, textarea } = renderComposer();
+    fireEvent.change(textarea, { target: { value: '@' } });
+
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(textarea.value).toBe('@林可 ');
+    });
+    expect(screen.getByText('提醒 林可')).toBeInTheDocument();
+    expect(screen.queryByText('派活 林可')).not.toBeInTheDocument();
+
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    const outgoing = onSend.mock.calls[0]?.[0] as OutgoingMessage;
+    expect(outgoing.targets).toEqual([
+      {
+        userId: 'user_lin',
+        displayName: '林可',
+        kind: 'human',
+        mention: true,
         invoke: false,
       },
     ]);
+  });
+
+  it('does not remove or duplicate an auto-invoked Agent in the invoke picker', async () => {
+    const { onSend, textarea } = renderComposer();
+    fireEvent.change(textarea, { target: { value: '@' } });
+    fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(textarea.value).toBe('@Peri ');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '请求 Agent 处理' }));
+    fireEvent.keyDown(screen.getByLabelText('搜索派活 Agent'), { key: 'Enter' });
+
+    expect(screen.getAllByText('派活 Peri')).toHaveLength(1);
+    typeAndSend(textarea, `${textarea.value}看一下 #718`);
+
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    const outgoing = onSend.mock.calls[0]?.[0] as OutgoingMessage;
+    expect(outgoing.targets).toHaveLength(1);
+    expect(outgoing.targets[0]).toMatchObject({
+      userId: 'agent_peri',
+      mention: true,
+      invoke: true,
+    });
+  });
+
+  it('blocks @-mentioning another Agent past the invoke cap', () => {
+    const eight: ComposerTarget[] = Array.from({ length: 8 }, (_, index) => ({
+      userId: `agent_${String(index)}`,
+      displayName: `Agent ${String(index)}`,
+      kind: 'agent',
+      mention: false,
+      invoke: true,
+    }));
+    writeComposerDraft('room_test', {
+      body: '已经满员',
+      bodyFormat: 'markdown',
+      targets: eight,
+      replyTo: null,
+      identity: null,
+    });
+    const { onSend, textarea } = renderComposer();
+    fireEvent.click(screen.getByRole('button', { name: '提醒成员' }));
+    const search = screen.getByLabelText('搜索提醒成员');
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    fireEvent.keyDown(search, { key: 'Enter' });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('最多派活给 8 个 Agent');
+    expect(textarea.value).toBe('已经满员');
+    expect(screen.queryByText('派活 Peri')).not.toBeInTheDocument();
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it('only lists agents in the invoke picker and sends explicit invoke targets', async () => {
@@ -283,6 +376,73 @@ describe('Composer mentions and invoke targets', () => {
     fireEvent.click(screen.getByRole('button', { name: '移除提醒 Peri' }));
     expect(screen.queryByRole('button', { name: '移除提醒 Peri' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '移除派活 Peri' })).toBeInTheDocument();
+  });
+});
+
+describe('Composer direct chat auto-invoke', () => {
+  const PERI_PEER: PickableMember = {
+    userId: 'agent_peri',
+    displayName: 'Peri',
+    kind: 'agent',
+  };
+
+  it('dispatches work to a direct Agent peer without @ or 请求处理', async () => {
+    const { onSend, textarea } = renderComposer({ autoInvokeAgent: PERI_PEER });
+    fireEvent.change(textarea, { target: { value: '帮我看下 #718' } });
+    expect(screen.getByRole('button', { name: /发送并派活/ })).toBeInTheDocument();
+
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    const outgoing = onSend.mock.calls[0]?.[0] as OutgoingMessage;
+    expect(outgoing.targets).toEqual([
+      {
+        userId: 'agent_peri',
+        displayName: 'Peri',
+        kind: 'agent',
+        mention: false,
+        invoke: true,
+      },
+    ]);
+  });
+
+  it('does not dispatch work to a direct human peer', async () => {
+    const { onSend, textarea } = renderComposer();
+    fireEvent.change(textarea, { target: { value: '明天的评审几点？' } });
+    expect(screen.queryByRole('button', { name: /发送并派活/ })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    const outgoing = onSend.mock.calls[0]?.[0] as OutgoingMessage;
+    expect(outgoing.targets).toEqual([]);
+  });
+
+  it('dedupes the auto target with an explicit @mention', async () => {
+    const { onSend, textarea } = renderComposer({ autoInvokeAgent: PERI_PEER });
+    fireEvent.change(textarea, { target: { value: '@' } });
+    fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(textarea.value).toBe('@Peri ');
+    });
+
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    const outgoing = onSend.mock.calls[0]?.[0] as OutgoingMessage;
+    expect(outgoing.targets).toEqual([
+      {
+        userId: 'agent_peri',
+        displayName: 'Peri',
+        kind: 'agent',
+        mention: true,
+        invoke: true,
+      },
+    ]);
   });
 });
 
