@@ -1,5 +1,11 @@
 import type { InfiniteData } from '@tanstack/react-query';
-import type { ChatMessage, DeliveryStatus, MessagePage } from '../api/types';
+import type {
+  ChatMessage,
+  DeliveryStatus,
+  MessageDelivery,
+  MessageDeliveryRecipientState,
+  MessagePage,
+} from '../api/types';
 import { compareSeq, maxSeq } from './seq';
 
 export type TimelineData = InfiniteData<MessagePage, string | null>;
@@ -100,10 +106,95 @@ export function replaceTimelineMessage(
   return patchTimelineMessage(data, message.id, message);
 }
 
+function summarizeRecipients(recipients: readonly MessageDeliveryRecipientState[]): {
+  counts: Record<DeliveryStatus, number>;
+  claimedAt: string | null;
+  updatedAt: string | null;
+} {
+  const counts: Record<DeliveryStatus, number> = {
+    pending: 0,
+    claimed: 0,
+    completed: 0,
+    failed: 0,
+    cancelled: 0,
+  };
+  let claimedAt: string | null = null;
+  let updatedAt: string | null = null;
+  for (const recipient of recipients) {
+    counts[recipient.status] += 1;
+    if (recipient.status !== 'claimed') continue;
+    if (recipient.claimedAt !== null && (claimedAt === null || recipient.claimedAt < claimedAt)) {
+      claimedAt = recipient.claimedAt;
+    }
+    if (updatedAt === null || recipient.updatedAt > updatedAt) updatedAt = recipient.updatedAt;
+  }
+  return { counts, claimedAt, updatedAt };
+}
+
+function applyRecipientDelivery(
+  states: NonNullable<ChatMessage['deliveryStates']>,
+  delivery: {
+    readonly deliveryId: string;
+    readonly recipientUserId: string;
+    readonly status: DeliveryStatus;
+    readonly attempt: number | null;
+    readonly at: string;
+  },
+): NonNullable<ChatMessage['deliveryStates']> {
+  const current = states.recipients ?? [];
+  const index = current.findIndex(
+    (recipient) =>
+      recipient.deliveryId === delivery.deliveryId ||
+      (recipient.recipientUserId === delivery.recipientUserId &&
+        recipient.status !== 'completed' &&
+        recipient.status !== 'failed' &&
+        recipient.status !== 'cancelled'),
+  );
+  let nextRecipients: MessageDeliveryRecipientState[];
+  if (index === -1) {
+    nextRecipients = [
+      ...current,
+      {
+        deliveryId: delivery.deliveryId,
+        recipientUserId: delivery.recipientUserId,
+        status: delivery.status,
+        attempt: delivery.attempt ?? 0,
+        claimedAt: delivery.status === 'claimed' ? delivery.at : null,
+        updatedAt: delivery.at,
+      },
+    ];
+  } else {
+    nextRecipients = current.map((recipient, position) =>
+      position === index
+        ? {
+            ...recipient,
+            status: delivery.status,
+            attempt: delivery.attempt ?? recipient.attempt,
+            claimedAt:
+              delivery.status === 'claimed'
+                ? (recipient.claimedAt ?? delivery.at)
+                : recipient.claimedAt,
+            updatedAt: delivery.at,
+          }
+        : recipient,
+    );
+  }
+  const summary = summarizeRecipients(nextRecipients);
+  return {
+    ...states,
+    total: nextRecipients.length,
+    ...summary.counts,
+    claimedAt: summary.claimedAt,
+    updatedAt: summary.updatedAt,
+    recipients: nextRecipients,
+  };
+}
+
 /**
  * Adjust one message's sender-only receipt counts after a room delivery event.
  * Messages without a projection (not authored by the viewer) are untouched,
  * so a shared room stream cannot leak another sender's progress into the UI.
+ * `recipient` is optional so older callers/tests still patch aggregate counts.
  */
 export function patchTimelineDeliveryState(
   data: TimelineData | undefined,
@@ -111,6 +202,11 @@ export function patchTimelineDeliveryState(
   previousStatus: DeliveryStatus | null,
   status: DeliveryStatus,
   at: string,
+  recipient?: {
+    readonly deliveryId: string;
+    readonly recipientUserId: string;
+    readonly attempt: number | null;
+  },
 ): TimelineData | undefined {
   if (data === undefined) return data;
   let changed = false;
@@ -135,7 +231,54 @@ export function patchTimelineDeliveryState(
           next.claimedAt = next.claimed > 0 ? current.claimedAt : null;
           next.updatedAt = at;
         }
-        return { ...message, deliveryStates: next };
+        const withRecipient =
+          recipient === undefined
+            ? next
+            : applyRecipientDelivery(next, {
+                deliveryId: recipient.deliveryId,
+                recipientUserId: recipient.recipientUserId,
+                status,
+                attempt: recipient.attempt,
+                at,
+              });
+        return { ...message, deliveryStates: withRecipient };
+      }),
+    };
+  });
+  return changed ? { ...data, pages } : data;
+}
+
+/**
+ * Replace one recipient row from an authoritative cancel/retry response.
+ * This keeps the chip correct even when SSE is degraded and the action's own
+ * response is the only immediate evidence.
+ */
+export function patchTimelineRecipientDelivery(
+  data: TimelineData | undefined,
+  messageId: string | null,
+  delivery: MessageDelivery,
+): TimelineData | undefined {
+  if (data === undefined || messageId === null) return data;
+  let changed = false;
+  const pages = data.pages.map((page) => {
+    if (!page.messages.some((message) => message.id === messageId)) return page;
+    return {
+      ...page,
+      messages: page.messages.map((message) => {
+        if (message.id !== messageId) return message;
+        const current = message.deliveryStates;
+        if (current === undefined || current === null) return message;
+        changed = true;
+        return {
+          ...message,
+          deliveryStates: applyRecipientDelivery(current, {
+            deliveryId: delivery.id,
+            recipientUserId: delivery.recipientUserId,
+            status: delivery.status,
+            attempt: delivery.attempt,
+            at: delivery.updatedAt,
+          }),
+        };
       }),
     };
   });

@@ -1,11 +1,12 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
-import { listMockSentDeliveries } from '@/lib/mock/network-state';
+import { getNetworkState } from '@/lib/mock/network-state';
 import { server } from '@/lib/mock/server';
 import { makeMessage, makePage } from '@/test/message-fixtures';
+import { FakeEventSource } from '@/test/fake-event-source';
 import { renderAtPath } from '@/test/render';
 import { resetComposerDrafts } from '../lib/composer-draft';
 import { RoomPage } from './room-page';
@@ -171,17 +172,9 @@ describe('message recall', () => {
 });
 
 describe('dispatch receipts', () => {
-  it('shows pending receipts after invoking an agent and updates after sync', async () => {
-    server.use(
-      http.get('*/api/network/rooms/:roomId/sent-deliveries', ({ params }) => {
-        const roomId = String((params as { roomId?: string }).roomId ?? '');
-        const deliveries = listMockSentDeliveries(roomId).map((delivery) => ({
-          ...delivery,
-          status: 'completed' as const,
-        }));
-        return HttpResponse.json({ deliveries });
-      }),
-    );
+  it('shows pending receipts after invoking an agent and updates from the room stream', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource);
+    FakeEventSource.reset();
     const user = userEvent.setup();
     renderRoom();
 
@@ -200,12 +193,81 @@ describe('dispatch receipts', () => {
     expect(receipts).toHaveTextContent('等待处理');
     expect(receipts).not.toHaveTextContent('已读');
 
-    // The mock's default send created the pending delivery; the override above
-    // represents the agent completing it before the next sync.
-    await user.click(screen.getByRole('button', { name: '立即同步消息' }));
+    // The sender's room stream carries delivery state changes without moving
+    // rooms.head_seq; one event must move the chip to completed.
+    const room = getNetworkState().rooms.find((item) => item.id === 'room_peri_close');
+    const sent = getNetworkState().messages.get('room_peri_close')?.at(-1);
+    const delivery = getNetworkState().deliveries.find((item) => item.sourceMessageId === sent?.id);
+    expect(room).toBeDefined();
+    expect(delivery).toBeDefined();
+    await waitFor(() => {
+      expect(FakeEventSource.instances).toHaveLength(1);
+    });
+    act(() => {
+      FakeEventSource.instances[0]!.emit(
+        'delivery.completed',
+        {
+          payload: {
+            deliveryId: delivery?.id,
+            messageId: sent?.id,
+            recipientUserId: delivery?.recipientUserId,
+            status: 'completed',
+            previousStatus: 'pending',
+            attempt: 1,
+          },
+        },
+        '9',
+      );
+    });
     await waitFor(() => {
       expect(screen.getByTestId('message-deliveries')).toHaveTextContent('已完成');
     });
+  });
+});
+
+describe('reply to an Agent', () => {
+  it('prefills @name, registers invoke and renders the bounded quote', async () => {
+    const agentMessage = makeMessage({
+      id: 'msg_agent_reply',
+      roomSeq: '2',
+      senderUserId: 'agent_peri',
+      senderDisplayName: 'Peri',
+      senderKind: 'agent',
+      body: '我已处理完',
+      replyToMessageId: 'msg_older_context',
+      rootId: 'msg_older_context',
+      hop: 1,
+      quote: {
+        messageId: 'msg_older_context',
+        senderUserId: 'user_lin_ke',
+        senderDisplayName: '林可',
+        senderKind: 'human',
+        preview: '更早的引用摘要',
+        createdAt: '2026-11-04T09:00:00.000Z',
+      },
+    });
+    server.use(
+      http.get('*/api/network/rooms/:roomId/messages', () =>
+        HttpResponse.json(makePage([agentMessage], { watermark: '2' })),
+      ),
+    );
+    const user = userEvent.setup();
+    renderRoom();
+
+    const row = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-message-id="msg_agent_reply"]');
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(within(row).getByTestId('reply-quote')).toHaveTextContent('回复 林可');
+    expect(within(row).getByTestId('reply-quote')).toHaveTextContent('更早的引用摘要');
+
+    await user.click(within(row).getByRole('button', { name: '回复 Peri' }));
+
+    const textarea = screen.getByLabelText<HTMLTextAreaElement>('消息正文');
+    expect(textarea.value).toBe('@Peri ');
+    expect(screen.getByText('派活 Peri')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '移除派活 Peri' })).toBeInTheDocument();
   });
 });
 

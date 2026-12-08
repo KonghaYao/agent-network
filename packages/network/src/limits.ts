@@ -11,6 +11,8 @@ export const NETWORK_LIMITS = {
   messageBodyMax: 20_000,
   messageBodyChunkMax: 4_000,
   messagePreviewMax: 4_000,
+  /** V1 parity: reply quotes carry a short UTF-8 preview, not the body. */
+  quotePreviewBytes: 120,
   searchQueryMax: 200,
   searchPageDefault: 20,
   searchPageMax: 50,
@@ -40,6 +42,8 @@ export const NETWORK_LIMITS = {
   webStreamMaxConnections: 200,
   deliveryPageDefault: 50,
   deliveryPageMax: 200,
+  /** V1 parity: a recipient queue is bounded before accepting a requeue. */
+  pendingPerActor: 500,
   deviceListMax: 100,
   deviceConnectionsShown: 5,
   contactRequestMessageMax: 500,

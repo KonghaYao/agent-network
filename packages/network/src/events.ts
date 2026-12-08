@@ -71,13 +71,21 @@ export interface DeliveryStateEventInput {
   readonly recipientUserId: string;
   readonly roomId: string | null;
   readonly messageId: string | null;
-  readonly eventType: 'claimed' | 'renewed' | 'completed' | 'failed' | 'cancelled' | 'retried';
+  readonly eventType:
+    | 'claimed'
+    | 'renewed'
+    | 'progress'
+    | 'completed'
+    | 'failed'
+    | 'cancelled'
+    | 'retried';
   readonly status: string;
   readonly previousStatus?: string | null;
   readonly attempt?: number | null;
   readonly claimId?: string | null;
   readonly runId?: string | null;
   readonly reason?: string | null;
+  readonly report?: string | null;
 }
 
 /**
@@ -115,6 +123,9 @@ export async function appendDeliveryStateEvent(
     ...(input.reason === undefined || input.reason === null
       ? {}
       : { reason: input.reason }),
+    ...(input.report === undefined || input.report === null
+      ? {}
+      : { report: input.report }),
   };
 
   await appendEvent(tx, {

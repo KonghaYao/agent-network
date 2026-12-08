@@ -7,7 +7,9 @@ import type {
   DeviceConnectionView,
   MessageBodyFormat,
   MessageAttachmentView,
+  MessageDeliveryRecipientState,
   MessageDeliveryStates,
+  MessageQuoteView,
   MessageTargetView,
   MessageView,
   RoomKind,
@@ -15,6 +17,7 @@ import type {
   RoomStatus,
   RoomSummary,
 } from './contracts.ts';
+import { NETWORK_LIMITS } from './limits.ts';
 import { dateString, requiredDateString, seqString } from './sql.ts';
 
 export interface RoomRow {
@@ -73,6 +76,8 @@ export interface MessageRow {
   readonly body: string;
   readonly body_format: MessageBodyFormat;
   readonly reply_to_message_id: string | null;
+  readonly root_id: string | null;
+  readonly hop: number;
   readonly tombstone: boolean;
   readonly pinned?: boolean;
   readonly recalled_at: Date | string | null;
@@ -89,8 +94,20 @@ export interface TargetRow {
   readonly invoke: boolean;
 }
 
-export interface AttachmentRow {  readonly message_id: string;
-  readonly ordinal: number;
+/** Parent row used to project a bounded quote without copying the body. */
+export interface QuoteParentRow {
+  readonly id: string;
+  readonly room_id: string;
+  readonly sender_user_id: string;
+  readonly sender_display_name: string;
+  readonly sender_kind: 'human' | 'agent';
+  readonly body: string;
+  readonly room_seq: string | number | bigint;
+  readonly tombstone: boolean;
+  readonly created_at: Date | string;
+}
+
+export interface AttachmentRow {  readonly message_id: string;  readonly ordinal: number;
   readonly id: string;
   readonly acd_file_id: string;
   readonly acd_version_id: string;
@@ -262,6 +279,7 @@ export function messageView(
   targets: readonly TargetRow[],
   attachments: readonly AttachmentRow[] = [],
   deliveryStates: MessageDeliveryStates | null = null,
+  quote: MessageQuoteView | null = null,
 ): MessageView {
   return {
     id: row.id,
@@ -274,6 +292,9 @@ export function messageView(
     body: row.body,
     bodyFormat: row.body_format,
     replyToMessageId: row.reply_to_message_id,
+    rootId: row.root_id,
+    hop: row.hop,
+    quote,
     tombstone: row.tombstone,
     pinned: row.pinned === true,
     recalledAt: dateString(row.recalled_at),
@@ -341,6 +362,7 @@ export async function loadMessageViews(
   tx: DbExecutor,
   rows: readonly MessageRow[],
   viewerUserId: string | null = null,
+  readableFromSeq: string | number | bigint | null = null,
 ): Promise<MessageView[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
@@ -382,6 +404,7 @@ export async function loadMessageViews(
       ? []
       : rows.filter((row) => row.sender_user_id === viewerUserId).map((row) => row.id);
   const deliveryStates = await loadMessageDeliveryStates(tx, ids, ownMessageIds, viewerUserId);
+  const quotes = await loadMessageQuotes(tx, rows, readableFromSeq);
 
   return rows.map((row) =>
     messageView(
@@ -389,21 +412,27 @@ export async function loadMessageViews(
       byMessage.get(row.id) ?? [],
       attachmentsByMessage.get(row.id) ?? [],
       deliveryStates.get(row.id) ?? null,
+      quotes.get(row.id) ?? null,
     ),
   );
 }
 
-interface DeliveryStateGroupRow {
+interface DeliveryStateRow {
+  readonly id: string;
   readonly source_message_id: string;
+  readonly recipient_user_id: string;
   readonly status: DeliveryStatus;
-  readonly count: number;
+  readonly attempt: number;
   readonly claimed_at: Date | string | null;
-  readonly updated_at: Date | string | null;
+  readonly updated_at: Date | string;
 }
 
 /**
- * Batched sender-only receipt projection. Counting in SQL keeps history pages
- * bounded even when a long conversation has many deliveries per message.
+ * Batched sender-only receipt projection. One joined query returns every
+ * delivery row for the page, including older history; the web UI no longer
+ * depends on a separate 200-row window. Rows are only selected for messages
+ * authored by the viewer, so a shared room stream cannot leak another
+ * sender's progress.
  */
 async function loadMessageDeliveryStates(
   tx: DbExecutor,
@@ -424,35 +453,125 @@ async function loadMessageDeliveryStates(
       cancelled: 0,
       claimedAt: null,
       updatedAt: null,
+      recipients: [],
     });
   }
 
   const rows = (await tx`
     select
-      d.source_message_id,
-      d.status,
-      count(*)::int as count,
-      min(d.claimed_at) filter (where d.status = 'claimed') as claimed_at,
-      max(d.updated_at) filter (where d.status = 'claimed') as updated_at
+      d.id, d.source_message_id, d.recipient_user_id, d.status, d.attempt,
+      d.claimed_at, d.updated_at
     from deliveries d
     join messages m on m.id = d.source_message_id
     where d.source_message_id = any(${messageIds}::uuid[])
       and d.origin_kind = 'message'
       and m.sender_user_id = ${viewerUserId}
-    group by d.source_message_id, d.status
-  `) as unknown as DeliveryStateGroupRow[];
+    order by d.source_message_id, d.recipient_user_id, d.id
+  `) as unknown as DeliveryStateRow[];
+
+  const byMessage = new Map<string, DeliveryStateRow[]>();
+  for (const row of rows) {
+    const list = byMessage.get(row.source_message_id) ?? [];
+    list.push(row);
+    byMessage.set(row.source_message_id, list);
+  }
+
+  for (const [messageId, deliveries] of byMessage) {
+    const recipients: MessageDeliveryRecipientState[] = [];
+    let claimedAt: string | null = null;
+    let updatedAt: string | null = null;
+    const counts = { pending: 0, claimed: 0, completed: 0, failed: 0, cancelled: 0 };
+    for (const delivery of deliveries) {
+      counts[delivery.status] += 1;
+      const claimed = dateString(delivery.claimed_at);
+      const updated = requiredDateString(delivery.updated_at);
+      if (delivery.status === 'claimed') {
+        if (claimed !== null && (claimedAt === null || claimed < claimedAt)) claimedAt = claimed;
+        if (updatedAt === null || updated > updatedAt) updatedAt = updated;
+      }
+      recipients.push({
+        deliveryId: delivery.id,
+        recipientUserId: delivery.recipient_user_id,
+        status: delivery.status,
+        attempt: delivery.attempt,
+        claimedAt: claimed,
+        updatedAt: updated,
+      });
+    }
+    result.set(messageId, {
+      total: deliveries.length,
+      ...counts,
+      claimedAt,
+      updatedAt,
+      recipients,
+    });
+  }
+  return result;
+}
+
+/**
+ * Resolve reply quotes for the whole page in one parent query. The quote is
+ * bounded by the reader's readable boundary, the parent's tombstone state and
+ * an existing sender; any failure yields `null` without widening history.
+ */
+async function loadMessageQuotes(
+  tx: DbExecutor,
+  rows: readonly MessageRow[],
+  readableFromSeq: string | number | bigint | null,
+): Promise<Map<string, MessageQuoteView>> {
+  const result = new Map<string, MessageQuoteView>();
+  const parentIds = [
+    ...new Set(
+      rows
+        .map((row) => row.reply_to_message_id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    ),
+  ];
+  if (parentIds.length === 0) return result;
+
+  const parents = (await tx`
+    select
+      m.id, m.room_id, m.sender_user_id, m.body, m.room_seq, m.tombstone,
+      m.created_at, u.display_name as sender_display_name, u.kind as sender_kind
+    from messages m
+    join users u on u.id = m.sender_user_id
+    where m.id = any(${parentIds}::uuid[])
+  `) as unknown as QuoteParentRow[];
+  const byId = new Map(parents.map((parent) => [parent.id, parent]));
+  const floor = readableFromSeq === null ? null : BigInt(readableFromSeq);
 
   for (const row of rows) {
-    const summary = result.get(row.source_message_id);
-    if (!summary) continue;
-    const count = Number(row.count);
-    result.set(row.source_message_id, {
-      ...summary,
-      total: summary.total + count,
-      [row.status]: summary[row.status] + count,
-      claimedAt: row.claimed_at === null ? summary.claimedAt : dateString(row.claimed_at),
-      updatedAt: row.updated_at === null ? summary.updatedAt : dateString(row.updated_at),
+    if (row.reply_to_message_id === null) continue;
+    const parent = byId.get(row.reply_to_message_id);
+    if (parent === undefined) continue;
+    if (parent.room_id !== row.room_id) continue;
+    if (parent.tombstone || parent.body.trim().length === 0) continue;
+    if (floor !== null && BigInt(parent.room_seq) < floor) continue;
+    result.set(row.id, {
+      messageId: parent.id,
+      senderUserId: parent.sender_user_id,
+      senderDisplayName: parent.sender_display_name,
+      senderKind: parent.sender_kind,
+      preview: truncateUtf8(
+        parent.body.replace(/\s+/gu, ' ').trim(),
+        NETWORK_LIMITS.quotePreviewBytes,
+      ),
+      createdAt: requiredDateString(parent.created_at),
     });
+  }
+  return result;
+}
+
+/** Quote preview is bounded by UTF-8 bytes, matching V1's 120-byte limit. */
+function truncateUtf8(value: string, maxBytes: number): string {
+  if (Buffer.byteLength(value, 'utf8') <= maxBytes) return value;
+  let result = '';
+  let bytes = 0;
+  for (const char of value) {
+    const size = Buffer.byteLength(char, 'utf8');
+    if (bytes + size > maxBytes) break;
+    result += char;
+    bytes += size;
   }
   return result;
 }

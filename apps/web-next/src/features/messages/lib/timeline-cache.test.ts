@@ -6,6 +6,8 @@ import {
   findMessage,
   flattenTimeline,
   latestLoadedSeq,
+  patchTimelineDeliveryState,
+  patchTimelineRecipientDelivery,
   type TimelineData,
 } from './timeline-cache';
 
@@ -103,5 +105,120 @@ describe('timeline-cache', () => {
     expect(latestLoadedSeq(undefined, '3')).toBe('3');
     expect(findMessage(data.pages, data.pages[0]?.messages[0]?.id ?? '')?.roomSeq).toBe('8');
     expect(findMessage(data.pages, 'missing')).toBeNull();
+  });
+});
+
+describe('delivery receipts', () => {
+  it('patches one recipient and keeps aggregate counts coherent', () => {
+    const message = makeMessage({
+      id: 'm1',
+      senderUserId: 'me',
+      roomSeq: '1',
+      deliveryStates: {
+        total: 2,
+        pending: 1,
+        claimed: 1,
+        completed: 0,
+        failed: 0,
+        cancelled: 0,
+        claimedAt: '2026-11-04T10:00:00.000Z',
+        updatedAt: '2026-11-04T10:00:00.000Z',
+        recipients: [
+          {
+            deliveryId: 'd1',
+            recipientUserId: 'agent_a',
+            status: 'claimed',
+            attempt: 1,
+            claimedAt: '2026-11-04T10:00:00.000Z',
+            updatedAt: '2026-11-04T10:00:00.000Z',
+          },
+          {
+            deliveryId: 'd2',
+            recipientUserId: 'agent_b',
+            status: 'pending',
+            attempt: 0,
+            claimedAt: null,
+            updatedAt: '2026-11-04T10:00:00.000Z',
+          },
+        ],
+      },
+    });
+    const data: TimelineData = { pages: [makePage([message])], pageParams: [null] };
+
+    const next = patchTimelineDeliveryState(
+      data,
+      'm1',
+      'claimed',
+      'completed',
+      '2026-11-04T10:01:00.000Z',
+      { deliveryId: 'd1', recipientUserId: 'agent_a', attempt: 1 },
+    );
+    const states = next?.pages[0]?.messages[0]?.deliveryStates;
+    expect(states).toMatchObject({
+      total: 2,
+      pending: 1,
+      claimed: 0,
+      completed: 1,
+      claimedAt: null,
+    });
+    expect(states?.recipients?.find((item) => item.deliveryId === 'd1')?.status).toBe('completed');
+  });
+
+  it('applies an action response even when SSE is degraded', () => {
+    const message = makeMessage({
+      id: 'm2',
+      senderUserId: 'me',
+      roomSeq: '2',
+      deliveryStates: {
+        total: 1,
+        pending: 0,
+        claimed: 0,
+        completed: 0,
+        failed: 1,
+        cancelled: 0,
+        claimedAt: null,
+        updatedAt: '2026-11-04T10:00:00.000Z',
+        recipients: [
+          {
+            deliveryId: 'd3',
+            recipientUserId: 'agent_a',
+            status: 'failed',
+            attempt: 1,
+            claimedAt: null,
+            updatedAt: '2026-11-04T10:00:00.000Z',
+          },
+        ],
+      },
+    });
+    const data: TimelineData = { pages: [makePage([message])], pageParams: [null] };
+    const next = patchTimelineRecipientDelivery(data, 'm2', {
+      id: 'd3',
+      recipientUserId: 'agent_a',
+      originKind: 'message',
+      originId: 'm2',
+      sourceMessageId: 'm2',
+      roomId: 'room_test',
+      status: 'pending',
+      attempt: 1,
+      maxAttempts: 3,
+      claimId: null,
+      claimedByUserId: null,
+      claimedByDeviceId: null,
+      claimedByConnectionId: null,
+      claimedAt: null,
+      leaseExpiresAt: null,
+      nextAttemptAt: null,
+      lastError: null,
+      completedAt: null,
+      cancelledAt: null,
+      createdAt: '2026-11-04T10:00:00.000Z',
+      updatedAt: '2026-11-04T10:01:00.000Z',
+    });
+    expect(next?.pages[0]?.messages[0]?.deliveryStates).toMatchObject({
+      total: 1,
+      pending: 1,
+      failed: 0,
+      updatedAt: null,
+    });
   });
 });

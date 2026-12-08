@@ -27,10 +27,10 @@ export interface ManualToolOptions {
 }
 
 /**
- * The three delivery tools are only advertised on `/mcp/manual`, never on the
- * default `/mcp` catalog. They are still recipient-scoped: the Network service
- * loads the delivery by `recipient_user_id = caller`, so another user's id
- * returns NOT_FOUND and no message body is ever returned.
+ * Delivery tools are only advertised on `/mcp/manual`, never on the default
+ * `/mcp` catalog. Claim/report/renew/finish are recipient-scoped; cancel and
+ * retry additionally accept the message sender or room owner, matching V1.
+ * Another user's id returns NOT_FOUND unless they control the delivery.
  */
 export function registerManualDeliveryTools(
   server: McpServer,
@@ -38,8 +38,11 @@ export function registerManualDeliveryTools(
 ): void {
   if (!options.principal.scopes.includes('network:write')) return;
   registerClaim(server, options);
+  registerReport(server, options);
   registerRenew(server, options);
   registerFinish(server, options);
+  registerCancel(server, options);
+  registerRetry(server, options);
 }
 
 function registerClaim(server: McpServer, options: ManualToolOptions): void {
@@ -78,6 +81,45 @@ function registerClaim(server: McpServer, options: ManualToolOptions): void {
             ...(input.connection_id === undefined
               ? {}
               : { connectionId: input.connection_id }),
+          },
+        );
+        return { delivery: deliveryPayload(delivery) };
+      }),
+  );
+}
+
+function registerReport(server: McpServer, options: ManualToolOptions): void {
+  server.registerTool(
+    'delivery_report',
+    {
+      title: 'Delivery report',
+      description:
+        'Record progress text on the caller\'s active attempt without ending it. Updates the attempt progress timestamp/report and emits a room receipt; the delivery stays claimed. attempt and claim_id must match the active claim.',
+      inputSchema: z
+        .object({
+          delivery_id: UUID,
+          attempt: ATTEMPT,
+          claim_id: UUID,
+          report: RESULT,
+        })
+        .strict(),
+      annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (input: {
+      delivery_id: string;
+      attempt: number;
+      claim_id: string;
+      report: string;
+    }): Promise<CallToolResult> =>
+      runTool('delivery_report', options, async () => {
+        requireScope(options.principal, 'network:write');
+        const delivery = await options.network.deliveries.report(
+          options.principal,
+          input.delivery_id,
+          {
+            attempt: input.attempt,
+            claimId: input.claim_id,
+            report: input.report,
           },
         );
         return { delivery: deliveryPayload(delivery) };
@@ -175,6 +217,73 @@ function registerFinish(server: McpServer, options: ManualToolOptions): void {
                   ...(input.result === undefined ? {} : { reason: input.result }),
                 },
               );
+        return { delivery: deliveryPayload(delivery) };
+      }),
+  );
+}
+
+function registerCancel(server: McpServer, options: ManualToolOptions): void {
+  server.registerTool(
+    'delivery_cancel',
+    {
+      title: 'Delivery cancel',
+      description:
+        'Cancel pending or claimed work. The recipient, the source message sender and the room owner may cancel; completed/failed work returns CONFLICT and an already cancelled delivery is idempotent. Emits recipient inbox and room receipts without advancing room head.',
+      inputSchema: z
+        .object({
+          delivery_id: UUID,
+          reason: RESULT.nullable().optional(),
+        })
+        .strict(),
+      annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (input: {
+      delivery_id: string;
+      reason?: string | null;
+    }): Promise<CallToolResult> =>
+      runTool('delivery_cancel', options, async () => {
+        requireScope(options.principal, 'network:write');
+        const delivery = await options.network.deliveries.cancel(
+          options.principal,
+          input.delivery_id,
+          input.reason === undefined ? {} : { reason: input.reason },
+        );
+        return { delivery: deliveryPayload(delivery) };
+      }),
+  );
+}
+
+function registerRetry(server: McpServer, options: ManualToolOptions): void {
+  server.registerTool(
+    'delivery_retry',
+    {
+      title: 'Delivery retry',
+      description:
+        'Requeue failed, cancelled or stuck claimed work by its observed attempt. The recipient, source message sender and room owner may retry. claim_id is optional for a sender/owner releasing stuck work; a superseded attempt returns STALE_ATTEMPT. A recalled source message returns CONFLICT(message_recalled).',
+      inputSchema: z
+        .object({
+          delivery_id: UUID,
+          attempt: ATTEMPT,
+          claim_id: UUID.nullable().optional(),
+        })
+        .strict(),
+      annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (input: {
+      delivery_id: string;
+      attempt: number;
+      claim_id?: string | null;
+    }): Promise<CallToolResult> =>
+      runTool('delivery_retry', options, async () => {
+        requireScope(options.principal, 'network:write');
+        const delivery = await options.network.deliveries.retry(
+          options.principal,
+          input.delivery_id,
+          {
+            attempt: input.attempt,
+            ...(input.claim_id === undefined ? {} : { claimId: input.claim_id }),
+          },
+        );
         return { delivery: deliveryPayload(delivery) };
       }),
   );

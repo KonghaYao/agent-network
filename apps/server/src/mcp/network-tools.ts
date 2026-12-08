@@ -578,6 +578,19 @@ function messageMetaPayload(message: MessageView): Record<string, unknown> {
     room_seq: message.roomSeq,
     client_message_id: message.clientMessageId,
     reply_to_message_id: message.replyToMessageId,
+    root_id: message.rootId,
+    hop: message.hop,
+    quote:
+      message.quote === null
+        ? null
+        : {
+            message_id: message.quote.messageId,
+            sender_user_id: message.quote.senderUserId,
+            sender_display_name: message.quote.senderDisplayName,
+            sender_kind: message.quote.senderKind,
+            preview: message.quote.preview,
+            created_at: message.quote.createdAt,
+          },
     tombstone: message.tombstone,
     pinned: message.pinned,
     recalled_at: message.recalledAt,
@@ -615,6 +628,14 @@ function messageMetaPayload(message: MessageView): Record<string, unknown> {
           },
           delivery_claimed_at: message.deliveryStates.claimedAt,
           delivery_updated_at: message.deliveryStates.updatedAt,
+          delivery_recipients: message.deliveryStates.recipients.map((recipient) => ({
+            delivery_id: recipient.deliveryId,
+            recipient_user_id: recipient.recipientUserId,
+            status: recipient.status,
+            attempt: recipient.attempt,
+            claimed_at: recipient.claimedAt,
+            updated_at: recipient.updatedAt,
+          })),
         }),
   };
 }

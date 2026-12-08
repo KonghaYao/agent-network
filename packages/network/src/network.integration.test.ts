@@ -57,6 +57,7 @@ describeDb('network core (real PostgreSQL)', () => {
       '0011_task_personal_hides.sql',
       '0012_contact_annotations.sql',
       '0013_coordinator_proactive.sql',
+      '0014_message_thread_quote.sql',
     ]);
     const again = await runMigrations(db);
     expect(again.applied).toEqual([]);
@@ -683,6 +684,254 @@ describeDb('network core (real PostgreSQL)', () => {
     expect(String(roomRows[0]?.head_seq)).toBe('0');
   });
 
+  test('delivery report records progress without ending the claim', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'report-progress',
+    });
+    const delivery = sent.deliveries[0];
+    if (!delivery) throw new Error('delivery missing');
+    const agent = principal(fixture.agentA, 'agent');
+    const claimed = await network.deliveries.claim(agent, delivery.id, {});
+
+    const reported = await network.deliveries.report(agent, delivery.id, {
+      attempt: claimed.attempt,
+      claimId: claimed.claimId ?? '',
+      report: '正在复现问题',
+    });
+    expect(reported.status).toBe('claimed');
+    expect(reported.attempt).toBe(claimed.attempt);
+
+    const attempts = (await db`
+      select report, reported_at from delivery_attempts
+      where delivery_id = ${delivery.id} and attempt = ${claimed.attempt}
+    `) as unknown as { report: string | null; reported_at: Date | null }[];
+    expect(attempts[0]?.report).toBe('正在复现问题');
+    expect(attempts[0]?.reported_at).not.toBeNull();
+
+    const roomEvents = (await db`
+      select type, payload from events
+      where stream_key = ${`room:${room.id}`} and type = 'delivery.progress'
+      order by stream_seq
+    `) as unknown as { type: string; payload: Record<string, unknown> }[];
+    expect(roomEvents).toHaveLength(1);
+    expect(roomEvents[0]?.payload.deliveryId).toBe(delivery.id);
+    expect(roomEvents[0]?.payload.recipientUserId).toBe(fixture.agentA);
+    expect(roomEvents[0]?.payload.report).toBe('正在复现问题');
+
+    const pending = (await db`
+      select pending_count from inbox_state where user_id = ${fixture.agentA}
+    `) as unknown as { pending_count: number }[];
+    expect(pending[0]?.pending_count).toBe(0);
+
+    await expectAppError(
+      network.deliveries.report(agent, delivery.id, {
+        attempt: claimed.attempt,
+        claimId: crypto.randomUUID(),
+        report: 'stale',
+      }),
+      'STALE_ATTEMPT',
+    );
+  });
+
+  test('sender can cancel and retry; recalled sources are never requeued', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [
+      fixture.agentA,
+      fixture.human2,
+    ]);
+    const sender = principal(fixture.human1);
+    const agent = principal(fixture.agentA, 'agent');
+    const sent = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'cancel-retry',
+    });
+    const delivery = sent.deliveries[0];
+    if (!delivery) throw new Error('delivery missing');
+
+    // A member who is neither recipient, sender nor owner cannot see/control it.
+    await expectAppError(
+      network.deliveries.cancel(principal(fixture.human2), delivery.id, {}),
+      'NOT_FOUND',
+    );
+
+    const claimed = await network.deliveries.claim(agent, delivery.id, {});
+    const cancelled = await network.deliveries.cancel(sender, delivery.id, {
+      reason: '不再需要',
+    });
+    expect(cancelled.status).toBe('cancelled');
+    expect(cancelled.cancelledAt).not.toBeNull();
+    await expectAppError(
+      network.deliveries.claim(agent, delivery.id, {}),
+      'CLAIM_CONFLICT',
+    );
+    const cancelledAgain = await network.deliveries.cancel(sender, delivery.id, {});
+    expect(cancelledAgain.status).toBe('cancelled');
+
+    const retried = await network.deliveries.retry(sender, delivery.id, {
+      attempt: claimed.attempt,
+    });
+    expect(retried.status).toBe('pending');
+    expect(retried.claimId).toBeNull();
+    const claimedAgain = await network.deliveries.claim(agent, delivery.id, {});
+    expect(claimedAgain.attempt).toBe(claimed.attempt + 1);
+
+    await network.deliveries.fail(agent, delivery.id, {
+      attempt: claimedAgain.attempt,
+      claimId: claimedAgain.claimId ?? '',
+      reason: '无法完成',
+    });
+    const retriedAfterFail = await network.deliveries.retry(sender, delivery.id, {
+      attempt: claimedAgain.attempt,
+    });
+    expect(retriedAfterFail.status).toBe('pending');
+
+    const second = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'cancel-retry-recalled',
+    });
+    const secondDelivery = second.deliveries[0];
+    if (!secondDelivery) throw new Error('delivery missing');
+    const secondClaim = await network.deliveries.claim(agent, secondDelivery.id, {});
+    await network.deliveries.fail(agent, secondDelivery.id, {
+      attempt: secondClaim.attempt,
+      claimId: secondClaim.claimId ?? '',
+      reason: 'failed before recall',
+    });
+    await network.messages.recallMessage(sender, second.message.id, {});
+    const conflict = await expectAppError(
+      network.deliveries.retry(sender, secondDelivery.id, {
+        attempt: secondClaim.attempt,
+      }),
+      'CONFLICT',
+    );
+    expect(conflict.details?.[0]?.reason).toBe('message_recalled');
+  });
+
+  test('agent replies persist root/hop and quotes respect the reader boundary', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const human = principal(fixture.human1);
+    const agent = principal(fixture.agentA, 'agent');
+
+    const root = await network.messages.sendMessage(human, room.id, {
+      clientMessageId: 'thread-root',
+      body: '线程根消息',
+    });
+    // Join after the root, before the Agent reply: the reply itself is visible
+    // but its parent quote must stay outside the new member's boundary.
+    await network.rooms.addMember(human, room.id, fixture.human2);
+
+    const reply1 = await network.messages.sendMessage(agent, room.id, {
+      clientMessageId: 'thread-reply-1',
+      body: 'Agent 回复根消息',
+      replyToMessageId: root.message.id,
+    });
+    expect(reply1.message.rootId).toBe(root.message.id);
+    expect(reply1.message.hop).toBe(1);
+
+    const reply2 = await network.messages.sendMessage(agent, room.id, {
+      clientMessageId: 'thread-reply-2',
+      body: 'Agent 继续回复',
+      replyToMessageId: reply1.message.id,
+    });
+    expect(reply2.message.rootId).toBe(root.message.id);
+    expect(reply2.message.hop).toBe(2);
+    expect(reply2.message.quote).toMatchObject({
+      messageId: reply1.message.id,
+      senderUserId: fixture.agentA,
+      senderKind: 'agent',
+      preview: 'Agent 回复根消息',
+    });
+
+    const humanReply = await network.messages.sendMessage(human, room.id, {
+      clientMessageId: 'thread-human-reply',
+      body: '人类开启新一轮',
+      replyToMessageId: reply2.message.id,
+    });
+    expect(humanReply.message.rootId).toBeNull();
+    expect(humanReply.message.hop).toBe(0);
+
+    const stored = (await db`
+      select root_id, hop from messages
+      where id = any(${[reply1.message.id, reply2.message.id, humanReply.message.id]}::uuid[])
+      order by room_seq
+    `) as unknown as { root_id: string | null; hop: number }[];
+    expect(stored).toEqual([
+      { root_id: root.message.id, hop: 1 },
+      { root_id: root.message.id, hop: 2 },
+      { root_id: null, hop: 0 },
+    ]);
+
+    const senderPage = await network.messages.listMessages(human, room.id, { limit: 10 });
+    expect(
+      senderPage.messages.find((message) => message.id === reply1.message.id)?.quote,
+    ).toMatchObject({ messageId: root.message.id, senderDisplayName: 'Human One' });
+
+    const newcomerPage = await network.messages.listMessages(
+      principal(fixture.human2),
+      room.id,
+      { limit: 10 },
+    );
+    const newcomerReply = newcomerPage.messages.find(
+      (message) => message.id === reply1.message.id,
+    );
+    expect(newcomerReply?.replyToMessageId).toBe(root.message.id);
+    expect(newcomerReply?.quote).toBeNull();
+
+    await network.messages.recallMessage(human, root.message.id, {});
+    const afterRecall = await network.messages.listMessages(human, room.id, { limit: 10 });
+    const recalledQuote = afterRecall.messages.find(
+      (message) => message.id === reply1.message.id,
+    );
+    expect(recalledQuote?.replyToMessageId).toBe(root.message.id);
+    expect(recalledQuote?.quote).toBeNull();
+  });
+
+  test('history projects per-recipient deliveries only to the sender', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [
+      fixture.agentA,
+      fixture.agentB,
+    ]);
+    const sent = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'two-recipients',
+      body: '两位 Agent 一起看',
+      targets: [
+        { userId: fixture.agentA, invoke: true },
+        { userId: fixture.agentB, invoke: true },
+      ],
+    });
+    expect(sent.deliveries).toHaveLength(2);
+    const first = sent.deliveries.find((delivery) => delivery.recipientUserId === fixture.agentA);
+    if (!first) throw new Error('delivery missing');
+    await network.deliveries.claim(principal(fixture.agentA, 'agent'), first.id, {});
+
+    const page = await network.messages.listMessages(principal(fixture.human1), room.id, {
+      limit: 10,
+    });
+    const own = page.messages.find((message) => message.id === sent.message.id);
+    expect(own?.deliveryStates).toMatchObject({
+      total: 2,
+      pending: 1,
+      claimed: 1,
+      recipients: expect.arrayContaining([
+        expect.objectContaining({ recipientUserId: fixture.agentA, status: 'claimed' }),
+        expect.objectContaining({ recipientUserId: fixture.agentB, status: 'pending' }),
+      ]),
+    });
+
+    const other = await network.messages.listMessages(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+      { limit: 10 },
+    );
+    expect(other.messages.find((message) => message.id === sent.message.id)?.deliveryStates).toBeNull();
+  });
+
   test('only one concurrent claim wins; attempts are unique', async () => {
     const { network, db } = requireHandle();
     const fixture = await seedFixture(db, false);
@@ -1048,6 +1297,16 @@ describeDb('network core (real PostgreSQL)', () => {
       cancelled: 0,
       claimedAt: expect.any(String),
       updatedAt: expect.any(String),
+      recipients: [
+        {
+          deliveryId: sent.deliveries[0]!.id,
+          recipientUserId: fixture.agentA,
+          status: 'claimed',
+          attempt: 1,
+          claimedAt: expect.any(String),
+          updatedAt: expect.any(String),
+        },
+      ],
     });
 
     const recipientPage = await network.messages.listMessages(

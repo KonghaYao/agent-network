@@ -19,9 +19,10 @@ import { useRoomTimeline } from '../hooks/use-room-timeline';
 import { useSendMessage } from '../hooks/use-send-message';
 import { useTimelineJump } from '../hooks/use-timeline-jump';
 import { useRoomPins, usePinMutations } from '../hooks/use-pins';
-import { useRoomDeliveries } from '../hooks/use-room-deliveries';
+import { useDeliveryActions } from '../hooks/use-delivery-actions';
 import { useRecallMessage } from '../hooks/use-message-actions';
 import { canPinMessages, canRecallMessage } from '../lib/message-actions';
+import { resolveReplyAgentTarget } from '../lib/reply-target';
 import { ChatHeader } from './chat-header';
 import {
   ChatBanner,
@@ -325,7 +326,7 @@ export function ChatPane({
 
   const pins = useRoomPins(roomId);
   const pinMutations = usePinMutations(roomId);
-  const deliveries = useRoomDeliveries(roomId, room.isSuccess);
+  const deliveryActions = useDeliveryActions(roomId);
   const recall = useRecallMessage(roomId);
   const [pinnedOpen, setPinnedOpen] = useState(false);
   const [recallTarget, setRecallTarget] = useState<ChatMessage | null>(null);
@@ -378,16 +379,36 @@ export function ChatPane({
     scrollToBottom();
   }, [scrollToBottom, sentTick]);
 
-  const handleReplyToMessage = useCallback((message: ChatMessage) => {
-    setReplyTo({
-      id: message.id,
-      senderDisplayName: message.senderDisplayName,
-      body: message.body,
-    });
-    requestAnimationFrame(() => {
-      document.getElementById('composer-body')?.focus();
-    });
-  }, []);
+  const handleReplyToMessage = useCallback(
+    (message: ChatMessage) => {
+      // V1 parity: a human replying in a group prefills the replied Agent (or
+      // the topmost Agent on its loaded parent chain). The composer turns that
+      // mention into both @name text and an invoke target.
+      const currentKind = room.data?.members.find(
+        (member) => member.userId === currentUserId,
+      )?.kind;
+      const target =
+        room.data?.kind === 'group' && currentKind === 'human'
+          ? resolveReplyAgentTarget({
+              messages: timeline.messages,
+              messageId: message.id,
+              members: room.data.members,
+              currentUserId,
+            })
+          : null;
+      setReplyTo({
+        id: message.id,
+        senderDisplayName: message.senderDisplayName,
+        body: message.body,
+        mention:
+          target === null ? null : { userId: target.userId, displayName: target.displayName },
+      });
+      requestAnimationFrame(() => {
+        document.getElementById('composer-body')?.focus();
+      });
+    },
+    [currentUserId, room.data, timeline.messages],
+  );
 
   const handleCancelReply = useCallback(() => {
     setReplyTo(null);
@@ -448,7 +469,6 @@ export function ChatPane({
             sync.syncNow();
             void room.refetch();
             void pins.refetch();
-            void deliveries.refetch();
           }}
           searchOpen={search.open}
           onToggleSearch={() => {
@@ -558,12 +578,18 @@ export function ChatPane({
             roomId={roomId}
             canPin={canPin}
             canRecall={canRecall}
-            deliveriesByMessage={deliveries.byMessageId}
             recipientNames={recipientNames}
             onJumpToMessage={jump.jumpToMessage}
             onPin={pinMutations.pin}
             onUnpin={pinMutations.unpin}
             onRecall={setRecallTarget}
+            onCancelDelivery={(deliveryId) => {
+              deliveryActions.cancel.mutate(deliveryId);
+            }}
+            onRetryDelivery={(deliveryId, attempt) => {
+              deliveryActions.retry.mutate({ deliveryId, attempt });
+            }}
+            deliveryActionBusy={deliveryActions.busy}
           />
         )}
 

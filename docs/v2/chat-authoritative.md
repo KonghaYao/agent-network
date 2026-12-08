@@ -1087,6 +1087,19 @@ V2：
 4. **治理与搜索（G10/G13/G14）**：权限、策略、搜索服务端化。
 5. **体验（G15/G16/G21-G28/G30/G33）**：回复、prune、anchor、IME、草稿、时间胶囊。
 
+### 10.4 修复记录（m6-25-delivery-reply-p1）
+
+本轮只处理 G11/G12/G15/G18，未改变 V1 或现有权限语义：
+
+| ID | 结果 | 实现与证据 |
+|---|---|---|
+| G11 | 已修 | `MessageView.deliveryStates` 增加发送方可见的 `recipients`（delivery id、recipient、status、attempt、claimed/updated）；历史页一次批量查询，不再依赖 `/sent-deliveries` 的 200 行窗口。非发送方仍为 `null`。 |
+| G12 | 已修 | 新增 `delivery_report`、`delivery_cancel`；`retry` 接受 recipient/sender/owner、`failed/cancelled/claimed`、expected attempt，并在 requeue 前检查源消息 tombstone。状态事件继续走 inbox + room + outbox，不推进 `rooms.head_seq`。 |
+| G15 | 已修 | `messages.root_id/hop`（迁移 0014）；Agent 回复续根/深度，人类回复重置；历史/发送视图批量投影有界 `quote`（父消息撤回或越界为 `null`）；网页回复 Agent 自动补 `@名字` 并登记 invoke。 |
+| G18 | 已修 | inbox SSE `ready` 后按本地已加载 cursor 与 `ready.afterSeq` 补读缺口，超预算或失败时整类 invalidate；房间流仍使用原有 `afterSeq`/reset 语义。 |
+
+验收证据：`evidence/m6/m6-25-chat-p1/`（真实 BFF/MCP、Chromium 截图、DB 快照）。G13/G14/G19/G20 与 MCP 默认目录（G29）仍按原计划延后。
+
 ---
 
 ## 11. 验收矩阵

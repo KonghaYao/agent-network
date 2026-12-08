@@ -3,6 +3,7 @@ import {
   canonicalSendKey,
   ensureSendIdentity,
   mergeAutoInvokeTarget,
+  mergeReplyAgentTarget,
   setTargetMode,
   validateInvokeTargets,
   type ComposerTarget,
@@ -116,6 +117,19 @@ describe('composer agent dispatch defaults', () => {
       mention: false,
       invoke: true,
     });
+  });
+
+  it('prefills a replied Agent as mention+invoke without toggling it off', () => {
+    expect(mergeReplyAgentTarget([], { ...PERI, kind: 'agent' })).toEqual([
+      { ...PERI, mention: true, invoke: true },
+    ]);
+    expect(
+      mergeReplyAgentTarget([{ ...PERI, mention: true, invoke: true }], {
+        ...PERI,
+        kind: 'agent',
+      }),
+    ).toEqual([{ ...PERI, mention: true, invoke: true }]);
+    expect(mergeReplyAgentTarget([LIN], { ...LIN, kind: 'human' })).toEqual([LIN]);
   });
 
   it('merges the direct-chat peer once and preserves explicit flags', () => {

@@ -1,0 +1,100 @@
+{
+  "run": "m6-25-chat-p1-ui",
+  "generated_at": "2026-12-08T05:35:13.721001Z",
+  "app": "https://tmp-1.peri-code.dev",
+  "results": [
+    {
+      "id": "UI-login",
+      "name": "real browser login for m6_jia and m6_yi",
+      "ok": true,
+      "detail": {
+        "jia": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+        "yi": "84e7febb-b88f-4b0d-8b52-a135abd70dee"
+      }
+    },
+    {
+      "id": "G11-UI-history-chip",
+      "name": "historical sender-only delivery chip is rendered from the message view",
+      "ok": true,
+      "detail": {
+        "text": "派发 1/1\nCoordinator · konghayao\n· 已完成",
+        "screenshot": "/Users/konghayao/code/ai/webots-next-worktrees/web-next/evidence/m6/m6-25-chat-p1/ui/ui-01-history-delivery-chip.png"
+      }
+    },
+    {
+      "id": "G15-agent-message",
+      "name": "found a real Agent message in the group",
+      "ok": true,
+      "detail": {
+        "messageId": "687a33c0-9b24-4fce-bffb-da0a29336c93"
+      }
+    },
+    {
+      "id": "G15-UI-reply-prefill",
+      "name": "replying to an Agent prefills @name and registers invoke",
+      "ok": true,
+      "detail": {
+        "agent": "Coordinator · konghayao",
+        "value": "@Coordinator · konghayao ",
+        "screenshot": "/Users/konghayao/code/ai/webots-next-worktrees/web-next/evidence/m6/m6-25-chat-p1/ui/ui-02-reply-agent-prefill.png"
+      }
+    },
+    {
+      "id": "G12-UI-cancel-retry",
+      "name": "sender can cancel then retry the delivery from the chip",
+      "ok": true,
+      "detail": {
+        "before": "pending",
+        "after": "pending",
+        "cancelledScreenshot": "/Users/konghayao/code/ai/webots-next-worktrees/web-next/evidence/m6/m6-25-chat-p1/ui/ui-03a-delivery-cancelled.png",
+        "screenshot": "/Users/konghayao/code/ai/webots-next-worktrees/web-next/evidence/m6/m6-25-chat-p1/ui/ui-03b-delivery-restored-pending.png"
+      }
+    },
+    {
+      "id": "G18-UI-inbox-reconnect",
+      "name": "invitation created while SSE was offline appears after reconnect",
+      "ok": true,
+      "detail": {
+        "before": 42,
+        "after": 43,
+        "invitationId": "32710c07-2eae-4490-a503-e27787095ab9",
+        "roomId": "908d88e4-639e-4a76-8678-ec11ebd900ae",
+        "screenshot": "/Users/konghayao/code/ai/webots-next-worktrees/web-next/evidence/m6/m6-25-chat-p1/ui/ui-04-inbox-reconnect.png"
+      }
+    }
+  ],
+  "console_errors": [
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 ()"
+    },
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 ()"
+    }
+  ],
+  "failed_requests": [
+    {
+      "url": "https://tmp-1.peri-code.dev/api/network/inbox",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "https://tmp-1.peri-code.dev/api/network/streams/web/inbox",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "https://tmp-1.peri-code.dev/api/network/streams/web/rooms/00b91a1c-8966-4701-b5f9-d984c304cec0",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "https://tmp-1.peri-code.dev/api/network/streams/web/inbox",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "https://tmp-1.peri-code.dev/api/network/streams/web/rooms/00b91a1c-8966-4701-b5f9-d984c304cec0",
+      "failure": "net::ERR_ABORTED"
+    }
+  ],
+  "inbox_requests": 6,
+  "ok": true
+}

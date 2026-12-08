@@ -4,8 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryKeys } from '@/lib/query/keys';
 import { FakeEventSource } from '@/test/fake-event-source';
+import { listInbox } from '../api/inbox';
 import type { InboxEvent, InboxPage } from '../api/types';
 import { applyInboxEvent, useInboxSse } from './use-inbox-sse';
+
+vi.mock('../api/inbox', () => ({ listInbox: vi.fn() }));
 
 const ALL_KEY = queryKeys.inbox.category('all');
 const PENDING_KEY = queryKeys.inbox.pendingCount();
@@ -136,5 +139,91 @@ describe('inbox SSE cache merging', () => {
 
     expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.invitations.mine() });
     await new Promise((resolve) => setTimeout(resolve, 300));
+  });
+});
+
+describe('inbox SSE ready handshake', () => {
+  beforeEach(() => {
+    FakeEventSource.reset();
+    vi.stubGlobal('EventSource', FakeEventSource);
+    vi.mocked(listInbox).mockReset();
+  });
+
+  it('backfills the gap between the loaded inbox cursor and ready', async () => {
+    const client = createClient();
+    client.setQueryData(ALL_KEY, {
+      pages: [inboxPage({ watermark: '5' })],
+      pageParams: [null],
+    });
+    client.setQueryData(PENDING_KEY, inboxPage({ watermark: '5' }));
+    vi.mocked(listInbox).mockResolvedValue(
+      inboxPage({
+        events: [
+          inboxEvent({ id: 'evt_6', seq: '6', type: 'delivery.created' }),
+          inboxEvent({
+            id: 'evt_7',
+            seq: '7',
+            type: 'room.invitation.created',
+            entityType: 'room_invitation',
+          }),
+        ],
+        watermark: '7',
+        pendingCount: 1,
+      }),
+    );
+
+    renderHook(() => useInboxSse(), { wrapper: wrapper(client) });
+    const source = FakeEventSource.instances[0]!;
+    act(() => {
+      source.emit(
+        'ready',
+        {
+          streamKey: 'inbox:user_me',
+          headSeq: '7',
+          readableFromSeq: '0',
+          membershipGeneration: '1',
+          afterSeq: '7',
+        },
+        '7',
+      );
+    });
+
+    await vi.waitFor(() => {
+      expect(listInbox).toHaveBeenCalledWith({
+        category: 'all',
+        afterSeq: '5',
+        limit: 200,
+      });
+      const all = client.getQueryData<{ pages: InboxPage[] }>(ALL_KEY);
+      expect(all?.pages[0]?.events.map((event) => event.id)).toEqual(['evt_6', 'evt_7']);
+      expect(all?.pages[0]?.watermark).toBe('7');
+      expect(client.getQueryData<InboxPage>(PENDING_KEY)?.pendingCount).toBe(1);
+    });
+  });
+
+  it('does not refetch when the loaded cursor already covers ready', async () => {
+    const client = createClient();
+    client.setQueryData(ALL_KEY, {
+      pages: [inboxPage({ watermark: '7' })],
+      pageParams: [null],
+    });
+    renderHook(() => useInboxSse(), { wrapper: wrapper(client) });
+    const source = FakeEventSource.instances[0]!;
+    act(() => {
+      source.emit(
+        'ready',
+        {
+          streamKey: 'inbox:user_me',
+          headSeq: '7',
+          readableFromSeq: '0',
+          membershipGeneration: '1',
+          afterSeq: '7',
+        },
+        '7',
+      );
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(listInbox).not.toHaveBeenCalled();
   });
 });

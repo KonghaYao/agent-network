@@ -39,6 +39,7 @@ const ROOM_EVENTS = [
   'message.recalled',
   'delivery.claimed',
   'delivery.renewed',
+  'delivery.progress',
   'delivery.completed',
   'delivery.failed',
   'delivery.cancelled',
@@ -63,6 +64,7 @@ const DELIVERY_STATUSES: readonly DeliveryStatus[] = [
 interface DeliveryEvent {
   readonly deliveryId: string;
   readonly messageId: string;
+  readonly recipientUserId: string | null;
   readonly status: DeliveryStatus;
   readonly previousStatus: DeliveryStatus | null;
   readonly attempt: number | null;
@@ -87,6 +89,7 @@ function asDeliveryEvent(value: unknown): DeliveryEvent | null {
   return {
     deliveryId,
     messageId,
+    recipientUserId: typeof payload.recipientUserId === 'string' ? payload.recipientUserId : null,
     status,
     previousStatus: asDeliveryStatus(payload.previousStatus),
     attempt: typeof payload.attempt === 'number' ? payload.attempt : null,
@@ -466,7 +469,20 @@ export function useRoomSync({
       queryClient.setQueryData<TimelineData>(
         queryKeys.messages.infinite(roomId, TIMELINE_PAGE_SIZE),
         (timeline) =>
-          patchTimelineDeliveryState(timeline, event.messageId, previousStatus, event.status, at),
+          patchTimelineDeliveryState(
+            timeline,
+            event.messageId,
+            previousStatus,
+            event.status,
+            at,
+            event.recipientUserId === null
+              ? undefined
+              : {
+                  deliveryId: event.deliveryId,
+                  recipientUserId: event.recipientUserId,
+                  attempt: event.attempt,
+                },
+          ),
       );
     };
 

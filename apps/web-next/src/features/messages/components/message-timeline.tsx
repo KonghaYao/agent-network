@@ -11,7 +11,7 @@ import {
 import { LoaderCircle } from 'lucide-react';
 import type { Virtualizer } from '@tanstack/react-virtual';
 import { Button } from '@/components/ui/button';
-import type { ChatMessage, MessageDelivery } from '../api/types';
+import type { ChatMessage } from '../api/types';
 import { visibleMessageWatermark, type TimelineRow } from '../lib/timeline-rows';
 import { MessageRow } from './message-row';
 import { ChatBanner } from './chat-states';
@@ -43,12 +43,14 @@ interface MessageTimelineProps {
   readonly roomId: string;
   readonly canPin: boolean;
   readonly canRecall: (message: ChatMessage) => boolean;
-  readonly deliveriesByMessage: ReadonlyMap<string, readonly MessageDelivery[]>;
   readonly recipientNames: ReadonlyMap<string, string>;
   readonly onJumpToMessage: (messageId: string) => void;
   readonly onPin: (messageId: string) => void;
   readonly onUnpin: (messageId: string) => void;
   readonly onRecall: (message: ChatMessage) => void;
+  readonly onCancelDelivery: (deliveryId: string) => void;
+  readonly onRetryDelivery: (deliveryId: string, attempt: number) => void;
+  readonly deliveryActionBusy: boolean;
 }
 
 const NEAR_BOTTOM_PX = 80;
@@ -73,12 +75,14 @@ export function MessageTimeline({
   roomId,
   canPin,
   canRecall,
-  deliveriesByMessage,
   recipientNames,
   onJumpToMessage,
   onPin,
   onUnpin,
   onRecall,
+  onCancelDelivery,
+  onRetryDelivery,
+  deliveryActionBusy,
 }: MessageTimelineProps) {
   const initializedRef = useRef(false);
   const nearBottomRef = useRef(true);
@@ -309,13 +313,15 @@ export function MessageTimeline({
                     roomId={roomId}
                     canPin={canPin}
                     canRecall={canRecall}
-                    deliveries={deliveriesByMessage.get(row.message.id) ?? []}
                     recipientNames={recipientNames}
                     onReply={onReply}
                     onJumpToMessage={onJumpToMessage}
                     onPin={onPin}
                     onUnpin={onUnpin}
                     onRecall={onRecall}
+                    onCancelDelivery={onCancelDelivery}
+                    onRetryDelivery={onRetryDelivery}
+                    deliveryActionBusy={deliveryActionBusy}
                   />
                 )}
               </div>

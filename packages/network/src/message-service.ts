@@ -143,12 +143,21 @@ export class MessageService {  readonly #db: Db;
         }
       }
 
+      let rootId: string | null = null;
+      let hop = 0;
       if (normalized.replyToMessageId !== null) {
         const replies = (await tx`
-          select room_seq, tombstone from messages
+          select id, room_seq, tombstone, root_id, hop
+          from messages
           where room_id = ${roomId} and id = ${normalized.replyToMessageId}
           limit 1
-        `) as unknown as { room_seq: string | number | bigint; tombstone: boolean }[];
+        `) as unknown as {
+          id: string;
+          room_seq: string | number | bigint;
+          tombstone: boolean;
+          root_id: string | null;
+          hop: number;
+        }[];
         const reply = replies[0];
         if (
           !reply ||
@@ -156,6 +165,12 @@ export class MessageService {  readonly #db: Db;
           BigInt(reply.room_seq) < BigInt(access.membership.readable_from_seq)
         ) {
           throw new AppError('INVALID_ARGUMENT', 'Reply target is not visible in this room');
+        }
+        // V1 parity: an Agent reply continues the parent's thread; a human
+        // reply keeps the reference but starts a new collaboration round.
+        if (principal.kind === 'agent') {
+          rootId = reply.root_id ?? reply.id;
+          hop = reply.hop + 1;
         }
       }
 
@@ -231,7 +246,13 @@ export class MessageService {  readonly #db: Db;
             'clientMessageId was already used with different content',
           );
         }
-        return this.#replay(tx, existing[0].id, true, principal.userId);
+        return this.#replay(
+          tx,
+          existing[0].id,
+          true,
+          principal.userId,
+          access.membership.readable_from_seq,
+        );
       }
 
       let requestHash: string | null = null;
@@ -270,7 +291,13 @@ export class MessageService {  readonly #db: Db;
           if (typeof row.result.messageId !== 'string') {
             throw new AppError('CONFLICT', 'Request is still being committed');
           }
-          return this.#replay(tx, row.result.messageId, true, principal.userId);
+          return this.#replay(
+            tx,
+            row.result.messageId,
+            true,
+            principal.userId,
+            access.membership.readable_from_seq,
+          );
         }
       }
 
@@ -290,11 +317,11 @@ export class MessageService {  readonly #db: Db;
       await tx`
         insert into messages (
           id, room_id, sender_user_id, room_seq, client_message_id,
-          content_hash, body, body_format, reply_to_message_id
+          content_hash, body, body_format, reply_to_message_id, root_id, hop
         ) values (
           ${messageId}, ${roomId}, ${principal.userId}, ${String(roomSeq)},
           ${normalized.clientMessageId}, ${normalized.contentHash}, ${normalized.body},
-          ${normalized.bodyFormat}, ${normalized.replyToMessageId}
+          ${normalized.bodyFormat}, ${normalized.replyToMessageId}, ${rootId}, ${hop}
         )
       `;
 
@@ -475,7 +502,12 @@ export class MessageService {  readonly #db: Db;
         const hasMore = rows.length > limit;
         const page = rows.slice(0, limit);
         return {
-          messages: await loadMessageViews(tx, page, principal.userId),
+          messages: await loadMessageViews(
+            tx,
+            page,
+            principal.userId,
+            readableFrom,
+          ),
           nextCursor: page.length > 0 ? seqString(page[page.length - 1]?.room_seq) : null,
           hasMore,
           ...base,
@@ -502,7 +534,12 @@ export class MessageService {  readonly #db: Db;
       const hasMore = rows.length > limit;
       const page = rows.slice(0, limit).reverse();
       return {
-        messages: await loadMessageViews(tx, page, principal.userId),
+        messages: await loadMessageViews(
+          tx,
+          page,
+          principal.userId,
+          readableFrom,
+        ),
         nextCursor:
           hasMore && page.length > 0 ? seqString(page[0]?.room_seq) : null,
         hasMore,
@@ -542,7 +579,12 @@ export class MessageService {  readonly #db: Db;
       `) as unknown as MessageRow[];
       const row = rows[0];
       if (!row) throw new AppError('NOT_FOUND', 'Message not found');
-      const views = await loadMessageViews(tx, [row], principal.userId);
+      const views = await loadMessageViews(
+        tx,
+        [row],
+        principal.userId,
+        access.membership.readable_from_seq,
+      );
       const view = views[0];
       if (!view) throw new AppError('NOT_FOUND', 'Message not found');
       return view;
@@ -733,7 +775,12 @@ export class MessageService {  readonly #db: Db;
       if (!message) throw new AppError('NOT_FOUND', 'Message not found');
 
       if (message.tombstone) {
-        return this.#messageViewById(tx, messageId, principal.userId);
+        return this.#messageViewById(
+        tx,
+        messageId,
+        principal.userId,
+        access.membership.readable_from_seq,
+      );
       }
 
       const isAuthor = message.sender_user_id === principal.userId;
@@ -789,7 +836,12 @@ export class MessageService {  readonly #db: Db;
           cancelledDeliveryIds,
         },
       });
-      return this.#messageViewById(tx, messageId, principal.userId);
+      return this.#messageViewById(
+        tx,
+        messageId,
+        principal.userId,
+        access.membership.readable_from_seq,
+      );
     });
   }
 
@@ -921,6 +973,7 @@ export class MessageService {  readonly #db: Db;
     tx: DbExecutor,
     messageId: string,
     viewerUserId: string,
+    readableFromSeq: string | number | bigint | null = null,
   ): Promise<MessageView> {
     const rows = (await tx`
       select
@@ -936,7 +989,7 @@ export class MessageService {  readonly #db: Db;
     `) as unknown as MessageRow[];
     const row = rows[0];
     if (!row) throw new AppError('NOT_FOUND', 'Message not found');
-    const views = await loadMessageViews(tx, [row], viewerUserId);
+    const views = await loadMessageViews(tx, [row], viewerUserId, readableFromSeq);
     const view = views[0];
     if (!view) throw new AppError('NOT_FOUND', 'Message not found');
     return view;
@@ -974,6 +1027,7 @@ export class MessageService {  readonly #db: Db;
     messageId: string,
     replayed: boolean,
     viewerUserId: string,
+    readableFromSeq: string | number | bigint | null = null,
   ): Promise<SendMessageResult> {
     const rows = (await tx`
       select
@@ -995,7 +1049,7 @@ export class MessageService {  readonly #db: Db;
       where source_message_id = ${messageId}
       order by recipient_user_id, id
     `) as unknown as DeliveryRow[];
-    const views = await loadMessageViews(tx, [row], viewerUserId);
+    const views = await loadMessageViews(tx, [row], viewerUserId, readableFromSeq);
     const message = views[0];
     if (!message) throw new Error('message view missing');
 

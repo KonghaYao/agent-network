@@ -8,6 +8,7 @@ import type {
   LeaveRoomResult,
   MessageAttachment,
   MessageDelivery,
+  MessageDeliveryStates,
   MessagePage,
   MessageTargetView,
   RoomAttachmentUpload,
@@ -398,6 +399,41 @@ function parseSeq(value: string): bigint | null {
   }
 }
 
+function projectMessageDeliveryStates(message: ChatMessage): ChatMessage {
+  if (message.senderUserId !== CURRENT_USER.userId) return message;
+  const deliveries = state.deliveries.filter(
+    (delivery) => delivery.sourceMessageId === message.id && delivery.originKind === 'message',
+  );
+  const counts = { pending: 0, claimed: 0, completed: 0, failed: 0, cancelled: 0 };
+  let claimedAt: string | null = null;
+  let updatedAt: string | null = null;
+  const recipients = deliveries.map((delivery) => {
+    counts[delivery.status] += 1;
+    if (delivery.status === 'claimed') {
+      if (claimedAt === null || (delivery.claimedAt !== null && delivery.claimedAt < claimedAt)) {
+        claimedAt = delivery.claimedAt;
+      }
+      if (updatedAt === null || delivery.updatedAt > updatedAt) updatedAt = delivery.updatedAt;
+    }
+    return {
+      deliveryId: delivery.id,
+      recipientUserId: delivery.recipientUserId,
+      status: delivery.status,
+      attempt: delivery.attempt,
+      claimedAt: delivery.claimedAt,
+      updatedAt: delivery.updatedAt,
+    };
+  });
+  const deliveryStates: MessageDeliveryStates = {
+    total: deliveries.length,
+    ...counts,
+    claimedAt,
+    updatedAt,
+    recipients,
+  };
+  return { ...message, deliveryStates };
+}
+
 export function queryRoomMessages(roomId: string, query: MessageQuery): MessageQueryResult {
   const room = state.rooms.find((item) => item.id === roomId);
   const messages = state.messages.get(roomId);
@@ -431,7 +467,7 @@ export function queryRoomMessages(roomId: string, query: MessageQuery): MessageQ
   return {
     kind: 'ok',
     page: {
-      messages: page,
+      messages: page.map(projectMessageDeliveryStates),
       nextCursor,
       hasMore,
       watermark: room.headSeq,
@@ -1051,7 +1087,10 @@ export function sendMockMessage(roomId: string, input: SendMessageInput): SendMo
     state.deliveries = [...state.deliveries, ...deliveries];
   }
 
-  return { kind: 'ok', result: { message, deliveries, replayed: false } };
+  return {
+    kind: 'ok',
+    result: { message: projectMessageDeliveryStates(message), deliveries, replayed: false },
+  };
 }
 
 function findMessageLocation(

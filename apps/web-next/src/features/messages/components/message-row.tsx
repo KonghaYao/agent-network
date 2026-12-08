@@ -11,12 +11,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { getInitials } from '@/lib/utils/initials';
 import { cn } from '@/lib/utils/cn';
-import type { ChatMessage, MessageDelivery } from '../api/types';
+import type { ChatMessage } from '../api/types';
 import { isOptimisticMessage } from '../lib/optimistic';
 import { formatMessageTime, type TimelineMessageRow } from '../lib/timeline-rows';
 import { MessageAttachments } from './message-attachments';
 import { MessageBody } from './message-body';
-import { MessageDeliveries, MessageDeliverySummary } from './message-deliveries';
+import { MessageDeliveries } from './message-deliveries';
 
 interface MessageRowProps {
   readonly row: TimelineMessageRow;
@@ -24,30 +24,39 @@ interface MessageRowProps {
   readonly roomId: string;
   readonly canPin: boolean;
   readonly canRecall: (message: ChatMessage) => boolean;
-  readonly deliveries: readonly MessageDelivery[];
   readonly recipientNames: ReadonlyMap<string, string>;
   readonly onReply: (message: ChatMessage) => void;
   readonly onJumpToMessage: (messageId: string) => void;
   readonly onPin: (messageId: string) => void;
   readonly onUnpin: (messageId: string) => void;
   readonly onRecall: (message: ChatMessage) => void;
+  readonly onCancelDelivery: (deliveryId: string) => void;
+  readonly onRetryDelivery: (deliveryId: string, attempt: number) => void;
+  readonly deliveryActionBusy: boolean;
 }
 
 function ReplyQuote({
   replyTo,
+  quote,
   own,
   onJump,
 }: {
   readonly replyTo: ChatMessage | null;
+  readonly quote: ChatMessage['quote'] | null | undefined;
   readonly own: boolean;
   readonly onJump: () => void;
 }) {
+  const sender =
+    replyTo?.senderDisplayName ??
+    (quote === null || quote === undefined ? null : quote.senderDisplayName);
   const preview =
-    replyTo === null
-      ? '引用了一条更早的消息'
-      : replyTo.tombstone
+    replyTo !== null
+      ? replyTo.tombstone
         ? '消息已撤回'
-        : replyTo.body.replace(/\s+/g, ' ').trim().slice(0, 80);
+        : replyTo.body.replace(/\s+/gu, ' ').trim().slice(0, 80)
+      : quote === null || quote === undefined
+        ? '引用了一条更早的消息'
+        : quote.preview;
   return (
     <button
       type="button"
@@ -57,11 +66,12 @@ function ReplyQuote({
         own ? 'border-primary-foreground/40 bg-primary-foreground/10' : 'border-border bg-muted/60',
       )}
       data-testid="reply-quote"
+      data-quote-bounded={quote === null || quote === undefined ? 'true' : 'false'}
     >
       <span
         className={cn('block font-medium', own ? 'text-primary-foreground' : 'text-foreground')}
       >
-        {replyTo === null ? '更早的消息' : `回复 ${replyTo.senderDisplayName}`}
+        {sender === null ? '更早的消息' : `回复 ${sender}`}
       </span>
       <span
         className={cn(
@@ -81,13 +91,15 @@ export const MessageRow = memo(function MessageRow({
   roomId,
   canPin,
   canRecall,
-  deliveries,
   recipientNames,
   onReply,
   onJumpToMessage,
   onPin,
   onUnpin,
   onRecall,
+  onCancelDelivery,
+  onRetryDelivery,
+  deliveryActionBusy,
 }: MessageRowProps) {
   const { message, isOwn, showSender, showTime, continuation, replyTo } = row;
   const time = formatMessageTime(message.createdAt);
@@ -153,6 +165,7 @@ export const MessageRow = memo(function MessageRow({
           {message.replyToMessageId === null ? null : (
             <ReplyQuote
               replyTo={replyTo}
+              quote={message.quote}
               own={isOwn}
               onJump={() => {
                 if (message.replyToMessageId !== null) onJumpToMessage(message.replyToMessageId);
@@ -201,13 +214,19 @@ export const MessageRow = memo(function MessageRow({
                 </div>
               ) : null}
 
-              {isOwn && deliveries.length > 0 ? (
-                <MessageDeliveries deliveries={deliveries} recipientNames={recipientNames} />
-              ) : isOwn &&
-                message.deliveryStates !== null &&
-                message.deliveryStates !== undefined &&
-                message.deliveryStates.total > 0 ? (
-                <MessageDeliverySummary states={message.deliveryStates} />
+              {isOwn &&
+              message.deliveryStates !== null &&
+              message.deliveryStates !== undefined &&
+              message.deliveryStates.total > 0 ? (
+                <MessageDeliveries
+                  states={message.deliveryStates}
+                  recipientNames={recipientNames}
+                  actions={{
+                    onCancel: onCancelDelivery,
+                    onRetry: onRetryDelivery,
+                    busy: deliveryActionBusy,
+                  }}
+                />
               ) : null}
             </>
           )}

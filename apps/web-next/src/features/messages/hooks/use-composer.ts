@@ -17,6 +17,7 @@ import {
   ensureSendIdentity,
   INVOKE_TARGETS_MAX,
   mergeAutoInvokeTarget,
+  mergeReplyAgentTarget,
   readComposerDraft,
   setTargetMode,
   validateInvokeTargets,
@@ -27,6 +28,7 @@ import {
   type SendIdentity,
 } from '../lib/composer-draft';
 import { describeMessageError } from '../lib/message-errors';
+import { appendMention } from '../lib/reply-target';
 import { useAttachmentUpload } from './use-attachment-upload';
 
 export type PickerMode = 'mention' | 'invoke';
@@ -101,6 +103,34 @@ export function useComposer({
   const composingRef = useRef(false);
   const compositionEndedAtRef = useRef<number | null>(null);
   const submittingRef = useRef(false);
+  const handledReplyRef = useRef<ReplyTarget | null>(null);
+
+  /**
+   * V1 parity: replying to an Agent prefills `@name` and registers invoke.
+   * The effect is keyed by the reply object, so cancelling and replying to the
+   * same message again re-applies, but manually deleting the token does not
+   * bring it back on the next render.
+   */
+  useEffect(() => {
+    const reply = replyTo;
+    if (reply === null || handledReplyRef.current === reply) return;
+    handledReplyRef.current = reply;
+    const mention = reply.mention;
+    if (mention === undefined || mention === null) return;
+    if (mention.userId === currentUserId) return;
+    // V1's Composer prefills the reply mention in an effect. The reply object
+    // is a local UI event, not an external store, so a synchronous update is
+    // intentional and bounded to one new reply selection.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTargets((current) =>
+      mergeReplyAgentTarget(current, {
+        userId: mention.userId,
+        displayName: mention.displayName,
+        kind: 'agent',
+      }),
+    );
+    setBody((current) => appendMention(current, mention.displayName));
+  }, [currentUserId, replyTo]);
 
   useEffect(() => {
     writeComposerDraft(roomId, { body, bodyFormat, targets, replyTo, identity });

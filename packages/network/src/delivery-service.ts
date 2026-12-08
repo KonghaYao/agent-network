@@ -2,9 +2,12 @@ import { AppError } from '@webots/contracts';
 import type { Db, DbExecutor } from '@webots/db';
 import type {
   ClaimDeliveryInput,
+  DeliveryCancelInput,
   DeliveryFailInput,
   DeliveryFinishInput,
   DeliveryProgressInput,
+  DeliveryReportInput,
+  DeliveryRetryInput,
   DeliveryView,
   InboxCategory,
   InboxPage,
@@ -29,6 +32,7 @@ import {
   optionalString,
   parseSeq,
   parseUuid,
+  requiredString,
   seqString,
 } from './sql.ts';
 import {
@@ -145,7 +149,8 @@ export class DeliveryService {
           and stream_seq > ${after.toString()}
           and type in (
             'delivery.claimed', 'delivery.completed', 'delivery.failed',
-            'delivery.retried', 'delivery.cancelled', 'delivery.released'
+            'delivery.retried', 'delivery.cancelled', 'delivery.released',
+            'delivery.progress'
           )
         order by stream_seq asc
         limit ${limit + 1}
@@ -428,6 +433,58 @@ export class DeliveryService {
     });
   }
 
+  /**
+   * Record progress text on the active attempt. This is not a heartbeat and
+   * never changes the delivery state; it only clears the "no update" hint and
+   * emits a room receipt so the sender can see the Agent is still working.
+   */
+  async report(
+    principal: NetworkPrincipal,
+    deliveryIdInput: string,
+    input: DeliveryReportInput,
+  ): Promise<DeliveryView> {
+    const deliveryId = parseUuid(deliveryIdInput, 'deliveryId');
+    const { attempt, claimId } = normalizeProgress(input);
+    const report = requiredString(input.report, 'report', NETWORK_LIMITS.reportMax);
+
+    return this.#db.begin(async (tx) => {
+      const delivery = await lockDelivery(tx, principal, deliveryId);
+      requireCurrentAttempt(delivery, attempt, claimId);
+      if (delivery.status !== 'claimed') {
+        throw new AppError('DELIVERY_STATE_INVALID', 'Delivery is not claimed');
+      }
+      await requireUnexpiredLease(tx, deliveryId);
+      await ensureDeliveryMembership(tx, principal, delivery);
+
+      const updated = (await tx`
+        update deliveries
+        set updated_at = clock_timestamp()
+        where id = ${deliveryId}
+        returning *
+      `) as unknown as DeliveryRow[];
+
+      await tx`
+        update delivery_attempts
+        set reported_at = clock_timestamp(), report = ${report}
+        where delivery_id = ${deliveryId} and attempt = ${attempt}
+      `;
+
+      await this.#appendDeliveryEvent(tx, principal.userId, 'progress', delivery, {
+        deliveryId,
+        roomId: delivery.room_id,
+        sourceMessageId: delivery.source_message_id,
+        status: 'claimed',
+        attempt,
+        claimId,
+        report,
+      });
+
+      const next = updated[0];
+      if (!next) throw deliveryNotFound();
+      return deliveryView(next);
+    });
+  }
+
   async finish(
     principal: NetworkPrincipal,
     deliveryIdInput: string,
@@ -455,22 +512,139 @@ export class DeliveryService {
     );
   }
 
+  /**
+   * Cancel unfinished work. The recipient, the message sender and the room
+   * owner may cancel, matching V1. A terminal delivery is never touched:
+   * `cancelled` is idempotent, while completed/failed returns CONFLICT.
+   */
+  async cancel(
+    principal: NetworkPrincipal,
+    deliveryIdInput: string,
+    input: DeliveryCancelInput = {},
+  ): Promise<DeliveryView> {
+    const deliveryId = parseUuid(deliveryIdInput, 'deliveryId');
+    const reason = optionalString(input.reason, 'reason', NETWORK_LIMITS.reportMax);
+
+    return this.#db.begin(async (tx) => {
+      const delivery = await this.#loadControllableDelivery(tx, principal, deliveryId);
+      if (delivery.status === 'cancelled') return deliveryView(delivery);
+      if (delivery.status === 'completed' || delivery.status === 'failed') {
+        throw new AppError('CONFLICT', 'Finished work cannot be cancelled', {
+          details: [{ reason: `delivery_${delivery.status}` }],
+        });
+      }
+
+      const wasPending = delivery.status === 'pending';
+      const previousStatus = delivery.status;
+      const updated = (await tx`
+        update deliveries
+        set status = 'cancelled',
+            claim_id = null,
+            claimed_by_user_id = null,
+            claimed_by_device_id = null,
+            claimed_by_connection_id = null,
+            claimed_at = null,
+            lease_expires_at = null,
+            next_attempt_at = null,
+            last_error = ${reason},
+            cancelled_at = clock_timestamp(),
+            updated_at = clock_timestamp()
+        where id = ${deliveryId}
+        returning *
+      `) as unknown as DeliveryRow[];
+
+      if (previousStatus === 'claimed') {
+        await tx`
+          update delivery_attempts
+          set outcome = 'cancelled',
+              finished_at = clock_timestamp(),
+              report = ${reason}
+          where delivery_id = ${deliveryId}
+            and attempt = ${delivery.attempt}
+            and outcome is null
+        `;
+      }
+      if (wasPending) {
+        await adjustInboxPendingCount(tx, delivery.recipient_user_id, -1);
+      }
+      await this.#appendDeliveryEvent(tx, principal.userId, 'cancelled', delivery, {
+        deliveryId,
+        roomId: delivery.room_id,
+        sourceMessageId: delivery.source_message_id,
+        status: 'cancelled',
+        previousStatus,
+        attempt: delivery.attempt,
+        claimId: delivery.claim_id,
+        ...(reason === null ? {} : { reason }),
+      });
+
+      const next = updated[0];
+      if (!next) throw deliveryNotFound();
+      return deliveryView(next);
+    });
+  }
+
+  /**
+   * Requeue failed, cancelled or stuck claimed work by its observed attempt.
+   * Recipient, message sender and room owner are allowed; the source message
+   * must still exist and must not be tombstoned. A sender/owner may omit the
+   * claim id, which is exactly how a stuck claimed delivery is released
+   * without waiting for the lease.
+   */
   async retry(
     principal: NetworkPrincipal,
     deliveryIdInput: string,
-    input: DeliveryProgressInput,
+    input: DeliveryRetryInput,
   ): Promise<DeliveryView> {
     const deliveryId = parseUuid(deliveryIdInput, 'deliveryId');
-    const { attempt, claimId } = normalizeProgress(input);
+    const attempt = normalizeExpectedAttempt(input.attempt);
+    const claimId =
+      input.claimId === undefined || input.claimId === null
+        ? null
+        : parseUuid(input.claimId, 'claimId');
 
     return this.#db.begin(async (tx) => {
-      const delivery = await lockDelivery(tx, principal, deliveryId);
-      requireCurrentAttempt(delivery, attempt, claimId);
-      if (delivery.status !== 'failed') {
-        throw new AppError('DELIVERY_STATE_INVALID', 'Only a failed delivery can be retried');
+      const delivery = await this.#loadControllableDelivery(tx, principal, deliveryId);
+      if (delivery.attempt !== attempt) {
+        throw new AppError('STALE_ATTEMPT', 'The claim was superseded by another attempt');
       }
-      await ensureDeliveryMembership(tx, principal, delivery);
+      if (delivery.status === 'pending') {
+        // A lost response may replay the same requeue.
+        return deliveryView(delivery);
+      }
+      if (
+        delivery.status !== 'failed' &&
+        delivery.status !== 'cancelled' &&
+        delivery.status !== 'claimed'
+      ) {
+        throw new AppError('DELIVERY_STATE_INVALID', 'Delivery cannot be retried');
+      }
+      if (
+        delivery.status === 'claimed' &&
+        claimId !== null &&
+        delivery.claim_id !== claimId
+      ) {
+        throw new AppError('STALE_ATTEMPT', 'The claim was superseded by another attempt');
+      }
+      if (delivery.origin_kind === 'message') {
+        await assertMessageSourceAvailable(tx, delivery);
+      }
+      await ensureDeliveryMembership(
+        tx,
+        { ...principal, userId: delivery.recipient_user_id },
+        delivery,
+      );
 
+      const pending = (await tx`
+        select count(*)::int as count
+        from deliveries
+        where recipient_user_id = ${delivery.recipient_user_id} and status = 'pending'
+      `) as unknown as { count: number }[];
+      if ((pending[0]?.count ?? 0) >= NETWORK_LIMITS.pendingPerActor) {
+        throw new AppError('LIMIT', 'The recipient has too much pending work');
+      }
+
+      const previousStatus = delivery.status;
       const updated = (await tx`
         update deliveries
         set status = 'pending',
@@ -482,24 +656,72 @@ export class DeliveryService {
             lease_expires_at = null,
             next_attempt_at = clock_timestamp(),
             last_error = null,
+            cancelled_at = null,
             updated_at = clock_timestamp()
         where id = ${deliveryId}
         returning *
       `) as unknown as DeliveryRow[];
 
-      await adjustInboxPendingCount(tx, principal.userId, 1);
+      if (previousStatus === 'claimed') {
+        await tx`
+          update delivery_attempts
+          set outcome = 'released',
+              finished_at = clock_timestamp(),
+              report = 'retried'
+          where delivery_id = ${deliveryId}
+            and attempt = ${delivery.attempt}
+            and outcome is null
+        `;
+      }
+      await adjustInboxPendingCount(tx, delivery.recipient_user_id, 1);
       await this.#appendDeliveryEvent(tx, principal.userId, 'retried', delivery, {
         deliveryId,
         roomId: delivery.room_id,
         sourceMessageId: delivery.source_message_id,
         status: 'pending',
-        attempt,
+        previousStatus,
+        attempt: delivery.attempt,
+        claimId: delivery.claim_id,
       });
 
       const next = updated[0];
       if (!next) throw deliveryNotFound();
       return deliveryView(next);
     });
+  }
+
+  /**
+   * Load a delivery for a control action (cancel/retry). The caller must be
+   * the recipient, the source message sender or an active room owner. Others
+   * get the same NOT_FOUND as a missing delivery so ids cannot be probed.
+   */
+  async #loadControllableDelivery(
+    tx: DbExecutor,
+    principal: NetworkPrincipal,
+    deliveryId: string,
+  ): Promise<DeliveryRow> {
+    const rows = (await tx`
+      select d.*, m.sender_user_id as source_sender_user_id
+      from deliveries d
+      left join messages m on m.id = d.source_message_id
+      where d.id = ${deliveryId}
+      for update of d
+    `) as unknown as (DeliveryRow & { readonly source_sender_user_id: string | null })[];
+    const delivery = rows[0];
+    if (!delivery) throw deliveryNotFound();
+    if (delivery.recipient_user_id === principal.userId) return delivery;
+    if (delivery.source_sender_user_id === principal.userId) return delivery;
+    if (delivery.room_id !== null) {
+      const owners = (await tx`
+        select role from room_memberships
+        where room_id = ${delivery.room_id}
+          and user_id = ${principal.userId}
+          and left_at is null
+        limit 1
+      `) as unknown as { role: 'owner' | 'admin' | 'member' }[];
+      if (owners[0]?.role === 'owner') return delivery;
+    }
+    throw deliveryNotFound();
   }
 
   /**
@@ -740,7 +962,14 @@ export class DeliveryService {
   async #appendDeliveryEvent(
     tx: DbExecutor,
     userId: string,
-    eventType: 'claimed' | 'renewed' | 'completed' | 'failed' | 'cancelled' | 'retried',
+    eventType:
+      | 'claimed'
+      | 'renewed'
+      | 'progress'
+      | 'completed'
+      | 'failed'
+      | 'cancelled'
+      | 'retried',
     delivery: DeliveryRow,
     payload: Readonly<Record<string, unknown>>,
   ): Promise<void> {
@@ -753,19 +982,50 @@ export class DeliveryService {
         : delivery.claim_id;
     const runId = typeof payload.runId === 'string' ? payload.runId : null;
     const reason = typeof payload.reason === 'string' ? payload.reason : null;
+    const report = typeof payload.report === 'string' ? payload.report : null;
     await appendDeliveryStateEvent(tx, {
       actorUserId: userId,
       deliveryId: delivery.id,
-      recipientUserId: userId,
+      // The inbox event belongs to the delivery recipient, not to a sender
+      // or owner who happens to be the actor for a cancel/retry action.
+      recipientUserId: delivery.recipient_user_id,
       roomId: delivery.room_id,
       messageId: delivery.source_message_id,
       eventType,
       status,
-      previousStatus: delivery.status,
+      previousStatus:
+        typeof payload.previousStatus === 'string' ? payload.previousStatus : delivery.status,
       attempt,
       claimId,
       runId,
       reason,
+      report,
+    });
+  }
+}
+
+function normalizeExpectedAttempt(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw new AppError('INVALID_ARGUMENT', 'attempt must be a positive integer');
+  }
+  return value;
+}
+
+/**
+ * Retry/cancel must not resurrect work whose source message was recalled.
+ * The explicit reason lets clients distinguish this from a stale attempt.
+ */
+async function assertMessageSourceAvailable(
+  tx: DbExecutor,
+  delivery: DeliveryRow,
+): Promise<void> {
+  if (delivery.source_message_id === null) return;
+  const rows = (await tx`
+    select tombstone from messages where id = ${delivery.source_message_id} limit 1
+  `) as unknown as { tombstone: boolean }[];
+  if (!rows[0] || rows[0].tombstone) {
+    throw new AppError('CONFLICT', 'The source message was recalled', {
+      details: [{ reason: 'message_recalled' }],
     });
   }
 }

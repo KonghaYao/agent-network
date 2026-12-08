@@ -140,6 +140,19 @@ export interface MessageTargetView {
 }
 
 /**
+ * One sender-visible delivery row. The sender needs the id and attempt to
+ * cancel a stuck pending/claimed delivery or retry a failed/cancelled one.
+ */
+export interface MessageDeliveryRecipientState {
+  readonly deliveryId: string;
+  readonly recipientUserId: string;
+  readonly status: DeliveryStatus;
+  readonly attempt: number;
+  readonly claimedAt: string | null;
+  readonly updatedAt: string;
+}
+
+/**
  * Sender-facing receipt counts for one message. Only messages authored by the
  * requesting principal carry this projection; other members never see another
  * sender's delivery progress. `claimedAt`/`updatedAt` are the earliest active
@@ -154,6 +167,22 @@ export interface MessageDeliveryStates {
   readonly cancelled: number;
   readonly claimedAt: string | null;
   readonly updatedAt: string | null;
+  /** Per-recipient rows for the same batch; never contains other senders. */
+  readonly recipients: readonly MessageDeliveryRecipientState[];
+}
+
+/**
+ * Bounded reply context, resolved at read time from `replyToMessageId`.
+ * `null` when the parent is missing, recalled, outside the reader's boundary
+ * or its sender no longer exists; the reply id itself remains available.
+ */
+export interface MessageQuoteView {
+  readonly messageId: string;
+  readonly senderUserId: string;
+  readonly senderDisplayName: string;
+  readonly senderKind: 'human' | 'agent';
+  readonly preview: string;
+  readonly createdAt: string;
 }
 
 export interface MessageView {
@@ -168,6 +197,11 @@ export interface MessageView {
   readonly body: string;
   readonly bodyFormat: MessageBodyFormat;
   readonly replyToMessageId: string | null;
+  /** Thread root for Agent replies; null when a human starts a new round. */
+  readonly rootId: string | null;
+  /** Reply depth within the thread root; 0 for a new round. */
+  readonly hop: number;
+  readonly quote: MessageQuoteView | null;
   readonly tombstone: boolean;
   readonly pinned: boolean;
   readonly recalledAt: string | null;
@@ -619,6 +653,25 @@ export interface DeliveryProgressInput {
   readonly attempt: number;
   readonly claimId: string;
   readonly leaseSeconds?: number;
+}
+
+/** Recipient progress text; does not end the attempt or change its state. */
+export interface DeliveryReportInput extends DeliveryProgressInput {
+  readonly report: string;
+}
+
+export interface DeliveryCancelInput {
+  readonly reason?: string | null;
+}
+
+/**
+ * Explicit requeue. `attempt` is the source attempt the caller observed; a
+ * sender/owner may omit `claimId`, while a recipient's claimed retry must
+ * still match the active claim when it is supplied.
+ */
+export interface DeliveryRetryInput {
+  readonly attempt: number;
+  readonly claimId?: string | null;
 }
 
 export interface DeliveryFinishInput extends DeliveryProgressInput {

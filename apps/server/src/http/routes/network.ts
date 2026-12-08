@@ -987,12 +987,46 @@ export function registerNetworkRoutes(
     return c.json({ delivery });
   });
 
+  app.post('/api/network/deliveries/:deliveryId/report', async (c) => {
+    const body = await readBody(c);
+    const delivery = await network.deliveries.report(
+      principalOf(c),
+      c.req.param('deliveryId'),
+      {
+        ...progressInput(body),
+        report: requireStringField(body, 'report'),
+      },
+    );
+    return c.json({ delivery });
+  });
+
+  app.post('/api/network/deliveries/:deliveryId/cancel', async (c) => {
+    const body = await readOptionalBody(c);
+    const delivery = await network.deliveries.cancel(
+      principalOf(c),
+      c.req.param('deliveryId'),
+      {
+        ...(body.reason === undefined ? {} : { reason: body.reason as string | null }),
+      },
+    );
+    return c.json({ delivery });
+  });
+
   app.post('/api/network/deliveries/:deliveryId/retry', async (c) => {
     const body = await readBody(c);
+    const attempt = body.attempt;
+    if (typeof attempt !== 'number') {
+      throw new AppError('INVALID_ARGUMENT', 'attempt is required');
+    }
     const delivery = await network.deliveries.retry(
       principalOf(c),
       c.req.param('deliveryId'),
-      progressInput(body),
+      {
+        attempt,
+        ...(body.claimId === undefined || body.claimId === null
+          ? {}
+          : { claimId: body.claimId as string }),
+      },
     );
     return c.json({ delivery });
   });

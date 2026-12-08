@@ -88,3 +88,28 @@ export async function listSentDeliveries(
   );
   return body.deliveries;
 }
+
+function deliveryPath(deliveryId: string): string {
+  return `/api/network/deliveries/${encodeURIComponent(deliveryId)}`;
+}
+
+export function cancelDelivery(deliveryId: string, reason?: string): Promise<MessageDelivery> {
+  return apiRequest<{ delivery: MessageDelivery }>(`${deliveryPath(deliveryId)}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify(reason === undefined ? {} : { reason }),
+  }).then((body) => body.delivery);
+}
+
+export function retryDelivery(
+  deliveryId: string,
+  attempt: number,
+  claimId?: string | null,
+): Promise<MessageDelivery> {
+  return apiRequest<{ delivery: MessageDelivery }>(`${deliveryPath(deliveryId)}/retry`, {
+    method: 'POST',
+    body: JSON.stringify({
+      attempt,
+      ...(claimId === undefined || claimId === null ? {} : { claimId }),
+    }),
+  }).then((body) => body.delivery);
+}

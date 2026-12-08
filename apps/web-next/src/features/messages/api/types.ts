@@ -31,6 +31,24 @@ export interface MessageTargetView {
   readonly invoke: boolean;
 }
 
+export interface MessageQuote {
+  readonly messageId: string;
+  readonly senderUserId: string;
+  readonly senderDisplayName: string;
+  readonly senderKind: PersonKind;
+  readonly preview: string;
+  readonly createdAt: string;
+}
+
+export interface MessageDeliveryRecipientState {
+  readonly deliveryId: string;
+  readonly recipientUserId: string;
+  readonly status: DeliveryStatus;
+  readonly attempt: number;
+  readonly claimedAt: string | null;
+  readonly updatedAt: string;
+}
+
 export interface MessageAttachment {
   readonly fileRefId: string;
   readonly fileId: string;
@@ -56,6 +74,9 @@ export interface ChatMessage {
   readonly body: string;
   readonly bodyFormat: 'markdown' | 'text';
   readonly replyToMessageId: string | null;
+  readonly rootId?: string | null;
+  readonly hop?: number;
+  readonly quote?: MessageQuote | null;
   readonly tombstone: boolean;
   readonly pinned: boolean;
   readonly recalledAt: string | null;
@@ -118,6 +139,8 @@ export interface MessageDeliveryStates {
   readonly cancelled: number;
   readonly claimedAt: string | null;
   readonly updatedAt: string | null;
+  /** Per-recipient rows projected with the message page (sender only). */
+  readonly recipients?: readonly MessageDeliveryRecipientState[];
 }
 
 export interface ChatMessage {
@@ -131,6 +154,9 @@ export interface ChatMessage {
   readonly body: string;
   readonly bodyFormat: 'markdown' | 'text';
   readonly replyToMessageId: string | null;
+  readonly rootId?: string | null;
+  readonly hop?: number;
+  readonly quote?: MessageQuote | null;
   readonly tombstone: boolean;
   readonly pinned: boolean;
   readonly recalledAt: string | null;

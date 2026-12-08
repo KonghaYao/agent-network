@@ -1,0 +1,229 @@
+{
+  "run": "m6-25-chat-p1",
+  "generated_at": "2026-12-08T05:16:47.802Z",
+  "app": "https://tmp-1.peri-code.dev",
+  "humans": {
+    "jia": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+    "yi": "84e7febb-b88f-4b0d-8b52-a135abd70dee"
+  },
+  "group_room": "00b91a1c-8966-4701-b5f9-d984c304cec0",
+  "direct_room": "ba25c7d4-c346-498c-adc3-ddef2c84b15c",
+  "history_message_id": "ab536e87-b6e4-4edf-88f1-b70d9bee6a16",
+  "delivery_id": "f060814d-ea57-4649-a574-4ffed3ac01b7",
+  "delivery_message_id": "d99daf7a-0b3a-479d-bd5c-428174356579",
+  "agent_reply_message_id": "99056998-f19b-40ba-a055-6e98e7a4fdb7",
+  "invitation_room_id": "0c5cf3f9-2389-4d1b-b36e-31df0772a2f3",
+  "db": [
+    "17",
+    "17",
+    "25",
+    "34"
+  ],
+  "results": [
+    {
+      "id": "login",
+      "name": "m6_jia and m6_yi real Logto sessions",
+      "ok": true,
+      "detail": {
+        "jia": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+        "yi": "84e7febb-b88f-4b0d-8b52-a135abd70dee"
+      }
+    },
+    {
+      "id": "fixture-room",
+      "name": "m6_jia can read the group room",
+      "ok": true,
+      "detail": {
+        "roomId": "00b91a1c-8966-4701-b5f9-d984c304cec0",
+        "title": "user-test 项目群",
+        "headSeq": "17"
+      }
+    },
+    {
+      "id": "G11-history-projection",
+      "name": "historical message carries sender-only recipient rows",
+      "ok": true,
+      "detail": {
+        "pages": 1,
+        "messageId": "ab536e87-b6e4-4edf-88f1-b70d9bee6a16",
+        "roomSeq": "16",
+        "deliveryStates": {
+          "total": 1,
+          "pending": 0,
+          "claimed": 0,
+          "completed": 1,
+          "failed": 0,
+          "cancelled": 0,
+          "claimedAt": null,
+          "updatedAt": null,
+          "recipients": [
+            {
+              "deliveryId": "d454a304-d8b3-4f0f-98b7-c582493c0958",
+              "recipientUserId": "18c052b0-8915-48ce-903c-bfedc24f7148",
+              "status": "completed",
+              "attempt": 1,
+              "claimedAt": "2026-12-08T02:53:23.516Z",
+              "updatedAt": "2026-12-08T02:53:23.516Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "G11-batch",
+      "name": "per-recipient delivery id/attempt/status are projected",
+      "ok": true,
+      "detail": {
+        "recipient": {
+          "deliveryId": "d454a304-d8b3-4f0f-98b7-c582493c0958",
+          "recipientUserId": "18c052b0-8915-48ce-903c-bfedc24f7148",
+          "status": "completed",
+          "attempt": 1,
+          "claimedAt": "2026-12-08T02:53:23.516Z",
+          "updatedAt": "2026-12-08T02:53:23.516Z"
+        }
+      }
+    },
+    {
+      "id": "G15-projection",
+      "name": "history rows expose root_id/hop/quote",
+      "ok": true,
+      "detail": {
+        "sample": {
+          "id": "3e5d1c01-9540-432b-84e5-c9e89d001ac3",
+          "rootId": null,
+          "hop": 0,
+          "replyTo": null,
+          "quote": null
+        }
+      }
+    },
+    {
+      "id": "G12-fixture",
+      "name": "created one direct Agent delivery without a group message",
+      "ok": true,
+      "detail": {
+        "roomKind": "direct",
+        "deliveryId": "f060814d-ea57-4649-a574-4ffed3ac01b7",
+        "messageId": "d99daf7a-0b3a-479d-bd5c-428174356579",
+        "rootId": null,
+        "hop": 0,
+        "quote": null,
+        "finalState": "restored to pending"
+      }
+    },
+    {
+      "id": "G12-mcp-catalog",
+      "name": "manual MCP exposes report/cancel/retry",
+      "ok": true,
+      "detail": {
+        "tools": [
+          "network_me",
+          "network_rooms",
+          "network_search",
+          "network_read",
+          "network_send",
+          "network_inbox",
+          "delivery_claim",
+          "delivery_report",
+          "delivery_renew",
+          "delivery_finish",
+          "delivery_cancel",
+          "delivery_retry"
+        ]
+      }
+    },
+    {
+      "id": "G15-agent-reply",
+      "name": "Agent reply persists root/hop and a bounded quote",
+      "ok": true,
+      "detail": {
+        "messageId": "99056998-f19b-40ba-a055-6e98e7a4fdb7",
+        "rootId": "d99daf7a-0b3a-479d-bd5c-428174356579",
+        "hop": 1,
+        "quote": {
+          "messageId": "d99daf7a-0b3a-479d-bd5c-428174356579",
+          "senderUserId": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+          "senderDisplayName": "甲",
+          "senderKind": "human",
+          "preview": "m6-25 验收：请报告阶段进度，完成后我会恢复本次投递状态",
+          "createdAt": "2026-12-08T05:16:42.532Z"
+        },
+        "error": null
+      }
+    },
+    {
+      "id": "G12-claim",
+      "name": "Worker B claims the pending delivery",
+      "ok": true,
+      "detail": {
+        "status": "claimed",
+        "attempt": 1,
+        "claimId": "63dd0940-7080-4216-b722-b34766f6b50d"
+      }
+    },
+    {
+      "id": "G12-report",
+      "name": "delivery_report keeps claimed and records progress",
+      "ok": true,
+      "detail": {
+        "status": "claimed",
+        "attempt": 1,
+        "error": null
+      }
+    },
+    {
+      "id": "G12-retry-claimed",
+      "name": "sender/owner can requeue a stuck claimed delivery",
+      "ok": true,
+      "detail": {
+        "status": "pending",
+        "attempt": 1
+      }
+    },
+    {
+      "id": "G12-cancel",
+      "name": "owner can cancel pending work",
+      "ok": true,
+      "detail": {
+        "status": "cancelled",
+        "cancelledAt": "2026-12-08T05:16:46.200Z"
+      }
+    },
+    {
+      "id": "G12-retry-cancelled",
+      "name": "cancelled work can be retried and state is restored",
+      "ok": true,
+      "detail": {
+        "status": "pending",
+        "owner": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112"
+      }
+    },
+    {
+      "id": "G12-db",
+      "name": "delivery events and progress persisted; no head/read change",
+      "ok": true,
+      "detail": {
+        "row": [
+          "pending",
+          "1",
+          "t",
+          "t",
+          "4",
+          "2"
+        ]
+      }
+    },
+    {
+      "id": "G18-inbox-event",
+      "name": "inbox invitation event created for m6_jia",
+      "ok": true,
+      "detail": {
+        "roomId": "0c5cf3f9-2389-4d1b-b36e-31df0772a2f3",
+        "invitationId": "ea924494-9b2e-44af-9a2f-0cbe9bbc8afd",
+        "status": "pending"
+      }
+    }
+  ],
+  "ok": true
+}

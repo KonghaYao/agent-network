@@ -106,7 +106,7 @@ describe('MCP service', () => {
     await client.close();
   });
 
-  test('adds exactly the three delivery tools on the manual catalog', async () => {
+  test('adds exactly the six delivery tools on the manual catalog', async () => {
     const service = createMcpService({
       name: 'webots-server-mcp-manual',
       version: '0.1.0',
@@ -155,11 +155,21 @@ describe('MCP service', () => {
       'file_move',
       'file_history',
       'delivery_claim',
+      'delivery_report',
       'delivery_renew',
       'delivery_finish',
+      'delivery_cancel',
+      'delivery_retry',
     ]);
-    expect(tools.tools.length).toBe(20);
-    for (const name of ['delivery_claim', 'delivery_renew', 'delivery_finish']) {
+    expect(tools.tools.length).toBe(23);
+    for (const name of [
+      'delivery_claim',
+      'delivery_report',
+      'delivery_renew',
+      'delivery_finish',
+      'delivery_cancel',
+      'delivery_retry',
+    ]) {
       expect(tools.tools.find((tool) => tool.name === name)?.inputSchema.type).toBe('object');
     }
 

@@ -13,10 +13,17 @@ export interface ComposerTarget {
   readonly invoke: boolean;
 }
 
+export interface ReplyMention {
+  readonly userId: string;
+  readonly displayName: string;
+}
+
 export interface ReplyTarget {
   readonly id: string;
   readonly senderDisplayName: string;
   readonly body: string;
+  /** V1 parity: replying to an Agent prefills `@name` and dispatches work. */
+  readonly mention?: ReplyMention | null;
 }
 
 export interface SendIdentity {
@@ -181,6 +188,35 @@ export function validateInvokeTargets(targets: readonly ComposerTarget[]): strin
     return `一次最多派活给 ${String(INVOKE_TARGETS_MAX)} 个 Agent，请先移除一个目标。`;
   }
   return null;
+}
+
+/**
+ * Idempotently add an Agent as both mention and invoke. Used when replying to
+ * an Agent: the reply prefills `@name` and dispatches work without toggling an
+ * existing picker selection off.
+ */
+export function mergeReplyAgentTarget(
+  targets: readonly ComposerTarget[],
+  agent: { readonly userId: string; readonly displayName: string; readonly kind: PersonKind },
+): ComposerTarget[] {
+  if (agent.kind !== 'agent') return targets.slice();
+  const existing = targets.find((target) => target.userId === agent.userId);
+  if (existing === undefined) {
+    return [
+      ...targets,
+      {
+        userId: agent.userId,
+        displayName: agent.displayName,
+        kind: agent.kind,
+        mention: true,
+        invoke: true,
+      },
+    ];
+  }
+  if (existing.mention && existing.invoke) return targets.slice();
+  return targets.map((target) =>
+    target.userId === agent.userId ? { ...target, mention: true, invoke: true } : target,
+  );
 }
 
 export function setTargetMode(
