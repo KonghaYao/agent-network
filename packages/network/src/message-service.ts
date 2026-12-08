@@ -326,6 +326,29 @@ export class MessageService {  readonly #db: Db;
       });
 
       const deliveryIds: string[] = [];
+      // V1 parity: a human mention is a personal reminder, not work. It writes
+      // an inbox event so the human can be woken, but never a delivery and
+      // never a pending_count change.
+      for (const target of targets) {
+        if (!target.mention) continue;
+        if (targetKinds.get(target.userId) !== 'human') continue;
+        await appendEvent(tx, {
+          streamKey: inboxStreamKey(target.userId),
+          type: 'mention.reminder',
+          actorUserId: principal.userId,
+          onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
+          entityType: 'message',
+          entityId: messageId,
+          payload: {
+            messageId,
+            roomId,
+            roomSeq: String(roomSeq),
+            senderUserId: principal.userId,
+            recipientUserId: target.userId,
+          },
+        });
+      }
+
       for (const target of targets.filter((item) => item.invoke)) {
         const membership = targetMemberships.get(target.userId);
         if (!membership) throw new Error('target membership disappeared');
@@ -526,16 +549,20 @@ export class MessageService {  readonly #db: Db;
     input: MarkReadInput,
   ): Promise<MarkReadResult> {
     const roomId = parseUuid(roomIdInput, 'roomId');
-    const lastReadSeq = parseSeq(input.lastReadSeq, 'lastReadSeq');
+    const requested = parseSeq(input.lastReadSeq, 'lastReadSeq');
 
     return this.#db.begin(async (tx) => {
       const access = await loadRoomAccess(tx, principal, roomId);
-      if (lastReadSeq > BigInt(access.room.head_seq)) {
-        throw new AppError('INVALID_ARGUMENT', 'lastReadSeq is ahead of the room head');
-      }
+      // V1 parity: clamp the watermark into the member's readable window and
+      // the room head instead of rejecting an out-of-range client value. The
+      // persisted position never moves backwards (greatest below).
+      const head = BigInt(access.room.head_seq);
+      const readableFrom = BigInt(access.membership.readable_from_seq);
+      const capped = requested < head ? requested : head;
+      const target = readableFrom > capped ? readableFrom : capped;
       const rows = (await tx`
         insert into read_positions (user_id, room_id, last_read_seq)
-        values (${principal.userId}, ${roomId}, ${lastReadSeq.toString()})
+        values (${principal.userId}, ${roomId}, ${target.toString()})
         on conflict (user_id, room_id) do update
           set last_read_seq = greatest(
             read_positions.last_read_seq,

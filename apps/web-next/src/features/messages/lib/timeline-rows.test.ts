@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { makeMessage } from '@/test/message-fixtures';
-import { buildTimelineRows, estimateRowSize, formatDayLabel } from './timeline-rows';
+import {
+  buildTimelineRows,
+  estimateRowSize,
+  formatDayLabel,
+  visibleMessageWatermark,
+} from './timeline-rows';
 
 const at = (day: number, hour: number, minute: number): string =>
   new Date(2026, 10, day, hour, minute, 0).toISOString();
@@ -97,6 +102,30 @@ describe('timeline-rows', () => {
     expect(messageRow?.kind === 'message' ? messageRow.isOwn : null).toBe(true);
     expect(estimateRowSize(messageRow)).toBeGreaterThan(72);
     expect(estimateRowSize(undefined)).toBe(56);
+  });
+
+  it('derives the read watermark only from rows intersecting the viewport', () => {
+    const rows = buildTimelineRows(
+      [
+        makeMessage({ id: 'm1', roomSeq: '1', createdAt: at(4, 10, 0) }),
+        makeMessage({ id: 'm2', roomSeq: '2', createdAt: at(4, 10, 1) }),
+        makeMessage({ id: 'm3', roomSeq: '3', createdAt: at(4, 10, 2) }),
+      ],
+      { currentUserId: 'me', unreadFromSeq: null, unreadCount: 0 },
+    );
+    const messageIndexes = rows
+      .map((row, index) => (row.kind === 'message' ? index : -1))
+      .filter((index) => index >= 0);
+
+    // Row 0 is the date separator. Viewport covers only message seq 2.
+    const items = rows.map((_, index) => ({
+      index,
+      start: index * 40,
+      end: index * 40 + 40,
+    }));
+    expect(visibleMessageWatermark(rows, items, 45, 85)).toBe('2');
+    expect(visibleMessageWatermark(rows, items, 400, 500)).toBeNull();
+    expect(messageIndexes).toHaveLength(3);
   });
 
   it('formats today and yesterday labels', () => {

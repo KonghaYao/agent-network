@@ -10,7 +10,7 @@ const tsconfigRootDir = fileURLToPath(new URL('.', import.meta.url));
 
 export default tseslint.config(
   {
-    ignores: ['dist', 'coverage', 'node_modules', 'public/mockServiceWorker.js'],
+    ignores: ['.e2e', 'dist', 'coverage', 'node_modules', 'public/mockServiceWorker.js'],
   },
   js.configs.recommended,
   {

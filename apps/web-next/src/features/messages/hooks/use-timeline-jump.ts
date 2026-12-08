@@ -99,5 +99,12 @@ export function useTimelineJump({
     setJumpError(null);
   }, []);
 
-  return { highlightedId, jumpError, jumpToMessage, clearJumpError };
+  return {
+    highlightedId,
+    jumpError,
+    jumpToMessage,
+    clearJumpError,
+    /** A deep-link/anchor walk is in progress; reads must not advance. */
+    active: targetId !== null,
+  };
 }

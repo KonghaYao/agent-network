@@ -10,7 +10,7 @@ import type { ChatMessage } from '../api/types';
 import { clearComposerDraft, readComposerDraft, type ReplyTarget } from '../lib/composer-draft';
 import { latestLoadedSeq, oldestLoadedSeq } from '../lib/timeline-cache';
 import { estimateRowSize } from '../lib/timeline-rows';
-import { computeUnreadBoundary } from '../lib/unread';
+import { maxSeq } from '../lib/seq';
 import { useMarkRoomRead } from '../hooks/use-mark-room-read';
 import { useMessageSearch, type MessageSearchSource } from '../hooks/use-message-search';
 import { useRoomDetail } from '../hooks/use-room-detail';
@@ -71,9 +71,9 @@ export function ChatPane({
     if (room.data === undefined || unreadLockedRef.current) return;
     unreadLockedRef.current = true;
     setUnreadCountAtOpen(room.data.unreadCount);
-    setUnreadFromSeq(
-      computeUnreadBoundary(room.data.headSeq, room.data.unreadCount, room.data.readableFromSeq),
-    );
+    // The server derives the divider as max(readableFrom, lastRead + 1), so a
+    // rejoin never shows pre-join history as unread.
+    setUnreadFromSeq(room.data.unreadFromSeq);
   }, [room.data]);
 
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(
@@ -104,22 +104,99 @@ export function ChatPane({
   const nearBottomRef = useRef(true);
   const [newerCount, setNewerCount] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const [accessLost, setAccessLost] = useState(false);
+  const lastSelfGenerationRef = useRef<string | null>(null);
+  const jumpActiveRef = useRef(false);
+  const pendingReadSeqRef = useRef<string | null>(null);
+  const readTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleNearBottomChange = useCallback((next: boolean) => {
-    nearBottomRef.current = next;
-    setNearBottom(next);
-    if (next) setNewerCount(0);
+  const clearReadTimer = useCallback(() => {
+    if (readTimerRef.current !== null) {
+      clearTimeout(readTimerRef.current);
+      readTimerRef.current = null;
+    }
   }, []);
+
+  useEffect(
+    () => () => {
+      clearReadTimer();
+    },
+    [clearReadTimer],
+  );
+
+  const handleNearBottomChange = useCallback(
+    (next: boolean) => {
+      nearBottomRef.current = next;
+      setNearBottom(next);
+      if (next) setNewerCount(0);
+      else clearReadTimer();
+    },
+    [clearReadTimer],
+  );
 
   const handleNewMessages = useCallback((count: number) => {
     setNewerCount((current) => current + count);
   }, []);
 
-  const handleMembershipChanged = useCallback(() => {
-    setNotice('成员已变化，房间信息正在刷新');
+  const resetReadState = useCallback(() => {
+    unreadLockedRef.current = false;
+    setUnreadFromSeq(null);
+    setUnreadCountAtOpen(0);
+    pendingReadSeqRef.current = null;
+    clearReadTimer();
+  }, [clearReadTimer]);
+
+  /**
+   * A member-level generation change starts a new readable window. Cached
+   * pages from the old window must be dropped: keeping them would show pre-join
+   * bodies after a rejoin or after access was revoked.
+   */
+  const rebuildTimeline = useCallback(
+    (message: string) => {
+      resetReadState();
+      setNotice(message);
+      void queryClient.resetQueries({ queryKey: queryKeys.messages.room(roomId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.detail(roomId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.all });
+    },
+    [queryClient, resetReadState, roomId],
+  );
+
+  const handleMembershipChanged = useCallback(
+    (reason: 'self' | 'access_lost') => {
+      if (reason === 'access_lost') {
+        setAccessLost(true);
+        clearReadTimer();
+        queryClient.removeQueries({ queryKey: queryKeys.messages.room(roomId) });
+        queryClient.removeQueries({ queryKey: queryKeys.rooms.detail(roomId) });
+        return;
+      }
+      // The refreshed detail owns the new generation; let the effect record it
+      // instead of treating the stale one as another change.
+      lastSelfGenerationRef.current = null;
+      rebuildTimeline('成员已变化，消息已重新加载');
+    },
+    [clearReadTimer, queryClient, rebuildTimeline, roomId],
+  );
+
+  const handleRoomMembersChanged = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.detail(roomId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.all });
   }, [queryClient, roomId]);
+
+  useEffect(() => {
+    const generation = selfMember?.generation ?? null;
+    if (generation === null) return;
+    const previous = lastSelfGenerationRef.current;
+    if (previous === null) {
+      lastSelfGenerationRef.current = generation;
+      return;
+    }
+    if (previous !== generation) {
+      lastSelfGenerationRef.current = generation;
+      rebuildTimeline('成员已变化，消息已重新加载');
+    }
+  }, [rebuildTimeline, selfMember?.generation]);
 
   const handleStreamReset = useCallback(() => {
     setNotice('消息流已重置，正在重新加载');
@@ -134,6 +211,7 @@ export function ChatPane({
 
   const sync = useRoomSync({
     roomId,
+    currentUserId,
     enabled: room.isSuccess && timeline.isSuccess,
     currentSeq: latestSeq,
     // The web stream reports `room_memberships.generation`, not the room-level
@@ -142,14 +220,33 @@ export function ChatPane({
     isNearBottom: () => nearBottomRef.current,
     onNewMessages: handleNewMessages,
     onMembershipChanged: handleMembershipChanged,
+    onRoomMembersChanged: handleRoomMembersChanged,
     onReset: handleStreamReset,
   });
 
-  const { markRead } = useMarkRoomRead(roomId);
-  useEffect(() => {
-    if (room.data === undefined || !nearBottom) return;
-    markRead(room.data.headSeq);
-  }, [markRead, nearBottom, room.data]);
+  const { markRead } = useMarkRoomRead(roomId, {
+    resetKey: selfMember?.generation ?? roomId,
+  });
+
+  /**
+   * Mark only what is actually visible. The 250ms debounce lets a scroll pass
+   * settle; jump/anchor mode and a scrolled-up viewport never advance read.
+   */
+  const handleRenderedWatermark = useCallback(
+    (lastVisibleSeq: string | null) => {
+      if (lastVisibleSeq === null) return;
+      if (!nearBottomRef.current || jumpActiveRef.current) return;
+      pendingReadSeqRef.current = maxSeq(pendingReadSeqRef.current, lastVisibleSeq);
+      clearReadTimer();
+      readTimerRef.current = setTimeout(() => {
+        readTimerRef.current = null;
+        if (!nearBottomRef.current || jumpActiveRef.current) return;
+        const target = pendingReadSeqRef.current;
+        if (target !== null) markRead(target);
+      }, 250);
+    },
+    [clearReadTimer, markRead],
+  );
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const rows = timeline.rows;
@@ -191,6 +288,11 @@ export function ChatPane({
     onJumpHandled: handleJumpHandled,
     enabled: timeline.isSuccess,
   });
+
+  useEffect(() => {
+    jumpActiveRef.current = jump.active;
+    if (jump.active) clearReadTimer();
+  }, [clearReadTimer, jump.active]);
 
   const searchSource = useMemo<MessageSearchSource>(
     () => ({
@@ -286,6 +388,16 @@ export function ChatPane({
     [roomId, send],
   );
 
+  if (accessLost) {
+    return (
+      <ChatErrorState
+        title="已离开该会话"
+        description="你已不是该会话的成员，旧消息内容不再显示。"
+        embedded={embedded}
+      />
+    );
+  }
+
   if (room.isPending) return <ChatPaneSkeleton />;
   if (room.isError) {
     const notFound = room.error instanceof ApiError && room.error.status === 404;
@@ -358,6 +470,8 @@ export function ChatPane({
         onUnpin={pinMutations.unpin}
       />
 
+      {sync.catchingUp ? <ChatBanner action={null}>正在补齐断线期间的消息…</ChatBanner> : null}
+
       {sync.syncError === null ? null : (
         <ChatBanner
           tone="error"
@@ -422,6 +536,7 @@ export function ChatPane({
             onLoadOlder={timeline.loadOlder}
             onReply={handleReplyToMessage}
             onNearBottomChange={handleNearBottomChange}
+            onRenderedWatermark={handleRenderedWatermark}
             initialScrollToEnd={!hadInitialJumpRef.current}
             newerCount={newerCount}
             pageCount={timeline.data?.pages.length ?? 0}

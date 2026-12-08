@@ -66,6 +66,61 @@ describe('RoomPage', () => {
     expect(screen.getAllByText('Peri').length).toBeGreaterThan(0);
   });
 
+  it('marks read only from the rendered watermark, after the timeline is visible', async () => {
+    const reads: string[] = [];
+    server.use(
+      http.post('*/api/network/rooms/:roomId/read', async ({ params, request }) => {
+        const body = (await request.json()) as { lastReadSeq?: string };
+        const lastReadSeq = String(body.lastReadSeq ?? '');
+        reads.push(lastReadSeq);
+        return HttpResponse.json({
+          roomId: String((params as { roomId?: string }).roomId ?? ''),
+          lastReadSeq,
+        });
+      }),
+    );
+
+    renderRoom('/messages/room_peri_close');
+    await waitFor(() => {
+      expect(messageRowCount()).toBe(30);
+    });
+    // jsdom has no layout: nothing is visible, so opening alone must not mark
+    // the room read from its head.
+    expect(reads).toHaveLength(0);
+
+    const log = screen.getByRole('log', { name: '消息时间线' });
+    Object.defineProperty(log, 'clientHeight', { configurable: true, value: 600 });
+    fireEvent.scroll(log);
+
+    await waitFor(
+      () => {
+        expect(reads.length).toBeGreaterThan(0);
+      },
+      { timeout: 2_000 },
+    );
+    // The loaded window ends at seq 120 while the room head is 128: the read
+    // marker must use the visible message, not the raw head.
+    expect(reads[0]).toBe('120');
+    expect(reads[0]).not.toBe('128');
+  });
+
+  it('never marks read when the timeline failed to load', async () => {
+    let reads = 0;
+    server.use(
+      http.post('*/api/network/rooms/:roomId/read', () => {
+        reads += 1;
+        return HttpResponse.json({ roomId: 'room_peri_close', lastReadSeq: '128' });
+      }),
+      http.get('*/api/network/rooms/:roomId/messages', () =>
+        HttpResponse.json({ error: { code: 'INTERNAL' } }, { status: 500 }),
+      ),
+    );
+
+    renderRoom('/messages/room_peri_close');
+    expect(await screen.findByText('消息加载失败')).toBeInTheDocument();
+    expect(reads).toBe(0);
+  });
+
   it('shows the unread divider from the room head and unread count', async () => {
     renderRoom('/messages/room_web_next');
 
@@ -121,8 +176,9 @@ describe('RoomPage', () => {
     await waitFor(() => {
       expect(messageFetches).toBeGreaterThan(fetchesBeforeReady);
     });
-    expect(screen.queryByText('成员已变化，房间信息正在刷新')).not.toBeInTheDocument();
+    expect(screen.queryByText('成员已变化，消息已重新加载')).not.toBeInTheDocument();
 
+    const fetchesBeforeMembership = messageFetches;
     act(() => {
       source.emit('membership', {
         streamKey: 'room:room_peri_close',
@@ -130,7 +186,34 @@ describe('RoomPage', () => {
       });
     });
 
-    expect(await screen.findByText('成员已变化，房间信息正在刷新')).toBeInTheDocument();
+    expect(await screen.findByText('成员已变化，消息已重新加载')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(messageFetches).toBeGreaterThan(fetchesBeforeMembership);
+    });
+  });
+
+  it('drops the timeline and shows an access-lost state when membership is revoked', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource);
+    FakeEventSource.reset();
+
+    renderRoom('/messages/room_peri_close');
+    await waitFor(() => {
+      expect(messageRowCount()).toBe(30);
+    });
+    await waitFor(() => {
+      expect(FakeEventSource.instances).toHaveLength(1);
+    });
+
+    act(() => {
+      FakeEventSource.instances[0]!.emit('membership', {
+        streamKey: 'room:room_peri_close',
+        membershipGeneration: null,
+        reason: 'access_lost',
+      });
+    });
+
+    expect(await screen.findByText('已离开该会话')).toBeInTheDocument();
+    expect(messageRowCount()).toBe(0);
   });
 
   it('loads 50 older messages when the timeline reaches the top', async () => {

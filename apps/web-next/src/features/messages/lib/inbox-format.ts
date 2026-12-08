@@ -2,6 +2,7 @@ import type { DeliveryStatus } from '../api/types';
 
 const EVENT_TITLES: Readonly<Record<string, string>> = {
   'delivery.created': '收到新的处理请求',
+  'mention.reminder': '有人提到了你',
   'delivery.claimed': '处理请求已被领取',
   'delivery.completed': '处理请求已完成',
   'delivery.failed': '处理请求失败',

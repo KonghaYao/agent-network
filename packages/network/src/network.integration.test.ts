@@ -319,6 +319,28 @@ describeDb('network core (real PostgreSQL)', () => {
       },
     ]);
 
+    // V1 parity: a human mention is a personal reminder, not a delivery and
+    // not pending work. It lands in the recipient's inbox stream with no
+    // pending_count change.
+    const reminders = (await db`
+      select type, payload from events
+      where stream_key = ${`inbox:${fixture.human2}`}
+        and type = 'mention.reminder'
+    `) as unknown as { type: string; payload: Record<string, unknown> }[];
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0]?.payload.messageId).toBe(mentioned.message.id);
+    expect(reminders[0]?.payload.roomId).toBe(room.id);
+    const pending = (await db`
+      select pending_count from inbox_state where user_id = ${fixture.human2}
+    `) as unknown as { pending_count: number }[];
+    expect(pending[0]?.pending_count ?? 0).toBe(0);
+
+    const mentionInbox = await network.deliveries.listInbox(principal(fixture.human2), {
+      category: 'notification',
+    });
+    expect(mentionInbox.events.map((event) => event.type)).toEqual(['mention.reminder']);
+    expect(mentionInbox.pendingCount).toBe(0);
+
     const quoted = await network.messages.sendMessage(principal(fixture.human1), room.id, {
       clientMessageId: 'text-code',
       body: '```\n@Agent A 请看\n```\nhttps://example.test/@Agent A',
@@ -907,6 +929,22 @@ describeDb('network core (real PostgreSQL)', () => {
     expect(after.messages.map((message) => message.roomSeq)).toEqual(['4', '5']);
     expect(after.hasMore).toBe(false);
 
+    // Gap catch-up must hand the client an explicit continuation instead of
+    // presenting the page watermark as fully read.
+    const gapFirst = await network.messages.listMessages(principal(fixture.human1), room.id, {
+      afterSeq: '1',
+      limit: 2,
+    });
+    expect(gapFirst.messages.map((message) => message.roomSeq)).toEqual(['2', '3']);
+    expect(gapFirst.hasMore).toBe(true);
+    expect(gapFirst.nextCursor).toBe('3');
+    const gapSecond = await network.messages.listMessages(principal(fixture.human1), room.id, {
+      afterSeq: gapFirst.nextCursor ?? undefined,
+      limit: 2,
+    });
+    expect(gapSecond.messages.map((message) => message.roomSeq)).toEqual(['4', '5']);
+    expect(gapSecond.hasMore).toBe(false);
+
     expect(
       (await network.messages.markRead(principal(fixture.human1), room.id, {
         lastReadSeq: 2,
@@ -922,12 +960,83 @@ describeDb('network core (real PostgreSQL)', () => {
         lastReadSeq: 5,
       })).lastReadSeq,
     ).toBe('5');
-    await expectAppError(
-      network.messages.markRead(principal(fixture.human1), room.id, {
+    // V1 parity: an out-of-range watermark is clamped to the room head, never
+    // rejected and never allowed to jump past what exists.
+    expect(
+      (await network.messages.markRead(principal(fixture.human1), room.id, {
         lastReadSeq: 6,
-      }),
-      'INVALID_ARGUMENT',
-    );
+      })).lastReadSeq,
+    ).toBe('5');
+  });
+
+  test('unread respects readableFrom and a rejoin starts a fresh read window', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    for (let index = 1; index <= 3; index += 1) {
+      await network.messages.sendMessage(principal(fixture.human1), room.id, {
+        clientMessageId: `pre-join-${index}`,
+        body: `before join ${index}`,
+      });
+    }
+
+    await network.rooms.addMember(principal(fixture.human1), room.id, fixture.human2);
+    const joined = await network.rooms.getRoom(principal(fixture.human2), room.id);
+    expect(joined.readableFromSeq).toBe('4');
+    expect(joined.unreadCount).toBe(0);
+    expect(joined.unreadFromSeq).toBeNull();
+    const joinedList = await network.rooms.listRooms(principal(fixture.human2));
+    expect(joinedList.find((candidate) => candidate.id === room.id)?.unreadCount).toBe(0);
+
+    // Read the whole visible window, then leave and rejoin. The old watermark
+    // must not leak into the new generation.
+    expect(
+      (await network.messages.markRead(principal(fixture.human2), room.id, {
+        lastReadSeq: 3,
+      })).lastReadSeq,
+    ).toBe('4');
+    await network.rooms.removeMember(principal(fixture.human1), room.id, fixture.human2);
+    const reads = (await db`
+      select last_read_seq from read_positions
+      where room_id = ${room.id} and user_id = ${fixture.human2}
+    `) as unknown as { last_read_seq: string | number | bigint }[];
+    expect(reads).toHaveLength(0);
+
+    await network.rooms.addMember(principal(fixture.human1), room.id, fixture.human2);
+    for (let index = 4; index <= 6; index += 1) {
+      await network.messages.sendMessage(principal(fixture.human1), room.id, {
+        clientMessageId: `post-join-${index}`,
+        body: `after rejoin ${index}`,
+      });
+    }
+
+    const detail = await network.rooms.getRoom(principal(fixture.human2), room.id);
+    expect(detail.readableFromSeq).toBe('4');
+    expect(detail.unreadCount).toBe(2);
+    expect(detail.unreadFromSeq).toBe('4');
+    const list = await network.rooms.listRooms(principal(fixture.human2));
+    expect(list.find((candidate) => candidate.id === room.id)?.unreadCount).toBe(2);
+
+    const page = await network.messages.listMessages(principal(fixture.human2), room.id, {
+      limit: 10,
+    });
+    expect(page.messages.map((message) => message.roomSeq)).toEqual(['4', '5', '6']);
+
+    // G09: the server clamps into [readableFrom, head] and returns what it
+    // actually persisted.
+    expect(
+      (await network.messages.markRead(principal(fixture.human2), room.id, {
+        lastReadSeq: 1,
+      })).lastReadSeq,
+    ).toBe('4');
+    expect(
+      (await network.messages.markRead(principal(fixture.human2), room.id, {
+        lastReadSeq: 999,
+      })).lastReadSeq,
+    ).toBe('6');
+    const afterRead = await network.rooms.getRoom(principal(fixture.human2), room.id);
+    expect(afterRead.unreadCount).toBe(0);
+    expect(afterRead.unreadFromSeq).toBeNull();
   });
 
   test('room pages, message lookup and search respect membership boundaries', async () => {

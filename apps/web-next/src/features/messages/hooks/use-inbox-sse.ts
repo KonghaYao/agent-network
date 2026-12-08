@@ -7,6 +7,7 @@ import { subscribeSse } from '../lib/sse';
 
 const INBOX_EVENTS = [
   'delivery.created',
+  'mention.reminder',
   'delivery.claimed',
   'delivery.completed',
   'delivery.failed',
@@ -156,7 +157,9 @@ export function applyInboxEvent(queryClient: QueryClient, event: InboxEvent): vo
   }
 
   const categories = ['all'];
-  if (event.type === 'delivery.created') categories.push('notification');
+  if (event.type === 'delivery.created' || event.type === 'mention.reminder') {
+    categories.push('notification');
+  }
   if (RECEIPT_TYPES.has(event.type)) categories.push('receipt');
   for (const category of categories) {
     queryClient.setQueryData<InboxData>(queryKeys.inbox.category(category), (current) =>

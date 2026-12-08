@@ -283,6 +283,7 @@ export class RoomService {
       select
         r.*,
         rp.last_read_seq,
+        coalesce(rm.readable_from_seq, m.readable_from_seq) as readable_from_seq,
         (
           select count(*) from room_memberships mm
           where mm.room_id = r.id and mm.left_at is null
@@ -377,6 +378,7 @@ export class RoomService {
         select
           r.*,
           rp.last_read_seq,
+          coalesce(rm.readable_from_seq, m.readable_from_seq) as readable_from_seq,
           (
             select count(*) from room_memberships mm
             where mm.room_id = r.id and mm.left_at is null
@@ -671,6 +673,12 @@ export class RoomService {
       set left_at = now(), left_reason = ${input.reason}
       where id = ${target.id}
     `;
+    // A rejoin starts a new readable window; the old read watermark must not
+    // leak into it. Keeping it would make pre-join history count as unread.
+    await tx`
+      delete from read_positions
+      where room_id = ${input.roomId} and user_id = ${input.userId}
+    `;
     const generations = (await tx`
       update rooms
       set membership_generation = membership_generation + 1, updated_at = now()
@@ -769,6 +777,10 @@ export class RoomService {
     // boundary read and the membership.insert. A new member starts at the next
     // room event and never catches up on pre-join history.
     const eventHead = await currentStreamHead(tx, roomStreamKey(roomId));
+    // Defensive: older leaves may predate the cleanup in revokeMembership.
+    await tx`
+      delete from read_positions where room_id = ${roomId} and user_id = ${userId}
+    `;
     await tx`
       insert into room_memberships (
         room_id, user_id, generation, role, readable_from_seq,
@@ -811,9 +823,18 @@ export class RoomService {
       select project_id from project_rooms where room_id = ${access.room.id} limit 1
     `) as unknown as { project_id: string }[];
 
+    const readableFrom = BigInt(access.membership.readable_from_seq);
+    const lastRead = BigInt(reads[0]?.last_read_seq ?? 0);
+    const effectiveRead = lastRead > readableFrom ? lastRead : readableFrom;
+    const unreadFromSeq =
+      BigInt(access.room.head_seq) > effectiveRead
+        ? (lastRead >= readableFrom ? lastRead + 1n : readableFrom).toString()
+        : null;
+
     const summaryRow: RoomListRow = {
       ...access.room,
       last_read_seq: reads[0]?.last_read_seq ?? 0,
+      readable_from_seq: readableFrom,
       member_count: String(members.length),
       peer_user_id: peer?.user_id ?? null,
       peer_display_name: peer?.display_name ?? null,
@@ -825,6 +846,7 @@ export class RoomService {
       ...roomSummaryFromRow(summaryRow),
       members: members.map((member: MemberRow) => memberView(member)),
       readableFromSeq: seqString(access.membership.readable_from_seq),
+      unreadFromSeq,
       projectId: projectRows[0]?.project_id ?? null,
     };
   }

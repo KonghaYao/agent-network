@@ -52,6 +52,11 @@ export interface RoomDetail extends RoomSummary {
   readonly members: readonly RoomMemberView[];
   /** First room sequence this member may read; earlier history is not visible. */
   readonly readableFromSeq: string;
+  /**
+   * First unread room sequence, or null when everything readable is read.
+   * `max(readableFromSeq, lastReadSeq + 1)`; pre-join history never counts.
+   */
+  readonly unreadFromSeq: string | null;
   /** Linked project for project group rooms; direct/personal groups are null. */
   readonly projectId: string | null;
 }

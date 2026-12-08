@@ -150,6 +150,35 @@ export function buildTimelineRows(
   return rows;
 }
 
+export interface TimelineVisibleItem {
+  readonly index: number;
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * Highest message seq among rows intersecting the viewport. Read watermarks
+ * must come from what the user can actually see, never from the room head.
+ */
+export function visibleMessageWatermark(
+  rows: readonly TimelineRow[],
+  items: readonly TimelineVisibleItem[],
+  viewportTop: number,
+  viewportBottom: number,
+): string | null {
+  if (viewportBottom <= viewportTop) return null;
+  let watermark: string | null = null;
+  for (const item of items) {
+    if (item.end <= viewportTop || item.start >= viewportBottom) continue;
+    const row = rows[item.index];
+    if (row?.kind !== 'message') continue;
+    if (watermark === null || compareSeq(row.message.roomSeq, watermark) > 0) {
+      watermark = row.message.roomSeq;
+    }
+  }
+  return watermark;
+}
+
 export function estimateRowSize(row: TimelineRow | undefined): number {
   if (row === undefined) return 56;
   if (row.kind === 'date') return 40;

@@ -31,18 +31,27 @@ const ROOM_EVENTS = [
   'room.message.unpinned',
   'message.recalled',
   'room.dissolved',
+  'room.membership.added',
+  'room.membership.removed',
+  'room.membership.role_changed',
+  'room.owner.transferred',
   'membership',
   'reset',
 ] as const;
 
+export type MembershipChangeReason = 'self' | 'access_lost';
+
 interface UseRoomSyncOptions {
   readonly roomId: string;
+  readonly currentUserId: string;
   readonly enabled: boolean;
   readonly currentSeq: string | null;
   readonly membershipGeneration: string | null;
   readonly isNearBottom: () => boolean;
   readonly onNewMessages: (count: number) => void;
-  readonly onMembershipChanged: () => void;
+  readonly onMembershipChanged: (reason: MembershipChangeReason) => void;
+  /** Room-level member list/role change; messages stay valid. */
+  readonly onRoomMembersChanged?: () => void;
   readonly onReset?: () => void;
 }
 
@@ -51,6 +60,13 @@ interface SyncResult {
   readonly watermark: string;
   readonly membershipGeneration: string;
   readonly latestSeq: string | null;
+  /**
+   * True only when the `afterSeq` walk reached the current head. When the page
+   * budget is exhausted the client keeps `latestSeq` at the last message it
+   * actually read and schedules another pass; it never treats `watermark` as
+   * read/covered.
+   */
+  readonly reachedHead: boolean;
 }
 
 interface ReadyPayload {
@@ -122,21 +138,26 @@ function asChatMessage(value: unknown): ChatMessage | null {
  */
 export function useRoomSync({
   roomId,
+  currentUserId,
   enabled,
   currentSeq,
   membershipGeneration,
   isNearBottom,
   onNewMessages,
   onMembershipChanged,
+  onRoomMembersChanged,
   onReset,
 }: UseRoomSyncOptions) {
   const queryClient = useQueryClient();
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [catchingUp, setCatchingUp] = useState(false);
   const latestSeqRef = useRef<string | null>(currentSeq);
   const membershipRef = useRef<string | null>(membershipGeneration);
+  const currentUserIdRef = useRef(currentUserId);
   const isNearBottomRef = useRef(isNearBottom);
   const onNewMessagesRef = useRef(onNewMessages);
   const onMembershipChangedRef = useRef(onMembershipChanged);
+  const onRoomMembersChangedRef = useRef(onRoomMembersChanged);
   const onResetRef = useRef(onReset);
   const syncNowRef = useRef<(() => void) | null>(null);
 
@@ -147,6 +168,9 @@ export function useRoomSync({
     membershipRef.current = membershipGeneration;
   }, [membershipGeneration]);
   useEffect(() => {
+    currentUserIdRef.current = currentUserId;
+  }, [currentUserId]);
+  useEffect(() => {
     isNearBottomRef.current = isNearBottom;
   }, [isNearBottom]);
   useEffect(() => {
@@ -155,6 +179,9 @@ export function useRoomSync({
   useEffect(() => {
     onMembershipChangedRef.current = onMembershipChanged;
   }, [onMembershipChanged]);
+  useEffect(() => {
+    onRoomMembersChangedRef.current = onRoomMembersChanged;
+  }, [onRoomMembersChanged]);
   useEffect(() => {
     onResetRef.current = onReset;
   }, [onReset]);
@@ -188,6 +215,7 @@ export function useRoomSync({
       const collected: ChatMessage[] = [];
       let nextCursor = cursor;
       let lastPage: MessagePage | null = null;
+      let reachedHead = false;
 
       for (let page = 0; page < MAX_SYNC_PAGES; page += 1) {
         const result = await listMessages(roomId, {
@@ -200,16 +228,22 @@ export function useRoomSync({
           membershipRef.current !== null &&
           result.membershipGeneration !== membershipRef.current
         ) {
-          onMembershipChangedRef.current();
+          onMembershipChangedRef.current('self');
           return null;
         }
 
         lastPage = result;
-        if (result.messages.length === 0) break;
+        if (result.messages.length === 0) {
+          reachedHead = !result.hasMore;
+          break;
+        }
         collected.push(...result.messages);
         const newest = result.messages[result.messages.length - 1];
         if (newest !== undefined) nextCursor = newest.roomSeq;
-        if (!result.hasMore) break;
+        if (!result.hasMore) {
+          reachedHead = true;
+          break;
+        }
       }
 
       if (lastPage === null) return null;
@@ -220,6 +254,7 @@ export function useRoomSync({
         watermark: lastPage.watermark,
         membershipGeneration: lastPage.membershipGeneration,
         latestSeq: newest?.roomSeq ?? null,
+        reachedHead,
       };
     };
 
@@ -250,17 +285,26 @@ export function useRoomSync({
           if (newest !== undefined) {
             queryClient.setQueryData<RoomsResponse>(
               queryKeys.rooms.list(ROOM_LIST_LIMIT),
-              (current) => patchRoomsAfterSend(current, roomId, newest),
+              (current) => patchRoomsAfterSend(current, roomId, newest, currentUserIdRef.current),
             );
             queryClient.setQueryData<RoomDetail>(queryKeys.rooms.detail(roomId), (current) =>
-              patchRoomDetailAfterSend(current, newest),
+              patchRoomDetailAfterSend(current, newest, currentUserIdRef.current),
             );
           }
           if (!isNearBottomRef.current()) {
             onNewMessagesRef.current(result.messages.length);
           }
         }
-        latestSeqRef.current = maxSeq(latestSeqRef.current, result.latestSeq, result.watermark);
+        // Only a completed walk may advance to the server watermark. A capped
+        // walk stops at the last message actually fetched and immediately
+        // schedules the next page so no gap is silently skipped.
+        latestSeqRef.current = maxSeq(
+          latestSeqRef.current,
+          result.latestSeq,
+          result.reachedHead ? result.watermark : null,
+        );
+        setCatchingUp(!result.reachedHead);
+        if (!result.reachedHead && result.messages.length > 0) scheduleSync(0);
         setSyncError(null);
       } catch (error) {
         if (cancelled || (error instanceof DOMException && error.name === 'AbortError')) return;
@@ -295,10 +339,10 @@ export function useRoomSync({
       });
       latestSeqRef.current = maxSeq(latestSeqRef.current, message.roomSeq);
       queryClient.setQueryData<RoomsResponse>(queryKeys.rooms.list(ROOM_LIST_LIMIT), (rooms) =>
-        patchRoomsAfterSend(rooms, roomId, message),
+        patchRoomsAfterSend(rooms, roomId, message, currentUserIdRef.current),
       );
       queryClient.setQueryData<RoomDetail>(queryKeys.rooms.detail(roomId), (detail) =>
-        patchRoomDetailAfterSend(detail, message),
+        patchRoomDetailAfterSend(detail, message, currentUserIdRef.current),
       );
       if (!isNearBottomRef.current()) onNewMessagesRef.current(1);
     };
@@ -342,7 +386,7 @@ export function useRoomSync({
           membershipRef.current !== null &&
           ready.membershipGeneration !== membershipRef.current
         ) {
-          onMembershipChangedRef.current();
+          onMembershipChangedRef.current('self');
         }
         // Close the gap between the timeline fetch and the stream's head.
         scheduleSync(0);
@@ -350,12 +394,24 @@ export function useRoomSync({
       onEvent: (type, data) => {
         if (cancelled) return;
         if (type === 'membership') {
-          onMembershipChangedRef.current();
-          if (asRecord(data)?.reason === 'access_lost') {
+          const reason = asRecord(data)?.reason === 'access_lost' ? 'access_lost' : 'self';
+          onMembershipChangedRef.current(reason);
+          if (reason === 'access_lost') {
             subscription?.close();
             return;
           }
           subscription?.restart(MEMBERSHIP_RECONNECT_MS, { fresh: true });
+          return;
+        }
+        if (
+          type === 'room.membership.added' ||
+          type === 'room.membership.removed' ||
+          type === 'room.membership.role_changed' ||
+          type === 'room.owner.transferred'
+        ) {
+          // Room-level membership changes refresh the member list and
+          // capabilities, but do not invalidate readable history.
+          onRoomMembersChangedRef.current?.();
           return;
         }
         if (type === 'reset') {
@@ -442,5 +498,5 @@ export function useRoomSync({
     syncNowRef.current?.();
   }, []);
 
-  return { syncError, syncNow };
+  return { syncError, catchingUp, syncNow };
 }

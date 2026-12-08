@@ -34,6 +34,8 @@ export interface RoomRow {
 
 export interface RoomListRow extends RoomRow {
   readonly last_read_seq: string | number | bigint | null;
+  /** This viewer's membership boundary; pre-join history is not unread. */
+  readonly readable_from_seq: string | number | bigint;
   readonly member_count: string | number | bigint;
   readonly peer_user_id: string | null;
   readonly peer_display_name: string | null;
@@ -208,8 +210,12 @@ export function connectionView(row: ConnectionRow): DeviceConnectionView {
 
 export function roomSummaryFromRow(row: RoomListRow): RoomSummary {
   const headSeq = BigInt(row.head_seq);
+  // V1 parity: pre-join history is never unread. The read position alone can
+  // sit below the membership boundary after a rejoin, so clamp it first.
   const lastRead = BigInt(row.last_read_seq ?? 0);
-  const unread = headSeq > lastRead ? Number(headSeq - lastRead) : 0;
+  const readableFrom = BigInt(row.readable_from_seq);
+  const effectiveRead = lastRead > readableFrom ? lastRead : readableFrom;
+  const unread = headSeq > effectiveRead ? Number(headSeq - effectiveRead) : 0;
 
   return {
     id: row.id,

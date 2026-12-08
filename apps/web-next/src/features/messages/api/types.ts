@@ -12,6 +12,7 @@ export interface RoomMember {
 export interface RoomDetail extends NetworkRoomSummary {
   readonly members: readonly RoomMember[];
   readonly readableFromSeq: string;
+  readonly unreadFromSeq: string | null;
   readonly projectId: string | null;
 }
 

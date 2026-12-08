@@ -1,18 +1,34 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { RoomsResponse } from '@/lib/api/types';
 import { queryKeys } from '@/lib/query/keys';
 import { ROOM_LIST_LIMIT, markRoomRead } from '../api';
 import type { RoomDetail } from '../api/types';
 import { compareSeq } from '../lib/seq';
+import { patchUnreadAfterRead } from '../lib/room-cache';
+
+interface UseMarkRoomReadOptions {
+  /**
+   * Changes when the caller's membership generation or room changes. A new
+   * readable window must not be blocked by a watermark sent for the old one.
+   */
+  readonly resetKey?: string | null;
+}
 
 /**
  * Best-effort read marker. It only moves forward, never exceeds the room head,
- * and is skipped while the tab is hidden.
+ * and is skipped while the tab is hidden. The server clamps the value to
+ * `[readableFrom, head]` and returns the persisted position; caches are patched
+ * from that response instead of assuming the room became fully read.
  */
-export function useMarkRoomRead(roomId: string) {
+export function useMarkRoomRead(roomId: string, options: UseMarkRoomReadOptions = {}) {
   const queryClient = useQueryClient();
   const lastSentRef = useRef<string | null>(null);
+  const resetKey = options.resetKey ?? null;
+
+  useEffect(() => {
+    lastSentRef.current = null;
+  }, [resetKey, roomId]);
 
   const mutation = useMutation({
     mutationFn: (lastReadSeq: string) => markRoomRead(roomId, lastReadSeq),
@@ -25,16 +41,37 @@ export function useMarkRoomRead(roomId: string) {
           ...current,
           rooms: current.rooms.map((room) => {
             if (room.id !== roomId) return room;
-            if (compareSeq(lastReadSeq, room.headSeq) < 0) return room;
-            return { ...room, unreadCount: 0 };
+            return {
+              ...room,
+              unreadCount: patchUnreadAfterRead(
+                room.unreadCount,
+                room.headSeq,
+                lastReadSeq,
+                // Lists do not expose the boundary; the server already
+                // clamped `lastReadSeq` above it.
+                '0',
+              ),
+            };
           }),
         };
       });
 
       queryClient.setQueryData<RoomDetail>(queryKeys.rooms.detail(roomId), (current) => {
         if (current === undefined) return current;
-        if (compareSeq(lastReadSeq, current.headSeq) < 0) return current;
-        return { ...current, unreadCount: 0 };
+        const unreadCount = patchUnreadAfterRead(
+          current.unreadCount,
+          current.headSeq,
+          lastReadSeq,
+          current.readableFromSeq,
+        );
+        return {
+          ...current,
+          unreadCount,
+          unreadFromSeq:
+            unreadCount > 0 && compareSeq(lastReadSeq, current.readableFromSeq) >= 0
+              ? String(BigInt(lastReadSeq) + 1n)
+              : null,
+        };
       });
     },
     onError: () => {

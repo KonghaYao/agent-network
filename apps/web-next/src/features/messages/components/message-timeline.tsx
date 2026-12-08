@@ -12,7 +12,7 @@ import { LoaderCircle } from 'lucide-react';
 import type { Virtualizer } from '@tanstack/react-virtual';
 import { Button } from '@/components/ui/button';
 import type { ChatMessage, MessageDelivery } from '../api/types';
-import type { TimelineRow } from '../lib/timeline-rows';
+import { visibleMessageWatermark, type TimelineRow } from '../lib/timeline-rows';
 import { MessageRow } from './message-row';
 import { ChatBanner } from './chat-states';
 
@@ -27,6 +27,11 @@ interface MessageTimelineProps {
   readonly onLoadOlder: () => void;
   readonly onReply: (message: ChatMessage) => void;
   readonly onNearBottomChange: (nearBottom: boolean) => void;
+  /**
+   * Highest room seq among message rows intersecting the viewport. Read
+   * watermark advances only through this value, never through the room head.
+   */
+  readonly onRenderedWatermark: (lastVisibleSeq: string | null) => void;
   readonly initialScrollToEnd: boolean;
   readonly newerCount: number;
   readonly pageCount: number;
@@ -55,6 +60,7 @@ export function MessageTimeline({
   onLoadOlder,
   onReply,
   onNearBottomChange,
+  onRenderedWatermark,
   initialScrollToEnd,
   newerCount,
   pageCount,
@@ -78,6 +84,26 @@ export function MessageTimeline({
   } | null>(null);
   const [showLoadOlder, setShowLoadOlder] = useState(false);
   const virtualItems = virtualizer.getVirtualItems();
+
+  const reportRenderedWatermark = useCallback(() => {
+    const container = scrollRef.current;
+    if (container === null) return;
+    const top = container.scrollTop;
+    const bottom = top + container.clientHeight;
+    onRenderedWatermark(visibleMessageWatermark(rows, virtualizer.getVirtualItems(), top, bottom));
+  }, [onRenderedWatermark, rows, scrollRef, virtualizer]);
+
+  // Initial paint of a loaded page (including deep-link windows that do not
+  // scroll to the end) reports what is actually on screen.
+  useEffect(() => {
+    if (rows.length === 0) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(reportRenderedWatermark);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [reportRenderedWatermark, rows.length]);
 
   useEffect(
     () => () => {
@@ -165,6 +191,7 @@ export function MessageTimeline({
         initializedRef.current = true;
         nearBottomRef.current = true;
         onNearBottomChange(true);
+        reportRenderedWatermark();
       });
     });
     return () => {
@@ -172,7 +199,7 @@ export function MessageTimeline({
       cancelAnimationFrame(first);
       cancelAnimationFrame(second);
     };
-  }, [initialScrollToEnd, onNearBottomChange, rows.length, virtualizer]);
+  }, [initialScrollToEnd, onNearBottomChange, reportRenderedWatermark, rows.length, virtualizer]);
 
   const handleScroll = (event: UIEvent<HTMLDivElement>) => {
     const element = event.currentTarget;
@@ -184,6 +211,7 @@ export function MessageTimeline({
     }
     setShowLoadOlder(element.scrollTop < LOAD_OLDER_THRESHOLD_PX);
     if (element.scrollTop < LOAD_OLDER_THRESHOLD_PX) requestOlder();
+    reportRenderedWatermark();
   };
 
   return (

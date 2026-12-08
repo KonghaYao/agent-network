@@ -114,7 +114,7 @@ export class DeliveryService {
         select * from events
         where stream_key = ${streamKey}
           and stream_seq > ${after.toString()}
-          and type = 'delivery.created'
+          and type in ('delivery.created', 'mention.reminder')
         order by stream_seq asc
         limit ${limit + 1}
       `) as unknown as EventRow[];

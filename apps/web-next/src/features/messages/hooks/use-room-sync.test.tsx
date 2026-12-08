@@ -97,6 +97,7 @@ function createQueryClient(): QueryClient {
     createdAt: '2026-11-04T09:00:00.000Z',
     members: [],
     readableFromSeq: '1',
+    unreadFromSeq: null,
     projectId: null,
   });
   return client;
@@ -116,6 +117,7 @@ function renderSync(
     () =>
       useRoomSync({
         roomId: ROOM_ID,
+        currentUserId: 'user_me',
         enabled: true,
         currentSeq: '5',
         membershipGeneration: '1',
@@ -224,6 +226,63 @@ describe('useRoomSync over SSE', () => {
     });
   });
 
+  it('continues catch-up past the page budget without treating the watermark as read', async () => {
+    const client = createQueryClient();
+    let call = 0;
+    let releaseTail: (() => void) | null = null;
+    const tailGate = new Promise<void>((resolve) => {
+      releaseTail = resolve;
+    });
+    vi.mocked(listMessages).mockImplementation((_roomId, input) => {
+      call += 1;
+      const after = Number(input?.afterSeq ?? '0');
+      const seq = String(after + 1);
+      const result = page({
+        messages: [message(seq)],
+        watermark: '21',
+        nextCursor: seq,
+        hasMore: call < 21,
+      });
+      // Hold the second pass open so the "catching up" state is observable.
+      return call === 21 ? tailGate.then(() => result) : Promise.resolve(result);
+    });
+
+    const hook = renderSync(client, { currentSeq: '0' });
+    const source = FakeEventSource.instances[0]!;
+    act(() => {
+      source.emit('ready', {
+        streamKey: `room:${ROOM_ID}`,
+        headSeq: '21',
+        readableFromSeq: '1',
+        membershipGeneration: '1',
+      });
+    });
+
+    await waitFor(
+      () => {
+        expect(call).toBe(21);
+      },
+      { timeout: 5_000 },
+    );
+    expect(hook.result.current.catchingUp).toBe(true);
+
+    act(() => {
+      releaseTail?.();
+    });
+    await waitFor(() => {
+      const timeline = client.getQueryData<{ pages: MessagePage[] }>(
+        queryKeys.messages.infinite(ROOM_ID, TIMELINE_PAGE_SIZE),
+      );
+      expect(timeline?.pages[0]?.messages.map((item) => item.roomSeq)).toHaveLength(21);
+      expect(hook.result.current.catchingUp).toBe(false);
+    });
+
+    // Receiving someone else's messages must not clear unread (G37).
+    const rooms = client.getQueryData<RoomsResponse>(queryKeys.rooms.list(50));
+    expect(rooms?.rooms[0]?.headSeq).toBe('21');
+    expect(rooms?.rooms[0]?.unreadCount).toBeGreaterThan(0);
+  });
+
   it('closes the active connection and reports membership changes', () => {
     const client = createQueryClient();
     vi.mocked(listMessages).mockResolvedValue(page());
@@ -235,7 +294,7 @@ describe('useRoomSync over SSE', () => {
       source.emit('membership', { streamKey: `room:${ROOM_ID}`, membershipGeneration: '2' });
     });
 
-    expect(onMembershipChanged).toHaveBeenCalledTimes(1);
+    expect(onMembershipChanged).toHaveBeenCalledWith('self');
     expect(source.closed).toBe(true);
   });
 
@@ -295,9 +354,26 @@ describe('useRoomSync over SSE', () => {
       });
     });
 
-    expect(onMembershipChanged).toHaveBeenCalledTimes(1);
+    expect(onMembershipChanged).toHaveBeenCalledWith('access_lost');
     expect(source.closed).toBe(true);
     expect(FakeEventSource.instances).toHaveLength(1);
+  });
+
+  it('refreshes room members without rebuilding the timeline', () => {
+    const client = createQueryClient();
+    vi.mocked(listMessages).mockResolvedValue(page());
+    const onMembershipChanged = vi.fn();
+    const onRoomMembersChanged = vi.fn();
+    renderSync(client, { onMembershipChanged, onRoomMembersChanged });
+    const source = FakeEventSource.instances[0]!;
+
+    act(() => {
+      source.emit('room.membership.added', { userId: 'user_new', roomId: ROOM_ID }, '10');
+    });
+
+    expect(onRoomMembersChanged).toHaveBeenCalledTimes(1);
+    expect(onMembershipChanged).not.toHaveBeenCalled();
+    expect(source.closed).toBe(false);
   });
 
   it('restarts from a fresh stream after a reset and reports it', () => {
@@ -324,6 +400,7 @@ describe('useRoomSync over SSE', () => {
       ({ roomId }: { readonly roomId: string }) =>
         useRoomSync({
           roomId,
+          currentUserId: 'user_me',
           enabled: true,
           currentSeq: '5',
           membershipGeneration: '1',

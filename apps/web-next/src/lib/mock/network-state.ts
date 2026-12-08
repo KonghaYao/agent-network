@@ -368,10 +368,13 @@ export function getRoomDetail(roomId: string): RoomDetail | null {
   const room = state.rooms.find((item) => item.id === roomId);
   if (room === undefined) return null;
   const members = state.members.get(roomId) ?? [];
+  const head = parseSeq(room.headSeq) ?? 0n;
+  const boundary = head - BigInt(room.unreadCount) + 1n;
   return {
     ...room,
     members,
     readableFromSeq: '1',
+    unreadFromSeq: room.unreadCount > 0 ? (boundary > 1n ? boundary : 1n).toString() : null,
     projectId: null,
   };
 }
@@ -432,7 +435,11 @@ export function queryRoomMessages(roomId: string, query: MessageQuery): MessageQ
       nextCursor,
       hasMore,
       watermark: room.headSeq,
-      membershipGeneration: room.membershipGeneration,
+      // MessagePage.membershipGeneration is the caller's member generation,
+      // not the room-level counter.
+      membershipGeneration:
+        state.members.get(room.id)?.find((member) => member.userId === CURRENT_USER.userId)
+          ?.generation ?? '1',
       resetRequired: false,
     },
   };

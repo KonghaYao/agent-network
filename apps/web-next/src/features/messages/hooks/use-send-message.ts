@@ -139,10 +139,10 @@ export function useSendMessage({
         }
 
         queryClient.setQueryData<RoomsResponse>(queryKeys.rooms.list(ROOM_LIST_LIMIT), (current) =>
-          patchRoomsAfterSend(current, roomId, result.message),
+          patchRoomsAfterSend(current, roomId, result.message, currentUserId),
         );
         queryClient.setQueryData<RoomDetail>(queryKeys.rooms.detail(roomId), (current) =>
-          patchRoomDetailAfterSend(current, result.message),
+          patchRoomDetailAfterSend(current, result.message, currentUserId),
         );
 
         if (result.deliveries.length > 0) {
