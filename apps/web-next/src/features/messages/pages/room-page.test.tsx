@@ -1,8 +1,10 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockRooms } from '@/lib/mock/fixtures';
+import { queryRoomMessages } from '@/lib/mock/network-state';
 import { server } from '@/lib/mock/server';
+import { FakeEventSource } from '@/test/fake-event-source';
 import { makePage } from '@/test/message-fixtures';
 import { renderAtPath } from '@/test/render';
 import { RoomPage } from './room-page';
@@ -45,6 +47,10 @@ function messageRowCount(): number {
 }
 
 describe('RoomPage', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('renders the room header and the first page of 30 messages', async () => {
     renderRoom('/messages/room_peri_close');
 
@@ -65,6 +71,66 @@ describe('RoomPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'WebNext 前端重写' })).toBeInTheDocument();
     expect(await screen.findByRole('separator', { name: '4 条未读消息' })).toBeInTheDocument();
+  });
+
+  it('compares stream membership against the current member, not the room-level counter', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource);
+    FakeEventSource.reset();
+
+    let messageFetches = 0;
+    server.use(
+      http.get('*/api/network/rooms/:roomId/messages', ({ params, request }) => {
+        const url = new URL(request.url);
+        const beforeSeq = url.searchParams.get('beforeSeq') ?? undefined;
+        const afterSeq = url.searchParams.get('afterSeq') ?? undefined;
+        const roomId = String((params as { roomId?: string }).roomId ?? '');
+        const result = queryRoomMessages(roomId, {
+          ...(beforeSeq === undefined ? {} : { beforeSeq }),
+          ...(afterSeq === undefined ? {} : { afterSeq }),
+          limit: Number(url.searchParams.get('limit') ?? 30),
+        });
+        if (result.kind !== 'ok') {
+          return HttpResponse.json({ error: { code: 'NOT_FOUND' } }, { status: 404 });
+        }
+        messageFetches += 1;
+        // The server reports room_memberships.generation ('1'); this room's
+        // room-level membershipGeneration is '7'.
+        return HttpResponse.json({ ...result.page, membershipGeneration: '1' });
+      }),
+    );
+
+    renderRoom('/messages/room_peri_close');
+    await waitFor(() => {
+      expect(messageRowCount()).toBe(30);
+    });
+    await waitFor(() => {
+      expect(FakeEventSource.instances).toHaveLength(1);
+    });
+    const source = FakeEventSource.instances[0]!;
+    const fetchesBeforeReady = messageFetches;
+
+    act(() => {
+      source.emit('ready', {
+        streamKey: 'room:room_peri_close',
+        headSeq: '128',
+        readableFromSeq: '1',
+        membershipGeneration: '1',
+      });
+    });
+
+    await waitFor(() => {
+      expect(messageFetches).toBeGreaterThan(fetchesBeforeReady);
+    });
+    expect(screen.queryByText('成员已变化，房间信息正在刷新')).not.toBeInTheDocument();
+
+    act(() => {
+      source.emit('membership', {
+        streamKey: 'room:room_peri_close',
+        membershipGeneration: '2',
+      });
+    });
+
+    expect(await screen.findByText('成员已变化，房间信息正在刷新')).toBeInTheDocument();
   });
 
   it('loads 50 older messages when the timeline reaches the top', async () => {

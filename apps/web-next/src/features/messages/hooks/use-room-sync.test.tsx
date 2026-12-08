@@ -239,6 +239,47 @@ describe('useRoomSync over SSE', () => {
     expect(source.closed).toBe(true);
   });
 
+  it('accepts a ready payload that matches the member generation without reporting a change', async () => {
+    const client = createQueryClient();
+    vi.mocked(listMessages).mockResolvedValue(page({ membershipGeneration: '1' }));
+    const onMembershipChanged = vi.fn();
+    renderSync(client, { membershipGeneration: '1', onMembershipChanged });
+    const source = FakeEventSource.instances[0]!;
+
+    act(() => {
+      source.emit('ready', {
+        streamKey: `room:${ROOM_ID}`,
+        headSeq: '10',
+        readableFromSeq: '1',
+        membershipGeneration: '1',
+      });
+    });
+
+    await waitFor(() => {
+      expect(listMessages).toHaveBeenCalledTimes(1);
+    });
+    expect(onMembershipChanged).not.toHaveBeenCalled();
+  });
+
+  it('reports a ready payload with a newer member generation exactly once', () => {
+    const client = createQueryClient();
+    vi.mocked(listMessages).mockResolvedValue(page());
+    const onMembershipChanged = vi.fn();
+    renderSync(client, { membershipGeneration: '1', onMembershipChanged });
+    const source = FakeEventSource.instances[0]!;
+
+    act(() => {
+      source.emit('ready', {
+        streamKey: `room:${ROOM_ID}`,
+        headSeq: '10',
+        readableFromSeq: '1',
+        membershipGeneration: '2',
+      });
+    });
+
+    expect(onMembershipChanged).toHaveBeenCalledTimes(1);
+  });
+
   it('stops reconnecting when room access is lost', () => {
     const client = createQueryClient();
     vi.mocked(listMessages).mockResolvedValue(page());

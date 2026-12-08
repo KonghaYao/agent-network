@@ -58,8 +58,9 @@ export function ChatPane({
 }: ChatPaneProps) {
   const queryClient = useQueryClient();
   const room = useRoomDetail(roomId);
-  // The send contract checks the sender's own membership row. The room-level
-  // counter advances on every member change and would always read as stale.
+  // Both the send contract and the room stream compare the current user's own
+  // membership row. The room-level counter advances on every member change and
+  // would always read as stale against the server's per-membership generation.
   const selfMember = room.data?.members.find((member) => member.userId === currentUserId) ?? null;
   const senderMembershipGeneration = selfMember?.generation ?? null;
 
@@ -135,7 +136,9 @@ export function ChatPane({
     roomId,
     enabled: room.isSuccess && timeline.isSuccess,
     currentSeq: latestSeq,
-    membershipGeneration: room.data?.membershipGeneration ?? null,
+    // The web stream reports `room_memberships.generation`, not the room-level
+    // counter. Falling back to the room-level value would loop forever.
+    membershipGeneration: selfMember?.generation ?? null,
     isNearBottom: () => nearBottomRef.current,
     onNewMessages: handleNewMessages,
     onMembershipChanged: handleMembershipChanged,
