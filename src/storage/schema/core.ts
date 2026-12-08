@@ -248,6 +248,8 @@ export const deliveries = sqliteTable(
     created_at: integer('created_at').notNull(),
     updated_at: integer('updated_at').notNull(),
     last_reminded_at: integer('last_reminded_at'),
+    /** interactive=人类消息；standard=Agent/长任务。每个 lane 至多一条 claimed。 */
+    claim_lane: text('claim_lane').notNull().default('standard'),
   },
   (table) => [
     primaryKey({ columns: [table.delivery_id] }),
@@ -264,7 +266,7 @@ export const deliveries = sqliteTable(
       table.updated_at,
     ),
     uniqueIndex('idx_deliveries_one_claimed')
-      .on(table.recipient_id)
+      .on(table.recipient_id, table.claim_lane)
       .where(sql`${table.state} = 'claimed'`),
     index('idx_deliveries_claimed_progress')
       .on(table.progress_at, table.last_reminded_at)
@@ -273,6 +275,10 @@ export const deliveries = sqliteTable(
     check(
       'deliveries_state_check',
       sql`${table.state} in ('pending', 'claimed', 'completed', 'failed', 'cancelled')`,
+    ),
+    check(
+      'deliveries_claim_lane_check',
+      sql`${table.claim_lane} in ('standard', 'interactive')`,
     ),
   ],
 );

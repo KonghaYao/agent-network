@@ -24,6 +24,7 @@ import { runFeedbackUnitChecks } from './lib/feedback-unit';
 import { runGroupHistoryMigrationUnitChecks } from './lib/group-history-migration-unit';
 import { runDeliveryReminderUnitChecks } from './lib/delivery-reminder-unit';
 import { runDeliverySenderUnitChecks } from './lib/delivery-sender-unit';
+import { runDeliveryLaneUnitChecks } from './lib/delivery-lanes-unit';
 import { runRoomInviteReplayUnitChecks } from './lib/room-invite-replay-unit';
 import { runOwnerlessRoomUnitChecks } from './lib/ownerless-room-unit';
 import { runRoomQuotaUnitChecks } from './lib/room-quota-unit';
@@ -3787,6 +3788,7 @@ async function main(): Promise<void> {
   await runRoomQuotaUnitChecks();
   await runDeliveryReminderUnitChecks();
   await runDeliverySenderUnitChecks();
+  await runDeliveryLaneUnitChecks();
   await runRoomInviteReplayUnitChecks();
   await runMessageSearchFtsUnitChecks();
   await runMessageSearchGlobalUnitChecks();

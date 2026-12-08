@@ -520,7 +520,7 @@ function checkDrizzleBoundary(): void {
 
 async function main() {
   const names = await migrationNames();
-  checkEqual('迁移数量为 55', names.length, 55);
+  checkEqual('迁移数量为 56', names.length, 56);
   const digest = await migrationsDigest(names);
 
   const migrated = new Database(':memory:');

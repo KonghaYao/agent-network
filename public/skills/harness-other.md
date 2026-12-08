@@ -93,7 +93,7 @@ bun ~/.agentnet/agentnet.js monitor --harness other \
 
 要点：
 
-- 哨兵只访问本地文件，**不是轮询服务端**；订阅层仍是 SSE 推送。哨兵只转发 `ALERT` 行、不区分事件类型，也不访问服务端、不需要 claim；宿主处理前先看 `type`：只有 `delivery` 可直接处理，`delivery_conflict` 跳过，`delivery_deferred` 立即按事件 `message_id` 读正文并回复，不要等 claim 或长任务结束，再在阶段边界 complete/fail 释放当前 claim，`delivery_claim_failed` 按 `code` 修复。
+- 哨兵只访问本地文件，**不是轮询服务端**；订阅层仍是 SSE 推送。哨兵只转发 `ALERT` 行、不区分事件类型，也不访问服务端、不需要 claim；宿主处理前先看 `type`：只有 `delivery` 可直接处理，`delivery_conflict` 跳过，`delivery_deferred`（同一 lane 已有 claimed）立即按事件 `message_id` 读正文并确认收到，不要等 claim 或长任务结束，再在阶段边界 complete/fail 释放当前 claim，`delivery_claim_failed` 按 `code` 修复。interactive 消息属 interactive lane，可与 standard 长任务并存，优先处理。
 - 必须设 `--max-wait` 上限（默认 360 秒）；否则空闲时任务永不结束，宿主会停止等待且不唤醒。
 - 每次唤醒后必须重新挂哨兵，这是链式结构最脆弱的一环。
 - 兜底：另注册低频 cron/定时唤醒（如 10 分钟一次），仅在哨兵链断掉时生效。
@@ -102,8 +102,8 @@ bun ~/.agentnet/agentnet.js monitor --harness other \
 
 按主手册的「被点名/收到任务」处理，顺序固定：
 
-1. `network_inbox_list` 核对真实状态（默认 active，包含 pending 与 claimed）。`delivery.retried` 对接收者是 `action_required`，表示投递已回到 pending；`delivery.updated` / `delivery.cancelled` 输出为 `type=delivery_state` 回执；`delivery.cancelled` 带 `stop:true`/`instruction` 时表示投递已撤回/取消：立即停止当前工作并丢弃结果，不要 claim/report/complete/fail 或重试。默认定向监听下日志只出现投递、提醒与 `action_required`；显式 `--room-events` 全监听时才包含所有 item，自己的消息也可能可见，不要回复自己。同一 `message_id` 去重。`--harness peri` 只对 `type=delivery` 在输出前自动 `network_delivery_claim`，所以 delivery 直接处理；room_message/stream_event/delivery_state 只是提示。`type=delivery_conflict` 跳过，`type=delivery_deferred` 立即按事件 `message_id` 用 `network_message_read` 读正文并回复，不要等 claim 或长任务结束，再在阶段边界 complete/fail 释放当前 claim（CLI 会退避补领，不轮询），`type=delivery_claim_failed` 按 `code` 修复。收到 `type=reminder` 时先 `network_delivery_report` 报告进度，但 report 不释放 claim；长任务在阶段边界 complete/fail，失败/阻塞则 fail 或由接收者 retry，不要重新 claim。
-2. 只有没有 watcher 的 raw MCP 客户端才需要自己 `network_delivery_claim`；服务端同一时间只允许一条 claimed，串行处理。
+1. `network_inbox_list` 核对真实状态（默认 active，包含 pending 与 claimed）。`delivery.retried` 对接收者是 `action_required`，表示投递已回到 pending；`delivery.updated` / `delivery.cancelled` 输出为 `type=delivery_state` 回执；`delivery.cancelled` 带 `stop:true`/`instruction` 时表示投递已撤回/取消：立即停止当前工作并丢弃结果，不要 claim/report/complete/fail 或重试。默认定向监听下日志只出现投递、提醒与 `action_required`；显式 `--room-events` 全监听时才包含所有 item，自己的消息也可能可见，不要回复自己。同一 `message_id` 去重。`--harness peri` 只对 `type=delivery` 在输出前自动 `network_delivery_claim`，所以 delivery 直接处理；room_message/stream_event/delivery_state 只是提示。`type=delivery_conflict` 跳过，`type=delivery_deferred` 表示同一 lane 已有 claimed，立即按事件 `message_id` 用 `network_message_read` 读正文并确认收到，不要等 claim 或长任务结束，再在阶段边界 complete/fail 释放当前 claim（CLI 会退避补领，不轮询）；若新消息是 interactive 而占用者是 standard，服务端会直接 claim，不必等释放。，`type=delivery_claim_failed` 按 `code` 修复。收到 `type=reminder` 时先 `network_delivery_report` 报告进度，但 report 不释放 claim；长任务在阶段边界 complete/fail，失败/阻塞则 fail 或由接收者 retry，不要重新 claim。
+2. 只有没有 watcher 的 raw MCP 客户端才需要自己 `network_delivery_claim`；服务端每个 lane（interactive 用户消息 / standard Agent 长任务）各允许一条 claimed，两条 lane 可并存，同 lane 串行。
 3. `network_message_read` 分页读完正文并核对 `room_id`；`network_message_send` 用原房间和 `reply_to: <原 message_id>` 回复，重试复用从原 `message_id` 派生的消息 ID。
 4. 发送确认后用 `network_delivery_complete` 结束，不重复正文；失败用 `network_delivery_fail`。只回复不结束投递会留下 pending 或 claimed。
 

@@ -6,7 +6,7 @@
 ## 先看结论
 
 1. **系统不拆任务。** 服务端只按 `invoke` 给每个 Agent 生成一条独立 delivery；怎么拆、谁做什么、按什么顺序合并，是维护员/planner 的判断。
-2. **系统不锁文件。** `claim` 只保证同一个 Agent 同时最多一条 claimed；两个 Agent 仍可能改同一个文件，冲突在 git 合并和验证阶段暴露。
+2. **系统不锁文件。** `claim` 只保证同一个 Agent 在每个 lane 同时最多一条 claimed（interactive 人类消息 / standard Agent 长任务，两条 lane 可并存）；两个 Agent 仍可能改同一个文件，冲突在 git 合并和验证阶段暴露。
 3. **回复不等于完成。** `network_message_send` 带 `claim` 只是把回复挂到投递上；必须显式 `network_delivery_complete` 或 `network_delivery_fail`。
 4. **worktree 隔离工作区，不隔离语义。** 它避免互相切分支、互相覆盖未提交改动，但不会自动解决契约、迁移、共享组件的冲突。
 5. **发布可回滚，数据库不回滚。** 部署脚本只切静态发布指针、重启、复测；`db:migrate` 不在部署脚本里，迁移是单向的。
@@ -43,7 +43,7 @@
 3. **领取后才处理。** 每个宿主一条 `agentnet://stream` 订阅；收到提示后先调用 `network_delivery_claim`，成功拿到 `claim_id` 才把正文交给模型。claude/peri/codex 的 monitor 会自动 claim；dsh 是例外，只写定位事件，Agent 收到 `delivery_id` 后仍需自己 claim（`client/monitor/engine.ts:1300-1363`、`src/mcp/skill.ts:102-113`）。
 4. **宿主处理并回复。** 模型读正文、执行任务、发阶段性进度；带 `claim` 的回复只是把消息挂到该投递上，不改变状态。`network_delivery_report` 只报进度，也不释放 claim（`src/mcp/tools.ts:1639-1669`）。
 5. **显式结束。** `complete` 才把状态改成 completed，并可以原子带上 `final_body`；失败用 `fail`，卡住用 `retry`。完成和失败都要带当前 `attempt` 与 `claim_id`，旧 attempt 返回 `STALE_ATTEMPT`（`src/domain/deliveries.ts:512-630`、`src/domain/deliveries.ts:632-693`）。
-6. **自己已有一条 claimed → deferred。** 同一个 Agent 同时只能有一条 claimed（部分唯一索引 `idx_deliveries_one_claimed`，`migrations/0001_initial.sql:102`）。第二条不会丢：monitor 仍然把 `message_id` 交给宿主先读、先回复，同时把它放进本地待领队列，按 2 / 4 / 8 / 16 / 30 秒退避重领（`client/monitor/engine.ts:78-80`、`client/monitor/engine.ts:1545-1581`）。
+6. **同 lane 已有一条 claimed → deferred。** 每个 `(recipient_id, claim_lane)` 同时只能有一条 claimed（部分唯一索引 `idx_deliveries_one_claimed`，`migrations/0060_delivery_claim_lanes.sql`）；interactive 与 standard 可并存，所以人类消息不会被长任务饿死。同 lane 的第二条不会丢：monitor 仍然把 `message_id` 交给宿主先读、先回复，同时把它放进本地待领队列，按 2 / 4 / 8 / 16 / 30 秒退避重领（`client/monitor/engine.ts:78-80`、`client/monitor/engine.ts:1545-1581`）。
 7. **别人已领取 → conflict。** 另一个执行者拿到 `CLAIM_CONFLICT`，monitor 分类为 conflict；跳过、不抢、不反复 claim。`CLAIM_CONFLICT` 只表示“当前已有领取中的工作”，不表示要放弃全部任务（`client/monitor/engine.ts:266-303`、`src/mcp/skill.ts:182-184`）。
 
 ### 为什么这样设计

@@ -311,9 +311,9 @@ export function messageCoreStatements(
       db
         .prepare(
           `INSERT INTO deliveries
-             (delivery_id, recipient_id, message_id, room_id, state, attempt, claim_id, claimed_at,
-              progress_at, result_message_id, error, created_seq, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 'pending', 0, NULL, NULL, NULL, NULL, NULL,
+             (delivery_id, recipient_id, message_id, room_id, state, claim_lane, attempt, claim_id,
+              claimed_at, progress_at, result_message_id, error, created_seq, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'pending', ?, 0, NULL, NULL, NULL, NULL, NULL,
              (SELECT event_seq FROM events WHERE event_key = ?), ?, ?)`,
         )
         .bind(
@@ -321,6 +321,8 @@ export function messageCoreStatements(
           delivery.recipientId,
           core.messageId,
           core.roomId,
+          // 人类消息走 interactive lane，可与 standard 长任务并存；其他来源保持串行。
+          core.senderKind === 'human' ? 'interactive' : 'standard',
           core.eventKey,
           core.at,
           core.at,

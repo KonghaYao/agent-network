@@ -404,6 +404,8 @@ export interface DeliveryRow {
   message_id: string;
   room_id: string;
   state: 'pending' | 'claimed' | 'completed' | 'failed' | 'cancelled';
+  /** 人类消息为 interactive，Agent/长任务为 standard；每 lane 至多一条 claimed。 */
+  claim_lane: 'standard' | 'interactive';
   attempt: number;
   claim_id: string | null;
   claimed_at: number | null;

@@ -65,6 +65,8 @@ export interface DeliveryView {
   message_id: string;
   room_id: string;
   state: DeliveryRow['state'];
+  /** interactive=人类消息，standard=Agent/长任务；每个 lane 至多一条 claimed。 */
+  claim_lane: DeliveryRow['claim_lane'];
   attempt: number;
   claim_id: string | null;
   claimed_at: string | null;
@@ -120,6 +122,7 @@ function view(row: DeliveryRow, message: DeliveryMessageView | null): DeliveryVi
     message_id: row.message_id,
     room_id: row.room_id,
     state: row.state,
+    claim_lane: row.claim_lane,
     attempt: row.attempt,
     claim_id: row.claim_id,
     claimed_at: row.claimed_at === null ? null : String(row.claimed_at),

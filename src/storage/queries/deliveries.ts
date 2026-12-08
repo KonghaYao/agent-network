@@ -79,6 +79,7 @@ export async function listInboxDeliveries(
       created_at: schema.deliveries.created_at,
       updated_at: schema.deliveries.updated_at,
       last_reminded_at: schema.deliveries.last_reminded_at,
+      claim_lane: schema.deliveries.claim_lane,
       m_preview: sql<string>`${schema.messages.preview}`.as('m_preview'),
       m_body_bytes: sql<number>`${schema.messages.body_bytes}`.as('m_body_bytes'),
       m_sender_id: sql<string>`${schema.messages.sender_id}`.as('m_sender_id'),

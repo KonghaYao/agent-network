@@ -48,6 +48,8 @@ export const deliverySchema = z.object({
   message_id: z.string(),
   room_id: z.string(),
   state: z.enum(['pending', 'claimed', 'completed', 'failed', 'cancelled']),
+  /** 人类消息为 interactive；Agent/长任务为 standard。每 lane 至多一条 claimed。 */
+  claim_lane: z.enum(['standard', 'interactive']),
   attempt: z.number(),
   claim_id: z.string().nullable(),
   claimed_at: z.string().nullable(),

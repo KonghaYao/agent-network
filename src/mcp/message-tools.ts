@@ -218,7 +218,7 @@ export function registerMessageTools(
   register(
     server,
     'network_inbox_list',
-    '分页读取自己的待办与领取记录；默认返回 pending 和 claimed。claimed_delivery_id 非空时先 complete/fail 该投递，或由接收者 retry 后继续。',
+    '分页读取自己的待办与领取记录；默认返回 pending 和 claimed，每项带 claim_lane（interactive=人类消息，standard=Agent/长任务）。interactive 与 standard 可各持有一条 claimed；claimed_delivery_id 非空时先处理对应投递，或由接收者 retry 后继续。',
     inboxListSchema,
     inboxPageSchema,
     async (input) => {
@@ -230,7 +230,7 @@ export function registerMessageTools(
   register(
     server,
     'network_delivery_claim',
-    '原子领取一条交付；claim 只是接手，不会结束投递。回复不等于完成，仍需 complete/fail。每个 Agent 同时最多一条 claimed；重试同一 request_id 返回同一 claim_id。',
+    '原子领取一条交付；claim 只是接手，不会结束投递。回复不等于完成，仍需 complete/fail。每个 Agent 每个 lane 同时最多一条 claimed：interactive（人类消息）与 standard（Agent/长任务）可并存，同 lane 串行；人类消息应优先领取与收尾。重试同一 request_id 返回同一 claim_id。',
     deliveryClaimSchema,
     deliverySchema,
     async (input) => {

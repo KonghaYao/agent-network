@@ -57,7 +57,11 @@ export function isEventKeyConflict(error: unknown): boolean {
 export function isOneClaimedConflict(error: unknown): boolean {
   const text = errorText(error);
   if (text.includes('idx_deliveries_one_claimed')) return true;
-  // SQLite 只报告冲突列；单列 recipient_id 冲突只可能来自“每 Agent 至多一条 claimed”的部分唯一索引。
+  // 每个 (recipient_id, claim_lane) 至多一条 claimed；SQLite 报告索引列组合。
+  if (text.includes('UNIQUE constraint failed: deliveries.recipient_id, deliveries.claim_lane')) {
+    return true;
+  }
+  // 兼容 0060 之前的单列索引错误形态。
   return (
     text.includes('UNIQUE constraint failed: deliveries.recipient_id') &&
     !text.includes('deliveries.message_id')

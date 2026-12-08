@@ -55,9 +55,10 @@
     "0056_focus_progress.sql",
     "0057_focus_todos.sql",
     "0058_room_boards.sql",
-    "0059_actor_remarks.sql"
+    "0059_actor_remarks.sql",
+    "0060_delivery_claim_lanes.sql"
   ],
-  "migrationsDigest": "4319491497dc63675633480b50eb71d5a9e30a6bb862fb2102cdc9dd730309a1",
+  "migrationsDigest": "ceae6cde7d87270fb14b100d123f0dcbc9c7830e317e99d7e788073c17bf9bad",
   "counts": {
     "tables": 139,
     "guardTables": 51,
@@ -618,22 +619,24 @@
         "created_seq|INTEGER|nn=1|d=null|pk=0|h=0",
         "created_at|INTEGER|nn=1|d=null|pk=0|h=0",
         "updated_at|INTEGER|nn=1|d=null|pk=0|h=0",
-        "last_reminded_at|INTEGER|nn=0|d=null|pk=0|h=0"
+        "last_reminded_at|INTEGER|nn=0|d=null|pk=0|h=0",
+        "claim_lane|TEXT|nn=1|d='standard'|pk=0|h=0"
       ],
       "indexes": [
         "idx_deliveries_claimed_progress|u=0|o=c|p=1|cols=progress_at,last_reminded_at|desc=0,0",
         "idx_deliveries_message_state|u=0|o=c|p=0|cols=message_id,state,claimed_at,updated_at|desc=0,0,0,0",
         "idx_deliveries_message|u=0|o=c|p=0|cols=message_id|desc=0",
-        "idx_deliveries_one_claimed|u=1|o=c|p=1|cols=recipient_id|desc=0",
+        "idx_deliveries_one_claimed|u=1|o=c|p=1|cols=recipient_id,claim_lane|desc=0,0",
         "idx_deliveries_recipient_state|u=0|o=c|p=0|cols=recipient_id,state,created_seq|desc=0,0,0",
         "sqlite_autoindex_deliveries_1|u=1|o=pk|p=0|cols=delivery_id|desc=0",
         "sqlite_autoindex_deliveries_2|u=1|o=u|p=0|cols=recipient_id,message_id|desc=0,0"
       ],
       "foreignKeys": [],
       "checks": [
+        "(claim_lane in('standard','interactive'))",
         "(state in('pending','claimed','completed','failed','cancelled'))"
       ],
-      "sqlDigest": "01fac4f0a79108e3459a86db13e48a3dd479252a7196749ecee5650b83780414"
+      "sqlDigest": "184f7835b07b8769445e914179f3bff353708a7ae9fd05dffbf972446e3b8c55"
     },
     "device_pairings": {
       "type": "table",
@@ -3329,5 +3332,5 @@
     "message_search_fts_au": "af71582b06026e26c1b0acb0e15b6d4e504f8b85450ac9351d70042408abbaf7",
     "room_board_jobs_attempt_immutable": "7f1598db19a69ebc6f251d6714d8626f4601327024d0c77d5de5e0f84e4b2fcf"
   },
-  "digest": "1bd39b608f1001c83d7c2801c89ed6bbee4c4f0961e5c370c770940f2086a4ac"
+  "digest": "f7b29c309ffe6f8fab7bd4feb627cd4bff9930e339fe37933d289a9d332c8424"
 }

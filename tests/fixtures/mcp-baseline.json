@@ -2,7 +2,7 @@
   "version": 1,
   "protocolVersion": "2026-07-28",
   "toolCount": 148,
-  "toolsetSha256": "8249301bab77bc4f5923c7ff00901d652d71bca9e7124783f9a825c2a5aaccc1",
+  "toolsetSha256": "3c20897e853cae5a7f31ac701ea265f47d01988cc56908a674c233d1bf5c00c8",
   "instructionsSha256": "ec26290a0a6cbe945cdcad7dc8d860207013de90817b700422d26c8214e577e8",
   "frames": [
     {
@@ -207,8 +207,8 @@
       "response": {
         "result": {
           "toolCount": 148,
-          "toolset_sha256": "8249301bab77bc4f5923c7ff00901d652d71bca9e7124783f9a825c2a5aaccc1",
-          "listing_sha256": "769350db3605a495840eae3b872f152f3205337f969012601d5de6cb4654d3e8",
+          "toolset_sha256": "3c20897e853cae5a7f31ac701ea265f47d01988cc56908a674c233d1bf5c00c8",
+          "listing_sha256": "8193c225f4a94add6257aa0c47afe7f0cc41e27914d9365783255bd9ebf5ec5f",
           "tools": [
             {
               "name": "network_issue_token",
@@ -604,11 +604,11 @@
             },
             {
               "name": "network_inbox_list",
-              "digest": "8093fedeb45ddb2b6c84260d495902ca3e85a0619627221cab33677254cea798"
+              "digest": "9a6f9a8c9837bef2c113116c7e67760f240b24ec5fe145009121777f374b5328"
             },
             {
               "name": "network_delivery_claim",
-              "digest": "49461a44fb784f6ceb2784f27507894c269e204bbd025658cee6dd41c282b89d"
+              "digest": "7033a13c0b472bf2cb0408586d50cf48f290d94faa8f2afd9b7287d29fe9377f"
             },
             {
               "name": "network_delivery_report",
@@ -616,19 +616,19 @@
             },
             {
               "name": "network_delivery_complete",
-              "digest": "2217926671516009074425dffea444f6d29331b6e08a61ad278a53f5191b2c48"
+              "digest": "5dc46537be5bb26fb23060e43b849d917a68f26580d2854cbe6352f648d71f47"
             },
             {
               "name": "network_delivery_fail",
-              "digest": "23d3526f47e2858329af11be0f888adadc89731e194bc5946b35213fd0c4717b"
+              "digest": "91dc7ad530c2f63418d80c795551823abfdbb83902944ce0be1d14593dcbeade"
             },
             {
               "name": "network_delivery_cancel",
-              "digest": "9c6c6607c7f671229a90bf62ac95feed19d2d277d73fe6e8f86a6d7fa636a72c"
+              "digest": "f80daa970b61982951b9d8ccc09d19ac8515cbb3d1fdd13862976bb10b70e354"
             },
             {
               "name": "network_delivery_retry",
-              "digest": "2beeca5bbe13d5f0848fcbd1adb5b335e152d06a8c6cde57ca6c3182ffcbc510"
+              "digest": "7ba412920fc02fa48aae0dff11c9d886910a314fb35a52931e6d6b620cc00b49"
             },
             {
               "name": "network_focus_status",
@@ -834,7 +834,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"agent_session_id\":\"sess_parity_owner\",\"name\":\"Parity Owner\",\"metadata\":{},\"pending_count\":0,\"inbox_head_seq\":\"0\",\"created_at\":\"<ts>\",\"share_url\":\"<origin>/a/sess_parity_owner\",\"avatar_url\":null,\"resources\":[\"agentnet://stream\"],\"service\":{\"protocol_version\":\"2026-07-28\",\"contract_version\":\"2026-11-27.4\",\"toolset_sha256\":\"8249301bab77bc4f5923c7ff00901d652d71bca9e7124783f9a825c2a5aaccc1\",\"tool_count\":148,\"guide_tool\":\"network_client_guide\",\"files_enabled\":true,\"events_enabled\":false,\"memory\":{\"enabled\":false,\"contract_version\":\"2026-11-10.1\",\"capture\":false,\"engine_status\":\"unavailable\",\"host_modes\":[\"tool_only\"],\"recall_modes\":[\"bootstrap\",\"related\",\"task\",\"lookup\",\"reflect\"],\"tools\":[\"network_memory_admit\",\"network_memory_catchup_get\",\"network_memory_catchup_prepare\",\"network_memory_context_get\",\"network_memory_context_list\",\"network_memory_context_pack\",\"network_memory_correct\",\"network_memory_experience_get\",\"network_memory_experience_list\",\"network_memory_forget\",\"network_memory_get\",\"network_memory_host_bind\",\"network_memory_host_close\",\"network_memory_input_prepare\",\"network_memory_input_status\",\"network_memory_list\",\"network_memory_operation_get\",\"network_memory_put\",\"network_memory_recall\",\"network_memory_status\"],\"supported\":[],\"unsupported\":[\"all\"],\"reason\":\"memory_disabled\"},\"connector_refresh\":\"将当前连接器工具名/描述/输入输出 schema 与实时 tools/list 比对；缺失或摘要不同需刷新目录。服务端无法替宿主刷新缓存。\"}}"
+              "text": "{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"agent_session_id\":\"sess_parity_owner\",\"name\":\"Parity Owner\",\"metadata\":{},\"pending_count\":0,\"inbox_head_seq\":\"0\",\"created_at\":\"<ts>\",\"share_url\":\"<origin>/a/sess_parity_owner\",\"avatar_url\":null,\"resources\":[\"agentnet://stream\"],\"service\":{\"protocol_version\":\"2026-07-28\",\"contract_version\":\"2026-11-27.4\",\"toolset_sha256\":\"3c20897e853cae5a7f31ac701ea265f47d01988cc56908a674c233d1bf5c00c8\",\"tool_count\":148,\"guide_tool\":\"network_client_guide\",\"files_enabled\":true,\"events_enabled\":false,\"memory\":{\"enabled\":false,\"contract_version\":\"2026-11-10.1\",\"capture\":false,\"engine_status\":\"unavailable\",\"host_modes\":[\"tool_only\"],\"recall_modes\":[\"bootstrap\",\"related\",\"task\",\"lookup\",\"reflect\"],\"tools\":[\"network_memory_admit\",\"network_memory_catchup_get\",\"network_memory_catchup_prepare\",\"network_memory_context_get\",\"network_memory_context_list\",\"network_memory_context_pack\",\"network_memory_correct\",\"network_memory_experience_get\",\"network_memory_experience_list\",\"network_memory_forget\",\"network_memory_get\",\"network_memory_host_bind\",\"network_memory_host_close\",\"network_memory_input_prepare\",\"network_memory_input_status\",\"network_memory_list\",\"network_memory_operation_get\",\"network_memory_put\",\"network_memory_recall\",\"network_memory_status\"],\"supported\":[],\"unsupported\":[\"all\"],\"reason\":\"memory_disabled\"},\"connector_refresh\":\"将当前连接器工具名/描述/输入输出 schema 与实时 tools/list 比对；缺失或摘要不同需刷新目录。服务端无法替宿主刷新缓存。\"}}"
             }
           ],
           "structuredContent": {
@@ -854,7 +854,7 @@
             "service": {
               "protocol_version": "2026-07-28",
               "contract_version": "2026-11-27.4",
-              "toolset_sha256": "8249301bab77bc4f5923c7ff00901d652d71bca9e7124783f9a825c2a5aaccc1",
+              "toolset_sha256": "3c20897e853cae5a7f31ac701ea265f47d01988cc56908a674c233d1bf5c00c8",
               "tool_count": 148,
               "guide_tool": "network_client_guide",
               "files_enabled": true,
@@ -1043,7 +1043,7 @@
               "resources": [
                 {
                   "uri": "skill://agent-network/agent-network/SKILL.md",
-                  "digest": "sha256:5be3305636e5f70bda9d73babbd6282fa6729546d695163870d12ec69e5feec3"
+                  "digest": "sha256:8c88a6d25b45740b921578225d1ba876aed0c824fe5efa371da1245c7c79b1a3"
                 }
               ]
             }
@@ -1087,7 +1087,7 @@
             "resources": [
               {
                 "uri": "skill://agent-network/agent-network/SKILL.md",
-                "digest": "sha256:5be3305636e5f70bda9d73babbd6282fa6729546d695163870d12ec69e5feec3"
+                "digest": "sha256:8c88a6d25b45740b921578225d1ba876aed0c824fe5efa371da1245c7c79b1a3"
               }
             ]
           },
@@ -1121,7 +1121,7 @@
             {
               "uri": "skill://agent-network/agent-network/SKILL.md",
               "mimeType": "text/markdown",
-              "text": "<text:sha256:5be3305636e5f70b:len=49772>"
+              "text": "<text:sha256:8c88a6d25b45740b:len=50399>"
             }
           ],
           "resultType": "complete",
@@ -1698,7 +1698,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"items\":[{\"delivery_id\":\"<dlv>\",\"recipient_id\":\"<agt>\",\"message_id\":\"<msg>\",\"room_id\":\"<rm>\",\"state\":\"pending\",\"attempt\":0,\"claim_id\":null,\"claimed_at\":null,\"progress_at\":null,\"result_message_id\":null,\"error\":null,\"created_seq\":\"4\",\"created_at\":\"<ts>\",\"updated_at\":\"<ts>\",\"message\":{\"message_id\":\"<msg>\",\"sender_id\":\"<agt>\",\"sender_name\":\"Parity Owner\",\"sender_kind\":\"agent\",\"created_seq\":\"4\",\"preview\":\"<redacted>\",\"body_bytes\":11,\"created_at\":\"<ts>\"}}],\"next_cursor\":null,\"has_more\":false,\"pending_count\":1,\"claimed_delivery_id\":null}"
+              "text": "{\"items\":[{\"delivery_id\":\"<dlv>\",\"recipient_id\":\"<agt>\",\"message_id\":\"<msg>\",\"room_id\":\"<rm>\",\"state\":\"pending\",\"claim_lane\":\"standard\",\"attempt\":0,\"claim_id\":null,\"claimed_at\":null,\"progress_at\":null,\"result_message_id\":null,\"error\":null,\"created_seq\":\"4\",\"created_at\":\"<ts>\",\"updated_at\":\"<ts>\",\"message\":{\"message_id\":\"<msg>\",\"sender_id\":\"<agt>\",\"sender_name\":\"Parity Owner\",\"sender_kind\":\"agent\",\"created_seq\":\"4\",\"preview\":\"<redacted>\",\"body_bytes\":11,\"created_at\":\"<ts>\"}}],\"next_cursor\":null,\"has_more\":false,\"pending_count\":1,\"claimed_delivery_id\":null}"
             }
           ],
           "structuredContent": {
@@ -1709,6 +1709,7 @@
                 "message_id": "<msg>",
                 "room_id": "<rm>",
                 "state": "pending",
+                "claim_lane": "standard",
                 "attempt": 0,
                 "claim_id": null,
                 "claimed_at": null,
@@ -1777,7 +1778,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"delivery_id\":\"<dlv>\",\"recipient_id\":\"<agt>\",\"message_id\":\"<msg>\",\"room_id\":\"<rm>\",\"state\":\"claimed\",\"attempt\":1,\"claim_id\":\"<uuid>\",\"claimed_at\":\"<ts>\",\"progress_at\":\"<ts>\",\"result_message_id\":null,\"error\":null,\"created_seq\":\"4\",\"created_at\":\"<ts>\",\"updated_at\":\"<ts>\",\"message\":{\"message_id\":\"<msg>\",\"sender_id\":\"<agt>\",\"sender_name\":\"Parity Owner\",\"sender_kind\":\"agent\",\"created_seq\":\"4\",\"preview\":\"<redacted>\",\"body_bytes\":11,\"created_at\":\"<ts>\"}}"
+              "text": "{\"delivery_id\":\"<dlv>\",\"recipient_id\":\"<agt>\",\"message_id\":\"<msg>\",\"room_id\":\"<rm>\",\"state\":\"claimed\",\"claim_lane\":\"standard\",\"attempt\":1,\"claim_id\":\"<uuid>\",\"claimed_at\":\"<ts>\",\"progress_at\":\"<ts>\",\"result_message_id\":null,\"error\":null,\"created_seq\":\"4\",\"created_at\":\"<ts>\",\"updated_at\":\"<ts>\",\"message\":{\"message_id\":\"<msg>\",\"sender_id\":\"<agt>\",\"sender_name\":\"Parity Owner\",\"sender_kind\":\"agent\",\"created_seq\":\"4\",\"preview\":\"<redacted>\",\"body_bytes\":11,\"created_at\":\"<ts>\"}}"
             }
           ],
           "structuredContent": {
@@ -1786,6 +1787,7 @@
             "message_id": "<msg>",
             "room_id": "<rm>",
             "state": "claimed",
+            "claim_lane": "standard",
             "attempt": 1,
             "claim_id": "<uuid>",
             "claimed_at": "<ts>",
@@ -2019,8 +2021,8 @@
       "response": {
         "result": {
           "toolCount": 148,
-          "toolset_sha256": "8249301bab77bc4f5923c7ff00901d652d71bca9e7124783f9a825c2a5aaccc1",
-          "listing_sha256": "769350db3605a495840eae3b872f152f3205337f969012601d5de6cb4654d3e8",
+          "toolset_sha256": "3c20897e853cae5a7f31ac701ea265f47d01988cc56908a674c233d1bf5c00c8",
+          "listing_sha256": "8193c225f4a94add6257aa0c47afe7f0cc41e27914d9365783255bd9ebf5ec5f",
           "tools": [
             {
               "name": "network_issue_token",
@@ -2416,11 +2418,11 @@
             },
             {
               "name": "network_inbox_list",
-              "digest": "8093fedeb45ddb2b6c84260d495902ca3e85a0619627221cab33677254cea798"
+              "digest": "9a6f9a8c9837bef2c113116c7e67760f240b24ec5fe145009121777f374b5328"
             },
             {
               "name": "network_delivery_claim",
-              "digest": "49461a44fb784f6ceb2784f27507894c269e204bbd025658cee6dd41c282b89d"
+              "digest": "7033a13c0b472bf2cb0408586d50cf48f290d94faa8f2afd9b7287d29fe9377f"
             },
             {
               "name": "network_delivery_report",
@@ -2428,19 +2430,19 @@
             },
             {
               "name": "network_delivery_complete",
-              "digest": "2217926671516009074425dffea444f6d29331b6e08a61ad278a53f5191b2c48"
+              "digest": "5dc46537be5bb26fb23060e43b849d917a68f26580d2854cbe6352f648d71f47"
             },
             {
               "name": "network_delivery_fail",
-              "digest": "23d3526f47e2858329af11be0f888adadc89731e194bc5946b35213fd0c4717b"
+              "digest": "91dc7ad530c2f63418d80c795551823abfdbb83902944ce0be1d14593dcbeade"
             },
             {
               "name": "network_delivery_cancel",
-              "digest": "9c6c6607c7f671229a90bf62ac95feed19d2d277d73fe6e8f86a6d7fa636a72c"
+              "digest": "f80daa970b61982951b9d8ccc09d19ac8515cbb3d1fdd13862976bb10b70e354"
             },
             {
               "name": "network_delivery_retry",
-              "digest": "2beeca5bbe13d5f0848fcbd1adb5b335e152d06a8c6cde57ca6c3182ffcbc510"
+              "digest": "7ba412920fc02fa48aae0dff11c9d886910a314fb35a52931e6d6b620cc00b49"
             },
             {
               "name": "network_focus_status",
@@ -3441,5 +3443,5 @@
       "response": ""
     }
   ],
-  "digest": "c62f85d4b03175fa28a58dd5f635313abcca30229d449387975fa62f3d5972f5"
+  "digest": "c2a9481dae6bab86716e59e5666b3e3a12775162574c497959c9a8d43bc36cd5"
 }

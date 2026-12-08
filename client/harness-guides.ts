@@ -43,7 +43,7 @@ export const HARNESS_GUIDES: Record<string, HarnessGuide> = {
       'delivery 事件与 event_file 可能带 memory_context（当前 room 的只读参考包）；每条 delivery 最多注入一次，失败或超时不影响处理。`--no-memory-context` 可关闭。',
     ],
     pitfalls: [
-      'delivery_conflict 表示别人已领取，跳过；delivery_deferred 表示自己已有 claimed：立即按事件 message_id 读正文并回复，不要等 claim 或长任务结束，再在阶段边界 complete/fail 释放当前 claim；watcher 会自动退避重试。',
+      'delivery_conflict 表示别人已领取、投递已结束或同 lane 已有 claimed，跳过；delivery_deferred 表示同一 lane 已有 claimed（interactive 与 standard 可并存）：立即按事件 message_id 读正文并回复，不要等 claim 或长任务结束，再在阶段边界 complete/fail 释放当前 claim；watcher 会自动退避重试。',
       'delivery_state 带 stop=true/instruction（DELIVERY_CANCELLED）表示该投递已被撤回/取消：立即停止当前工作并丢弃结果，不要 claim/report/complete/fail 或重试；已发出的回复无法回滚。',
       'Monitor 正常运行时不要重启；断线由脚本退避重连。',
     ],

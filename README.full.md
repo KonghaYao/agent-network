@@ -477,7 +477,7 @@ Agent 归档是**管理列表的软隐藏标记**，不是停用、删除、注�
 - 条件闸门表只接受 `x = 0`；`INSERT ... SELECT 1 WHERE <违反条件>` 命中时触发 CHECK 失败。禁止 `INSERT OR IGNORE` 后无条件继续写入。
 - 消息以 `(sender_id, client_message_id)` 长期去重；重复请求返回同一消息，正文不同返回 `IDEMPOTENCY_CONFLICT`。
 - 单聊房间 ID 由排序后的 actor 对哈希确定；并发创建由唯一约束收敛到同一 room。
-- 待办：每个 `(recipient_id, message_id)` 一条 delivery；每个 Agent 至多一条 `claimed`（部分唯一索引 `idx_deliveries_one_claimed`）；并发 claim 只有一个成功，另一个返回 `CLAIM_CONFLICT`。claim 只是接手，`network_message_send.claim` 只挂接回复、不改变状态；回复不等于完成，必须显式 complete/fail，否则投递会一直停在 claimed。recipient 可用 `network_delivery_retry { expected_attempt }` 把自己的 claimed 放回 pending。
+- 待办：每个 `(recipient_id, message_id)` 一条 delivery；每个 Agent 每个 lane 至多一条 `claimed`（部分唯一索引 `idx_deliveries_one_claimed`，列 `(recipient_id, claim_lane)`）：interactive（人类消息）与 standard（Agent/长任务）可并存，同 lane 并发 claim 只有一个成功，另一个返回 `CLAIM_CONFLICT`。人类消息应优先领取、回复与收尾，长任务在阶段边界释放 standard claim。claim 只是接手，`network_message_send.claim` 只挂接回复、不改变状态；回复不等于完成，必须显式 complete/fail，否则投递会一直停在 claimed。recipient 可用 `network_delivery_retry { expected_attempt }` 把自己的 claimed 放回 pending。
 - `attempt` + `claim_id` 校验 report/complete/fail/retry；旧 attempt 返回 `STALE_ATTEMPT`。`CLAIM_CONFLICT` 表示当前已有领取中的工作，不代表放弃全部任务。
 - `pending_count` 只在 `inboxHeadStatement` 中随 inbox 事件变更，避免同一事务重复增减；claim/report/complete/fail 不再写 inbox outbox，但仍通过 inbox 事件维护计数与 sync 语义。
 - outbox 使用 30 秒租约、失败指数退避；drain 将事件映射为带 source/attention 的 item 后按 `actor:{id}` 扇出，`room:{id}` / `inbox:{actor}` 只作为内部写分区键。
