@@ -109,7 +109,23 @@ test('human 回复已用满的 root 重置预算，原 root 不变且新 root �
   await expect(send('agent', { reply_to: human.message.message_id, invoke: ['worker'] })).rejects.toMatchObject(budgetError);
 });
 
-test('Agent 回复 hop=4 仍命中 budget guard，失败事务不留下消息、投递或 operation', async () => {
+test('Agent 在 hop 超过协作深度后仍可发送无 invoke 的纯消息与文件卡', async () => {
+  const { send, stored, chain } = await fixture();
+  const { parent } = await chain();
+  const plain = await send('agent', { reply_to: parent.message.message_id, body: '阶段进度：仅同步状态' });
+  expect(plain.message.hop).toBe(LIMITS.cooperationDepthMax + 1);
+  expect(plain.message.root_id).toBe(parent.message.root_id);
+  expect(plain.delivery_ids).toEqual([]);
+  const fileCard = await send('agent', { reply_to: plain.message.message_id, body: '[文件](/f/file_acceptance)' });
+  expect(fileCard.message.hop).toBe(LIMITS.cooperationDepthMax + 2);
+  expect(fileCard.message.root_id).toBe(parent.message.root_id);
+  expect(fileCard.delivery_ids).toEqual([]);
+  expect((await stored(fileCard.message.message_id)).root_invocations_used).toBe(0);
+  await expect(send('agent', { reply_to: fileCard.message.message_id, invoke: ['worker'] }))
+    .rejects.toMatchObject(budgetError);
+});
+
+test('Agent 在 hop 超过协作深度时新 invoke 仍命中 budget guard，失败事务不留下消息、投递或 operation', async () => {
   const { sqlite, send, chain } = await fixture();
   const { parent } = await chain();
   const before = sqlite.query('SELECT COUNT(*) AS n FROM messages').get();
@@ -125,6 +141,18 @@ test('Agent 回复已用满 32 条 delivery 的 root 仍命中 budget guard', as
   const { send, fullRoot } = await fixture();
   const { parent } = await fullRoot();
   await expect(send('agent', { reply_to: parent.message.message_id, invoke: ['worker'] })).rejects.toMatchObject(budgetError);
+});
+
+test('root 已用满 32 条 delivery 时，无 invoke 的纯消息与文件卡仍可发送', async () => {
+  const { send, stored, fullRoot } = await fixture();
+  const { parent } = await fullRoot();
+  const plain = await send('agent', { reply_to: parent.message.message_id, body: 'root 已满，仅同步进度' });
+  expect(plain.delivery_ids).toEqual([]);
+  expect((await stored(plain.message.message_id)).root_invocations_used).toBe(LIMITS.rootDeliveryMax);
+  const fileCard = await send('agent', { reply_to: plain.message.message_id, body: '[文件](/f/file_acceptance)' });
+  expect(fileCard.delivery_ids).toEqual([]);
+  expect((await stored(fileCard.message.message_id)).root_invocations_used).toBe(LIMITS.rootDeliveryMax);
+  await expect(send('agent', { reply_to: fileCard.message.message_id, invoke: ['worker'] })).rejects.toMatchObject(budgetError);
 });
 
 test('普通 human 顶层与回复均为新 root，invoke、mentions、个人提醒和 pending 保持原语义', async () => {

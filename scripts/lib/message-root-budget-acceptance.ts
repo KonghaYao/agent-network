@@ -24,15 +24,28 @@ export async function runMessageRootBudgetAcceptance(): Promise<void> {
       checkEqual(`预算：Agent hop=${hop}`, parent.message.hop, hop);
       checkEqual(`预算：Agent hop=${hop} 继承 root`, parent.message.root_id, root.message.message_id);
     }
-    const depthError = await expectToolError('预算：Agent 回复 hop=4 仍被拒绝',
-      sendMessage(agent.connection, roomId, '超深度', { invoke: [], replyTo: parent.message.message_id }), 'CONFLICT');
+    const plain = await sendMessage(agent.connection, roomId, '超深度纯消息', {
+      invoke: [], replyTo: parent.message.message_id,
+    });
+    checkEqual('预算：hop=5 无 invoke 纯消息仍可发送', plain.message.hop, LIMITS.cooperationDepthMax + 1);
+    checkEqual('预算：hop=5 纯消息继承 root', plain.message.root_id, root.message.message_id);
+    checkEqual('预算：hop=5 纯消息无 delivery', plain.delivery_ids.length, 0);
+    const fileCard = await sendMessage(agent.connection, roomId, '[文件](/f/file_acceptance)', {
+      invoke: [], replyTo: plain.message.message_id,
+    });
+    checkEqual('预算：hop=6 文件卡仍可发送', fileCard.message.hop, LIMITS.cooperationDepthMax + 2);
+    checkEqual('预算：hop=6 文件卡无 delivery', fileCard.delivery_ids.length, 0);
+    const depthError = await expectToolError('预算：hop=6 新 invoke 仍被拒绝',
+      sendMessage(agent.connection, roomId, '超深度派发', {
+        invoke: [worker.actor.actor_id], replyTo: fileCard.message.message_id,
+      }), 'CONFLICT');
     checkEqual('预算：深度错误仍来自 budget guard', depthError.body.message, GUARDS.budgetExceeded.message);
     const reset = await sendMessage(human.connection, roomId, '人类回复重开协作', {
-      invoke: [agent.actor.actor_id], replyTo: parent.message.message_id,
+      invoke: [agent.actor.actor_id], replyTo: fileCard.message.message_id,
     });
-    checkEqual('预算：human 回复 hop=4 后 hop=0', reset.message.hop, 0);
+    checkEqual('预算：human 回复 hop=6 后 hop=0', reset.message.hop, 0);
     checkEqual('预算：human 回复是新 root', reset.message.root_id, null);
-    checkEqual('预算：human 保留 reply_to', reset.message.reply_to, parent.message.message_id);
+    checkEqual('预算：human 保留 reply_to', reset.message.reply_to, fileCard.message.message_id);
     checkEqual('预算：human invoke 仍创建 delivery', reset.delivery_ids.length, 1);
     let follow = reset;
     // human 的首次 invoke 已占用新 root 的一条预算。
@@ -48,12 +61,17 @@ export async function runMessageRootBudgetAcceptance(): Promise<void> {
         invoke: [worker.actor.actor_id], replyTo: follow.message.message_id,
       }), 'CONFLICT');
     checkEqual('预算：派发错误仍来自 budget guard', budgetError.body.message, GUARDS.budgetExceeded.message);
+    const plainAtFullRoot = await sendMessage(agent.connection, roomId, 'root 已满后的纯消息', {
+      invoke: [], replyTo: follow.message.message_id,
+    });
+    checkEqual('预算：root 已满时纯消息仍可发送', plainAtFullRoot.delivery_ids.length, 0);
+    checkEqual('预算：root 已满时纯消息仍继承 root', plainAtFullRoot.message.root_id, reset.message.message_id);
     const again = await sendMessage(human.connection, roomId, '人类再次回复', {
-      invoke: [agent.actor.actor_id], replyTo: follow.message.message_id,
+      invoke: [agent.actor.actor_id], replyTo: plainAtFullRoot.message.message_id,
     });
     checkEqual('预算：human 回复已满 root 再次 hop=0', again.message.hop, 0);
     checkEqual('预算：human 回复已满 root 仍是新 root', again.message.root_id, null);
-    checkEqual('预算：human 回复已满 root 保留引用', again.message.reply_to, follow.message.message_id);
+    checkEqual('预算：human 回复已满 root 保留引用', again.message.reply_to, plainAtFullRoot.message.message_id);
     checkEqual('预算：human 回复已满 root 可派发', again.delivery_ids.length, 1);
   } finally {
     await Promise.all([human.connection.close(), agent.connection.close(), worker.connection.close()]);

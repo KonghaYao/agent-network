@@ -133,7 +133,7 @@ export async function messageView(
   };
 }
 
-/** 深度、root 派发预算、成员资格、目标有效性与队列上限的同一事务校验。 */
+/** 新派发的深度、root 预算与成员资格、目标有效性、队列上限的同一事务校验。 */
 export function messageGuardStatements(
   db: D1Database,
   core: Pick<
@@ -183,7 +183,8 @@ export function messageGuardStatements(
     );
   }
 
-  if (core.hop > LIMITS.cooperationDepthMax) {
+  // 深度只约束新派发；纯消息、文件卡或无 invoke 的回复仍记录 hop，但不被拦截。
+  if (core.invoke.length > 0 && core.hop > LIMITS.cooperationDepthMax) {
     statements.push(
       db.prepare(guardSql('budgetExceeded', '? > ?')).bind(core.hop, LIMITS.cooperationDepthMax),
     );
