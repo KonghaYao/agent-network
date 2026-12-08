@@ -8,7 +8,6 @@ only to a fresh, dedicated acceptance group; existing group rooms are untouched.
 from __future__ import annotations
 
 import json
-import re
 import subprocess
 import time
 from pathlib import Path
@@ -29,7 +28,6 @@ SEED = json.loads(
         ["ssh", "webots", "cat /opt/webots-next-m6/m6-seed.json"], text=True
     )
 )
-JIA_ID = SEED["humans"]["jia"]["local_id"]
 YI_ID = SEED["humans"]["yi"]["local_id"]
 VIEWER_ID = SEED["humans"]["viewer"]["local_id"]
 AGENT_A_ID = SEED["agents"]["A"]["agent_id"]
