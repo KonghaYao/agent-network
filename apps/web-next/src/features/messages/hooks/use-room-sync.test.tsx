@@ -589,6 +589,16 @@ describe('useRoomSync over SSE', () => {
         cancelled: 0,
         claimedAt: null,
         updatedAt: null,
+        recipients: [
+          {
+            deliveryId: 'delivery_1',
+            recipientUserId: 'agent_coordinator',
+            status: 'pending',
+            attempt: 0,
+            claimedAt: null,
+            updatedAt: '2026-11-04T10:00:00.000Z',
+          },
+        ],
       },
     };
     client.setQueryData(queryKeys.messages.infinite(ROOM_ID, TIMELINE_PAGE_SIZE), {
@@ -669,6 +679,13 @@ describe('useRoomSync over SSE', () => {
         claimed: 0,
         completed: 1,
         total: 1,
+        recipients: [
+          expect.objectContaining({
+            deliveryId: 'delivery_1',
+            recipientUserId: 'agent_coordinator',
+            status: 'completed',
+          }),
+        ],
       });
     });
     // A delivery event is not a new message: no afterSeq fetch is triggered.
@@ -688,6 +705,15 @@ describe('useRoomSync over SSE', () => {
                 pending: 0,
                 claimed: 1,
                 completed: 0,
+                recipients: [
+                  {
+                    ...ownMessage.deliveryStates!.recipients![0]!,
+                    status: 'claimed',
+                    attempt: 1,
+                    claimedAt: '2026-11-04T10:00:01.000Z',
+                    updatedAt: '2026-11-04T10:00:01.000Z',
+                  },
+                ],
               },
             },
           ],
@@ -711,6 +737,12 @@ describe('useRoomSync over SSE', () => {
         failed: 1,
         completed: 0,
         total: 1,
+        recipients: [
+          expect.objectContaining({
+            deliveryId: 'delivery_1',
+            status: 'failed',
+          }),
+        ],
       });
     });
     expect(listMessages).toHaveBeenCalledTimes(0);
