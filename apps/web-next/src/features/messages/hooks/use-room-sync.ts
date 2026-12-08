@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { RoomsResponse } from '@/lib/api/types';
 import { queryKeys } from '@/lib/query/keys';
 import {
@@ -77,8 +77,7 @@ function asDeliveryStatus(value: unknown): DeliveryStatus | null {
 }
 
 function asDeliveryEvent(value: unknown): DeliveryEvent | null {
-  const event = asRecord(value);
-  const payload = asRecord(event?.payload);
+  const payload = asEventPayload(value);
   if (payload === null) return null;
   const deliveryId = payload.deliveryId;
   const status = asDeliveryStatus(payload.status);
@@ -137,6 +136,29 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
+}
+
+/**
+ * Server events use a stable envelope: `{ seq, type, payload, ... }` with the
+ * full message view attached at the top level only for `room.message.created`.
+ * Older tests and a few call sites pass the payload directly, so accept both
+ * shapes instead of reading the wrong level.
+ */
+function asEventPayload(value: unknown): Record<string, unknown> | null {
+  const event = asRecord(value);
+  if (event === null) return null;
+  return asRecord(event.payload) ?? event;
+}
+
+/** Drop a room from every sidebar cache as soon as access is revoked. */
+function removeRoomFromSidebar(queryClient: QueryClient, roomId: string): void {
+  queryClient.setQueryData<RoomsResponse>(queryKeys.rooms.list(ROOM_LIST_LIMIT), (current) =>
+    current === undefined
+      ? current
+      : { ...current, rooms: current.rooms.filter((room) => room.id !== roomId) },
+  );
+  queryClient.removeQueries({ queryKey: queryKeys.rooms.detail(roomId) });
+  queryClient.removeQueries({ queryKey: queryKeys.messages.room(roomId) });
 }
 
 function asReadyPayload(value: unknown): ReadyPayload | null {
@@ -495,12 +517,16 @@ export function useRoomSync({
       onEvent: (type, data) => {
         if (cancelled) return;
         if (type === 'membership') {
-          const reason = asRecord(data)?.reason === 'access_lost' ? 'access_lost' : 'self';
-          onMembershipChangedRef.current(reason);
+          const reason = asEventPayload(data)?.reason === 'access_lost' ? 'access_lost' : 'self';
           if (reason === 'access_lost') {
+            // Remove the sidebar entry before the 30s list poll so a revoked
+            // member never keeps the title or last-message preview on screen.
+            removeRoomFromSidebar(queryClient, roomId);
+            onMembershipChangedRef.current(reason);
             subscription?.close();
             return;
           }
+          onMembershipChangedRef.current(reason);
           subscription?.restart(MEMBERSHIP_RECONNECT_MS, { fresh: true });
           return;
         }
@@ -510,6 +536,15 @@ export function useRoomSync({
           type === 'room.membership.role_changed' ||
           type === 'room.owner.transferred'
         ) {
+          if (
+            type === 'room.membership.removed' &&
+            asEventPayload(data)?.userId === currentUserIdRef.current
+          ) {
+            removeRoomFromSidebar(queryClient, roomId);
+            onMembershipChangedRef.current('access_lost');
+            subscription?.close();
+            return;
+          }
           // Room-level membership changes refresh the member list and
           // capabilities, but do not invalidate readable history.
           onRoomMembersChangedRef.current?.();
@@ -526,14 +561,13 @@ export function useRoomSync({
           return;
         }
         if (type === 'room.dissolved') {
-          onResetRef.current?.();
+          removeRoomFromSidebar(queryClient, roomId);
+          onMembershipChangedRef.current('access_lost');
           subscription?.close();
-          void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.detail(roomId) });
           return;
         }
         if (type === 'room.message.pinned' || type === 'room.message.unpinned') {
-          const payload = asRecord(data);
-          const messageId = payload?.messageId;
+          const messageId = asEventPayload(data)?.messageId;
           if (typeof messageId === 'string') {
             queryClient.setQueryData<TimelineData>(
               queryKeys.messages.infinite(roomId, TIMELINE_PAGE_SIZE),
@@ -544,6 +578,7 @@ export function useRoomSync({
             );
           }
           void queryClient.invalidateQueries({ queryKey: queryKeys.messages.pins(roomId) });
+          return;
         }
         if (type === 'room.message.created') {
           const view = asChatMessage(asRecord(data)?.message);
@@ -554,7 +589,7 @@ export function useRoomSync({
           scheduleSync(SYNC_DEBOUNCE_MS);
         }
         if (type === 'message.recalled') {
-          const payload = asRecord(data);
+          const payload = asEventPayload(data);
           const messageId = payload?.messageId;
           const recalledByUserId = payload?.recalledByUserId;
           if (typeof messageId === 'string') {

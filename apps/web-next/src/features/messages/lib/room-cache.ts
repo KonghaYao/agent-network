@@ -90,7 +90,8 @@ export function patchRoomDetailAfterSend(
 /**
  * Applies a confirmed read watermark. The client never assumes "room open =
  * read"; only the server-confirmed position clears the badge, and partially
- * read rooms keep the remaining count.
+ * read rooms keep the remaining count. The first readable message stays
+ * unread, so the pre-boundary floor is `readableFromSeq - 1`.
  */
 export function patchUnreadAfterRead(
   unreadCount: number,
@@ -98,7 +99,14 @@ export function patchUnreadAfterRead(
   lastReadSeq: string,
   readableFromSeq: string,
 ): number {
-  const effectiveRead = maxSeq(lastReadSeq, readableFromSeq);
+  let floor = '0';
+  try {
+    const readableFrom = BigInt(readableFromSeq);
+    floor = (readableFrom > 0n ? readableFrom - 1n : 0n).toString();
+  } catch {
+    floor = '0';
+  }
+  const effectiveRead = maxSeq(lastReadSeq, floor);
   if (effectiveRead === null) return unreadCount;
   return compareSeq(effectiveRead, headSeq) >= 0
     ? 0

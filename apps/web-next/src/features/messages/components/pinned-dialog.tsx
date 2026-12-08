@@ -52,7 +52,7 @@ export function PinnedDialog({
             置顶消息
           </DialogTitle>
           <DialogDescription>
-            群聊中群主和管理员可以置顶，私聊双方都可以置顶。点击消息可跳转到原位置。
+            群聊中仅群主可以置顶，每群最多 3 条；私聊不支持置顶。点击消息可跳转到原位置。
           </DialogDescription>
         </DialogHeader>
 

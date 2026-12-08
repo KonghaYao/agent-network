@@ -1227,7 +1227,22 @@ describeDb('network core (real PostgreSQL)', () => {
     expect(reads).toHaveLength(0);
 
     await network.rooms.addMember(principal(fixture.human1), room.id, fixture.human2);
-    for (let index = 4; index <= 6; index += 1) {
+    // The boundary itself is readable: when the first post-join message
+    // arrives at `head == readableFrom`, it must count as unread.
+    await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'post-join-4',
+      body: 'after rejoin 4',
+    });
+    const firstReadable = await network.rooms.getRoom(principal(fixture.human2), room.id);
+    expect(firstReadable.readableFromSeq).toBe('4');
+    expect(firstReadable.unreadCount).toBe(1);
+    expect(firstReadable.unreadFromSeq).toBe('4');
+    const firstReadableList = await network.rooms.listRooms(principal(fixture.human2));
+    expect(
+      firstReadableList.find((candidate) => candidate.id === room.id)?.unreadCount,
+    ).toBe(1);
+
+    for (let index = 5; index <= 6; index += 1) {
       await network.messages.sendMessage(principal(fixture.human1), room.id, {
         clientMessageId: `post-join-${index}`,
         body: `after rejoin ${index}`,
@@ -1236,10 +1251,10 @@ describeDb('network core (real PostgreSQL)', () => {
 
     const detail = await network.rooms.getRoom(principal(fixture.human2), room.id);
     expect(detail.readableFromSeq).toBe('4');
-    expect(detail.unreadCount).toBe(2);
+    expect(detail.unreadCount).toBe(3);
     expect(detail.unreadFromSeq).toBe('4');
     const list = await network.rooms.listRooms(principal(fixture.human2));
-    expect(list.find((candidate) => candidate.id === room.id)?.unreadCount).toBe(2);
+    expect(list.find((candidate) => candidate.id === room.id)?.unreadCount).toBe(3);
 
     const page = await network.messages.listMessages(principal(fixture.human2), room.id, {
       limit: 10,
@@ -1247,12 +1262,15 @@ describeDb('network core (real PostgreSQL)', () => {
     expect(page.messages.map((message) => message.roomSeq)).toEqual(['4', '5', '6']);
 
     // G09: the server clamps into [readableFrom, head] and returns what it
-    // actually persisted.
+    // actually persisted. Reading the first readable message leaves 5 and 6.
     expect(
       (await network.messages.markRead(principal(fixture.human2), room.id, {
         lastReadSeq: 1,
       })).lastReadSeq,
     ).toBe('4');
+    const partiallyRead = await network.rooms.getRoom(principal(fixture.human2), room.id);
+    expect(partiallyRead.unreadCount).toBe(2);
+    expect(partiallyRead.unreadFromSeq).toBe('5');
     expect(
       (await network.messages.markRead(principal(fixture.human2), room.id, {
         lastReadSeq: 999,

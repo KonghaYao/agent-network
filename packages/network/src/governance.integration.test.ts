@@ -521,13 +521,19 @@ describeDb('room governance and message moderation (real PostgreSQL)', () => {
     );
   });
 
-  test('pins follow moderator rules and disappear with recall', async () => {
+  test('pins follow owner rules and disappear with recall', async () => {
     const fixture = await seedFixture(requireDb(), false);
     const handle = { db: requireDb(), network: requireNetwork() };
     const room = await createGroup(handle, fixture.human1, [
       fixture.human2,
       fixture.agentA,
     ]);
+    await requireNetwork().governance.setMemberRole(
+      principal(fixture.human1),
+      room.id,
+      fixture.human2,
+      'admin',
+    );
     const message = await requireNetwork().messages.sendMessage(
       principal(fixture.human1),
       room.id,
@@ -537,6 +543,7 @@ describeDb('room governance and message moderation (real PostgreSQL)', () => {
       requireNetwork().messages.pinMessage(principal(fixture.agentA, 'agent'), message.message.id),
       'FORBIDDEN',
     );
+    // V1 parity: admin does not inherit the owner's pin permission.
     await expectAppError(
       requireNetwork().messages.pinMessage(principal(fixture.human2), message.message.id),
       'FORBIDDEN',
@@ -585,11 +592,38 @@ describeDb('room governance and message moderation (real PostgreSQL)', () => {
       direct.id,
       { clientMessageId: 'direct-pin', body: 'direct' },
     );
-    const directPin = await requireNetwork().messages.pinMessage(
-      principal(fixture.human2),
-      directMessage.message.id,
+    await expectAppError(
+      requireNetwork().messages.pinMessage(principal(fixture.human2), directMessage.message.id),
+      'INVALID_ARGUMENT',
     );
-    expect(directPin.pin.roomId).toBe(direct.id);
+  });
+
+  test('a group can pin at most three messages', async () => {
+    const fixture = await seedFixture(requireDb(), false);
+    const handle = { db: requireDb(), network: requireNetwork() };
+    const room = await createGroup(handle, fixture.human1, [fixture.human2]);
+    const messages = [];
+    for (let index = 1; index <= 4; index += 1) {
+      messages.push(
+        await requireNetwork().messages.sendMessage(principal(fixture.human1), room.id, {
+          clientMessageId: `pin-limit-${index}`,
+          body: `pin limit ${index}`,
+        }),
+      );
+    }
+    for (const message of messages.slice(0, 3)) {
+      await requireNetwork().messages.pinMessage(principal(fixture.human1), message.message.id);
+    }
+    await expectAppError(
+      requireNetwork().messages.pinMessage(
+        principal(fixture.human1),
+        messages[3]?.message.id ?? '',
+      ),
+      'LIMIT',
+    );
+    expect(
+      await requireNetwork().messages.listPins(principal(fixture.human1), room.id),
+    ).toHaveLength(3);
   });
 
   test('recall enforces the author window, moderators and inbox/search effects', async () => {
@@ -606,6 +640,18 @@ describeDb('room governance and message moderation (real PostgreSQL)', () => {
     const messageId = sent.message.id;
     const deliveryId = sent.deliveries[0]?.id;
     if (!deliveryId) throw new Error('delivery missing');
+
+    // V1 parity: admin does not inherit the owner's recall moderation.
+    await requireNetwork().governance.setMemberRole(
+      principal(fixture.human1),
+      room.id,
+      fixture.human2,
+      'admin',
+    );
+    await expectAppError(
+      requireNetwork().messages.recallMessage(principal(fixture.human2), messageId),
+      'FORBIDDEN',
+    );
 
     await expectAppError(
       requireNetwork().messages.recallMessage(

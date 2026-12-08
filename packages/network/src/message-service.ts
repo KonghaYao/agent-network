@@ -737,11 +737,11 @@ export class MessageService {  readonly #db: Db;
       }
 
       const isAuthor = message.sender_user_id === principal.userId;
-      const isModerator =
-        access.room.kind === 'group' &&
-        (access.membership.role === 'owner' || access.membership.role === 'admin');
+      // V1 parity: owner moderation, not admin. Admin keeps only the author
+      // path (within the recall window) unless ownership is transferred.
+      const isModerator = access.room.kind === 'group' && access.membership.role === 'owner';
       if (!isAuthor && !isModerator) {
-        throw new AppError('FORBIDDEN', 'Only the author or a room moderator can recall');
+        throw new AppError('FORBIDDEN', 'Only the author or the room owner can recall');
       }
       if (isAuthor && !isModerator) {
         const within = (await tx`
@@ -794,9 +794,12 @@ export class MessageService {  readonly #db: Db;
   }
 
   #requirePinPermission(access: Awaited<ReturnType<typeof loadRoomAccess>>): void {
-    if (access.room.kind === 'group') {
-      requireRoomRole(access.membership, ['owner', 'admin']);
+    // V1 parity: pins are a group-owner tool. Admin does not inherit it and
+    // direct rooms have no pin concept at all.
+    if (access.room.kind !== 'group') {
+      throw new AppError('INVALID_ARGUMENT', 'Direct rooms do not support pins');
     }
+    requireRoomRole(access.membership, ['owner']);
   }
 
   #requireReadableMessage(

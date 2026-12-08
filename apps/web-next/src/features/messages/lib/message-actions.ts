@@ -10,19 +10,19 @@ export function currentMember(
   return room.members.find((member) => member.userId === currentUserId) ?? null;
 }
 
-/** Group pins are owner/admin; direct rooms allow either participant. */
+/** V1 parity: group pins belong to the owner; direct rooms cannot pin. */
 export function canPinMessages(
   room: Pick<RoomDetail, 'kind' | 'members'>,
   currentUserId: string,
 ): boolean {
-  if (room.kind === 'direct') return true;
+  if (room.kind !== 'group') return false;
   const member = currentMember(room, currentUserId);
-  return member?.role === 'owner' || member?.role === 'admin';
+  return member?.role === 'owner';
 }
 
 /**
  * Reachability hint only. The server decides; the author window is 120s and
- * group moderators are unrestricted.
+ * the group owner can moderate any message. Admin does not inherit it.
  */
 export function canRecallMessage(
   message: Pick<ChatMessage, 'senderUserId' | 'tombstone' | 'createdAt'>,
@@ -33,7 +33,7 @@ export function canRecallMessage(
   if (message.tombstone) return false;
   if (room.kind === 'group') {
     const member = currentMember(room, currentUserId);
-    if (member?.role === 'owner' || member?.role === 'admin') return true;
+    if (member?.role === 'owner') return true;
   }
   if (message.senderUserId !== currentUserId) return false;
   const createdAt = Date.parse(message.createdAt);
@@ -59,15 +59,15 @@ export function describeMessageActionError(
   }
   if (error.status === 403) {
     if (/recall window/i.test(error.message)) {
-      return '已超过 120 秒撤回时限；群主或管理员可以撤回任意消息。';
+      return '已超过 120 秒撤回时限；群主可以撤回任意消息。';
     }
     if (action === 'recall') {
-      return '当前没有撤回权限：仅作者在 120 秒内或群主/管理员可以撤回。';
+      return '当前没有撤回权限：仅作者在 120 秒内或群主可以撤回。';
     }
-    return '当前没有置顶权限：群聊仅群主/管理员，私聊双方可以置顶。';
+    return '当前没有置顶权限：仅群主可以置顶，私聊不支持置顶。';
   }
   if (error.code === 'LIMIT') {
-    return '置顶数量已达上限，请先取消一条置顶。';
+    return '置顶数量已达上限（每群最多 3 条），请先取消一条置顶。';
   }
   if (error.code === 'CSRF_MISSING') {
     return '会话校验已过期，请刷新页面后重试。';

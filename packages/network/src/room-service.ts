@@ -823,10 +823,13 @@ export class RoomService {
 
     const readableFrom = BigInt(access.membership.readable_from_seq);
     const lastRead = BigInt(reads[0]?.last_read_seq ?? 0);
-    const effectiveRead = lastRead > readableFrom ? lastRead : readableFrom;
+    // Only history before the boundary is treated as read. The first readable
+    // message stays unread until the member actually marks it.
+    const readableFloor = readableFrom > 0n ? readableFrom - 1n : 0n;
+    const effectiveRead = lastRead > readableFloor ? lastRead : readableFloor;
     const unreadFromSeq =
       BigInt(access.room.head_seq) > effectiveRead
-        ? (lastRead >= readableFrom ? lastRead + 1n : readableFrom).toString()
+        ? (effectiveRead + 1n).toString()
         : null;
 
     const summaryRow: RoomListRow = {

@@ -56,7 +56,8 @@ export const NETWORK_LIMITS = {
   roomInvitationTtlSeconds: 7 * 24 * 60 * 60,
   joinRequestPageMax: 100,
   joinRequestMessageMax: 500,
-  roomPinsMax: 50,
+  /** V1 parity: a group can surface at most three pinned messages. */
+  roomPinsMax: 3,
   recallWindowSeconds: 120,
   recallReasonMax: 500,
 } as const;

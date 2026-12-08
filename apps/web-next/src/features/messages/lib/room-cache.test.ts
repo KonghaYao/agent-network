@@ -70,7 +70,8 @@ describe('room cache patches', () => {
   it('clears unread only when the confirmed watermark covers the head', () => {
     expect(patchUnreadAfterRead(4, '31', '27', '1')).toBe(4);
     expect(patchUnreadAfterRead(4, '31', '31', '1')).toBe(0);
-    expect(patchUnreadAfterRead(4, '31', '5', '28')).toBe(3);
-    expect(patchUnreadAfterRead(0, '31', '0', '31')).toBe(0);
+    // readableFrom=28 makes 28 the first unread message, not 29.
+    expect(patchUnreadAfterRead(4, '31', '5', '28')).toBe(4);
+    expect(patchUnreadAfterRead(1, '31', '0', '31')).toBe(1);
   });
 });

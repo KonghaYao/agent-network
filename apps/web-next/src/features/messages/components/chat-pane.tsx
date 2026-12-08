@@ -107,6 +107,12 @@ export function ChatPane({
   const [accessLost, setAccessLost] = useState(false);
   const lastSelfGenerationRef = useRef<string | null>(null);
   const jumpActiveRef = useRef(false);
+  /**
+   * Deep-link/anchor jumps move the viewport without the viewer reading the
+   * destination window. Keep the read watermark frozen until a real scroll
+   * intent (wheel/touch/keyboard) or an explicit "back to latest" action.
+   */
+  const readSuppressedRef = useRef(false);
   const pendingReadSeqRef = useRef<string | null>(null);
   const readTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -235,18 +241,22 @@ export function ChatPane({
   const handleRenderedWatermark = useCallback(
     (lastVisibleSeq: string | null) => {
       if (lastVisibleSeq === null) return;
-      if (!nearBottomRef.current || jumpActiveRef.current) return;
+      if (!nearBottomRef.current || jumpActiveRef.current || readSuppressedRef.current) return;
       pendingReadSeqRef.current = maxSeq(pendingReadSeqRef.current, lastVisibleSeq);
       clearReadTimer();
       readTimerRef.current = setTimeout(() => {
         readTimerRef.current = null;
-        if (!nearBottomRef.current || jumpActiveRef.current) return;
+        if (!nearBottomRef.current || jumpActiveRef.current || readSuppressedRef.current) return;
         const target = pendingReadSeqRef.current;
         if (target !== null) markRead(target);
       }, 250);
     },
     [clearReadTimer, markRead],
   );
+
+  const handleUserScrollIntent = useCallback(() => {
+    readSuppressedRef.current = false;
+  }, []);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const rows = timeline.rows;
@@ -291,7 +301,10 @@ export function ChatPane({
 
   useEffect(() => {
     jumpActiveRef.current = jump.active;
-    if (jump.active) clearReadTimer();
+    if (jump.active) {
+      readSuppressedRef.current = true;
+      clearReadTimer();
+    }
   }, [clearReadTimer, jump.active]);
 
   const searchSource = useMemo<MessageSearchSource>(
@@ -353,6 +366,7 @@ export function ChatPane({
   );
 
   const scrollToBottom = useCallback(() => {
+    readSuppressedRef.current = false;
     virtualizer.scrollToEnd({ behavior: 'smooth' });
     nearBottomRef.current = true;
     setNearBottom(true);
@@ -537,6 +551,7 @@ export function ChatPane({
             onReply={handleReplyToMessage}
             onNearBottomChange={handleNearBottomChange}
             onRenderedWatermark={handleRenderedWatermark}
+            onUserScrollIntent={handleUserScrollIntent}
             initialScrollToEnd={!hadInitialJumpRef.current}
             newerCount={newerCount}
             pageCount={timeline.data?.pages.length ?? 0}

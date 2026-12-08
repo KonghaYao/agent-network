@@ -251,6 +251,51 @@ describe('RoomPage', () => {
     });
   });
 
+  it('does not advance read for a deep link until the viewer scrolls to the bottom', async () => {
+    const reads: string[] = [];
+    server.use(
+      http.post('*/api/network/rooms/:roomId/read', async ({ params, request }) => {
+        const body = (await request.json()) as { lastReadSeq?: string };
+        const lastReadSeq = String(body.lastReadSeq ?? '');
+        reads.push(lastReadSeq);
+        return HttpResponse.json({
+          roomId: String((params as { roomId?: string }).roomId ?? ''),
+          lastReadSeq,
+        });
+      }),
+    );
+
+    const { router } = renderRoom('/messages/room_peri_close?message=msg_room_peri_close_1');
+    await waitFor(
+      () => {
+        expect(messageRowCount()).toBe(120);
+      },
+      { timeout: 5_000 },
+    );
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('');
+    });
+    // Let the jump settle past the 250ms read debounce. The destination window
+    // was never actually read by scrolling.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    expect(reads).toHaveLength(0);
+
+    const log = screen.getByRole('log', { name: '消息时间线' });
+    Object.defineProperty(log, 'clientHeight', { configurable: true, value: 600 });
+    fireEvent.wheel(log);
+    fireEvent.scroll(log);
+
+    await waitFor(
+      () => {
+        expect(reads.length).toBeGreaterThan(0);
+      },
+      { timeout: 2_000 },
+    );
+    expect(reads[0]).toBe('120');
+  });
+
   it('renders an empty timeline state', async () => {
     server.use(
       http.get('*/api/network/rooms/:roomId/messages', () =>

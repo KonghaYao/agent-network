@@ -314,7 +314,7 @@ export function Composer({
           {composer.invokeCount > 0 ? (
             <span className="text-primary">将为 {composer.invokeCount} 个 Agent 创建处理请求</span>
           ) : (
-            <span>正文 @ 只做文本，不会派活</span>
+            <span>正文 @Agent 也会派活；@人类只提醒；建议使用完整显示名或选择器</span>
           )}
         </div>
       </form>

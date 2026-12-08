@@ -1,4 +1,4 @@
-/* eslint-disable jsx-a11y/no-noninteractive-tabindex -- the scrollable log region is focusable for keyboard scrolling */
+/* eslint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions -- the scrollable log region is focusable and tracks wheel/touch/keyboard scrolling for read-watermark intent */
 import {
   useCallback,
   useEffect,
@@ -32,6 +32,11 @@ interface MessageTimelineProps {
    * watermark advances only through this value, never through the room head.
    */
   readonly onRenderedWatermark: (lastVisibleSeq: string | null) => void;
+  /**
+   * The viewer deliberately scrolled or used the keyboard. A deep-link walk
+   * suppresses read advancement until this fires.
+   */
+  readonly onUserScrollIntent: () => void;
   readonly initialScrollToEnd: boolean;
   readonly newerCount: number;
   readonly pageCount: number;
@@ -61,6 +66,7 @@ export function MessageTimeline({
   onReply,
   onNearBottomChange,
   onRenderedWatermark,
+  onUserScrollIntent,
   initialScrollToEnd,
   newerCount,
   pageCount,
@@ -256,6 +262,13 @@ export function MessageTimeline({
         aria-live="off"
         tabIndex={0}
         onScroll={handleScroll}
+        onWheel={onUserScrollIntent}
+        onTouchMove={onUserScrollIntent}
+        onKeyDown={onUserScrollIntent}
+        onPointerDown={(event) => {
+          // Scrollbar drags target the scroll container itself.
+          if (event.target === event.currentTarget) onUserScrollIntent();
+        }}
         className="scrollbar-subtle h-full min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
       >
         <div

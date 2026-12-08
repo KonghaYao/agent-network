@@ -360,6 +360,122 @@ describe('useRoomSync over SSE', () => {
     expect(FakeEventSource.instances).toHaveLength(1);
   });
 
+  it('drops the room and its preview from the sidebar as soon as access is lost', () => {
+    const client = createQueryClient();
+    vi.mocked(listMessages).mockResolvedValue(page());
+    renderSync(client);
+    const source = FakeEventSource.instances[0]!;
+
+    expect(client.getQueryData<RoomsResponse>(queryKeys.rooms.list(50))?.rooms).toHaveLength(1);
+
+    act(() => {
+      source.emit('membership', {
+        streamKey: `room:${ROOM_ID}`,
+        membershipGeneration: null,
+        reason: 'access_lost',
+      });
+    });
+
+    expect(client.getQueryData<RoomsResponse>(queryKeys.rooms.list(50))?.rooms).toEqual([]);
+    expect(client.getQueryData<RoomDetail>(queryKeys.rooms.detail(ROOM_ID))).toBeUndefined();
+    expect(
+      client.getQueryData<{ pages: MessagePage[] }>(
+        queryKeys.messages.infinite(ROOM_ID, TIMELINE_PAGE_SIZE),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('drops a dissolved room from the sidebar without waiting for the list poll', () => {
+    const client = createQueryClient();
+    vi.mocked(listMessages).mockResolvedValue(page());
+    const onMembershipChanged = vi.fn();
+    renderSync(client, { onMembershipChanged });
+    const source = FakeEventSource.instances[0]!;
+
+    act(() => {
+      source.emit('room.dissolved', { roomId: ROOM_ID }, '11');
+    });
+
+    expect(client.getQueryData<RoomsResponse>(queryKeys.rooms.list(50))?.rooms).toEqual([]);
+    expect(onMembershipChanged).toHaveBeenCalledWith('access_lost');
+    expect(source.closed).toBe(true);
+  });
+
+  it('applies recall and pin events from the server envelope', async () => {
+    const client = createQueryClient();
+    client.setQueryData<TimelineData>(queryKeys.messages.infinite(ROOM_ID, TIMELINE_PAGE_SIZE), {
+      pages: [page({ messages: [message('5')] })],
+      pageParams: [null],
+    });
+    client.setQueryData(queryKeys.messages.pins(ROOM_ID), []);
+    vi.mocked(listMessages).mockResolvedValue(page());
+    renderSync(client);
+    const source = FakeEventSource.instances[0]!;
+
+    const timelineMessage = () =>
+      client
+        .getQueryData<{ pages: MessagePage[] }>(
+          queryKeys.messages.infinite(ROOM_ID, TIMELINE_PAGE_SIZE),
+        )
+        ?.pages[0]?.messages.find((item) => item.id === 'msg_5');
+
+    act(() => {
+      source.emit(
+        'room.message.pinned',
+        {
+          seq: '10',
+          type: 'room.message.pinned',
+          payload: { roomId: ROOM_ID, messageId: 'msg_5', messageSeq: '5' },
+        },
+        '10',
+      );
+    });
+    await waitFor(() => {
+      expect(timelineMessage()?.pinned).toBe(true);
+    });
+
+    act(() => {
+      source.emit(
+        'room.message.unpinned',
+        {
+          seq: '11',
+          type: 'room.message.unpinned',
+          payload: { roomId: ROOM_ID, messageId: 'msg_5', messageSeq: '5' },
+        },
+        '11',
+      );
+    });
+    await waitFor(() => {
+      expect(timelineMessage()?.pinned).toBe(false);
+    });
+
+    act(() => {
+      source.emit(
+        'message.recalled',
+        {
+          seq: '12',
+          type: 'message.recalled',
+          payload: {
+            roomId: ROOM_ID,
+            messageId: 'msg_5',
+            messageSeq: '5',
+            senderUserId: 'user_yi',
+            recalledByUserId: 'user_yi',
+            scope: 'author',
+          },
+        },
+        '12',
+      );
+    });
+    await waitFor(() => {
+      expect(timelineMessage()).toMatchObject({ body: '', tombstone: true, pinned: false });
+    });
+    expect(timelineMessage()?.recalledByUserId).toBe('user_yi');
+    await waitFor(() => {
+      expect(client.getQueryState(queryKeys.messages.pins(ROOM_ID))?.isInvalidated).toBe(true);
+    });
+  });
+
   it('refreshes room members without rebuilding the timeline', () => {
     const client = createQueryClient();
     vi.mocked(listMessages).mockResolvedValue(page());

@@ -211,11 +211,13 @@ export function connectionView(row: ConnectionRow): DeviceConnectionView {
 
 export function roomSummaryFromRow(row: RoomListRow): RoomSummary {
   const headSeq = BigInt(row.head_seq);
-  // V1 parity: pre-join history is never unread. The read position alone can
-  // sit below the membership boundary after a rejoin, so clamp it first.
+  // V1 parity: pre-join history is never unread, but the membership boundary
+  // itself is readable. Treat seqs below `readable_from_seq` as read, so a
+  // rejoin with `head == readableFrom` starts with exactly one unread message.
   const lastRead = BigInt(row.last_read_seq ?? 0);
   const readableFrom = BigInt(row.readable_from_seq);
-  const effectiveRead = lastRead > readableFrom ? lastRead : readableFrom;
+  const readableFloor = readableFrom > 0n ? readableFrom - 1n : 0n;
+  const effectiveRead = lastRead > readableFloor ? lastRead : readableFloor;
   const unread = headSeq > effectiveRead ? Number(headSeq - effectiveRead) : 0;
 
   return {
