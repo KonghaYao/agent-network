@@ -33,6 +33,7 @@ import {
 } from './access.ts';
 import { adjustInboxPendingCount, appendEvent, inboxStreamKey, roomStreamKey } from './events.ts';
 import { NETWORK_LIMITS } from './limits.ts';
+import { resolveGroupTextTargets, type MentionMember } from './mentions.ts';
 import { assertNotBlocked, directPeerUserId } from './social.ts';
 import {
   normalizePageLimit,
@@ -65,6 +66,8 @@ interface NormalizedSend {
   readonly bodyFormat: MessageBodyFormat;
   readonly replyToMessageId: string | null;
   readonly targets: readonly NormalizedTarget[];
+  /** False only when the caller omitted `targets`; an explicit empty array wins. */
+  readonly targetsProvided: boolean;
   readonly attachments: readonly MessageAttachmentInput[];
   readonly contentHash: string;
 }
@@ -74,12 +77,24 @@ interface IdempotentResult {
   readonly roomSeq?: string;
   readonly deliveryIds?: readonly string[];
 }
+export interface MessageServiceOptions {
+  readonly attachments?: MessageAttachmentPort | null;
+  /**
+   * Post-commit notification for server-side consumers (for example the
+   * Coordinator invoke bridge). It runs after the send transaction commits and
+   * must never make a committed message look failed.
+   */
+  readonly onMessageCommitted?: ((result: SendMessageResult) => void) | null;
+}
+
 export class MessageService {  readonly #db: Db;
   readonly #attachments: MessageAttachmentPort | null;
+  readonly #onMessageCommitted: ((result: SendMessageResult) => void) | null;
 
-  constructor(db: Db, options: { readonly attachments?: MessageAttachmentPort | null } = {}) {
+  constructor(db: Db, options: MessageServiceOptions = {}) {
     this.#db = db;
     this.#attachments = options.attachments ?? null;
+    this.#onMessageCommitted = options.onMessageCommitted ?? null;
   }
   async sendMessage(
     principal: NetworkPrincipal,
@@ -100,7 +115,7 @@ export class MessageService {  readonly #db: Db;
             normalized.attachments,
           );
 
-    return this.#db.begin(async (tx) => {
+    const result = await this.#db.begin(async (tx) => {
       // Locking the room serializes room_seq allocation and makes the
       // client_message_id lookup race-free without a retry loop.
       const access = await loadRoomAccess(tx, principal, roomId, true);
@@ -138,7 +153,22 @@ export class MessageService {  readonly #db: Db;
         }
       }
 
-      const targetIds = normalized.targets.map((target) => target.userId);
+      // V1 parity: a group message without explicit targets resolves `@Name`
+      // in the body. The web composer sends an empty array when the human did
+      // not pick anyone, so an empty human target list is treated as absent;
+      // an Agent's explicit empty list still suppresses parsing and prevents
+      // receipt text from dispatching someone.
+      const shouldResolveTextTargets =
+        access.room.kind === 'group' &&
+        (normalized.targetsProvided === false ||
+          (normalized.targets.length === 0 && principal.kind === 'human'));
+      let targets: readonly NormalizedTarget[] = normalized.targets;
+      if (shouldResolveTextTargets) {
+        const members = await loadMentionMembers(tx, roomId);
+        targets = resolveGroupTextTargets(normalized.body, principal.userId, members).targets;
+      }
+
+      const targetIds = targets.map((target) => target.userId);
       const targetMemberships = await loadTargetMemberships(tx, roomId, targetIds);
       const missingTargets = targetIds.filter((userId) => !targetMemberships.has(userId));
       if (missingTargets.length > 0) {
@@ -148,6 +178,33 @@ export class MessageService {  readonly #db: Db;
             reason: `not_a_room_member:${userId}`,
           })),
         });
+      }
+      const targetKinds = await loadTargetKinds(tx, targetIds);
+      for (const target of targets) {
+        if (target.userId === principal.userId) {
+          throw new AppError('INVALID_ARGUMENT', 'Cannot target the message sender');
+        }
+        const kind = targetKinds.get(target.userId);
+        if (kind !== 'human' && kind !== 'agent') {
+          throw new AppError('TARGET_INVALID', 'Some targets are not active users');
+        }
+        if (target.invoke && kind !== 'agent') {
+          throw new AppError('INVALID_ARGUMENT', 'Only Agents can be invoked');
+        }
+      }
+      const invokeCount = targets.filter((target) => target.invoke).length;
+      if (invokeCount > NETWORK_LIMITS.invokeMax) {
+        throw new AppError(
+          'INVALID_ARGUMENT',
+          `A message can invoke at most ${NETWORK_LIMITS.invokeMax} Agents`,
+        );
+      }
+      const mentionCount = targets.filter((target) => target.mention).length;
+      if (mentionCount > NETWORK_LIMITS.mentionMax) {
+        throw new AppError(
+          'INVALID_ARGUMENT',
+          `A message can mention at most ${NETWORK_LIMITS.mentionMax} members`,
+        );
       }
 
       const existing = (await tx`
@@ -235,7 +292,7 @@ export class MessageService {  readonly #db: Db;
         )
       `;
 
-      for (const target of normalized.targets) {
+      for (const target of targets) {
         await tx`
           insert into message_targets (message_id, user_id, mention, invoke)
           values (${messageId}, ${target.userId}, ${target.mention}, ${target.invoke})
@@ -258,10 +315,10 @@ export class MessageService {  readonly #db: Db;
           roomSeq: String(roomSeq),
           senderUserId: principal.userId,
           replyToMessageId: normalized.replyToMessageId,
-          mentionUserIds: normalized.targets
+          mentionUserIds: targets
             .filter((target) => target.mention)
             .map((target) => target.userId),
-          invokeUserIds: normalized.targets
+          invokeUserIds: targets
             .filter((target) => target.invoke)
             .map((target) => target.userId),
           attachmentFileRefIds: attachmentRefIds,
@@ -269,7 +326,7 @@ export class MessageService {  readonly #db: Db;
       });
 
       const deliveryIds: string[] = [];
-      for (const target of normalized.targets.filter((item) => item.invoke)) {
+      for (const target of targets.filter((item) => item.invoke)) {
         const membership = targetMemberships.get(target.userId);
         if (!membership) throw new Error('target membership disappeared');
         const deliveries = (await tx`
@@ -326,6 +383,22 @@ export class MessageService {  readonly #db: Db;
 
       return this.#replay(tx, messageId, false);
     });
+
+    this.#notifyCommitted(result);
+    return result;
+  }
+
+  /**
+   * The commit already happened. A listener error must never roll back or mask
+   * the message that the caller just persisted.
+   */
+  #notifyCommitted(result: SendMessageResult): void {
+    if (this.#onMessageCommitted === null) return;
+    try {
+      this.#onMessageCommitted(result);
+    } catch {
+      // Post-commit observers own their error reporting.
+    }
   }
 
   async listMessages(
@@ -894,6 +967,41 @@ export class MessageService {  readonly #db: Db;
   }
 }
 
+async function loadMentionMembers(
+  tx: DbExecutor,
+  roomId: string,
+): Promise<readonly MentionMember[]> {
+  const rows = (await tx`
+    select rm.user_id, u.display_name, u.kind
+    from room_memberships rm
+    join users u on u.id = rm.user_id
+    where rm.room_id = ${roomId}
+      and rm.left_at is null
+      and u.status = 'active'
+  `) as unknown as {
+    user_id: string;
+    display_name: string;
+    kind: 'human' | 'agent';
+  }[];
+  return rows.map((row) => ({
+    userId: row.user_id,
+    displayName: row.display_name,
+    kind: row.kind,
+  }));
+}
+
+async function loadTargetKinds(
+  tx: DbExecutor,
+  userIds: readonly string[],
+): Promise<Map<string, 'human' | 'agent'>> {
+  if (userIds.length === 0) return new Map();
+  const rows = (await tx`
+    select id, kind from users
+    where id = any(${userIds}::uuid[]) and status = 'active'
+  `) as unknown as { id: string; kind: 'human' | 'agent' }[];
+  return new Map(rows.map((row) => [row.id, row.kind]));
+}
+
 function normalizeSend(input: SendMessageInput): NormalizedSend {
   const requestIdRaw = optionalString(input.requestId, 'requestId', NETWORK_LIMITS.requestIdMax);
   if (requestIdRaw !== null && requestIdRaw.length === 0) {
@@ -939,6 +1047,7 @@ function normalizeSend(input: SendMessageInput): NormalizedSend {
     bodyFormat,
     replyToMessageId,
     targets,
+    targetsProvided: input.targets !== undefined,
     attachments,
     contentHash,
   };

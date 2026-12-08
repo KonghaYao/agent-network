@@ -17,6 +17,9 @@ export const NETWORK_LIMITS = {
   clientMessageIdMax: 128,
   requestIdMax: 128,
   targetsMax: 50,
+  /** V1 parity: dispatch and reminder lists are separately bounded. */
+  invokeMax: 8,
+  mentionMax: 8,
   attachmentsMax: 5,
   reportMax: 1000,
   leaseSecondsDefault: 90,

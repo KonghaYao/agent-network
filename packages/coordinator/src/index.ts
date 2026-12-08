@@ -20,10 +20,15 @@ export {
   CoordinatorController,
   createCoordinatorController,
   type CoordinatorControllerOptions,
+  type InvokeTickSummary,
   type SubmitRunInput,
   type SubmitRunResult,
   type WatchTickSummary,
 } from './controller.ts';
+export {
+  InvokeRepository,
+  type PendingCoordinatorInvoke,
+} from './invokes.ts';
 export { normalizeRunResult } from './result.ts';
 export { RunRepository, type RunTransition } from './runs.ts';
 export {

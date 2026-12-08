@@ -39,10 +39,16 @@ export interface CoordinatorControllerOptions {
 export interface SubmitRunInput {
   readonly projectId: string;
   readonly requestingUserId: string;
+  /**
+   * Pre-resolved binding for server-side triggers (message invokes, watches).
+   * The HTTP panel path omits it and lets `ensureBinding` create the binding.
+   */
+  readonly bindingId?: string;
   readonly requestKey: string;
   readonly sourceKind?: CoordinatorRunSourceKind;
   readonly sourceRoomId: string;
   readonly sourceMessageId: string;
+  readonly sourceDeliveryId?: string | null;
   readonly retryOfRunId?: string | null;
 }
 
@@ -53,6 +59,13 @@ export interface SubmitRunResult {
 }
 
 export interface WatchTickSummary {
+  readonly checked: number;
+  readonly submitted: number;
+  readonly skipped: number;
+  readonly failed: number;
+}
+
+export interface InvokeTickSummary {
   readonly checked: number;
   readonly submitted: number;
   readonly skipped: number;
@@ -83,6 +96,7 @@ export class CoordinatorController {
   readonly #loops = new Map<string, Promise<void>>();
   #started = false;
   #watchTick: Promise<WatchTickSummary> | null = null;
+  #invokeTick: Promise<InvokeTickSummary> | null = null;
 
   constructor(options: CoordinatorControllerOptions) {
     this.#coordinator = options.coordinator;
@@ -105,19 +119,34 @@ export class CoordinatorController {
     const active = await this.#coordinator.runs.listActiveRuns();
     this.#logger.info('coordinator_reconcile_started', { active_runs: active.length });
     for (const run of active) this.#kick(run.id);
+    // Pending invoke deliveries predate this process: drain them through the
+    // same idempotent path as the periodic tick instead of losing the trigger.
+    void this.tickInvokes().catch((error: unknown) => {
+      this.#logger.warn('coordinator_invoke_backfill_failed', {
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
+    });
   }
 
   async stop(): Promise<void> {
     this.#started = false;
-    await Promise.allSettled([...this.#loops.values()]);
+    await Promise.allSettled([
+      ...this.#loops.values(),
+      ...(this.#invokeTick === null ? [] : [this.#invokeTick]),
+    ]);
   }
 
   async submit(input: SubmitRunInput): Promise<SubmitRunResult> {
-    const ensured = await this.#coordinator.ensureBinding(
-      input.projectId,
-      input.requestingUserId,
-    );
-    const binding = ensured.binding;
+    const binding =
+      input.bindingId === undefined
+        ? (await this.#coordinator.ensureBinding(input.projectId, input.requestingUserId)).binding
+        : await this.#coordinator.getBinding(input.bindingId);
+    if (
+      binding.projectId !== input.projectId ||
+      binding.requestingUserId !== input.requestingUserId
+    ) {
+      throw new AppError('FORBIDDEN', 'Coordinator binding does not match the requested scope');
+    }
     if (binding.status !== 'active') {
       throw new AppError('FORBIDDEN', 'Coordinator binding is not active');
     }
@@ -128,6 +157,7 @@ export class CoordinatorController {
       sourceKind: input.sourceKind ?? 'manual',
       sourceRoomId: input.sourceRoomId,
       sourceMessageId: input.sourceMessageId,
+      sourceDeliveryId: input.sourceDeliveryId ?? null,
       ...(input.retryOfRunId === undefined ? {} : { retryOfRunId: input.retryOfRunId }),
       swarmLogicalId: binding.swarmLogicalId,
       swarmSessionGeneration: binding.swarmSessionGeneration,
@@ -229,6 +259,77 @@ export class CoordinatorController {
       this.#watchTick = null;
     });
     return this.#watchTick;
+  }
+
+  /**
+   * One invoke tick. A message delivery is the trigger, but the run request key
+   * is derived from that delivery, so a repeated tick and a process restart
+   * both replay the same run instead of creating a second one. Deliveries stay
+   * untouched: the Coordinator consumes the run, not the delivery claim API.
+   */
+  async tickInvokes(): Promise<InvokeTickSummary> {
+    if (this.#invokeTick !== null) return this.#invokeTick;
+    this.#invokeTick = this.#tickInvokes().finally(() => {
+      this.#invokeTick = null;
+    });
+    return this.#invokeTick;
+  }
+
+  async #tickInvokes(): Promise<InvokeTickSummary> {
+    const pending = await this.#coordinator.invokes.listPendingInvokes();
+    const summary = { checked: pending.length, submitted: 0, skipped: 0, failed: 0 };
+    // One binding has one dispatch slot. Once this tick queues a run for it,
+    // leave the remaining deliveries for the next tick instead of racing the
+    // unique active-run index.
+    const busyBindings = new Set<string>();
+
+    for (const invoke of pending) {
+      if (busyBindings.has(invoke.bindingId)) {
+        summary.skipped += 1;
+        continue;
+      }
+      try {
+        const submitted = await this.submit({
+          projectId: invoke.projectId,
+          requestingUserId: invoke.requestingUserId,
+          bindingId: invoke.bindingId,
+          requestKey: `invoke:${invoke.deliveryId}`,
+          sourceKind: invoke.roomKind === 'group' ? 'group_invoke' : 'direct',
+          sourceRoomId: invoke.roomId,
+          sourceMessageId: invoke.sourceMessageId,
+          sourceDeliveryId: invoke.deliveryId,
+        });
+        busyBindings.add(invoke.bindingId);
+        summary.submitted += 1;
+        this.#logger.info('coordinator_invoke_run_submitted', {
+          binding_id: invoke.bindingId,
+          run_id: submitted.run.id,
+          delivery_id: invoke.deliveryId,
+          message_id: invoke.sourceMessageId,
+          room_id: invoke.roomId,
+          room_kind: invoke.roomKind,
+          source_kind: submitted.run.sourceKind,
+          requested_by: invoke.requestingUserId,
+          replayed: submitted.replayed,
+        });
+      } catch (error) {
+        if (
+          error instanceof AppError &&
+          (error.code === 'CONFLICT' || error.code === 'FORBIDDEN')
+        ) {
+          summary.skipped += 1;
+          continue;
+        }
+        summary.failed += 1;
+        this.#logger.warn('coordinator_invoke_tick_failed', {
+          binding_id: invoke.bindingId,
+          delivery_id: invoke.deliveryId,
+          error_code: error instanceof AppError ? error.code : null,
+          error_name: error instanceof Error ? error.name : 'UnknownError',
+        });
+      }
+    }
+    return summary;
   }
 
   async #tickWatches(): Promise<WatchTickSummary> {
@@ -466,12 +567,17 @@ export class CoordinatorController {
   }
 
   #runInput(run: CoordinatorRun, binding: CoordinatorBinding, request: string): string {
+    // A group invoke replies in the room where the request arrived. Direct
+    // runs (including the panel path) keep the binding direct room.
+    const sourceRoomId = run.sourceRoomId ?? binding.directRoomId;
     return buildCoordinatorRunInput({
       runId: run.id,
       bindingId: binding.id,
       projectId: binding.projectId,
       requesterUserId: binding.requestingUserId,
       directRoomId: binding.directRoomId,
+      sourceRoomId,
+      replyRoomId: sourceRoomId,
       request,
     });
   }

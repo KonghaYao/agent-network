@@ -7,6 +7,7 @@ import {
   type CoordinatorBinding,
   type EnsureBindingResult,
 } from './contracts.ts';
+import { InvokeRepository } from './invokes.ts';
 import { RunRepository } from './runs.ts';
 import {
   loadCoordinatorTokenSecret,
@@ -30,6 +31,7 @@ export class CoordinatorService {
   readonly token: TokenService;
   readonly runs: RunRepository;
   readonly watches: WatchRepository;
+  readonly invokes: InvokeRepository;
 
   constructor(db: Db, network: NetworkService, options: CoordinatorServiceOptions = {}) {
     this.bindings = new BindingService(db, network, options.model ?? COORDINATOR_SWARM_MODEL, {
@@ -45,6 +47,7 @@ export class CoordinatorService {
     });
     this.runs = new RunRepository(db);
     this.watches = new WatchRepository(db);
+    this.invokes = new InvokeRepository(db);
   }
 
   ensureBinding(

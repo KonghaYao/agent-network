@@ -512,7 +512,11 @@ function mergeTargets(
     entry.invoke = true;
     merged.set(userId, entry);
   }
-  if (merged.size === 0) return undefined;
+  // Keep an explicitly empty invoke/mentions list as `[]`: it tells the send
+  // path not to infer Agent targets from `@Name` in the body. Only omitting
+  // both fields opts into text resolution.
+  if (mentions === undefined && invoke === undefined) return undefined;
+  if (merged.size === 0) return [];
   if (merged.size > NETWORK_LIMITS.targetsMax) {
     throw new AppError(
       'LIMIT',

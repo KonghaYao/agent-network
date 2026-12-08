@@ -7,6 +7,7 @@ import {
   ORG_ID,
   principal,
   seedFixture,
+  sendLegacyHumanDelivery,
   sendTo,
   type DatabaseHandle,
 } from './network.integration.support.ts';
@@ -452,7 +453,7 @@ describeDb('web SSE streams (real PostgreSQL)', () => {
       streamKey: `inbox:${fixture.human2}`,
     });
 
-    await sendTo(handle!, room.id, fixture.human1, fixture.human2, {
+    await sendLegacyHumanDelivery(handle!, room.id, fixture.human1, fixture.human2, {
       clientMessageId: 'sse-inbox-owner',
       body: 'for human two',
     });

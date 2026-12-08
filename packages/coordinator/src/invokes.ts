@@ -1,0 +1,124 @@
+import type { Db } from '@webots/db';
+import { COORDINATOR_ACTIVE_RUN_STATUSES } from './contracts.ts';
+
+/** A pending `network_send.invoke` delivery addressed to a Coordinator Agent. */
+export interface PendingCoordinatorInvoke {
+  readonly deliveryId: string;
+  readonly bindingId: string;
+  readonly projectId: string;
+  readonly requestingUserId: string;
+  readonly coordinatorUserId: string;
+  readonly roomId: string;
+  readonly roomKind: 'direct' | 'group';
+  readonly sourceMessageId: string;
+}
+
+interface PendingInvokeRow {
+  readonly delivery_id: string;
+  readonly binding_id: string;
+  readonly project_id: string;
+  readonly requesting_user_id: string;
+  readonly coordinator_user_id: string;
+  readonly room_id: string;
+  readonly room_kind: 'direct' | 'group';
+  readonly source_message_id: string;
+}
+
+const PENDING_INVOKE_LIMIT = 20;
+
+/**
+ * Reads the message deliveries that are waiting for a Coordinator run. A
+ * delivery is only a trigger: the run itself is the durable unit of work, so
+ * this query never mutates delivery state.
+ *
+ * The `not exists` clauses are the idempotency boundary. The request key
+ * mirrors the run key written by the bridge, and the active-run guard keeps a
+ * second delivery from racing the binding's single dispatch slot.
+ */
+export class InvokeRepository {
+  readonly #db: Db;
+
+  constructor(db: Db) {
+    this.#db = db;
+  }
+
+  async listPendingInvokes(
+    limit = PENDING_INVOKE_LIMIT,
+  ): Promise<readonly PendingCoordinatorInvoke[]> {
+    const rows = (await this.#db`
+      select
+        d.id as delivery_id,
+        b.id as binding_id,
+        b.project_id,
+        b.requesting_user_id,
+        b.coordinator_user_id,
+        d.room_id,
+        r.kind as room_kind,
+        d.source_message_id
+      from deliveries d
+      join coordinator_bindings b
+        on b.coordinator_user_id = d.recipient_user_id
+       and b.status = 'active'
+      join agent_profiles ap
+        on ap.user_id = d.recipient_user_id
+       and ap.runtime_kind = 'coordinator_swarm'
+       and ap.runtime_ref = b.id::text
+      join rooms r
+        on r.id = d.room_id
+       and r.status = 'active'
+      join messages m
+        on m.id = d.source_message_id
+       and m.room_id = d.room_id
+       and m.tombstone = false
+      where d.origin_kind = 'message'
+        and d.status = 'pending'
+        and d.source_message_id is not null
+        and d.room_id is not null
+        and m.sender_user_id <> b.coordinator_user_id
+        and (
+          (r.kind = 'direct' and r.id = b.direct_room_id)
+          or (
+            r.kind = 'group'
+            and exists (
+              select 1 from project_rooms pr
+              where pr.room_id = r.id and pr.project_id = b.project_id
+            )
+            and exists (
+              select 1 from room_memberships rm
+              where rm.room_id = r.id
+                and rm.user_id = b.coordinator_user_id
+                and rm.left_at is null
+            )
+            and exists (
+              select 1 from room_memberships rm
+              where rm.room_id = r.id
+                and rm.user_id = b.requesting_user_id
+                and rm.left_at is null
+            )
+          )
+        )
+        and not exists (
+          select 1 from coordinator_runs cr
+          where cr.binding_id = b.id
+            and cr.request_key = 'invoke:' || d.id::text
+        )
+        and not exists (
+          select 1 from coordinator_runs active
+          where active.binding_id = b.id
+            and active.status = any(${[...COORDINATOR_ACTIVE_RUN_STATUSES]}::text[])
+        )
+      order by d.created_at, d.id
+      limit ${limit}
+    `) as unknown as PendingInvokeRow[];
+    return rows.map((row) => ({
+      deliveryId: row.delivery_id,
+      bindingId: row.binding_id,
+      projectId: row.project_id,
+      requestingUserId: row.requesting_user_id,
+      coordinatorUserId: row.coordinator_user_id,
+      roomId: row.room_id,
+      roomKind: row.room_kind,
+      sourceMessageId: row.source_message_id,
+    }));
+  }
+}

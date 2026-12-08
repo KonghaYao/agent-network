@@ -9,6 +9,7 @@ import { loadConfig } from '../../../apps/server/src/config.ts';
 import { AgentIdentityStore } from '../../../apps/server/src/mcp/agent-identity.ts';
 import { McpAuthenticator } from '../../../apps/server/src/mcp/auth.ts';
 import { createMcpService } from '../../../apps/server/src/mcp/service.ts';
+import { adjustInboxPendingCount, appendEvent, inboxStreamKey } from './events.ts';
 import type {
   MessageTargetInput,
   NetworkPrincipal,
@@ -135,12 +136,69 @@ export async function sendTo(
   recipient: string,
   options: { clientMessageId: string; body?: string },
 ) {
-  const targets: MessageTargetInput[] = [{ userId: recipient, invoke: true }];
+  const rows = (await handle.db`
+    select kind from users where id = ${recipient}
+  `) as unknown as { kind: 'human' | 'agent' }[];
+  const recipientKind = rows[0]?.kind;
+  // V1 parity: only Agents can be invoked; a human target is mention-only.
+  const targets: MessageTargetInput[] =
+    recipientKind === 'agent'
+      ? [{ userId: recipient, invoke: true }]
+      : [{ userId: recipient, mention: true }];
   return handle.network.messages.sendMessage(principal(sender), roomId, {
     clientMessageId: options.clientMessageId,
     ...(options.body === undefined ? {} : { body: options.body }),
     targets,
   });
+}
+
+export async function sendLegacyHumanDelivery(
+  handle: DatabaseHandle,
+  roomId: string,
+  sender: string,
+  recipient: string,
+  options: { clientMessageId: string; body?: string },
+): Promise<{ messageId: string; deliveryId: string }> {
+  const sent = await sendTo(handle, roomId, sender, recipient, options);
+  const memberships = (await handle.db`
+    select generation from room_memberships
+    where room_id = ${roomId} and user_id = ${recipient} and left_at is null
+    limit 1
+  `) as unknown as { generation: string | number | bigint }[];
+  const generation = memberships[0]?.generation;
+  if (generation === undefined) throw new Error('recipient membership missing');
+  const deliveryId = crypto.randomUUID();
+  await handle.db.begin(async (tx) => {
+    await tx`
+      insert into deliveries (
+        id, recipient_user_id, origin_kind, origin_id, origin_revision,
+        source_message_id, room_id, dedupe_key, status, attempt, max_attempts,
+        recipient_room_membership_generation
+      ) values (
+        ${deliveryId}, ${recipient}, 'message', ${sent.message.id}, 1,
+        ${sent.message.id}, ${roomId}, ${`message:${sent.message.id}:${recipient}`},
+        'pending', 0, 3, ${String(generation)}
+      )
+    `;
+    await adjustInboxPendingCount(tx, recipient, 1);
+    await appendEvent(tx, {
+      streamKey: inboxStreamKey(recipient),
+      type: 'delivery.created',
+      actorUserId: sender,
+      entityType: 'delivery',
+      entityId: deliveryId,
+      payload: {
+        deliveryId,
+        messageId: sent.message.id,
+        roomId,
+        roomSeq: sent.message.roomSeq,
+        senderUserId: sender,
+        recipientUserId: recipient,
+        status: 'pending',
+      },
+    });
+  });
+  return { messageId: sent.message.id, deliveryId };
 }
 
 export async function roomState(

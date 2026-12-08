@@ -11,6 +11,7 @@ import { RoomService } from './room-service.ts';
 import { SearchService } from './search-service.ts';
 import { StreamService } from './stream-service.ts';
 import type { MessageAttachmentPort } from './attachments.ts';
+import type { SendMessageResult } from './contracts.ts';
 import type { RoomWorkspacePort } from './workspace.ts';
 
 export interface NetworkServiceOptions {
@@ -18,6 +19,8 @@ export interface NetworkServiceOptions {
   readonly workspace?: RoomWorkspacePort | null;
   /** Files-domain ACD resolver for message attachments. */
   readonly attachments?: MessageAttachmentPort | null;
+  /** Server-side post-commit message observer; never blocks or fails the send. */
+  readonly onMessageCommitted?: ((result: SendMessageResult) => void) | null;
 }
 
 export class NetworkService {
@@ -42,6 +45,7 @@ export class NetworkService {
     this.annotations = new AnnotationService(db);
     this.messages = new MessageService(db, {
       attachments: options.attachments ?? null,
+      onMessageCommitted: options.onMessageCommitted ?? null,
     });
     this.deliveries = new DeliveryService(db);
     this.devices = new DeviceService(db);

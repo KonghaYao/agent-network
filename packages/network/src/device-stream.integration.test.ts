@@ -14,6 +14,7 @@ import {
   expectAppError,
   principal,
   seedFixture,
+  sendLegacyHumanDelivery,
   sendTo,
   type DatabaseHandle,
 } from './network.integration.support.ts';
@@ -723,10 +724,14 @@ describeDb('devices, event sync and SDK (real PostgreSQL)', () => {
     const app = buildTestApp(db, network);
     const device = await pairDevice(network, fixture.human1, 'human', 'SDK device');
     const room = await createGroup(handle!, fixture.human1, [fixture.human2]);
-    const sent = await sendTo(handle!, room.id, fixture.human2, fixture.human1, {
-      clientMessageId: 'sdk-e2e',
-    });
-    const delivery = sent.deliveries[0]!;
+    const seeded = await sendLegacyHumanDelivery(
+      handle!,
+      room.id,
+      fixture.human2,
+      fixture.human1,
+      { clientMessageId: 'sdk-e2e' },
+    );
+    const delivery = { id: seeded.deliveryId };
 
     const state = new MemoryStateStore({
       ...emptyState(),
@@ -779,10 +784,14 @@ describeDb('devices, event sync and SDK (real PostgreSQL)', () => {
     const app = buildTestApp(db, network);
     const device = await pairDevice(network, fixture.human1, 'human', 'Lost response');
     const room = await createGroup(handle!, fixture.human1, [fixture.human2]);
-    const sent = await sendTo(handle!, room.id, fixture.human2, fixture.human1, {
-      clientMessageId: 'sdk-lost-response',
-    });
-    const delivery = sent.deliveries[0]!;
+    const seeded = await sendLegacyHumanDelivery(
+      handle!,
+      room.id,
+      fixture.human2,
+      fixture.human1,
+      { clientMessageId: 'sdk-lost-response' },
+    );
+    const delivery = { id: seeded.deliveryId };
 
     let dropClaimResponse = true;
     const baseFetch = appFetch(app);

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { AppError } from '@webots/contracts';
-import { createDb, runMigrations } from '@webots/db';
-import { createNetworkService } from './index.ts';
+import { createDb, runMigrations, type Db } from '@webots/db';
+import { createNetworkService, type NetworkService } from './index.ts';
 import {
   buildTestApp,
   createGroup,
@@ -265,7 +265,7 @@ describeDb('network core (real PostgreSQL)', () => {
     expect(inbox.every((row) => row.pending_count === 1)).toBe(true);
   });
 
-  test('text mentions, replies and empty invoke never infer a delivery', async () => {
+  test('text @Agent dispatches when targets are omitted; replies do not', async () => {
     const { network, db } = requireHandle();
     const fixture = await seedFixture(db, false);
     const room = await createGroup(requireHandle(), fixture.human1, [
@@ -277,7 +277,11 @@ describeDb('network core (real PostgreSQL)', () => {
       clientMessageId: 'plain-1',
       body: '@Agent A 请处理',
     });
-    expect(first.deliveries).toHaveLength(0);
+    expect(first.deliveries).toHaveLength(1);
+    expect(first.deliveries[0]?.recipientUserId).toBe(fixture.agentA);
+    expect(first.message.targets).toEqual([
+      { userId: fixture.agentA, displayName: 'Agent A', kind: 'agent', mention: true, invoke: true },
+    ]);
 
     const reply = await network.messages.sendMessage(principal(fixture.human1), room.id, {
       clientMessageId: 'plain-2',
@@ -289,7 +293,180 @@ describeDb('network core (real PostgreSQL)', () => {
     const rows = (await db`select count(*)::int as count from deliveries`) as unknown as {
       count: number;
     }[];
-    expect(rows[0]?.count).toBe(0);
+    expect(rows[0]?.count).toBe(1);
+  });
+
+  test('text @Human is mention-only and code/URL content is not an instruction', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [
+      fixture.human2,
+      fixture.agentA,
+    ]);
+
+    const mentioned = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'text-human',
+      body: '@Human Two 看一下',
+    });
+    expect(mentioned.deliveries).toHaveLength(0);
+    expect(mentioned.message.targets).toEqual([
+      {
+        userId: fixture.human2,
+        displayName: 'Human Two',
+        kind: 'human',
+        mention: true,
+        invoke: false,
+      },
+    ]);
+
+    const quoted = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'text-code',
+      body: '```\n@Agent A 请看\n```\nhttps://example.test/@Agent A',
+    });
+    expect(quoted.deliveries).toHaveLength(0);
+    expect(quoted.message.targets).toHaveLength(0);
+  });
+
+  test('explicit targets win over text mentions and do not duplicate', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [
+      fixture.agentA,
+      fixture.agentB,
+    ]);
+
+    const explicit = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'explicit-wins',
+      body: '@Agent A 请看',
+      targets: [{ userId: fixture.agentB, invoke: true }],
+    });
+    expect(explicit.deliveries).toHaveLength(1);
+    expect(explicit.deliveries[0]?.recipientUserId).toBe(fixture.agentB);
+    expect(explicit.message.targets).toHaveLength(1);
+    expect(explicit.message.targets[0]?.userId).toBe(fixture.agentB);
+
+    const explicitEmptyFromAgent = await network.messages.sendMessage(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+      {
+        clientMessageId: 'agent-empty-targets',
+        body: '@Agent B 请看',
+        targets: [],
+      },
+    );
+    expect(explicitEmptyFromAgent.deliveries).toHaveLength(0);
+    expect(explicitEmptyFromAgent.message.targets).toHaveLength(0);
+  });
+
+  test('ambiguous text names, human invoke and self invoke are rejected', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [
+      fixture.human2,
+      fixture.agentA,
+    ]);
+    const duplicateA = await addMemberUser(network, db, room.id, fixture.human1, 'human', 'Same Name');
+    await addMemberUser(network, db, room.id, fixture.human1, 'human', 'Same Name');
+
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.human1), room.id, {
+        clientMessageId: 'ambiguous-name',
+        body: '@Same Name 你好',
+      }),
+      'INVALID_ARGUMENT',
+    );
+
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.human1), room.id, {
+        clientMessageId: 'human-invoke',
+        targets: [{ userId: fixture.human2, invoke: true }],
+      }),
+      'INVALID_ARGUMENT',
+    );
+
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.human1), room.id, {
+        clientMessageId: 'self-invoke',
+        targets: [{ userId: fixture.human1, invoke: true }],
+      }),
+      'INVALID_ARGUMENT',
+    );
+    expect(typeof duplicateA).toBe('string');
+  });
+
+  test('invoke and mention lists are capped at eight', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.human2]);
+    const agents: string[] = [];
+    for (let index = 0; index < 9; index += 1) {
+      agents.push(
+        await addMemberUser(
+          network,
+          db,
+          room.id,
+          fixture.human1,
+          'agent',
+          `Cap Agent ${String(index)}`,
+        ),
+      );
+    }
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.human1), room.id, {
+        clientMessageId: 'invoke-limit',
+        targets: agents.map((userId) => ({ userId, invoke: true })),
+      }),
+      'INVALID_ARGUMENT',
+    );
+
+    const humans: string[] = [];
+    for (let index = 0; index < 9; index += 1) {
+      humans.push(
+        await addMemberUser(
+          network,
+          db,
+          room.id,
+          fixture.human1,
+          'human',
+          `Cap Human ${String(index)}`,
+        ),
+      );
+    }
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.human1), room.id, {
+        clientMessageId: 'mention-limit',
+        targets: humans.map((userId) => ({ userId, mention: true })),
+      }),
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  test('post-commit message observers cannot fail a committed send', async () => {
+    const { db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    let observed = 0;
+    const hooked = createNetworkService(db, {
+      onMessageCommitted: () => {
+        observed += 1;
+        throw new Error('observer failed');
+      },
+    });
+    const room = await hooked.rooms.createGroup(principal(fixture.human1), {
+      memberUserIds: [fixture.agentA],
+    });
+
+    const result = await hooked.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'post-commit-observer',
+      body: 'observer must not roll back',
+      targets: [{ userId: fixture.agentA, invoke: true }],
+    });
+
+    expect(observed).toBe(1);
+    expect(result.deliveries).toHaveLength(1);
+    const rows = (await db`
+      select count(*)::int as count from messages where id = ${result.message.id}
+    `) as unknown as { count: number }[];
+    expect(rows[0]?.count).toBe(1);
   });
 
   test('room previews and sender delivery states respect visibility', async () => {
@@ -978,6 +1155,45 @@ describeDb('network core (real PostgreSQL)', () => {
     const listBody = (await humanList.json()) as { rooms: { id: string }[] };
     expect(listBody.rooms.map((room) => room.id)).toContain(humanBody.room.id);
 
+    const humanGroup = await app.request('/api/network/rooms/group', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: `webots_session=${fixture.sessionId}; webots_csrf=${fixture.csrf}`,
+        'x-csrf-token': fixture.csrf,
+      },
+      body: JSON.stringify({
+        memberUserIds: [fixture.agentA, fixture.human2],
+        title: 'Text mentions',
+      }),
+    });
+    expect(humanGroup.status).toBe(200);
+    const humanGroupBody = (await humanGroup.json()) as { room: { id: string } };
+    // The web composer always sends `targets`, even as an empty array. Human
+    // empty targets must still resolve the typed @Agent on the HTTP path.
+    const textSend = await app.request(
+      `/api/network/rooms/${humanGroupBody.room.id}/messages`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: `webots_session=${fixture.sessionId}; webots_csrf=${fixture.csrf}`,
+          'x-csrf-token': fixture.csrf,
+        },
+        body: JSON.stringify({
+          clientMessageId: 'http-text-mention',
+          body: '@Agent A please check',
+          targets: [],
+        }),
+      },
+    );
+    expect(textSend.status).toBe(200);
+    const textSent = (await textSend.json()) as {
+      deliveries: { recipientUserId: string }[];
+    };
+    expect(textSent.deliveries).toHaveLength(1);
+    expect(textSent.deliveries[0]?.recipientUserId).toBe(fixture.agentA);
+
     if (!HAS_LOGTO_TOKEN) return;
     const tokenA = await fetchAgentToken('A');
     const tokenB = await fetchAgentToken('B');
@@ -1047,4 +1263,31 @@ describeDb('network core (real PostgreSQL)', () => {
 function requireHandle(): DatabaseHandle {
   if (!handle) throw new Error('database handle is not initialized');
   return handle;
+}
+
+async function addMemberUser(
+  network: NetworkService,
+  db: Db,
+  roomId: string,
+  actorUserId: string,
+  kind: 'human' | 'agent',
+  displayName: string,
+): Promise<string> {
+  const userId = crypto.randomUUID();
+  await db.begin(async (tx) => {
+    await tx`
+      insert into users (id, kind, display_name, status, default_organization_id)
+      values (${userId}, ${kind}, ${displayName}, 'active', ${ORG_ID})
+    `;
+    await tx`
+      insert into organization_members (organization_id, user_id, roles, status, synced_at)
+      values (
+        ${ORG_ID}, ${userId},
+        array[${kind === 'agent' ? 'Agent' : 'Member'}]::text[],
+        'active', now()
+      )
+    `;
+  });
+  await network.rooms.addMember(principal(actorUserId), roomId, userId);
+  return userId;
 }

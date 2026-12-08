@@ -16,11 +16,16 @@ describe('coordinator prompt', () => {
       bindingId: 'binding-1',
       projectId: 'project-1',
       requesterUserId: 'requester-1',
-      directRoomId: 'room-1',
+      directRoomId: 'direct-room-1',
+      sourceRoomId: 'group-room-1',
+      replyRoomId: 'group-room-1',
       request: 'Create a task for agent-2',
     });
     expect(input).toContain('project-1');
-    expect(input).toContain('room-1');
+    expect(input).toContain('direct-room-1');
+    expect(input).toContain('Source room: group-room-1');
+    expect(input).toContain('Reply room (post the receipt here): group-room-1');
+    expect(input).toContain('network_send to room_id group-room-1');
     expect(input).toContain('task_list');
     expect(input).toContain('task_create');
     expect(input).toContain('invoke: []');

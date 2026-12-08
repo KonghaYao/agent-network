@@ -99,6 +99,9 @@ const files =
   db === undefined || acd === null ? null : createFileService(db, acd, { logger });
 // Files owns ACD room workspaces and resolves attachment metadata before the
 // message transaction. Network only exposes the post-commit hook and port.
+// The Coordinator runtime is created after Network, so the post-commit
+// observer is a late-bound callback rather than a second queue.
+let notifyMessageCommitted: (() => void) | null = null;
 const network =
   db === undefined
     ? null
@@ -108,6 +111,11 @@ const network =
             ? null
             : { reconcileRoom: (roomId) => files.roomWorkspaces.reconcile(roomId) },
         attachments: files === null ? null : files.roomWorkspaces,
+        onMessageCommitted: (result) => {
+          if (result.deliveries.some((delivery) => delivery.originKind === 'message')) {
+            notifyMessageCommitted?.();
+          }
+        },
       });
 const project =
   db === undefined || network === null
@@ -246,6 +254,18 @@ if (config.coordinator !== null && coordinator === null) {
   logger.warn('coordinator_configuration_incomplete');
 }
 
+if (coordinator !== null) {
+  // Message invoke is a low-latency trigger. The periodic tick below is the
+  // recovery path if the process stops between commit and notification.
+  notifyMessageCommitted = () => {
+    void coordinator.controller.tickInvokes().catch((error: unknown) => {
+      logger.warn('coordinator_invoke_notify_failed', {
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
+    });
+  };
+}
+
 const probes: NonNullable<ReadinessOptions['probes']> = {};
 if (db !== undefined) {
   probes.postgres = postgresProbe(async () => {
@@ -321,7 +341,11 @@ logger.info('server_started', {
 });
 
 const WATCH_TICK_INTERVAL_MS = 5_000;
+// The invoke bridge is the delivery-to-run path; 1.5s matches the run poll and
+// keeps a just-sent @mention responsive without holding the send request.
+const INVOKE_TICK_INTERVAL_MS = 1_500;
 let watchTimer: ReturnType<typeof setInterval> | null = null;
+let invokeTimer: ReturnType<typeof setInterval> | null = null;
 
 if (coordinator !== null) {
   void coordinator.controller.start().catch((error: unknown) => {
@@ -339,6 +363,14 @@ if (coordinator !== null) {
     });
   }, WATCH_TICK_INTERVAL_MS);
   watchTimer.unref();
+  invokeTimer = setInterval(() => {
+    void coordinator.controller.tickInvokes().catch((error: unknown) => {
+      logger.warn('coordinator_invoke_tick_crashed', {
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
+    });
+  }, INVOKE_TICK_INTERVAL_MS);
+  invokeTimer.unref();
 }
 
 let shuttingDown = false;
@@ -354,6 +386,8 @@ async function shutdown(signal: string): Promise<void> {
 
   try {
     if (watchTimer !== null) clearInterval(watchTimer);
+    if (invokeTimer !== null) clearInterval(invokeTimer);
+    notifyMessageCommitted = null;
     await coordinator?.controller.stop();
     await mcp?.service.close();
     await manualMcp?.service.close();
