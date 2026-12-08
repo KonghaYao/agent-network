@@ -10,6 +10,10 @@ import type {
   MessageDelivery,
   MessageDeliveryStates,
   MessagePage,
+  MessageSearchHit,
+  MessageSearchMode,
+  MessageSearchPage,
+  MessageSearchScope,
   MessageTargetView,
   RoomAttachmentUpload,
   RoomDetail,
@@ -24,6 +28,10 @@ import type {
   TransferRoomOwnershipResult,
 } from '@/features/messages/api/types';
 import { mockContacts, mockRooms } from './fixtures';
+import {
+  buildMessageSearchSnippet,
+  findMessageSearchRanges,
+} from '@/features/messages/lib/message-search-match';
 
 interface MockPerson {
   readonly userId: string;
@@ -477,6 +485,173 @@ export function queryRoomMessages(roomId: string, query: MessageQuery): MessageQ
         state.members.get(room.id)?.find((member) => member.userId === CURRENT_USER.userId)
           ?.generation ?? '1',
       resetRequired: false,
+    },
+  };
+}
+
+export interface MockMessageSearchInput {
+  readonly query: string;
+  readonly mode: MessageSearchMode;
+  readonly scope: MessageSearchScope;
+  readonly cursor?: string | null;
+  readonly limit: number;
+}
+
+export type MockMessageSearchResult =
+  | { readonly kind: 'ok'; readonly page: MessageSearchPage }
+  | { readonly kind: 'not-found' }
+  | { readonly kind: 'invalid' };
+
+interface MockSearchCursor {
+  readonly q: string;
+  readonly mode: MessageSearchMode;
+  readonly scope: MessageSearchScope;
+  readonly roomId: string;
+  readonly snapshotAt: string;
+  readonly headSeq: string;
+  readonly beforeSeq?: string;
+  readonly beforeCreatedAt?: string;
+  readonly beforeMessageId?: string;
+}
+
+function encodeMockSearchCursor(cursor: MockSearchCursor): string {
+  return btoa(JSON.stringify(cursor));
+}
+
+function decodeMockSearchCursor(raw: string): MockSearchCursor | null {
+  try {
+    const parsed = JSON.parse(atob(raw)) as Partial<MockSearchCursor>;
+    if (
+      typeof parsed.q !== 'string' ||
+      (parsed.mode !== 'exact' && parsed.mode !== 'fuzzy') ||
+      (parsed.scope !== 'room' && parsed.scope !== 'all') ||
+      typeof parsed.roomId !== 'string' ||
+      typeof parsed.snapshotAt !== 'string' ||
+      typeof parsed.headSeq !== 'string'
+    ) {
+      return null;
+    }
+    return parsed as MockSearchCursor;
+  } catch {
+    return null;
+  }
+}
+
+export function searchMockMessages(
+  roomId: string,
+  input: MockMessageSearchInput,
+): MockMessageSearchResult {
+  const anchor = state.rooms.find((room) => room.id === roomId);
+  if (anchor === undefined) return { kind: 'not-found' };
+  const cursor =
+    input.cursor === undefined || input.cursor === null
+      ? null
+      : decodeMockSearchCursor(input.cursor);
+  if (input.cursor !== undefined && input.cursor !== null && cursor === null) {
+    return { kind: 'invalid' };
+  }
+  if (
+    cursor !== null &&
+    (cursor.q !== input.query ||
+      cursor.mode !== input.mode ||
+      cursor.scope !== input.scope ||
+      cursor.roomId !== roomId)
+  ) {
+    return { kind: 'invalid' };
+  }
+
+  const snapshotAt = cursor?.snapshotAt ?? new Date().toISOString();
+  const headSeq = cursor?.headSeq ?? anchor.headSeq;
+  const rooms = input.scope === 'all' ? state.rooms : [anchor];
+  const candidates: { message: ChatMessage; room: NetworkRoomSummary }[] = [];
+  for (const room of rooms) {
+    for (const message of state.messages.get(room.id) ?? []) {
+      if (message.tombstone) continue;
+      if (input.scope === 'room') {
+        if (BigInt(message.roomSeq) > BigInt(headSeq)) continue;
+        if (
+          cursor?.beforeSeq !== undefined &&
+          BigInt(message.roomSeq) >= BigInt(cursor.beforeSeq)
+        ) {
+          continue;
+        }
+      } else {
+        if (message.createdAt > snapshotAt) continue;
+        if (
+          cursor?.beforeCreatedAt !== undefined &&
+          cursor.beforeMessageId !== undefined &&
+          (message.createdAt > cursor.beforeCreatedAt ||
+            (message.createdAt === cursor.beforeCreatedAt && message.id >= cursor.beforeMessageId))
+        ) {
+          continue;
+        }
+      }
+      candidates.push({ message, room });
+    }
+  }
+  candidates.sort((left, right) => {
+    if (input.scope === 'room') {
+      return Number(BigInt(right.message.roomSeq) - BigInt(left.message.roomSeq));
+    }
+    const byTime = right.message.createdAt.localeCompare(left.message.createdAt);
+    return byTime !== 0 ? byTime : right.message.id.localeCompare(left.message.id);
+  });
+
+  const matches: { hit: MessageSearchHit; message: ChatMessage }[] = [];
+  for (const candidate of candidates) {
+    const ranges = findMessageSearchRanges(candidate.message.body, input.query, input.mode);
+    if (ranges.length === 0) continue;
+    const snippet = buildMessageSearchSnippet(candidate.message.body, ranges);
+    matches.push({
+      message: candidate.message,
+      hit: {
+        messageId: candidate.message.id,
+        roomId: candidate.room.id,
+        roomKind: candidate.room.kind,
+        roomTitle: candidate.room.title ?? candidate.room.directPeer?.displayName ?? null,
+        roomSeq: candidate.message.roomSeq,
+        senderUserId: candidate.message.senderUserId,
+        senderDisplayName: candidate.message.senderDisplayName,
+        senderKind: candidate.message.senderKind,
+        createdAt: candidate.message.createdAt,
+        snippet: snippet.snippet,
+        matchRanges: snippet.ranges,
+      },
+    });
+  }
+
+  const pageHits = matches.slice(0, input.limit);
+  const hasMore = matches.length > input.limit;
+  const last = pageHits[pageHits.length - 1];
+  const nextCursor =
+    hasMore && last !== undefined
+      ? encodeMockSearchCursor({
+          q: input.query,
+          mode: input.mode,
+          scope: input.scope,
+          roomId,
+          snapshotAt,
+          headSeq,
+          ...(input.scope === 'room'
+            ? { beforeSeq: last.hit.roomSeq }
+            : {
+                beforeCreatedAt: last.hit.createdAt,
+                beforeMessageId: last.hit.messageId,
+              }),
+        })
+      : null;
+
+  return {
+    kind: 'ok',
+    page: {
+      hits: pageHits.map((entry) => entry.hit),
+      nextCursor,
+      hasMore: hasMore && nextCursor !== null,
+      scanned: candidates.length,
+      scanLimited: false,
+      mode: input.mode,
+      scope: input.scope,
+      snapshot: { headSeq, snapshotAt },
     },
   };
 }

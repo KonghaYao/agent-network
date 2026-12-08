@@ -16,6 +16,16 @@ export const NETWORK_LIMITS = {
   searchQueryMax: 200,
   searchPageDefault: 20,
   searchPageMax: 50,
+  /** Server-side room message search (G13). */
+  messageSearchPageDefault: 20,
+  messageSearchPageMax: 50,
+  messageSearchSnippetMax: 160,
+  messageSearchCursorMax: 4_096,
+  /** exact uses the trigram index, so it may inspect more candidates. */
+  messageSearchScanMax: 10_000,
+  /** fuzzy has no index predicate; bound both rows and UTF-8 bytes. */
+  messageSearchFuzzyScanMax: 5_000,
+  messageSearchFuzzyScanBytes: 2_000_000,
   clientMessageIdMax: 128,
   requestIdMax: 128,
   targetsMax: 50,

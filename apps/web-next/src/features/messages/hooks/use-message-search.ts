@@ -1,23 +1,51 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/lib/api/types';
-import { listMessages } from '../api/messages';
-import type { ChatMessage } from '../api/types';
+import { listMessages, searchRoomMessages } from '../api/messages';
+import type {
+  ChatMessage,
+  MessageSearchMode,
+  MessageSearchRange,
+  MessageSearchScope,
+} from '../api/types';
+import { buildMessageSearchSnippet, findMessageSearchRanges } from '../lib/message-search-match';
 
 export const SEARCH_PAGE_SIZE = 200;
 export const SEARCH_RESULT_LIMIT = 20;
 export const SEARCH_SCAN_LIMIT = 10_000;
 export const SEARCH_MAX_PAGES = 50;
 
+export interface MessageSearchHitView {
+  readonly messageId: string;
+  readonly roomId: string;
+  readonly roomTitle: string | null;
+  readonly roomSeq: string;
+  readonly senderDisplayName: string;
+  readonly createdAt: string;
+  readonly snippet: string;
+  readonly matchRanges: readonly MessageSearchRange[];
+}
+
 export type MessageSearchState =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'busy'; readonly query: string; readonly scanned: number }
+  | {
+      readonly kind: 'busy';
+      readonly query: string;
+      readonly mode: MessageSearchMode;
+      readonly scope: MessageSearchScope;
+      readonly scanned: number;
+    }
   | {
       readonly kind: 'done';
       readonly query: string;
-      readonly matches: readonly ChatMessage[];
+      readonly mode: MessageSearchMode;
+      readonly scope: MessageSearchScope;
+      readonly hits: readonly MessageSearchHitView[];
       readonly scanned: number;
+      readonly hasMore: boolean;
+      readonly nextCursor: string | null;
+      readonly scanLimited: boolean;
+      readonly source: 'server' | 'client';
       readonly reachedStart: boolean;
-      readonly capped: boolean;
     }
   | { readonly kind: 'error'; readonly query: string; readonly message: string };
 
@@ -32,7 +60,7 @@ export interface MessageSearchSource {
 interface UseMessageSearchOptions {
   readonly roomId: string;
   readonly source: MessageSearchSource;
-  readonly onJump: (messageId: string) => void;
+  readonly onJump: (hit: MessageSearchHitView) => void;
 }
 
 function searchFailureMessage(error: unknown): string {
@@ -45,15 +73,32 @@ function searchFailureMessage(error: unknown): string {
   return error instanceof Error && error.message.length > 0 ? error.message : '搜索失败，请重试。';
 }
 
+/** Old servers do not expose the search route; an offline browser scan is a safe fallback. */
+function shouldFallback(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.status === 0 || error.status === 404 || error.status === 501 || error.status === 503)
+  );
+}
+
+interface FallbackResult {
+  readonly hits: readonly MessageSearchHitView[];
+  readonly scanned: number;
+  readonly reachedStart: boolean;
+  readonly capped: boolean;
+}
+
 /**
- * Client-side message search. It scans the loaded timeline first and then walks
- * older pages through the existing `beforeSeq` cursor, capped at 20 matches,
- * 10,000 scanned messages and 50 pages. It never writes into the timeline
- * cache; jumping to a hit reuses the normal `useTimelineJump` path.
+ * Message search is server-first (G13). It only falls back to the legacy
+ * client scan when the endpoint is unavailable (old server or offline), and
+ * the fallback scans the already loaded timeline plus older pages. Neither
+ * path writes into the timeline cache; jumping reuses `useTimelineJump`.
  */
 export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOptions) {
   const [open, setOpenState] = useState(false);
   const [state, setState] = useState<MessageSearchState>({ kind: 'idle' });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
   const sourceRef = useRef(source);
   const requestRef = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
@@ -66,9 +111,9 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
     requestRef.current += 1;
     controllerRef.current?.abort();
     controllerRef.current = null;
+    setLoadingMore(false);
+    setMoreError(null);
   }, []);
-
-  useEffect(() => cancel, [cancel]);
 
   useEffect(() => cancel, [cancel]);
 
@@ -87,26 +132,17 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
     setOpen(false);
   }, [setOpen]);
 
-  const submit = useCallback(
-    async (raw: string) => {
-      const query = raw.trim();
-      if (query.length === 0) {
-        setState({ kind: 'idle' });
-        return;
-      }
-
-      cancel();
-      const request = requestRef.current + 1;
-      requestRef.current = request;
-      const controller = new AbortController();
-      controllerRef.current = controller;
-      const needle = query.toLocaleLowerCase('zh-CN');
-
+  const runFallback = useCallback(
+    async (
+      query: string,
+      mode: MessageSearchMode,
+      request: number,
+      controller: AbortController,
+    ): Promise<FallbackResult | null> => {
+      const seen = new Set<string>();
+      const hits: MessageSearchHitView[] = [];
       let scanned = 0;
       let reachedStart = false;
-      let capped = false;
-      const seen = new Set<string>();
-      const matches: ChatMessage[] = [];
 
       const collect = (messages: readonly ChatMessage[]): void => {
         for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -114,9 +150,21 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
           if (message === undefined || seen.has(message.id)) continue;
           seen.add(message.id);
           scanned += 1;
-          if (!message.tombstone && message.body.toLocaleLowerCase('zh-CN').includes(needle)) {
-            matches.push(message);
-          }
+          if (message.tombstone) continue;
+          const ranges = findMessageSearchRanges(message.body, query, mode);
+          if (ranges.length === 0) continue;
+          const snippet = buildMessageSearchSnippet(message.body, ranges);
+          hits.push({
+            messageId: message.id,
+            roomId: message.roomId,
+            roomTitle: null,
+            roomSeq: message.roomSeq,
+            senderDisplayName: message.senderDisplayName,
+            createdAt: message.createdAt,
+            snippet: snippet.snippet,
+            matchRanges: snippet.ranges,
+          });
+          if (hits.length >= SEARCH_RESULT_LIMIT) break;
         }
       };
 
@@ -125,11 +173,10 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
       let cursor = current.oldestSeq;
       let hasOlder = current.hasOlder && cursor !== null;
       let pages = 0;
-
-      setState({ kind: 'busy', query, scanned });
+      setState({ kind: 'busy', query, mode, scope: 'room', scanned });
 
       while (
-        matches.length < SEARCH_RESULT_LIMIT &&
+        hits.length < SEARCH_RESULT_LIMIT &&
         scanned < SEARCH_SCAN_LIMIT &&
         pages < SEARCH_MAX_PAGES &&
         hasOlder &&
@@ -141,47 +188,193 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
             limit: SEARCH_PAGE_SIZE,
             signal: controller.signal,
           });
-          if (request !== requestRef.current || controller.signal.aborted) return;
+          if (request !== requestRef.current || controller.signal.aborted) return null;
           pages += 1;
           collect(page.messages);
           cursor = page.nextCursor;
           hasOlder = page.hasMore && page.nextCursor !== null;
-          setState({ kind: 'busy', query, scanned });
+          setState({ kind: 'busy', query, mode, scope: 'room', scanned });
         } catch (error) {
-          if (request !== requestRef.current || controller.signal.aborted) return;
-          setState({ kind: 'error', query, message: searchFailureMessage(error) });
-          return;
+          if (request !== requestRef.current || controller.signal.aborted) return null;
+          throw error;
         }
       }
 
-      if (request !== requestRef.current || controller.signal.aborted) return;
+      if (request !== requestRef.current || controller.signal.aborted) return null;
       reachedStart = !hasOlder;
-      capped =
-        matches.length >= SEARCH_RESULT_LIMIT ||
-        scanned >= SEARCH_SCAN_LIMIT ||
-        pages >= SEARCH_MAX_PAGES;
-      controllerRef.current = null;
-      setState({
-        kind: 'done',
-        query,
-        matches: matches.slice(0, SEARCH_RESULT_LIMIT),
+      return {
+        hits: hits.slice(0, SEARCH_RESULT_LIMIT),
         scanned,
         reachedStart,
-        capped,
-      });
+        capped:
+          hits.length >= SEARCH_RESULT_LIMIT ||
+          scanned >= SEARCH_SCAN_LIMIT ||
+          pages >= SEARCH_MAX_PAGES,
+      };
     },
-    [cancel, roomId],
+    [roomId],
   );
 
+  const submit = useCallback(
+    async (
+      raw: string,
+      options: { readonly mode?: MessageSearchMode; readonly scope?: MessageSearchScope } = {},
+    ) => {
+      const query = raw.trim();
+      if (query.length === 0) {
+        setState({ kind: 'idle' });
+        return;
+      }
+      const mode = options.mode ?? 'exact';
+      const scope = options.scope ?? 'room';
+
+      cancel();
+      const request = requestRef.current + 1;
+      requestRef.current = request;
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      setMoreError(null);
+      setState({ kind: 'busy', query, mode, scope, scanned: 0 });
+
+      try {
+        const page = await searchRoomMessages(roomId, {
+          query,
+          mode,
+          scope,
+          limit: SEARCH_RESULT_LIMIT,
+          signal: controller.signal,
+        });
+        if (request !== requestRef.current || controller.signal.aborted) return;
+        controllerRef.current = null;
+        setState({
+          kind: 'done',
+          query,
+          mode,
+          scope,
+          hits: page.hits.map((hit) => ({
+            messageId: hit.messageId,
+            roomId: hit.roomId,
+            roomTitle: hit.roomTitle ?? (hit.roomKind === 'group' ? '群聊' : '私聊'),
+            roomSeq: hit.roomSeq,
+            senderDisplayName: hit.senderDisplayName,
+            createdAt: hit.createdAt,
+            snippet: hit.snippet,
+            matchRanges: hit.matchRanges,
+          })),
+          scanned: page.scanned,
+          hasMore: page.hasMore,
+          nextCursor: page.nextCursor,
+          scanLimited: page.scanLimited,
+          source: 'server',
+          reachedStart: !page.hasMore,
+        });
+      } catch (error) {
+        if (request !== requestRef.current || controller.signal.aborted) return;
+        if (!shouldFallback(error)) {
+          controllerRef.current = null;
+          setState({ kind: 'error', query, message: searchFailureMessage(error) });
+          return;
+        }
+        try {
+          const fallback = await runFallback(query, mode, request, controller);
+          if (fallback === null) return;
+          controllerRef.current = null;
+          setState({
+            kind: 'done',
+            query,
+            mode,
+            scope: 'room',
+            hits: fallback.hits,
+            scanned: fallback.scanned,
+            hasMore: false,
+            nextCursor: null,
+            scanLimited: fallback.capped,
+            source: 'client',
+            reachedStart: fallback.reachedStart,
+          });
+        } catch (fallbackError) {
+          if (request !== requestRef.current || controller.signal.aborted) return;
+          controllerRef.current = null;
+          setState({
+            kind: 'error',
+            query,
+            message: searchFailureMessage(fallbackError),
+          });
+        }
+      }
+    },
+    [cancel, roomId, runFallback],
+  );
+
+  const loadMore = useCallback(async () => {
+    if (state.kind !== 'done' || state.nextCursor === null || state.source !== 'server') return;
+    if (loadingMore) return;
+    setLoadingMore(true);
+    setMoreError(null);
+    const controller = new AbortController();
+    controllerRef.current?.abort();
+    controllerRef.current = controller;
+    const request = requestRef.current;
+    try {
+      const page = await searchRoomMessages(roomId, {
+        query: state.query,
+        mode: state.mode,
+        scope: state.scope,
+        cursor: state.nextCursor,
+        limit: SEARCH_RESULT_LIMIT,
+        signal: controller.signal,
+      });
+      if (request !== requestRef.current || controller.signal.aborted) return;
+      controllerRef.current = null;
+      setState({
+        ...state,
+        hits: [
+          ...state.hits,
+          ...page.hits.map((hit) => ({
+            messageId: hit.messageId,
+            roomId: hit.roomId,
+            roomTitle: hit.roomTitle ?? (hit.roomKind === 'group' ? '群聊' : '私聊'),
+            roomSeq: hit.roomSeq,
+            senderDisplayName: hit.senderDisplayName,
+            createdAt: hit.createdAt,
+            snippet: hit.snippet,
+            matchRanges: hit.matchRanges,
+          })),
+        ],
+        scanned: state.scanned + page.scanned,
+        hasMore: page.hasMore,
+        nextCursor: page.nextCursor,
+        scanLimited: page.scanLimited,
+        reachedStart: !page.hasMore,
+      });
+    } catch (error) {
+      if (request !== requestRef.current || controller.signal.aborted) return;
+      controllerRef.current = null;
+      setMoreError(searchFailureMessage(error));
+    } finally {
+      if (request === requestRef.current) setLoadingMore(false);
+    }
+  }, [loadingMore, roomId, state]);
+
   const jump = useCallback(
-    (messageId: string) => {
+    (hit: MessageSearchHitView) => {
       cancel();
       setOpenState(false);
       setState({ kind: 'idle' });
-      onJump(messageId);
+      onJump(hit);
     },
     [cancel, onJump],
   );
 
-  return { open, setOpen, close, state, submit, jump };
+  return {
+    open,
+    setOpen,
+    close,
+    state,
+    submit,
+    loadMore,
+    loadingMore,
+    moreError,
+    jump,
+  };
 }

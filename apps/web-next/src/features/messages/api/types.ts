@@ -1,4 +1,4 @@
-import type { NetworkPeer, NetworkRoomSummary, PersonKind } from '@/lib/api/types';
+import type { NetworkPeer, NetworkRoomSummary, PersonKind, RoomKind } from '@/lib/api/types';
 
 export interface RoomMember {
   readonly userId: string;
@@ -333,6 +333,51 @@ export interface DissolveRoomResult {
   readonly dissolved: true;
   readonly memberUserIds: readonly string[];
   readonly replayed: boolean;
+}
+
+export type MessageSearchMode = 'exact' | 'fuzzy';
+export type MessageSearchScope = 'room' | 'all';
+
+export interface MessageSearchRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+export interface MessageSearchHit {
+  readonly messageId: string;
+  readonly roomId: string;
+  readonly roomKind: RoomKind;
+  readonly roomTitle: string | null;
+  readonly roomSeq: string;
+  readonly senderUserId: string;
+  readonly senderDisplayName: string;
+  readonly senderKind: PersonKind;
+  readonly createdAt: string;
+  readonly snippet: string;
+  readonly matchRanges: readonly MessageSearchRange[];
+}
+
+export interface MessageSearchPage {
+  readonly hits: readonly MessageSearchHit[];
+  readonly nextCursor: string | null;
+  readonly hasMore: boolean;
+  readonly scanned: number;
+  readonly scanLimited: boolean;
+  readonly mode: MessageSearchMode;
+  readonly scope: MessageSearchScope;
+  readonly snapshot: {
+    readonly headSeq: string;
+    readonly snapshotAt: string;
+  };
+}
+
+export interface SearchRoomMessagesInput {
+  readonly query: string;
+  readonly mode?: MessageSearchMode;
+  readonly scope?: MessageSearchScope;
+  readonly cursor?: string | null;
+  readonly limit?: number;
+  readonly signal?: AbortSignal;
 }
 
 export type { NetworkPeer, NetworkRoomSummary };

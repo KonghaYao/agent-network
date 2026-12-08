@@ -343,6 +343,21 @@ describeDb('representative scope (real PostgreSQL)', () => {
       scopes: ['messages'],
     });
     expect(messages.messages).toEqual([]);
+
+    // The new server-side search uses the same representative boundary.
+    const serverSearch = await harness.services.network.messageSearch.search(
+      principal,
+      harness.groupA,
+      { query: 'private-secret-X', scope: 'all' },
+    );
+    expect(serverSearch.hits).toEqual([]);
+    await expectAppError(
+      harness.services.network.messageSearch.search(principal, privateRoom.id, {
+        query: 'private-secret-X',
+        scope: 'room',
+      }),
+      'NOT_FOUND',
+    );
   });
 
   test('representative message and task writes keep Coordinator authorship and on_behalf', async () => {

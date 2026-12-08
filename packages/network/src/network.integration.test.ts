@@ -58,6 +58,7 @@ describeDb('network core (real PostgreSQL)', () => {
       '0012_contact_annotations.sql',
       '0013_coordinator_proactive.sql',
       '0014_message_thread_quote.sql',
+      '0015_message_search.sql',
     ]);
     const again = await runMigrations(db);
     expect(again.applied).toEqual([]);
@@ -1869,6 +1870,382 @@ describeDb('network core (real PostgreSQL)', () => {
     expect(((await finish.json()) as { delivery: { status: string } }).delivery.status).toBe(
       'completed',
     );
+  });
+
+  test('server message search returns bounded snippets, ranges and hides recall', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const longBody = `${'前缀'.repeat(80)}关键告警${'后缀'.repeat(80)}`;
+    const first = await network.messages.sendMessage(principal(fixture.human1), group.id, {
+      clientMessageId: 'search-long',
+      body: longBody,
+    });
+    const second = await network.messages.sendMessage(principal(fixture.human1), group.id, {
+      clientMessageId: 'search-short',
+      body: '第二条 关键告警 记录',
+    });
+    const recalled = await network.messages.sendMessage(principal(fixture.human1), group.id, {
+      clientMessageId: 'search-recalled',
+      body: '撤回后的关键告警',
+    });
+    await network.messages.recallMessage(principal(fixture.human1), recalled.message.id, {});
+
+    const page = await network.messageSearch.search(principal(fixture.human1), group.id, {
+      query: '关键告警',
+      mode: 'exact',
+      scope: 'room',
+    });
+    expect(page.hits.map((hit) => hit.messageId)).toEqual([second.message.id, first.message.id]);
+    expect(page.scope).toBe('room');
+    expect(page.mode).toBe('exact');
+    expect(page.snapshot.headSeq).toBe('3');
+    for (const hit of page.hits) {
+      expect(hit.snippet.length).toBeLessThanOrEqual(162);
+      expect(hit.matchRanges.length).toBeGreaterThan(0);
+      expect(hit.matchRanges[0]?.start).toBeGreaterThanOrEqual(0);
+      expect(hit.snippet.slice(hit.matchRanges[0]?.start, hit.matchRanges[0]?.end)).toBe(
+        '关键告警',
+      );
+    }
+
+    const agentPage = await network.messageSearch.search(
+      principal(fixture.agentA, 'agent'),
+      group.id,
+      { query: '关键告警' },
+    );
+    expect(agentPage.hits.map((hit) => hit.messageId)).toContain(first.message.id);
+    await expectAppError(
+      network.messageSearch.search(principal(fixture.outsider), group.id, {
+        query: '关键告警',
+      }),
+      'NOT_FOUND',
+    );
+  });
+
+  test('server message search keeps fuzzy, Chinese and post-join boundaries', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    await network.messages.sendMessage(principal(fixture.human1), group.id, {
+      clientMessageId: 'fuzzy-before-join',
+      body: '拖拽失效，加入前的中文内容',
+    });
+    await network.rooms.addMember(principal(fixture.human1), group.id, fixture.human2);
+    await network.messages.sendMessage(principal(fixture.human1), group.id, {
+      clientMessageId: 'fuzzy-after-join',
+      body: '加入后 拉不动 的中文内容',
+    });
+
+    const fuzzy = await network.messageSearch.search(principal(fixture.human1), group.id, {
+      query: '拉不动',
+      mode: 'fuzzy',
+      scope: 'room',
+    });
+    expect(fuzzy.hits).toHaveLength(2);
+    expect(fuzzy.hits.some((hit) => hit.snippet.includes('拖拽失效'))).toBe(true);
+
+    const chinese = await network.messageSearch.search(principal(fixture.human1), group.id, {
+      query: '加入后',
+      mode: 'exact',
+      scope: 'room',
+    });
+    expect(chinese.hits).toHaveLength(1);
+    expect(chinese.hits[0]?.snippet).toContain('加入后');
+
+    // human2 joined after the first message, so pre-join history is invisible.
+    const afterJoin = await network.messageSearch.search(principal(fixture.human2), group.id, {
+      query: '中文内容',
+      mode: 'exact',
+      scope: 'room',
+    });
+    expect(afterJoin.hits).toHaveLength(1);
+    expect(afterJoin.hits[0]?.snippet).toContain('加入后');
+  });
+
+  test('server message search cursor is stable while new matches arrive', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const originalIds: string[] = [];
+    for (let index = 1; index <= 30; index += 1) {
+      const body = index % 3 === 0 ? `目标消息 ${index}` : `其他消息 ${index}`;
+      const sent = await network.messages.sendMessage(principal(fixture.human1), group.id, {
+        clientMessageId: `cursor-${index}`,
+        body,
+      });
+      if (index % 3 === 0) originalIds.push(sent.message.id);
+    }
+
+    const first = await network.messageSearch.search(principal(fixture.human1), group.id, {
+      query: '目标消息',
+      mode: 'exact',
+      scope: 'room',
+      limit: 5,
+    });
+    expect(first.hits).toHaveLength(5);
+    expect(first.hasMore).toBe(true);
+    expect(first.nextCursor).not.toBeNull();
+
+    await network.messages.sendMessage(principal(fixture.human1), group.id, {
+      clientMessageId: 'cursor-new',
+      body: '目标消息 新增',
+    });
+
+    const seen = new Set(first.hits.map((hit) => hit.messageId));
+    let cursor = first.nextCursor;
+    while (cursor !== null) {
+      const page = await network.messageSearch.search(principal(fixture.human1), group.id, {
+        query: '目标消息',
+        mode: 'exact',
+        scope: 'room',
+        limit: 5,
+        cursor,
+      });
+      for (const hit of page.hits) {
+        expect(seen.has(hit.messageId)).toBe(false);
+        seen.add(hit.messageId);
+      }
+      cursor = page.nextCursor;
+    }
+    expect(seen.size).toBe(originalIds.length);
+    expect([...seen].sort()).toEqual([...originalIds].sort());
+  });
+
+  test('server message search all-scope cursor excludes later messages', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const roomA = await network.rooms.createGroup(principal(fixture.human1), {
+      title: '快照 A',
+      memberUserIds: [fixture.agentA],
+    });
+    const roomB = await network.rooms.createGroup(principal(fixture.human1), {
+      title: '快照 B',
+      memberUserIds: [fixture.human2],
+    });
+    for (let index = 1; index <= 4; index += 1) {
+      await network.messages.sendMessage(principal(fixture.human1), roomA.id, {
+        clientMessageId: `snapshot-a-${index}`,
+        body: `快照关键词 A${index}`,
+      });
+      await network.messages.sendMessage(principal(fixture.human1), roomB.id, {
+        clientMessageId: `snapshot-b-${index}`,
+        body: `快照关键词 B${index}`,
+      });
+    }
+
+    const first = await network.messageSearch.search(principal(fixture.human1), roomA.id, {
+      query: '快照关键词',
+      mode: 'exact',
+      scope: 'all',
+      limit: 3,
+    });
+    expect(first.hits).toHaveLength(3);
+    const seen = new Set(first.hits.map((hit) => hit.messageId));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await network.messages.sendMessage(principal(fixture.human1), roomA.id, {
+      clientMessageId: 'snapshot-late',
+      body: '快照关键词 晚到',
+    });
+
+    let cursor = first.nextCursor;
+    while (cursor !== null) {
+      const page = await network.messageSearch.search(principal(fixture.human1), roomA.id, {
+        query: '快照关键词',
+        mode: 'exact',
+        scope: 'all',
+        limit: 3,
+        cursor,
+      });
+      for (const hit of page.hits) {
+        expect(seen.has(hit.messageId)).toBe(false);
+        seen.add(hit.messageId);
+      }
+      cursor = page.nextCursor;
+    }
+    expect(seen.size).toBe(8);
+  });
+
+  test('server message search all-scope cursor keeps microsecond ordering', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const ids: string[] = [];
+    for (let index = 1; index <= 4; index += 1) {
+      const sent = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+        clientMessageId: `micro-${index}`,
+        body: `微秒关键词 ${index}`,
+      });
+      ids.push(sent.message.id);
+    }
+    const stamps = [
+      '2026-01-01T00:00:00.123456Z',
+      '2026-01-01T00:00:00.123457Z',
+      '2026-01-01T00:00:00.123458Z',
+      '2026-01-01T00:00:00.123459Z',
+    ];
+    for (let index = 0; index < ids.length; index += 1) {
+      const stamp = stamps[index];
+      const id = ids[index];
+      if (stamp === undefined || id === undefined) continue;
+      await db`
+        update messages set created_at = ${stamp}::timestamptz
+        where id = ${id}
+      `;
+    }
+
+    const seen = new Set<string>();
+    let page = await network.messageSearch.search(principal(fixture.human1), room.id, {
+      query: '微秒关键词',
+      mode: 'exact',
+      scope: 'all',
+      limit: 1,
+    });
+    for (;;) {
+      for (const hit of page.hits) {
+        expect(seen.has(hit.messageId)).toBe(false);
+        seen.add(hit.messageId);
+      }
+      if (page.nextCursor === null) break;
+      page = await network.messageSearch.search(principal(fixture.human1), room.id, {
+        query: '微秒关键词',
+        mode: 'exact',
+        scope: 'all',
+        limit: 1,
+        cursor: page.nextCursor,
+      });
+    }
+    expect(seen.size).toBe(ids.length);
+  });
+
+  test('server message search all scope only covers readable rooms', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const roomA = await network.rooms.createGroup(principal(fixture.human1), {
+      title: '群 A',
+      memberUserIds: [fixture.agentA],
+    });
+    const roomB = await network.rooms.createGroup(principal(fixture.human1), {
+      title: '群 B',
+      memberUserIds: [fixture.human2],
+    });
+    const roomC = await network.rooms.createGroup(principal(fixture.human1), {
+      title: '群 C',
+      memberUserIds: [fixture.agentB],
+    });
+    for (const [room, label] of [
+      [roomA, 'A'],
+      [roomB, 'B'],
+      [roomC, 'C'],
+    ] as const) {
+      await network.messages.sendMessage(principal(fixture.human1), room.id, {
+        clientMessageId: `all-scope-${label}`,
+        body: `跨房关键词 ${label}`,
+      });
+    }
+
+    const allA = await network.messageSearch.search(principal(fixture.human1), roomA.id, {
+      query: '跨房关键词',
+      mode: 'exact',
+      scope: 'all',
+      limit: 20,
+    });
+    expect(allA.hits).toHaveLength(3);
+    expect(new Set(allA.hits.map((hit) => hit.roomId))).toEqual(
+      new Set([roomA.id, roomB.id, roomC.id]),
+    );
+    expect(allA.hits.find((hit) => hit.roomId === roomA.id)?.roomTitle).toBe('群 A');
+
+    const allB = await network.messageSearch.search(principal(fixture.human2), roomB.id, {
+      query: '跨房关键词',
+      mode: 'exact',
+      scope: 'all',
+    });
+    expect(allB.hits).toHaveLength(1);
+    expect(allB.hits[0]?.roomId).toBe(roomB.id);
+  });
+
+  test('server message search enforces the result limit and cursor binding', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    for (let index = 1; index <= 25; index += 1) {
+      await network.messages.sendMessage(principal(fixture.human1), group.id, {
+        clientMessageId: `limit-${index}`,
+        body: `上限关键词 ${index}`,
+      });
+    }
+
+    const page = await network.messageSearch.search(principal(fixture.human1), group.id, {
+      query: '上限关键词',
+      mode: 'exact',
+      scope: 'room',
+    });
+    expect(page.hits).toHaveLength(20);
+    expect(page.hasMore).toBe(true);
+    await expectAppError(
+      network.messageSearch.search(principal(fixture.human1), group.id, {
+        query: '上限关键词',
+        limit: 51,
+      }),
+      'INVALID_ARGUMENT',
+    );
+    await expectAppError(
+      network.messageSearch.search(principal(fixture.human1), group.id, {
+        query: '上限关键词',
+        mode: 'regex' as 'exact',
+      }),
+      'INVALID_ARGUMENT',
+    );
+    const firstCursor = page.nextCursor;
+    if (firstCursor === null) throw new Error('cursor missing');
+    await expectAppError(
+      network.messageSearch.search(principal(fixture.human1), group.id, {
+        query: '另一个词',
+        cursor: firstCursor,
+      }),
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  test('HTTP message search route parses mode/scope and keeps auth boundaries', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, true);
+    const app = buildTestApp(db, network);
+    const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    await network.messages.sendMessage(principal(fixture.human1), group.id, {
+      clientMessageId: 'http-search',
+      body: 'HTTP 搜索命中',
+    });
+    const query = new URLSearchParams({
+      q: 'HTTP 搜索',
+      mode: 'exact',
+      scope: 'room',
+      limit: '5',
+    });
+    const response = await app.request(
+      `/api/network/rooms/${group.id}/messages/search?${query.toString()}`,
+      { headers: { cookie: `webots_session=${fixture.sessionId}; webots_csrf=test` } },
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      mode: string;
+      scope: string;
+      hits: { messageId: string; matchRanges: { start: number; end: number }[] }[];
+    };
+    expect(body.mode).toBe('exact');
+    expect(body.scope).toBe('room');
+    expect(body.hits).toHaveLength(1);
+    expect(body.hits[0]?.matchRanges.length).toBeGreaterThan(0);
+
+    const anonymous = await app.request(`/api/network/rooms/${group.id}/messages/search?q=HTTP`);
+    expect(anonymous.status).toBe(401);
+
+    const invalid = await app.request(
+      `/api/network/rooms/${group.id}/messages/search?q=HTTP&mode=regex`,
+      { headers: { cookie: `webots_session=${fixture.sessionId}; webots_csrf=test` } },
+    );
+    expect(invalid.status).toBe(400);
   });
 });
 

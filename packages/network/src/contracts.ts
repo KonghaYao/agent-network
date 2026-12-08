@@ -740,3 +740,60 @@ export interface SearchPage {
   readonly messages: readonly MessageSearchHit[];
   readonly hasMore: boolean;
 }
+
+export type MessageSearchMode = 'exact' | 'fuzzy';
+export type MessageSearchScope = 'room' | 'all';
+
+/** UTF-16 half-open range inside `snippet`; safe for JS `slice`. */
+export interface MessageSearchRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * A server-side message-search hit. The body is never returned whole: callers
+ * get a bounded `snippet` plus ranges that point into that snippet.
+ */
+export interface RoomMessageSearchHit {
+  readonly messageId: string;
+  readonly roomId: string;
+  readonly roomKind: RoomKind;
+  /** Group title or direct peer display name; null when unavailable. */
+  readonly roomTitle: string | null;
+  readonly roomSeq: string;
+  readonly senderUserId: string;
+  readonly senderDisplayName: string;
+  readonly senderKind: 'human' | 'agent';
+  readonly createdAt: string;
+  readonly snippet: string;
+  readonly matchRanges: readonly MessageSearchRange[];
+}
+
+export interface RoomMessageSearchInput {
+  readonly query: string;
+  readonly mode?: MessageSearchMode;
+  /** `room` only searches the path room; `all` searches every readable room. */
+  readonly scope?: MessageSearchScope;
+  /** Opaque snapshot cursor returned as `nextCursor`. */
+  readonly cursor?: string | null;
+  readonly limit?: number;
+}
+
+export interface RoomMessageSearchSnapshot {
+  /** Room head at search start; the anchor room for `scope=all`. */
+  readonly headSeq: string;
+  readonly snapshotAt: string;
+}
+
+export interface RoomMessageSearchPage {
+  readonly hits: readonly RoomMessageSearchHit[];
+  readonly nextCursor: string | null;
+  readonly hasMore: boolean;
+  /** Candidate rows inspected for this page. */
+  readonly scanned: number;
+  /** True when a scan or byte budget stopped the page before the end. */
+  readonly scanLimited: boolean;
+  readonly mode: MessageSearchMode;
+  readonly scope: MessageSearchScope;
+  readonly snapshot: RoomMessageSearchSnapshot;
+}

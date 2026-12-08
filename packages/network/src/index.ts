@@ -5,6 +5,7 @@ export {
 } from './attachments.ts';
 export { type RoomWorkspacePort } from './workspace.ts';
 export { DeviceService } from './device-service.ts';
+export { MessageSearchService } from './message-search-service.ts';
 export * from './service.ts';
 export { NETWORK_LIMITS } from './limits.ts';
 export {

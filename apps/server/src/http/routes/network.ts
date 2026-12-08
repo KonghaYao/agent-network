@@ -848,6 +848,31 @@ export function registerNetworkRoutes(
     return c.json(result);
   });
 
+  app.get('/api/network/rooms/:roomId/messages/search', async (c) => {
+    const query = c.req.query('q') ?? c.req.query('query');
+    if (query === undefined) {
+      throw new AppError('INVALID_ARGUMENT', 'q is required');
+    }
+    const mode = enumQuery(c, 'mode', MESSAGE_SEARCH_MODES);
+    const scope = enumQuery(c, 'scope', MESSAGE_SEARCH_SCOPES);
+    const page = await network.messageSearch.search(
+      principalOf(c),
+      c.req.param('roomId'),
+      {
+        query,
+        ...(mode === undefined ? {} : { mode }),
+        ...(scope === undefined ? {} : { scope }),
+        ...(c.req.query('cursor') === undefined
+          ? {}
+          : { cursor: c.req.query('cursor') }),
+        ...(c.req.query('limit') === undefined
+          ? {}
+          : { limit: optionalNumber(c.req.query('limit')) }),
+      },
+    );
+    return c.json(page);
+  });
+
   app.get('/api/network/rooms/:roomId/messages', async (c) => {
     const page = await network.messages.listMessages(
       principalOf(c),
@@ -1044,6 +1069,8 @@ const CONTACT_REQUEST_STATUSES = [
   'declined',
   'cancelled',
 ] as const;
+const MESSAGE_SEARCH_MODES = ['exact', 'fuzzy'] as const;
+const MESSAGE_SEARCH_SCOPES = ['room', 'all'] as const;
 const INVITATION_STATUSES = [
   'pending',
   'accepted',

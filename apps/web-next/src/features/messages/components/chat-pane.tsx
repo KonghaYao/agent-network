@@ -316,13 +316,21 @@ export function ChatPane({
     }),
     [timeline.data, timeline.hasOlder, timeline.messages],
   );
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const navigate = useNavigate();
   const search = useMessageSearch({
     roomId,
     source: searchSource,
-    onJump: jump.jumpToMessage,
+    onJump: (hit) => {
+      if (hit.roomId === roomId) {
+        jump.jumpToMessage(hit.messageId);
+        return;
+      }
+      void navigate(
+        `/messages/${encodeURIComponent(hit.roomId)}?message=${encodeURIComponent(hit.messageId)}`,
+      );
+    },
   });
-  const [inboxOpen, setInboxOpen] = useState(false);
-  const navigate = useNavigate();
 
   const pins = useRoomPins(roomId);
   const pinMutations = usePinMutations(roomId);
@@ -487,7 +495,10 @@ export function ChatPane({
         <MessageSearchPanel
           open
           state={search.state}
-          onSearch={(query) => void search.submit(query)}
+          loadingMore={search.loadingMore}
+          moreError={search.moreError}
+          onSearch={(query, options) => void search.submit(query, options)}
+          onLoadMore={() => void search.loadMore()}
           onJump={search.jump}
           onClose={search.close}
         />

@@ -5,8 +5,10 @@ import type {
   MarkRoomReadResult,
   MessageDelivery,
   MessagePage,
+  MessageSearchPage,
   PinResult,
   RoomPin,
+  SearchRoomMessagesInput,
   SendMessageInput,
   SendMessageResult,
   UnpinResult,
@@ -30,6 +32,26 @@ export function listMessages(roomId: string, input: ListMessagesInput = {}): Pro
 
   const suffix = params.size > 0 ? `?${params.toString()}` : '';
   return apiRequest<MessagePage>(`${messagesPath(roomId)}${suffix}`, {
+    signal: input.signal,
+  });
+}
+
+/**
+ * Server-side search. The response is a stable snapshot: `nextCursor` keeps
+ * the same head/created-at boundary even while new messages arrive.
+ */
+export function searchRoomMessages(
+  roomId: string,
+  input: SearchRoomMessagesInput,
+): Promise<MessageSearchPage> {
+  const params = new URLSearchParams({ q: input.query });
+  if (input.mode !== undefined) params.set('mode', input.mode);
+  if (input.scope !== undefined) params.set('scope', input.scope);
+  if (input.cursor !== undefined && input.cursor !== null) {
+    params.set('cursor', input.cursor);
+  }
+  if (input.limit !== undefined) params.set('limit', String(input.limit));
+  return apiRequest<MessageSearchPage>(`${messagesPath(roomId)}/search?${params.toString()}`, {
     signal: input.signal,
   });
 }

@@ -42,6 +42,7 @@ import {
   recallMockMessage,
   rejectMockJoinRequest,
   removeMockRoomMember,
+  searchMockMessages,
   sendMockMessage,
   setMockMemberRole,
   transferMockOwnership,
@@ -1098,6 +1099,38 @@ export const handlers = [
     const result = dissolveMockRoom(roomIdOf(params));
     if (result === null) return errorResponse(404, 'NOT_FOUND', 'Room not found');
     return HttpResponse.json(result);
+  }),
+  http.get('*/api/network/rooms/:roomId/messages/search', ({ params, request }) => {
+    const url = new URL(request.url);
+    const query = url.searchParams.get('q') ?? url.searchParams.get('query');
+    if (query === null || query.trim().length === 0) {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'q is required');
+    }
+    const mode = url.searchParams.get('mode') ?? 'exact';
+    if (mode !== 'exact' && mode !== 'fuzzy') {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'mode is invalid');
+    }
+    const scope = url.searchParams.get('scope') ?? 'room';
+    if (scope !== 'room' && scope !== 'all') {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'scope is invalid');
+    }
+    const rawLimit = url.searchParams.get('limit');
+    const limit = rawLimit === null ? 20 : Number(rawLimit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'limit must be between 1 and 50');
+    }
+    const result = searchMockMessages(roomIdOf(params), {
+      query,
+      mode,
+      scope,
+      cursor: url.searchParams.get('cursor'),
+      limit,
+    });
+    if (result.kind === 'not-found') return errorResponse(404, 'NOT_FOUND', 'Room not found');
+    if (result.kind === 'invalid') {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'Invalid search cursor');
+    }
+    return HttpResponse.json(result.page);
   }),
   http.get('*/api/network/rooms/:roomId/messages', ({ params, request }) => {
     const url = new URL(request.url);
