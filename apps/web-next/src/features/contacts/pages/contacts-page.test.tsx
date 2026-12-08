@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ContactsPage } from '@/features/contacts/pages/contacts-page';
 import {
+  listMockTags,
   respondMockContactRequest,
   seedMockAnnotation,
   seedMockContactRequest,
@@ -117,6 +118,54 @@ describe('contacts page', () => {
 
     expect(await screen.findByText('林可 · 设计负责人')).toBeInTheDocument();
     expect(screen.getByText('原名：林可')).toBeInTheDocument();
+  });
+
+  it('creates a tag inside the annotation dialog without closing or losing the remark', async () => {
+    seedMockAnnotation('user_lin_ke', { remark: '林可 · 设计' });
+
+    let putBody: Record<string, unknown> | null = null;
+    server.use(
+      http.put('*/api/network/annotations/:userId', async ({ params, request }) => {
+        putBody = (await request.json()) as Record<string, unknown>;
+        const annotation = updateMockAnnotation(String(params['userId']), {
+          remark: putBody['remark'] as string | null,
+          tagIds: putBody['tagIds'] as string[],
+        });
+        return HttpResponse.json({ annotation });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderContacts();
+    await screen.findByText('林可 · 设计');
+
+    await user.click(screen.getByRole('button', { name: '编辑备注与标签：林可' }));
+    const dialog = await screen.findByRole('dialog', { name: '备注与标签' });
+    const remark = within(dialog).getByLabelText('备注');
+    await user.clear(remark);
+    await user.type(remark, '林可 · 内联标签');
+
+    await user.click(within(dialog).getByText('标签管理', { selector: 'summary' }));
+    await user.type(within(dialog).getByLabelText('新标签名'), '内联标签');
+    await user.click(within(dialog).getByRole('button', { name: '创建' }));
+
+    expect(await within(dialog).findByRole('button', { name: '内联标签' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '备注与标签' })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('备注')).toHaveValue('林可 · 内联标签');
+
+    const created = listMockTags().find((tag) => tag.name === '内联标签');
+    expect(created).toBeDefined();
+
+    await user.click(within(dialog).getByRole('button', { name: '内联标签' }));
+    await user.click(within(dialog).getByRole('button', { name: '保存' }));
+
+    await waitFor(() => {
+      expect(putBody).toEqual({
+        remark: '林可 · 内联标签',
+        tagIds: [created?.id],
+      });
+    });
+    expect(await screen.findByText('林可 · 内联标签')).toBeInTheDocument();
   });
 
   it('creates tags, reports duplicates and deletes with a global warning', async () => {

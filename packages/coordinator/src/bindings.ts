@@ -94,7 +94,13 @@ export class BindingService {
       );
 
       const existing = await findActiveBinding(tx, projectId, requestingUserId);
-      if (existing !== null) return { binding: existing, replayed: true };
+      if (existing !== null) {
+        const groupRoomId =
+          existing.status === 'active'
+            ? await this.#ensureProjectGroupMembership(tx, existing)
+            : null;
+        return { binding: existing, replayed: true, groupRoomId };
+      }
 
       const coordinatorUserId = crypto.randomUUID();
       const bindingId = crypto.randomUUID();
@@ -188,10 +194,18 @@ export class BindingService {
         ref: { bindingId, coordinatorUserId, requestingUserId },
       });
 
-      return { binding: bindingView(row), replayed: false };
+      const binding = bindingView(row);
+      const groupRoomId = await this.#ensureProjectGroupMembership(tx, binding);
+
+      return { binding, replayed: false, groupRoomId };
     });
+    if (result.groupRoomId !== null) {
+      // The Coordinator now sees the project group workspace; mirrors the
+      // best-effort ACD reconcile that a normal room member addition runs.
+      await this.#network.rooms.notifyWorkspaceChanged(result.groupRoomId);
+    }
     await this.#reconcileGrants(projectId);
-    return result;
+    return { binding: result.binding, replayed: result.replayed };
   }
 
   async getBinding(bindingIdInput: string): Promise<CoordinatorBinding> {
@@ -305,7 +319,10 @@ export class BindingService {
       if (binding.status === 'revoked') {
         throw new AppError('CONFLICT', 'A revoked coordinator binding cannot be resumed');
       }
-      if (binding.status === 'active') return binding;
+      if (binding.status === 'active') {
+        const groupRoomId = await this.#ensureProjectGroupMembership(tx, binding);
+        return { binding, groupRoomId };
+      }
 
       const rows = (await tx`
         update coordinator_bindings
@@ -316,10 +333,15 @@ export class BindingService {
         where id = ${bindingId}
         returning *
       `) as unknown as BindingRow[];
-      return requireBindingRow(rows);
+      const resumedBinding = requireBindingRow(rows);
+      const groupRoomId = await this.#ensureProjectGroupMembership(tx, resumedBinding);
+      return { binding: resumedBinding, groupRoomId };
     });
-    await this.#reconcileGrants(resumed.projectId);
-    return resumed;
+    if (resumed.groupRoomId !== null) {
+      await this.#network.rooms.notifyWorkspaceChanged(resumed.groupRoomId);
+    }
+    await this.#reconcileGrants(resumed.binding.projectId);
+    return resumed.binding;
   }
 
   async revokeBinding(
@@ -367,6 +389,62 @@ export class BindingService {
     // Local revocation is already committed; ACD cleanup is retried by Files.
     await this.#reconcileGrants(revoked.projectId);
     return revoked;
+  }
+
+  /**
+   * The project group is created before Coordinator enable, so the Agent must
+   * join it to receive mentions and be selectable in the composer. This is a
+   * system-level membership: the binding owns the Agent identity, not the
+   * requesting user's room role. Only the default (earliest linked) group is
+   * touched; direct rooms and unrelated groups are left alone.
+   */
+  async #ensureProjectGroupMembership(
+    tx: DbExecutor,
+    binding: Pick<CoordinatorBinding, 'projectId' | 'requestingUserId' | 'coordinatorUserId'>,
+  ): Promise<string | null> {
+    const projectMembers = (await tx`
+      select 1 from project_members
+      where project_id = ${binding.projectId}
+        and user_id = ${binding.coordinatorUserId}
+        and removed_at is null
+      limit 1
+    `) as unknown as unknown[];
+    // A removed project member cannot be re-added to a linked room (the
+    // room-members-subset trigger would reject it); leave that repair to the
+    // project membership flow.
+    if (projectMembers.length === 0) return null;
+
+    const rooms = (await tx`
+      select r.id
+      from project_rooms pr
+      join rooms r on r.id = pr.room_id
+      where pr.project_id = ${binding.projectId}
+        and r.kind = 'group'
+        and r.status = 'active'
+      order by pr.linked_at, pr.room_id
+      limit 1
+    `) as unknown as { id: string }[];
+    const roomId = rooms[0]?.id;
+    if (roomId === undefined) return null;
+
+    const memberships = (await tx`
+      select id from room_memberships
+      where room_id = ${roomId}
+        and user_id = ${binding.coordinatorUserId}
+        and left_at is null
+      limit 1
+    `) as unknown as { id: string }[];
+    if (memberships.length > 0) return null;
+
+    await this.#network.rooms.addMemberInTransaction(tx, {
+      roomId,
+      userId: binding.coordinatorUserId,
+      actorUserId: binding.requestingUserId,
+      role: 'member',
+      via: 'coordinator_binding',
+      invitedByUserId: binding.requestingUserId,
+    });
+    return roomId;
   }
 
   async #reconcileGrants(projectId: string): Promise<void> {

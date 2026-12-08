@@ -178,6 +178,73 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
     expect(rooms[0]?.direct_user_high).toBe(pair[1]);
   });
 
+  test('adds the Coordinator to the default project group and repairs a missing membership', async () => {
+    const { coordinator, db } = requireServices();
+    const fixture = await seedFixture(db);
+    const { projectId, roomId } = await createProject(requireServices(), fixture, {
+      members: [fixture.human2],
+      group: true,
+    });
+    if (roomId === null) throw new Error('project group missing');
+
+    const created = await coordinator.bindings.ensureBinding(projectId, fixture.human1);
+    const coordinatorUserId = created.binding.coordinatorUserId;
+
+    const membership = (await db`
+      select role, left_at
+      from room_memberships
+      where room_id = ${roomId} and user_id = ${coordinatorUserId}
+    `) as unknown as { role: string; left_at: Date | null }[];
+    expect(membership).toHaveLength(1);
+    expect(membership[0]?.role).toBe('member');
+    expect(membership[0]?.left_at).toBeNull();
+
+    const membershipEventCount = async () => {
+      const rows = (await db`
+        select count(*)::int as count
+        from events
+        where stream_key = ${`room:${roomId}`}
+          and type = 'room.membership.added'
+          and payload->>'userId' = ${coordinatorUserId}
+      `) as unknown as { count: number }[];
+      return rows[0]?.count ?? -1;
+    };
+    expect(await membershipEventCount()).toBe(1);
+    const outboxCount = (await db`
+      select count(*)::int as count
+      from outbox o
+      join events e on e.id = o.event_id
+      where e.stream_key = ${`room:${roomId}`}
+        and e.type = 'room.membership.added'
+        and e.payload->>'userId' = ${coordinatorUserId}
+    `) as unknown as { count: number }[];
+    expect(outboxCount[0]?.count).toBe(1);
+
+    // A replay must not add a second row or a second membership event.
+    const replay = await coordinator.bindings.ensureBinding(projectId, fixture.human1);
+    expect(replay.replayed).toBe(true);
+    const replayMembership = (await db`
+      select count(*)::int as count from room_memberships
+      where room_id = ${roomId} and user_id = ${coordinatorUserId} and left_at is null
+    `) as unknown as { count: number }[];
+    expect(replayMembership[0]?.count).toBe(1);
+    expect(await membershipEventCount()).toBe(1);
+
+    // Existing active bindings created before this fix are repaired on enable.
+    await db`
+      delete from room_memberships
+      where room_id = ${roomId} and user_id = ${coordinatorUserId}
+    `;
+    const repaired = await coordinator.bindings.ensureBinding(projectId, fixture.human1);
+    expect(repaired.replayed).toBe(true);
+    const repairedMembership = (await db`
+      select count(*)::int as count from room_memberships
+      where room_id = ${roomId} and user_id = ${coordinatorUserId} and left_at is null
+    `) as unknown as { count: number }[];
+    expect(repairedMembership[0]?.count).toBe(1);
+    expect(await membershipEventCount()).toBe(2);
+  });
+
   test('replays one binding per project/requester and isolates projects and users', async () => {
     const { coordinator, db } = requireServices();
     const fixture = await seedFixture(db);
@@ -710,7 +777,6 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
     });
     if (roomId === null) throw new Error('project room missing');
     const { binding } = await coordinator.bindings.ensureBinding(projectId, fixture.human1);
-    await network.rooms.addMember(actor(fixture.human1), roomId, binding.coordinatorUserId);
 
     const stream = `room:${roomId}`;
     await db`
@@ -772,11 +838,7 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
     if (roomId === null) throw new Error('project room missing');
     const { binding } = await coordinator.bindings.ensureBinding(projectId, fixture.human1);
 
-    await expectAppError(
-      coordinator.watches.assertWatchable(binding.id, roomId),
-      'FORBIDDEN',
-    );
-    await network.rooms.addMember(actor(fixture.human1), roomId, binding.coordinatorUserId);
+    // The binding adds the Coordinator to the project group automatically.
     await coordinator.watches.assertWatchable(binding.id, roomId);
 
     const watch = await coordinator.watches.ensureWatch(binding.id, roomId, 'mentions');
@@ -849,7 +911,7 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
   });
 
   test('watches require both users in the project and the room', async () => {
-    const { coordinator, db, network } = requireServices();
+    const { coordinator, db } = requireServices();
     const fixture = await seedFixture(db);
 
     const noCoordinator = await createProject(requireServices(), fixture, {
@@ -862,6 +924,17 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
       noCoordinator.projectId,
       fixture.human1,
     );
+    // The binding normally adds the Coordinator to the group; remove that row
+    // explicitly to exercise the database guard for a missing room member.
+    await coordinator.watches.ensureWatch(
+      noCoordinatorBinding.binding.id,
+      noCoordinator.roomId,
+    );
+    await db`
+      delete from room_memberships
+      where room_id = ${noCoordinator.roomId}
+        and user_id = ${noCoordinatorBinding.binding.coordinatorUserId}
+    `;
     await expectSqlError(
       coordinator.watches.ensureWatch(
         noCoordinatorBinding.binding.id,
@@ -880,11 +953,6 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
     const removedBinding = await coordinator.bindings.ensureBinding(
       removedRequester.projectId,
       fixture.human1,
-    );
-    await network.rooms.addMember(
-      actor(fixture.human1),
-      removedRequester.roomId,
-      removedBinding.binding.coordinatorUserId,
     );
     await coordinator.watches.ensureWatch(
       removedBinding.binding.id,

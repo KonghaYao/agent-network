@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
   TouchSensor,
-  closestCorners,
+  useDndContext,
   useSensor,
   useSensors,
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
+import { boardCollisionDetection } from '@/features/tasks/components/board-collision';
 import { BoardLane } from '@/features/tasks/components/board-lane';
 import { TaskCardContent } from '@/features/tasks/components/task-card';
 import { allowedTargetStatuses } from '@/features/tasks/lib/task-rules';
@@ -50,8 +52,40 @@ function taskFromDragData(data: unknown): TaskView | null {
   return candidate as TaskView;
 }
 
+const BOARD_LANE_IDS: readonly TaskStatus[] = ['pending', 'running', 'blocked', 'done', 'closed'];
+
+/**
+ * dnd-kit measures droppables when the drag starts. The board scrolls
+ * horizontally, so refresh those rectangles whenever the pane scrolls or
+ * resizes; otherwise a drop onto an off-screen lane uses stale coordinates.
+ */
+function DroppableRectSync({
+  container,
+}: {
+  readonly container: RefObject<HTMLDivElement | null>;
+}) {
+  const dnd = useDndContext();
+
+  useEffect(() => {
+    const node = container.current;
+    if (node === null) return undefined;
+    const refresh = () => {
+      dnd.measureDroppableContainers([...BOARD_LANE_IDS]);
+    };
+    node.addEventListener('scroll', refresh, { passive: true });
+    window.addEventListener('resize', refresh);
+    return () => {
+      node.removeEventListener('scroll', refresh);
+      window.removeEventListener('resize', refresh);
+    };
+  }, [container, dnd]);
+
+  return null;
+}
+
 export function BoardDnd({ lanes, canWrite, receipts, onMoveTask }: BoardDndProps) {
   const [activeTask, setActiveTask] = useState<TaskView | null>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
@@ -73,12 +107,16 @@ export function BoardDnd({ lanes, canWrite, receipts, onMoveTask }: BoardDndProp
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={boardCollisionDetection}
       onDragStart={onDragStart}
       onDragCancel={() => setActiveTask(null)}
       onDragEnd={onDragEnd}
     >
-      <div className="scrollbar-subtle flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
+      <DroppableRectSync container={scrollerRef} />
+      <div
+        ref={scrollerRef}
+        className="scrollbar-subtle flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2"
+      >
         {(Object.keys(lanes) as TaskStatus[]).map((status) => (
           <BoardLane
             key={status}
@@ -92,18 +130,21 @@ export function BoardDnd({ lanes, canWrite, receipts, onMoveTask }: BoardDndProp
         ))}
       </div>
 
-      <DragOverlay dropAnimation={null}>
-        {activeTask === null ? null : (
-          <TaskCardContent
-            task={activeTask}
-            receipt={receipts.get(activeTask.id)}
-            canWrite={false}
-            targets={allowedTargetStatuses(activeTask.status)}
-            onMove={() => undefined}
-            overlay
-          />
-        )}
-      </DragOverlay>
+      {createPortal(
+        <DragOverlay dropAnimation={null}>
+          {activeTask === null ? null : (
+            <TaskCardContent
+              task={activeTask}
+              receipt={receipts.get(activeTask.id)}
+              canWrite={false}
+              targets={allowedTargetStatuses(activeTask.status)}
+              onMove={() => undefined}
+              overlay
+            />
+          )}
+        </DragOverlay>,
+        document.body,
+      )}
     </DndContext>
   );
 }

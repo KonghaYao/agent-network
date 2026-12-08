@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { LoaderCircle, Plus, Tag, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,8 +33,7 @@ export function TagManager({ usageCountById, className }: TagManagerProps) {
   const allTags = tags.data ?? [];
   const atLimit = allTags.length >= TAG_COUNT_MAX;
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const create = async () => {
     if (createTag.isPending) return;
     const validation = validateTagName(name);
     if (validation !== null) {
@@ -73,7 +72,9 @@ export function TagManager({ usageCountById, className }: TagManagerProps) {
         标签只对自己可见，最多 50 个。删除标签会从所有联系人移除。
       </p>
 
-      <form className="mt-2.5 flex items-start gap-2" onSubmit={(event) => void submit(event)}>
+      {/* Not a nested <form>: this manager also renders inside the annotation
+          dialog's form, where a second form would submit the dialog instead. */}
+      <div className="mt-2.5 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <Label htmlFor="contact-tag-name" className="sr-only">
             新标签名
@@ -88,12 +89,18 @@ export function TagManager({ usageCountById, className }: TagManagerProps) {
               setName(event.target.value);
               setError(null);
             }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              void create();
+            }}
           />
         </div>
         <Button
-          type="submit"
+          type="button"
           size="sm"
           disabled={atLimit || createTag.isPending || name.trim().length === 0}
+          onClick={() => void create()}
         >
           {createTag.isPending ? (
             <LoaderCircle className="animate-spin" aria-hidden="true" />
@@ -102,7 +109,7 @@ export function TagManager({ usageCountById, className }: TagManagerProps) {
           )}
           创建
         </Button>
-      </form>
+      </div>
       {atLimit ? (
         <p className="mt-1.5 text-[11px] text-muted-foreground">已达到 50 个标签上限。</p>
       ) : null}
