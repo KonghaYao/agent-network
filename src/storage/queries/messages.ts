@@ -1,4 +1,19 @@
-import { and, asc, desc, eq, gt, gte, inArray, lt, lte, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 
 import { orm, schema, toD1 } from '../drizzle';
 import type { D1Like } from '../queries';
@@ -305,5 +320,87 @@ export async function listMessageMentions(
     .where(inArray(schema.messageMentions.message_id, messageIds))
     .orderBy(schema.messageMentions.message_id, schema.messageMentions.actor_id);
   const result = await toD1(db, statement).all<MessageMentionRow>();
+  return result.results;
+}
+
+export interface MentionSuggestionQuery {
+  roomId: string;
+  /** 只统计该发送者自己发出的消息；建议是个人习惯而非房间热榜。 */
+  senderId: string;
+  /** 当前查看者可见历史下界；更早已不可见的历史不参与排序。 */
+  fromSeq: number;
+  limit: number;
+}
+
+export interface MentionSuggestionRow {
+  actor_id: string;
+  kind: 'human' | 'agent';
+  name: string;
+  avatar_file_id: string | null;
+  mention_count: number;
+  last_mentioned_at: number;
+}
+
+/**
+ * “常 @ 的人”：当前查看者在房间内提及最多的活跃成员。
+ *
+ * - 复用 `message_mentions` + `messages`，不新增表/迁移；
+ * - 排除发送者自己与 `@所有人`（source='all'），避免群发把全员抬成常用；
+ * - 只返回仍在该房间的 active 成员，并沿用成员面板对已归档 Agent 的隐藏规则；
+ * - 次数降序，同次数取最近一次提及，再按名称稳定排序。
+ */
+export async function listRoomMentionSuggestions(
+  db: D1Like,
+  query: MentionSuggestionQuery,
+): Promise<MentionSuggestionRow[]> {
+  const mentionCount = sql<number>`COUNT(*)`;
+  const lastMentionedAt = sql<number>`MAX(${schema.messages.created_at})`;
+  const statement = orm(db)
+    .select({
+      actor_id: schema.messageMentions.actor_id,
+      kind: schema.actors.kind,
+      name: schema.actors.name,
+      avatar_file_id: schema.actors.avatar_file_id,
+      mention_count: mentionCount.as('mention_count'),
+      last_mentioned_at: lastMentionedAt.as('last_mentioned_at'),
+    })
+    .from(schema.messageMentions)
+    .innerJoin(
+      schema.messages,
+      eq(schema.messages.message_id, schema.messageMentions.message_id),
+    )
+    .innerJoin(
+      schema.roomMembers,
+      and(
+        eq(schema.roomMembers.room_id, schema.messages.room_id),
+        eq(schema.roomMembers.actor_id, schema.messageMentions.actor_id),
+        eq(schema.roomMembers.status, 'active'),
+      ),
+    )
+    .innerJoin(schema.actors, eq(schema.actors.actor_id, schema.messageMentions.actor_id))
+    .where(
+      and(
+        eq(schema.messages.room_id, query.roomId),
+        eq(schema.messages.sender_id, query.senderId),
+        gte(schema.messages.created_seq, query.fromSeq),
+        ne(schema.messageMentions.actor_id, query.senderId),
+        ne(schema.messageMentions.source, 'all'),
+        or(ne(schema.actors.kind, 'agent'), isNull(schema.actors.archived_at)),
+      ),
+    )
+    .groupBy(
+      schema.messageMentions.actor_id,
+      schema.actors.kind,
+      schema.actors.name,
+      schema.actors.avatar_file_id,
+    )
+    .orderBy(
+      desc(mentionCount),
+      desc(lastMentionedAt),
+      asc(schema.actors.name),
+      asc(schema.messageMentions.actor_id),
+    )
+    .limit(query.limit);
+  const result = await toD1(db, statement).all<MentionSuggestionRow>();
   return result.results;
 }

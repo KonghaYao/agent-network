@@ -19,6 +19,7 @@ import {
   composeMessageBody,
   messageBodyBytes,
   type MentionSelection,
+  type MentionSuggestion,
   type RoomMember,
   type RoomView,
 } from '../../lib/chat';
@@ -46,6 +47,7 @@ import {
   findMentionQuery,
   insertMention,
   mentionCandidates,
+  mentionSuggestionMembers,
   pruneSelections,
   upsertSelection,
   type MentionQuery,
@@ -81,6 +83,8 @@ export interface ComposerRestoreDraft {
 interface ComposerProps {
   room: RoomView;
   members: Map<string, RoomMember>;
+  /** 当前查看者的“常 @ 的人”；旧服务端缺失时按空数组处理。 */
+  mentionSuggestions: readonly MentionSuggestion[];
   identity: WebIdentity;
   token: string;
   reply: ComposerReply | null;
@@ -128,6 +132,7 @@ function saveDraft(key: string, text: string): void {
 export function Composer({
   room,
   members,
+  mentionSuggestions,
   identity,
   token,
   reply,
@@ -382,10 +387,24 @@ export function Composer({
     }
   }, [combobox, mention]);
 
-  const candidates = useMemo(
-    () => (mention ? mentionCandidates(members, identity.actor_id, mention.query) : []),
-    [mention, members, identity.actor_id],
+  const frequentMentions = useMemo(
+    () =>
+      mention
+        ? mentionSuggestionMembers(
+            members,
+            mentionSuggestions,
+            identity.actor_id,
+            mention.query,
+          )
+        : [],
+    [mention, members, mentionSuggestions, identity.actor_id],
   );
+  const candidates = useMemo(() => {
+    if (!mention) return [];
+    const excluded = new Set(frequentMentions.map((item) => item.member.actor_id));
+    return mentionCandidates(members, identity.actor_id, mention.query, undefined, excluded);
+  }, [mention, members, identity.actor_id, frequentMentions]);
+  const noMentionMatches = mention !== null && candidates.length === 0 && frequentMentions.length === 0;
 
   const uploading = files.some((file) => file.status === 'uploading');
   const busy = sending || localSending;
@@ -664,23 +683,67 @@ export function Composer({
         fitViewport
         getAnchorRect={() => textareaRef.current?.getBoundingClientRect() ?? null}
       >
-        {mention && candidates.length === 0 ? (
-          <p className="list-hint">{mention.query ? '没有匹配成员' : '房间还没有其他成员'}</p>
+        {noMentionMatches ? (
+          <p className="list-hint">
+            {mention?.query ? '没有匹配成员' : '房间还没有其他成员'}
+          </p>
         ) : null}
-        {candidates.map((member) => (
-          <Ariakit.ComboboxItem
-            key={member.actor_id}
-            className="mention-item"
-            value={member.name}
-            id={`mention-option-${member.actor_id.replace(/[^a-zA-Z0-9_-]/gu, '-')}`}
-            data-actor-id={member.actor_id}
-            focusOnHover
-            onClick={() => pickMention(member)}
+        {frequentMentions.length > 0 ? (
+          <div
+            className="mention-group"
+            role="group"
+            aria-label="常 @ 的人"
+            data-mention-section="frequent"
           >
-            <span>{member.name}</span>
-            <span className="mention-kind">{member.kind === 'agent' ? 'Agent' : '人'}</span>
-          </Ariakit.ComboboxItem>
-        ))}
+            <p className="mention-group-title" aria-hidden="true">
+              常 @ 的人
+            </p>
+            {frequentMentions.map(({ member, mentionCount }) => (
+              <Ariakit.ComboboxItem
+                key={`frequent-${member.actor_id}`}
+                className="mention-item"
+                value={member.name}
+                id={`mention-option-${member.actor_id.replace(/[^a-zA-Z0-9_-]/gu, '-')}`}
+                data-actor-id={member.actor_id}
+                data-frequent="true"
+                focusOnHover
+                onClick={() => pickMention(member)}
+              >
+                <span>{member.name}</span>
+                <span className="mention-count">{mentionCount} 次</span>
+                <span className="mention-kind">{member.kind === 'agent' ? 'Agent' : '人'}</span>
+              </Ariakit.ComboboxItem>
+            ))}
+          </div>
+        ) : null}
+        {candidates.length > 0 ? (
+          <div
+            className="mention-group"
+            role="group"
+            aria-label="全部成员"
+            data-mention-section="all"
+          >
+            {frequentMentions.length > 0 ? (
+              <p className="mention-group-title" aria-hidden="true">
+                全部成员
+              </p>
+            ) : null}
+            {candidates.map((member) => (
+              <Ariakit.ComboboxItem
+                key={member.actor_id}
+                className="mention-item"
+                value={member.name}
+                id={`mention-option-${member.actor_id.replace(/[^a-zA-Z0-9_-]/gu, '-')}`}
+                data-actor-id={member.actor_id}
+                focusOnHover
+                onClick={() => pickMention(member)}
+              >
+                <span>{member.name}</span>
+                <span className="mention-kind">{member.kind === 'agent' ? 'Agent' : '人'}</span>
+              </Ariakit.ComboboxItem>
+            ))}
+          </div>
+        ) : null}
       </Ariakit.ComboboxPopover>
       <form
         id="composer"

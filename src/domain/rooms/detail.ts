@@ -2,19 +2,25 @@
 
 import { nowMs } from '../../storage/db';
 import { LIMITS } from '../../contracts/limits';
-import { listRoomPinnedMessages } from '../../storage/queries';
+import { listRoomMentionSuggestions, listRoomPinnedMessages } from '../../storage/queries';
 import { manageableAgentIds } from '../agent-access';
+import { avatarUrl } from '../avatar';
 import { loadOwnerTransferView } from '../owner-transfers';
 import { actorId, type Principal } from '../principal';
 import { loadRoomAccess, roomCapabilitiesFor } from '../room-access';
 import { historyBoundary } from '../room-history';
 import { loadInvitedMembers, type InvitedMemberView } from '../room-invitations';
-import { loadRoomView, loadMembers, type PinnedMessageView, type RoomDetail } from './views';
+import {
+  loadRoomView,
+  loadMembers,
+  type PinnedMessageView,
+  type RoomDetail,
+} from './views';
 
 export async function roomDetail(db: D1Database, roomId: string, viewer: string): Promise<RoomDetail> {
   const { room, member } = await loadRoomAccess(db, roomId, viewer);
   const boundary = historyBoundary(room, member);
-  const [view, members, invited, ownerTransfer, pinned] = await Promise.all([
+  const [view, members, invited, ownerTransfer, pinned, mentionSuggestions] = await Promise.all([
     loadRoomView(db, room, member),
     loadMembers(db, room, member),
     roomCapabilitiesFor(room, member).approve_joins && room.dissolved_at === null
@@ -27,6 +33,14 @@ export async function roomDetail(db: D1Database, roomId: string, viewer: string)
           fromSeq: boundary.fromSeq,
           toSeq: boundary.toSeq,
           limit: LIMITS.roomPinnedMessagesMax,
+        }),
+    room.kind === 'direct'
+      ? Promise.resolve([])
+      : listRoomMentionSuggestions(db, {
+          roomId: room.room_id,
+          senderId: viewer,
+          fromSeq: boundary.fromSeq,
+          limit: LIMITS.mentionSuggestionsMax,
         }),
   ]);
   const pinnedMessages: PinnedMessageView[] = pinned.map((row) => ({
@@ -44,6 +58,14 @@ export async function roomDetail(db: D1Database, roomId: string, viewer: string)
     room: view,
     members,
     pinned_messages: pinnedMessages,
+    mention_suggestions: mentionSuggestions.map((row) => ({
+      actor_id: row.actor_id,
+      kind: row.kind,
+      name: row.name,
+      avatar_url: avatarUrl(row.avatar_file_id),
+      mention_count: row.mention_count,
+      last_mentioned_at: String(row.last_mentioned_at),
+    })),
     invited,
     owner_transfer: ownerTransfer,
   };

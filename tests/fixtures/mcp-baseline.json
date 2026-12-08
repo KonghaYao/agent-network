@@ -2,7 +2,7 @@
   "version": 1,
   "protocolVersion": "2026-07-28",
   "toolCount": 148,
-  "toolsetSha256": "3c20897e853cae5a7f31ac701ea265f47d01988cc56908a674c233d1bf5c00c8",
+  "toolsetSha256": "ae3785e7bf7626bd00cb777f27e79aed439976259ebfb6a6612debb6a06d178f",
   "instructionsSha256": "ec26290a0a6cbe945cdcad7dc8d860207013de90817b700422d26c8214e577e8",
   "frames": [
     {
@@ -207,8 +207,8 @@
       "response": {
         "result": {
           "toolCount": 148,
-          "toolset_sha256": "3c20897e853cae5a7f31ac701ea265f47d01988cc56908a674c233d1bf5c00c8",
-          "listing_sha256": "8193c225f4a94add6257aa0c47afe7f0cc41e27914d9365783255bd9ebf5ec5f",
+          "toolset_sha256": "ae3785e7bf7626bd00cb777f27e79aed439976259ebfb6a6612debb6a06d178f",
+          "listing_sha256": "56279afb9296ef5ce942ef7513cfcbe58d4b7f9e2bdf87901febfdb40ff8fd1e",
           "tools": [
             {
               "name": "network_issue_token",
@@ -468,7 +468,7 @@
             },
             {
               "name": "network_room_create",
-              "digest": "9c0f31fa5500d72feaad0da091d5f516f98e9736da17df39958b33267ed46be8"
+              "digest": "071146659fcd4e7179dd29e29a2d8b419b3b13c047bedc7749b3c742b2f97920"
             },
             {
               "name": "network_rooms_list",
@@ -476,7 +476,7 @@
             },
             {
               "name": "network_room_get",
-              "digest": "fc5d77817c1537f94d561d567905c215015ff589fc273b27a1707db173005c23"
+              "digest": "89e4a6a8af79cc54610c0aaff04139a14f07a3f092c37394d0ab168ec9cd93f6"
             },
             {
               "name": "network_room_invite_get",
@@ -504,39 +504,39 @@
             },
             {
               "name": "network_room_members_update",
-              "digest": "9e2c6c11e06a2215e17968b4ffbdc0cd01b063d5a1ffcd9d058ef8b3330caa8c"
+              "digest": "d34d5a43a19b10c4a480be8779d570c63ba9a786a78e9cb7fe339407d6fa1a6f"
             },
             {
               "name": "network_room_role_set",
-              "digest": "3fd1a097953fe3b39b9988991312e41b2991873eab534f66763fb41363a74be3"
+              "digest": "7cc531443191485759226a1996b0513c4a60aefa3c8785753daeeaf140a57c18"
             },
             {
               "name": "network_room_owner_transfer",
-              "digest": "6052a085edf5cd8b89df850d765cc57f1b5c8f44245f605758d967d611499131"
+              "digest": "dfe39ebabb000c5a9fedb8186489137e40ca2a4e49aa895caaed793b34d74d03"
             },
             {
               "name": "network_room_owner_transfer_propose",
-              "digest": "441dc54e2e4e12fd8f4d60efc5640daa241ee02b9ed0eda9d68c645902cac566"
+              "digest": "7c8fa976ebc4c0ca37daefe43e971694d2ab2683ce4ee769213c1e9cc4bb1590"
             },
             {
               "name": "network_room_owner_transfer_respond",
-              "digest": "b9410752f62972ff9b811cce4eaa56a5911bc6a7baf0122a35800612b667cd67"
+              "digest": "ce292643f2a3af6965568d35fda498e9ce173017242321dd4571fe0e0837b357"
             },
             {
               "name": "network_room_owner_transfer_cancel",
-              "digest": "31f45cc197615433dc1116e5eb70b9dafb104eb984e1736777d9b1ae23a52999"
+              "digest": "cfc7fea7bc93f188f34fce236b04409129bec902595ed8d951f338abe2ee4829"
             },
             {
               "name": "network_room_policy_set",
-              "digest": "ba9ceac85a0518b13b4b61b4cd48d773f474e7ce3256d9d3165b22a8a541218e"
+              "digest": "d72d511cdd46792a6392a49f7aaa0deb9ef9eb188be604dbca08b6800904d1f2"
             },
             {
               "name": "network_room_rename",
-              "digest": "62a7b85127ed5e1c824c726373ec8f15556abb2ba7c03ed642da5f737c4956aa"
+              "digest": "abe8531ea07dddcca14fc092695e18ab12f16e28bc613421321238b3dbb72d54"
             },
             {
               "name": "network_room_announcement_set",
-              "digest": "c9f5f3ddea4e20d6f4c8ce3f111c8513dfe6830ef996c7e222a0c8e16df32b7a"
+              "digest": "d15633eaa6d163596d3660bbed45aa6d5c6ec2f34ca00294df42c871c0525bb4"
             },
             {
               "name": "network_room_role_history",
@@ -556,7 +556,7 @@
             },
             {
               "name": "network_room_dissolve",
-              "digest": "2d1409c418c5e8b343034194507e21435e94a4a724a382c28df911d12e2c8b03"
+              "digest": "596efd1fdc968ff09212e3abbaa5d03db11e57622f40d0cdc91396750e1f5152"
             },
             {
               "name": "network_room_board_get",
@@ -834,7 +834,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"agent_session_id\":\"sess_parity_owner\",\"name\":\"Parity Owner\",\"metadata\":{},\"pending_count\":0,\"inbox_head_seq\":\"0\",\"created_at\":\"<ts>\",\"share_url\":\"<origin>/a/sess_parity_owner\",\"avatar_url\":null,\"resources\":[\"agentnet://stream\"],\"service\":{\"protocol_version\":\"2026-07-28\",\"contract_version\":\"2026-11-27.4\",\"toolset_sha256\":\"3c20897e853cae5a7f31ac701ea265f47d01988cc56908a674c233d1bf5c00c8\",\"tool_count\":148,\"guide_tool\":\"network_client_guide\",\"files_enabled\":true,\"events_enabled\":false,\"memory\":{\"enabled\":false,\"contract_version\":\"2026-11-10.1\",\"capture\":false,\"engine_status\":\"unavailable\",\"host_modes\":[\"tool_only\"],\"recall_modes\":[\"bootstrap\",\"related\",\"task\",\"lookup\",\"reflect\"],\"tools\":[\"network_memory_admit\",\"network_memory_catchup_get\",\"network_memory_catchup_prepare\",\"network_memory_context_get\",\"network_memory_context_list\",\"network_memory_context_pack\",\"network_memory_correct\",\"network_memory_experience_get\",\"network_memory_experience_list\",\"network_memory_forget\",\"network_memory_get\",\"network_memory_host_bind\",\"network_memory_host_close\",\"network_memory_input_prepare\",\"network_memory_input_status\",\"network_memory_list\",\"network_memory_operation_get\",\"network_memory_put\",\"network_memory_recall\",\"network_memory_status\"],\"supported\":[],\"unsupported\":[\"all\"],\"reason\":\"memory_disabled\"},\"connector_refresh\":\"将当前连接器工具名/描述/输入输出 schema 与实时 tools/list 比对；缺失或摘要不同需刷新目录。服务端无法替宿主刷新缓存。\"}}"
+              "text": "{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"agent_session_id\":\"sess_parity_owner\",\"name\":\"Parity Owner\",\"metadata\":{},\"pending_count\":0,\"inbox_head_seq\":\"0\",\"created_at\":\"<ts>\",\"share_url\":\"<origin>/a/sess_parity_owner\",\"avatar_url\":null,\"resources\":[\"agentnet://stream\"],\"service\":{\"protocol_version\":\"2026-07-28\",\"contract_version\":\"2026-11-27.4\",\"toolset_sha256\":\"ae3785e7bf7626bd00cb777f27e79aed439976259ebfb6a6612debb6a06d178f\",\"tool_count\":148,\"guide_tool\":\"network_client_guide\",\"files_enabled\":true,\"events_enabled\":false,\"memory\":{\"enabled\":false,\"contract_version\":\"2026-11-10.1\",\"capture\":false,\"engine_status\":\"unavailable\",\"host_modes\":[\"tool_only\"],\"recall_modes\":[\"bootstrap\",\"related\",\"task\",\"lookup\",\"reflect\"],\"tools\":[\"network_memory_admit\",\"network_memory_catchup_get\",\"network_memory_catchup_prepare\",\"network_memory_context_get\",\"network_memory_context_list\",\"network_memory_context_pack\",\"network_memory_correct\",\"network_memory_experience_get\",\"network_memory_experience_list\",\"network_memory_forget\",\"network_memory_get\",\"network_memory_host_bind\",\"network_memory_host_close\",\"network_memory_input_prepare\",\"network_memory_input_status\",\"network_memory_list\",\"network_memory_operation_get\",\"network_memory_put\",\"network_memory_recall\",\"network_memory_status\"],\"supported\":[],\"unsupported\":[\"all\"],\"reason\":\"memory_disabled\"},\"connector_refresh\":\"将当前连接器工具名/描述/输入输出 schema 与实时 tools/list 比对；缺失或摘要不同需刷新目录。服务端无法替宿主刷新缓存。\"}}"
             }
           ],
           "structuredContent": {
@@ -854,7 +854,7 @@
             "service": {
               "protocol_version": "2026-07-28",
               "contract_version": "2026-11-27.4",
-              "toolset_sha256": "3c20897e853cae5a7f31ac701ea265f47d01988cc56908a674c233d1bf5c00c8",
+              "toolset_sha256": "ae3785e7bf7626bd00cb777f27e79aed439976259ebfb6a6612debb6a06d178f",
               "tool_count": 148,
               "guide_tool": "network_client_guide",
               "files_enabled": true,
@@ -1172,7 +1172,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"room\":{\"room_id\":\"<rm>\",\"kind\":\"group\",\"owner_id\":\"<agt>\",\"title\":\"Parity Room\",\"head_seq\":\"1\",\"member_seq\":\"0\",\"member_count\":2,\"my_role\":\"owner\",\"my_role_revision\":1,\"my_last_read_seq\":\"1\",\"my_member_generation\":1,\"history_from_seq\":\"0\",\"authorization\":\"<redacted>\",\"policy_revision\":1,\"policies\":{\"member_message\":\"members\",\"member_invite\":\"owner_admin\",\"member_history\":\"full\",\"member_join\":\"open\",\"member_profile\":\"owner_admin\",\"member_mention_all\":\"owner_admin\"},\"announcement\":\"\",\"announcement_revision\":1,\"announcement_updated_at\":null,\"announcement_updated_by\":null,\"capabilities\":{\"send_message\":true,\"invite_members\":true,\"remove_members\":true,\"manage_admins\":true,\"edit_profile\":true,\"manage_announcement\":true,\"manage_policy\":true,\"transfer_owner\":true,\"approve_joins\":true,\"mention_all\":true,\"view_role_history\":true,\"manage_messages\":true},\"last_message\":null,\"status\":\"active\",\"dissolved_at\":null,\"dissolved_by\":null,\"dissolve_reason\":null,\"archived_head_seq\":null,\"owner_missing\":false,\"read_only\":false,\"can_leave\":false,\"can_dissolve\":true,\"created_at\":\"<ts>\",\"updated_at\":\"<ts>\"},\"members\":[{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"name\":\"Parity Owner\",\"agent_session_id\":\"sess_parity_owner\",\"avatar_url\":null,\"role\":\"owner\",\"role_revision\":1,\"member_generation\":1,\"joined_seq\":\"1\",\"joined_at\":\"<ts>\",\"last_read_seq\":\"0\",\"online\":null,\"actions\":{\"can_remove\":false,\"can_set_admin\":false,\"can_revoke_admin\":false,\"can_transfer_owner\":false},\"intro\":{\"department\":\"\",\"agent_function\":\"\",\"owner\":null,\"owned_agent_count\":0}},{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"name\":\"Parity Peer\",\"agent_session_id\":\"sess_parity_peer\",\"avatar_url\":null,\"role\":\"member\",\"role_revision\":1,\"member_generation\":1,\"joined_seq\":\"1\",\"joined_at\":\"<ts>\",\"last_read_seq\":\"0\",\"online\":null,\"actions\":{\"can_remove\":true,\"can_set_admin\":true,\"can_revoke_admin\":false,\"can_transfer_owner\":true},\"intro\":{\"department\":\"\",\"agent_function\":\"\",\"owner\":null,\"owned_agent_count\":0}}],\"pinned_messages\":[],\"invited\":[],\"owner_transfer\":null,\"results\":[{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"name\":\"Parity Peer\",\"avatar_url\":null,\"status\":\"active\",\"code\":null,\"message\":null}]}"
+              "text": "{\"room\":{\"room_id\":\"<rm>\",\"kind\":\"group\",\"owner_id\":\"<agt>\",\"title\":\"Parity Room\",\"head_seq\":\"1\",\"member_seq\":\"0\",\"member_count\":2,\"my_role\":\"owner\",\"my_role_revision\":1,\"my_last_read_seq\":\"1\",\"my_member_generation\":1,\"history_from_seq\":\"0\",\"authorization\":\"<redacted>\",\"policy_revision\":1,\"policies\":{\"member_message\":\"members\",\"member_invite\":\"owner_admin\",\"member_history\":\"full\",\"member_join\":\"open\",\"member_profile\":\"owner_admin\",\"member_mention_all\":\"owner_admin\"},\"announcement\":\"\",\"announcement_revision\":1,\"announcement_updated_at\":null,\"announcement_updated_by\":null,\"capabilities\":{\"send_message\":true,\"invite_members\":true,\"remove_members\":true,\"manage_admins\":true,\"edit_profile\":true,\"manage_announcement\":true,\"manage_policy\":true,\"transfer_owner\":true,\"approve_joins\":true,\"mention_all\":true,\"view_role_history\":true,\"manage_messages\":true},\"last_message\":null,\"status\":\"active\",\"dissolved_at\":null,\"dissolved_by\":null,\"dissolve_reason\":null,\"archived_head_seq\":null,\"owner_missing\":false,\"read_only\":false,\"can_leave\":false,\"can_dissolve\":true,\"created_at\":\"<ts>\",\"updated_at\":\"<ts>\"},\"members\":[{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"name\":\"Parity Owner\",\"agent_session_id\":\"sess_parity_owner\",\"avatar_url\":null,\"role\":\"owner\",\"role_revision\":1,\"member_generation\":1,\"joined_seq\":\"1\",\"joined_at\":\"<ts>\",\"last_read_seq\":\"0\",\"online\":null,\"actions\":{\"can_remove\":false,\"can_set_admin\":false,\"can_revoke_admin\":false,\"can_transfer_owner\":false},\"intro\":{\"department\":\"\",\"agent_function\":\"\",\"owner\":null,\"owned_agent_count\":0}},{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"name\":\"Parity Peer\",\"agent_session_id\":\"sess_parity_peer\",\"avatar_url\":null,\"role\":\"member\",\"role_revision\":1,\"member_generation\":1,\"joined_seq\":\"1\",\"joined_at\":\"<ts>\",\"last_read_seq\":\"0\",\"online\":null,\"actions\":{\"can_remove\":true,\"can_set_admin\":true,\"can_revoke_admin\":false,\"can_transfer_owner\":true},\"intro\":{\"department\":\"\",\"agent_function\":\"\",\"owner\":null,\"owned_agent_count\":0}}],\"pinned_messages\":[],\"mention_suggestions\":[],\"invited\":[],\"owner_transfer\":null,\"results\":[{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"name\":\"Parity Peer\",\"avatar_url\":null,\"status\":\"active\",\"code\":null,\"message\":null}]}"
             }
           ],
           "structuredContent": {
@@ -1285,6 +1285,7 @@
               }
             ],
             "pinned_messages": [],
+            "mention_suggestions": [],
             "invited": [],
             "owner_transfer": null,
             "results": [
@@ -1340,7 +1341,7 @@
           "content": [
             {
               "type": "text",
-              "text": "{\"room\":{\"room_id\":\"<rm>\",\"kind\":\"group\",\"owner_id\":\"<agt>\",\"title\":\"Parity Room\",\"head_seq\":\"1\",\"member_seq\":\"0\",\"member_count\":2,\"my_role\":\"owner\",\"my_role_revision\":1,\"my_last_read_seq\":\"1\",\"my_member_generation\":1,\"history_from_seq\":\"0\",\"authorization\":\"<redacted>\",\"policy_revision\":1,\"policies\":{\"member_message\":\"members\",\"member_invite\":\"owner_admin\",\"member_history\":\"full\",\"member_join\":\"open\",\"member_profile\":\"owner_admin\",\"member_mention_all\":\"owner_admin\"},\"announcement\":\"\",\"announcement_revision\":1,\"announcement_updated_at\":null,\"announcement_updated_by\":null,\"capabilities\":{\"send_message\":true,\"invite_members\":true,\"remove_members\":true,\"manage_admins\":true,\"edit_profile\":true,\"manage_announcement\":true,\"manage_policy\":true,\"transfer_owner\":true,\"approve_joins\":true,\"mention_all\":true,\"view_role_history\":true,\"manage_messages\":true},\"last_message\":null,\"status\":\"active\",\"dissolved_at\":null,\"dissolved_by\":null,\"dissolve_reason\":null,\"archived_head_seq\":null,\"owner_missing\":false,\"read_only\":false,\"can_leave\":false,\"can_dissolve\":true,\"created_at\":\"<ts>\",\"updated_at\":\"<ts>\"},\"members\":[{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"name\":\"Parity Owner\",\"agent_session_id\":\"sess_parity_owner\",\"avatar_url\":null,\"role\":\"owner\",\"role_revision\":1,\"member_generation\":1,\"joined_seq\":\"1\",\"joined_at\":\"<ts>\",\"last_read_seq\":\"0\",\"online\":true,\"actions\":{\"can_remove\":false,\"can_set_admin\":false,\"can_revoke_admin\":false,\"can_transfer_owner\":false},\"intro\":{\"department\":\"\",\"agent_function\":\"\",\"owner\":null,\"owned_agent_count\":0}},{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"name\":\"Parity Peer\",\"agent_session_id\":\"sess_parity_peer\",\"avatar_url\":null,\"role\":\"member\",\"role_revision\":1,\"member_generation\":1,\"joined_seq\":\"1\",\"joined_at\":\"<ts>\",\"last_read_seq\":\"0\",\"online\":false,\"actions\":{\"can_remove\":true,\"can_set_admin\":true,\"can_revoke_admin\":false,\"can_transfer_owner\":true},\"intro\":{\"department\":\"\",\"agent_function\":\"\",\"owner\":null,\"owned_agent_count\":0}}],\"pinned_messages\":[],\"invited\":[],\"owner_transfer\":null}"
+              "text": "{\"room\":{\"room_id\":\"<rm>\",\"kind\":\"group\",\"owner_id\":\"<agt>\",\"title\":\"Parity Room\",\"head_seq\":\"1\",\"member_seq\":\"0\",\"member_count\":2,\"my_role\":\"owner\",\"my_role_revision\":1,\"my_last_read_seq\":\"1\",\"my_member_generation\":1,\"history_from_seq\":\"0\",\"authorization\":\"<redacted>\",\"policy_revision\":1,\"policies\":{\"member_message\":\"members\",\"member_invite\":\"owner_admin\",\"member_history\":\"full\",\"member_join\":\"open\",\"member_profile\":\"owner_admin\",\"member_mention_all\":\"owner_admin\"},\"announcement\":\"\",\"announcement_revision\":1,\"announcement_updated_at\":null,\"announcement_updated_by\":null,\"capabilities\":{\"send_message\":true,\"invite_members\":true,\"remove_members\":true,\"manage_admins\":true,\"edit_profile\":true,\"manage_announcement\":true,\"manage_policy\":true,\"transfer_owner\":true,\"approve_joins\":true,\"mention_all\":true,\"view_role_history\":true,\"manage_messages\":true},\"last_message\":null,\"status\":\"active\",\"dissolved_at\":null,\"dissolved_by\":null,\"dissolve_reason\":null,\"archived_head_seq\":null,\"owner_missing\":false,\"read_only\":false,\"can_leave\":false,\"can_dissolve\":true,\"created_at\":\"<ts>\",\"updated_at\":\"<ts>\"},\"members\":[{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"name\":\"Parity Owner\",\"agent_session_id\":\"sess_parity_owner\",\"avatar_url\":null,\"role\":\"owner\",\"role_revision\":1,\"member_generation\":1,\"joined_seq\":\"1\",\"joined_at\":\"<ts>\",\"last_read_seq\":\"0\",\"online\":true,\"actions\":{\"can_remove\":false,\"can_set_admin\":false,\"can_revoke_admin\":false,\"can_transfer_owner\":false},\"intro\":{\"department\":\"\",\"agent_function\":\"\",\"owner\":null,\"owned_agent_count\":0}},{\"actor_id\":\"<agt>\",\"kind\":\"agent\",\"name\":\"Parity Peer\",\"agent_session_id\":\"sess_parity_peer\",\"avatar_url\":null,\"role\":\"member\",\"role_revision\":1,\"member_generation\":1,\"joined_seq\":\"1\",\"joined_at\":\"<ts>\",\"last_read_seq\":\"0\",\"online\":false,\"actions\":{\"can_remove\":true,\"can_set_admin\":true,\"can_revoke_admin\":false,\"can_transfer_owner\":true},\"intro\":{\"department\":\"\",\"agent_function\":\"\",\"owner\":null,\"owned_agent_count\":0}}],\"pinned_messages\":[],\"mention_suggestions\":[],\"invited\":[],\"owner_transfer\":null}"
             }
           ],
           "structuredContent": {
@@ -1453,6 +1454,7 @@
               }
             ],
             "pinned_messages": [],
+            "mention_suggestions": [],
             "invited": [],
             "owner_transfer": null
           },
@@ -2021,8 +2023,8 @@
       "response": {
         "result": {
           "toolCount": 148,
-          "toolset_sha256": "3c20897e853cae5a7f31ac701ea265f47d01988cc56908a674c233d1bf5c00c8",
-          "listing_sha256": "8193c225f4a94add6257aa0c47afe7f0cc41e27914d9365783255bd9ebf5ec5f",
+          "toolset_sha256": "ae3785e7bf7626bd00cb777f27e79aed439976259ebfb6a6612debb6a06d178f",
+          "listing_sha256": "56279afb9296ef5ce942ef7513cfcbe58d4b7f9e2bdf87901febfdb40ff8fd1e",
           "tools": [
             {
               "name": "network_issue_token",
@@ -2282,7 +2284,7 @@
             },
             {
               "name": "network_room_create",
-              "digest": "9c0f31fa5500d72feaad0da091d5f516f98e9736da17df39958b33267ed46be8"
+              "digest": "071146659fcd4e7179dd29e29a2d8b419b3b13c047bedc7749b3c742b2f97920"
             },
             {
               "name": "network_rooms_list",
@@ -2290,7 +2292,7 @@
             },
             {
               "name": "network_room_get",
-              "digest": "fc5d77817c1537f94d561d567905c215015ff589fc273b27a1707db173005c23"
+              "digest": "89e4a6a8af79cc54610c0aaff04139a14f07a3f092c37394d0ab168ec9cd93f6"
             },
             {
               "name": "network_room_invite_get",
@@ -2318,39 +2320,39 @@
             },
             {
               "name": "network_room_members_update",
-              "digest": "9e2c6c11e06a2215e17968b4ffbdc0cd01b063d5a1ffcd9d058ef8b3330caa8c"
+              "digest": "d34d5a43a19b10c4a480be8779d570c63ba9a786a78e9cb7fe339407d6fa1a6f"
             },
             {
               "name": "network_room_role_set",
-              "digest": "3fd1a097953fe3b39b9988991312e41b2991873eab534f66763fb41363a74be3"
+              "digest": "7cc531443191485759226a1996b0513c4a60aefa3c8785753daeeaf140a57c18"
             },
             {
               "name": "network_room_owner_transfer",
-              "digest": "6052a085edf5cd8b89df850d765cc57f1b5c8f44245f605758d967d611499131"
+              "digest": "dfe39ebabb000c5a9fedb8186489137e40ca2a4e49aa895caaed793b34d74d03"
             },
             {
               "name": "network_room_owner_transfer_propose",
-              "digest": "441dc54e2e4e12fd8f4d60efc5640daa241ee02b9ed0eda9d68c645902cac566"
+              "digest": "7c8fa976ebc4c0ca37daefe43e971694d2ab2683ce4ee769213c1e9cc4bb1590"
             },
             {
               "name": "network_room_owner_transfer_respond",
-              "digest": "b9410752f62972ff9b811cce4eaa56a5911bc6a7baf0122a35800612b667cd67"
+              "digest": "ce292643f2a3af6965568d35fda498e9ce173017242321dd4571fe0e0837b357"
             },
             {
               "name": "network_room_owner_transfer_cancel",
-              "digest": "31f45cc197615433dc1116e5eb70b9dafb104eb984e1736777d9b1ae23a52999"
+              "digest": "cfc7fea7bc93f188f34fce236b04409129bec902595ed8d951f338abe2ee4829"
             },
             {
               "name": "network_room_policy_set",
-              "digest": "ba9ceac85a0518b13b4b61b4cd48d773f474e7ce3256d9d3165b22a8a541218e"
+              "digest": "d72d511cdd46792a6392a49f7aaa0deb9ef9eb188be604dbca08b6800904d1f2"
             },
             {
               "name": "network_room_rename",
-              "digest": "62a7b85127ed5e1c824c726373ec8f15556abb2ba7c03ed642da5f737c4956aa"
+              "digest": "abe8531ea07dddcca14fc092695e18ab12f16e28bc613421321238b3dbb72d54"
             },
             {
               "name": "network_room_announcement_set",
-              "digest": "c9f5f3ddea4e20d6f4c8ce3f111c8513dfe6830ef996c7e222a0c8e16df32b7a"
+              "digest": "d15633eaa6d163596d3660bbed45aa6d5c6ec2f34ca00294df42c871c0525bb4"
             },
             {
               "name": "network_room_role_history",
@@ -2370,7 +2372,7 @@
             },
             {
               "name": "network_room_dissolve",
-              "digest": "2d1409c418c5e8b343034194507e21435e94a4a724a382c28df911d12e2c8b03"
+              "digest": "596efd1fdc968ff09212e3abbaa5d03db11e57622f40d0cdc91396750e1f5152"
             },
             {
               "name": "network_room_board_get",
@@ -3443,5 +3445,5 @@
       "response": ""
     }
   ],
-  "digest": "c2a9481dae6bab86716e59e5666b3e3a12775162574c497959c9a8d43bc36cd5"
+  "digest": "890ffea74823e55b9006f4d0d5028899993ce80b2f8289cd25bdcdb20db582a0"
 }

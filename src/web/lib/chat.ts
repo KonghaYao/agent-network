@@ -141,7 +141,24 @@ export interface RoomDetail {
   members: RoomMember[];
   /** 群置顶消息；旧服务端缺失或 direct 房间按空数组处理。 */
   pinned_messages?: PinnedMessage[];
+  /**
+   * 当前查看者的高频 @ 对象；旧服务端缺失按空数组处理。
+   *
+   * 只用于 @ 选择器分区，已由服务端按次数/最近时间排序并限制条数。
+   */
+  mention_suggestions?: MentionSuggestion[];
   owner_transfer?: OwnerTransferView | null;
+}
+
+/** “常 @ 的人”：查看者自己在该房间的历史提及统计。 */
+export interface MentionSuggestion {
+  actor_id: string;
+  kind: ActorKind;
+  name: string;
+  avatar_url: string | null;
+  mention_count: number;
+  /** 毫秒时间戳字符串，不是 ISO 时间。 */
+  last_mentioned_at: string;
 }
 
 /** 群置顶消息的只读投影；预览取当前消息，不缓存正文。 */

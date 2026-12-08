@@ -155,11 +155,28 @@ export const ownerTransferSchema = z.object({
   can_cancel: z.boolean(),
 });
 
+/** 当前查看者的高频 @ 对象；只含 active 成员，direct 为 []。 */
+export const mentionSuggestionSchema = z.object({
+  actor_id: z.string(),
+  kind: z.enum(['human', 'agent']),
+  name: z.string(),
+  avatar_url: z.string().nullable(),
+  /** 当前查看者在该房间自己发出的提及次数；不含 @所有人。 */
+  mention_count: z.number().int().nonnegative(),
+  /** 毫秒时间戳字符串，不是 ISO 时间。 */
+  last_mentioned_at: z.string(),
+});
+
 export const roomDetailSchema = z.object({
   room: roomSchema,
   members: z.array(memberSchema),
   /** 当前查看者可见的房间置顶；direct 与无置顶时为 []。 */
   pinned_messages: z.array(pinnedMessageSchema),
+  /**
+   * “常 @ 的人”：按调用者自己在该房间的历史 @ 次数排序，最多 5 条；
+   * direct 与无历史时为 []。只用于输入框选择器，不改变 invoke 语义。
+   */
+  mention_suggestions: z.array(mentionSuggestionSchema),
   /**
    * 历史遗留的 pending 定向邀请；新版“人拉人”直接入群，不再产生新行。
    * 只有群主/管理员可见，不计入 member_count。

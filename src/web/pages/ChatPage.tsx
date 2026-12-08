@@ -921,6 +921,7 @@ export function ChatPage({ roomId }: ChatPageProps) {
                     <Composer
                       room={room}
                       members={members}
+                      mentionSuggestions={chat.detail?.mention_suggestions ?? []}
                       identity={identity}
                       token={token}
                       reply={reply}

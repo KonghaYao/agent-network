@@ -1,4 +1,5 @@
-import type { MentionSelection, RoomMember } from './chat';
+import { LIMITS } from '../../contracts/limits';
+import type { MentionSelection, MentionSuggestion, RoomMember } from './chat';
 
 export interface MentionQuery {
   /** `@` 的绝对位置。 */
@@ -36,13 +37,65 @@ export function mentionCandidates(
   selfId: string,
   query: string,
   limit = MENTION_LIMIT,
+  excluded?: ReadonlySet<string>,
 ): RoomMember[] {
   const lower = query.toLowerCase();
   const items: RoomMember[] = [];
   for (const member of members.values()) {
     if (member.actor_id === selfId) continue;
+    if (excluded?.has(member.actor_id)) continue;
     if (lower && !member.name.toLowerCase().includes(lower)) continue;
     items.push(member);
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+
+export interface FrequentMention {
+  member: RoomMember;
+  mentionCount: number;
+  /** 毫秒时间戳字符串；服务端保证存在。 */
+  lastMentionedAt: string;
+}
+
+/**
+ * “常 @ 的人”分区：把服务端建议投影到当前成员列表。
+ *
+ * 成员被移除/归档后不再出现在 `members`，建议同步跳过；排除自己，
+ * 保持次数降序、同次数取最近，最多 `LIMITS.mentionSuggestionsMax` 条。
+ * 查询词只过滤显示，不改变历史统计。
+ */
+export function mentionSuggestionMembers(
+  members: Map<string, RoomMember>,
+  suggestions: readonly MentionSuggestion[] | undefined,
+  selfId: string,
+  query: string,
+  limit = LIMITS.mentionSuggestionsMax,
+): FrequentMention[] {
+  if (!suggestions || suggestions.length === 0) return [];
+  const lower = query.toLowerCase();
+  const items: FrequentMention[] = [];
+  const seen = new Set<string>();
+  const ordered = [...suggestions].sort((left, right) => {
+    if (left.mention_count !== right.mention_count) {
+      return right.mention_count - left.mention_count;
+    }
+    const leftAt = Number(left.last_mentioned_at) || 0;
+    const rightAt = Number(right.last_mentioned_at) || 0;
+    return rightAt - leftAt;
+  });
+  for (const suggestion of ordered) {
+    if (suggestion.actor_id === selfId) continue;
+    if (seen.has(suggestion.actor_id)) continue;
+    const member = members.get(suggestion.actor_id);
+    if (!member) continue;
+    if (lower && !member.name.toLowerCase().includes(lower)) continue;
+    seen.add(member.actor_id);
+    items.push({
+      member,
+      mentionCount: suggestion.mention_count,
+      lastMentionedAt: suggestion.last_mentioned_at,
+    });
     if (items.length >= limit) break;
   }
   return items;

@@ -109,6 +109,21 @@ export interface PinnedMessageView {
   pinned_at: string;
 }
 
+/**
+ * 当前查看者的高频 @ 对象，用于输入框选择器。
+ *
+ * 只统计查看者自己在房间内发出的提及，属于个人习惯；不是房间成员热度，
+ * 也不返回非成员。`last_mentioned_at` 是毫秒字符串。
+ */
+export interface MentionSuggestionView {
+  actor_id: string;
+  kind: 'human' | 'agent';
+  name: string;
+  avatar_url: string | null;
+  mention_count: number;
+  last_mentioned_at: string;
+}
+
 export interface MemberView {
   actor_id: string;
   kind: 'human' | 'agent';
@@ -151,6 +166,14 @@ export interface RoomDetail {
    * 偏好不进入该字段。
    */
   pinned_messages: PinnedMessageView[];
+  /**
+   * 当前查看者的“常 @ 的人”，按自己在该房间的历史 @ 次数降序，最多
+   * `LIMITS.mentionSuggestionsMax` 条；direct 与无历史为 []。
+   *
+   * 只包含仍在房间的 active 成员，且隐藏已归档 Agent；页面用它做
+   * @ 选择器分区，不改变 invoke 语义。
+   */
+  mention_suggestions: MentionSuggestionView[];
   /**
    * 待确认的定向邀请成员；仅 `approve_joins` 能力持有者可见。
    * 邀请不是成员，不计入 `member_count`，也不能渲染成已加入。

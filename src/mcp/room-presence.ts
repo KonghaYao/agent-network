@@ -12,11 +12,9 @@ export async function withRoomMemberPresence(env: Env, detail: RoomDetail): Prom
     return { ...member, online: presences.get(member.actor_id)?.online ?? null };
   });
   return {
-    room: detail.room,
+    // 只覆盖成员在线快照，其余详情字段（置顶、常 @ 的人等）原样透传。
+    ...detail,
     members,
-    pinned_messages: detail.pinned_messages,
-    invited: detail.invited,
-    owner_transfer: detail.owner_transfer,
   };
 }
 

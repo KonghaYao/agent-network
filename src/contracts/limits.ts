@@ -278,6 +278,13 @@ export const LIMITS = {
   roomTitleMax: 160,
   /** 每个群最多置顶的消息数；迁移 CHECK 与该运行时阈值必须一致。 */
   roomPinnedMessagesMax: 3,
+  /**
+   * 房间详情返回的“常 @ 的人”条数上限。
+   *
+   * 只按当前查看者在该房间自己发出的提及聚合，用于输入框 @ 选择器；
+   * 不是通讯录/成员列举上限。
+   */
+  mentionSuggestionsMax: 5,
   /** 群角色审计默认 / 最大条数。 */
   roomRoleHistoryPageDefault: 20,
   roomRoleHistoryPageMax: 100,
