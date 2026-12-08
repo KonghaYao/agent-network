@@ -2,9 +2,10 @@ import { queryOptions } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api/client';
 import type { NetworkRoomSummary, RoomsResponse } from '@/lib/api/types';
 import { queryKeys } from '@/lib/query/keys';
-import type { LeaveRoomResult, RoomDetail } from './types';
+import type { MentionSuggestion, LeaveRoomResult, RoomDetail } from './types';
 
 export const ROOM_LIST_LIMIT = 50;
+export const MENTION_SUGGESTIONS_LIMIT = 5;
 
 export function fetchRooms(limit = ROOM_LIST_LIMIT): Promise<RoomsResponse> {
   return apiRequest<RoomsResponse>(`/api/network/rooms?limit=${String(limit)}`);
@@ -29,6 +30,24 @@ export function roomDetailQueryOptions(roomId: string) {
     queryKey: queryKeys.rooms.detail(roomId),
     queryFn: () => fetchRoomDetail(roomId),
     staleTime: 15_000,
+  });
+}
+
+export async function fetchMentionSuggestions(
+  roomId: string,
+  limit = MENTION_SUGGESTIONS_LIMIT,
+): Promise<readonly MentionSuggestion[]> {
+  const body = await apiRequest<{ suggestions: MentionSuggestion[] }>(
+    `/api/network/rooms/${encodeURIComponent(roomId)}/mention-suggestions?limit=${String(limit)}`,
+  );
+  return body.suggestions;
+}
+
+export function mentionSuggestionsQueryOptions(roomId: string) {
+  return queryOptions({
+    queryKey: queryKeys.messages.mentionSuggestions(roomId),
+    queryFn: () => fetchMentionSuggestions(roomId, MENTION_SUGGESTIONS_LIMIT),
+    staleTime: 30_000,
   });
 }
 

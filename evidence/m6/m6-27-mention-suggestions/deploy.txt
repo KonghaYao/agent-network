@@ -1,0 +1,5 @@
+# post-deploy
+2026-12-08T13:34:07Z
+wbnext-m6-app-1 webots-next-app:m6-27-mention-suggestions Up 27 seconds (healthy)
+healthz=200
+readyz=200

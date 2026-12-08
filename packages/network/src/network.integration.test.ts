@@ -2247,6 +2247,129 @@ describeDb('network core (real PostgreSQL)', () => {
     );
     expect(invalid.status).toBe(400);
   });
+
+  test('frequent mention suggestions aggregate only the viewer active members', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const group = await createGroup(requireHandle(), fixture.human1, [
+      fixture.agentA,
+      fixture.agentB,
+      fixture.human2,
+    ]);
+    const sendMention = (clientMessageId: string, userId: string) =>
+      network.messages.sendMessage(principal(fixture.human1), group.id, {
+        clientMessageId,
+        body: clientMessageId,
+        targets: [{ userId, mention: true }],
+      });
+
+    const first = await sendMention('mention-a-1', fixture.agentA);
+    await sendMention('mention-a-2', fixture.agentA);
+    await sendMention('mention-b-1', fixture.agentB);
+    await sendMention('mention-human-2', fixture.human2);
+    const last = await sendMention('mention-a-3', fixture.agentA);
+    // Self mentions never count even if a historical row exists.
+    await db`
+      insert into message_targets (message_id, user_id, mention, invoke)
+      values (${last.message.id}, ${fixture.human1}, true, false)
+    `;
+
+    const suggestions = await network.mentionSuggestions.listForRoom(
+      principal(fixture.human1),
+      group.id,
+    );
+    expect(suggestions.map((item) => item.userId)).toEqual([
+      fixture.agentA,
+      fixture.human2,
+      fixture.agentB,
+    ]);
+    expect(suggestions[0]).toMatchObject({
+      displayName: 'Agent A',
+      kind: 'agent',
+      count: 3,
+    });
+    expect(Date.parse(suggestions[0]?.lastMentionedAt ?? '')).toBeGreaterThanOrEqual(
+      Date.parse(first.message.createdAt),
+    );
+
+    const limited = await network.mentionSuggestions.listForRoom(
+      principal(fixture.human1),
+      group.id,
+      { limit: 2 },
+    );
+    expect(limited.map((item) => item.userId)).toEqual([fixture.agentA, fixture.human2]);
+
+    // A removed member disappears even though the historical mention remains.
+    await network.rooms.removeMember(principal(fixture.human1), group.id, fixture.agentB);
+    const afterRemoval = await network.mentionSuggestions.listForRoom(
+      principal(fixture.human1),
+      group.id,
+    );
+    expect(afterRemoval.map((item) => item.userId)).not.toContain(fixture.agentB);
+
+    // No history returns an empty list, not an error.
+    const emptyGroup = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    expect(
+      await network.mentionSuggestions.listForRoom(principal(fixture.human1), emptyGroup.id),
+    ).toEqual([]);
+
+    // Non-members cannot probe the aggregate; invalid limits are rejected.
+    await expectAppError(
+      network.mentionSuggestions.listForRoom(principal(fixture.outsider), group.id),
+      'NOT_FOUND',
+    );
+    await expectAppError(
+      network.mentionSuggestions.listForRoom(principal(fixture.human1), group.id, { limit: 0 }),
+      'INVALID_ARGUMENT',
+    );
+    await expectAppError(
+      network.mentionSuggestions.listForRoom(
+        principal(fixture.human1),
+        group.id,
+        { limit: 21 },
+      ),
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  test('HTTP mention suggestions require a session and validate the limit', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, true);
+    const app = buildTestApp(db, network);
+    const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    await network.messages.sendMessage(principal(fixture.human1), group.id, {
+      clientMessageId: 'http-mention',
+      body: 'HTTP mention',
+      targets: [{ userId: fixture.agentA, mention: true }],
+    });
+
+    const response = await app.request(
+      `/api/network/rooms/${group.id}/mention-suggestions?limit=5`,
+      { headers: { cookie: `webots_session=${fixture.sessionId}; webots_csrf=test` } },
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      suggestions: { userId: string; displayName: string; kind: string; count: number }[];
+    };
+    expect(body.suggestions).toHaveLength(1);
+    expect(body.suggestions[0]).toMatchObject({
+      userId: fixture.agentA,
+      displayName: 'Agent A',
+      kind: 'agent',
+      count: 1,
+    });
+
+    const anonymous = await app.request(
+      `/api/network/rooms/${group.id}/mention-suggestions`,
+    );
+    expect(anonymous.status).toBe(401);
+
+    const invalid = await app.request(
+      `/api/network/rooms/${group.id}/mention-suggestions?limit=0`,
+      { headers: { cookie: `webots_session=${fixture.sessionId}; webots_csrf=test` } },
+    );
+    expect(invalid.status).toBe(400);
+  });
 });
 
 function requireHandle(): DatabaseHandle {

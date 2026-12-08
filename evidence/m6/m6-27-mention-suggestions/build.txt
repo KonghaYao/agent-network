@@ -1,0 +1,40 @@
+dist/assets/index-DaBXY7zF.js                  129.33 kB │ gzip:  34.54 kB
+dist/assets/index-B6frfxCx.js                  167.85 kB │ gzip:  51.39 kB
+dist/assets/ui-vendor-DYJVJVKG.js              192.68 kB │ gzip:  60.36 kB
+dist/assets/react-vendor-Ctxx1cMu.js           339.18 kB │ gzip: 110.61 kB
+✓ built in 3.57s
+ ---> Removed intermediate container 2e11a57e7b4a
+ ---> 1eaf4cac20b6
+Step 26/35 : FROM oven/bun:1.4.2-alpine AS runtime
+ ---> d888c0ae6c86
+Step 27/35 : WORKDIR /app
+ ---> Using cache
+ ---> 93736d5b619e
+Step 28/35 : ENV NODE_ENV=production
+ ---> Using cache
+ ---> 8072479b0e8f
+Step 29/35 : ENV HOST=0.0.0.0
+ ---> Using cache
+ ---> e19e734e6119
+Step 30/35 : ENV PORT=18090
+ ---> Using cache
+ ---> 0bb75eaf34a9
+Step 31/35 : ENV WEB_DIST_DIR=/app/apps/web-next/dist
+ ---> Using cache
+ ---> ab5d40edb120
+Step 32/35 : COPY --from=build /app /app
+ ---> f1c30fdaa479
+Step 33/35 : USER bun
+ ---> Running in 2e9136110086
+ ---> Removed intermediate container 2e9136110086
+ ---> 15e4f1c2bb07
+Step 34/35 : EXPOSE 18090
+ ---> Running in 2fa6009ba112
+ ---> Removed intermediate container 2fa6009ba112
+ ---> 146bf79406db
+Step 35/35 : CMD ["bun", "apps/server/src/main.ts"]
+ ---> Running in aa45142f785c
+ ---> Removed intermediate container aa45142f785c
+ ---> a8ea80fede75
+Successfully built a8ea80fede75
+Successfully tagged webots-next-app:m6-27-mention-suggestions

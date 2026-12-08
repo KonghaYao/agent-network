@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { AtSign, Paperclip, Send, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
+import type { MentionSuggestion } from '../../api/types';
 import type { PickableMember } from '../../hooks/use-composer';
 import { useComposer } from '../../hooks/use-composer';
 import { ATTACHMENT_MAX_COUNT, ATTACHMENT_MAX_MIB_LABEL } from '../../lib/attachment';
@@ -15,6 +16,8 @@ interface ComposerProps {
   readonly roomId: string;
   readonly members: readonly PickableMember[];
   readonly currentUserId: string;
+  readonly mentionSuggestions?: readonly MentionSuggestion[];
+  readonly mentionSuggestionsLoading?: boolean;
   /** Direct-chat Agent peer: every message dispatches work to it. */
   readonly autoInvokeAgent?: PickableMember | null;
   readonly replyTo: ReplyTarget | null;
@@ -32,6 +35,8 @@ export function Composer({
   roomId,
   members,
   currentUserId,
+  mentionSuggestions = [],
+  mentionSuggestionsLoading = false,
   autoInvokeAgent = null,
   replyTo,
   sending,
@@ -42,6 +47,7 @@ export function Composer({
     roomId,
     members,
     currentUserId,
+    mentionSuggestions,
     autoInvokeAgent,
     replyTo,
     sending,
@@ -185,6 +191,7 @@ export function Composer({
           <MentionPicker
             mode={picker.mode}
             options={composer.options}
+            suggestionsLoading={mentionSuggestionsLoading}
             query={picker.query}
             activeIndex={composer.activeIndex}
             selected={composer.targets}

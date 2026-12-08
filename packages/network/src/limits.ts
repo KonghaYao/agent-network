@@ -23,6 +23,9 @@ export const NETWORK_LIMITS = {
   messageSearchCursorMax: 4_096,
   /** exact uses the trigram index, so it may inspect more candidates. */
   messageSearchScanMax: 10_000,
+  /** @ picker "frequent mentions": top N, bounded per request. */
+  mentionSuggestionDefault: 5,
+  mentionSuggestionMax: 20,
   /** fuzzy has no index predicate; bound both rows and UTF-8 bytes. */
   messageSearchFuzzyScanMax: 5_000,
   messageSearchFuzzyScanBytes: 2_000_000,

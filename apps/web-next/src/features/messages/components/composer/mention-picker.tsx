@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils/cn';
+import { formatRelativeShort } from '@/lib/utils/format';
 import { getInitials } from '@/lib/utils/initials';
 import type { PickerMode, PickableMember } from '../../hooks/use-composer';
 import type { ComposerTarget } from '../../lib/composer-draft';
@@ -13,6 +14,7 @@ interface MentionPickerProps {
   readonly activeIndex: number;
   readonly selected: readonly ComposerTarget[];
   readonly autoFocusSearch: boolean;
+  readonly suggestionsLoading: boolean;
   readonly onQueryChange: (query: string) => void;
   readonly onActiveIndexChange: (index: number) => void;
   readonly onSelect: (member: PickableMember) => void;
@@ -37,6 +39,7 @@ export function MentionPicker({
   activeIndex,
   selected,
   autoFocusSearch,
+  suggestionsLoading,
   onQueryChange,
   onActiveIndexChange,
   onSelect,
@@ -63,6 +66,72 @@ export function MentionPicker({
     const active = listRef.current?.querySelector<HTMLElement>('[data-active="true"]');
     active?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex, options.length]);
+
+  const suggestedOptions = options.filter((member) => member.suggested === true);
+  const otherOptions = options.filter((member) => member.suggested !== true);
+  const indexByUserId = new Map(options.map((member, index) => [member.userId, index]));
+  const otherHeading = query.trim().length > 0 ? '匹配成员' : '全部成员';
+
+  const renderOption = (member: PickableMember) => {
+    const index = indexByUserId.get(member.userId) ?? 0;
+    const target = selected.find((item) => item.userId === member.userId);
+    const active = mode === 'mention' ? target?.mention === true : target?.invoke === true;
+    const lastMentioned = member.lastMentionedAt ?? null;
+    return (
+      <li key={member.userId} role="presentation">
+        <button
+          type="button"
+          role="option"
+          aria-selected={index === activeIndex}
+          data-active={index === activeIndex}
+          data-testid={
+            member.suggested === true ? `mention-suggestion-${member.userId}` : undefined
+          }
+          className={cn(
+            'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px]',
+            index === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/60',
+          )}
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
+          onClick={() => {
+            onSelect(member);
+          }}
+          onMouseEnter={() => {
+            onActiveIndexChange(index);
+          }}
+        >
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-medium">
+            {getInitials(member.displayName)}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">{member.displayName}</span>
+            {member.suggested === true ? (
+              <span className="mt-0.5 block truncate text-[9px] text-muted-foreground">
+                @过 {String(member.mentionCount ?? 0)} 次
+                {lastMentioned === null ? '' : ` · 最近 ${formatRelativeShort(lastMentioned)}`}
+              </span>
+            ) : null}
+          </span>
+          <span
+            className={cn(
+              'shrink-0 rounded px-1 py-0.5 text-[9px]',
+              member.kind === 'agent'
+                ? 'bg-primary/10 text-primary'
+                : 'bg-muted text-muted-foreground',
+            )}
+          >
+            {member.kind === 'agent' ? (mode === 'mention' ? 'Agent · 会派活' : 'Agent') : '人类'}
+          </span>
+          {active ? (
+            <span className="shrink-0 text-[10px] font-medium text-primary" aria-hidden="true">
+              已选
+            </span>
+          ) : null}
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div
@@ -95,6 +164,15 @@ export function MentionPicker({
         />
       </div>
 
+      {suggestionsLoading ? (
+        <p
+          className="border-b px-3 py-1.5 text-[10px] text-muted-foreground"
+          data-testid="mention-suggestions-loading"
+        >
+          正在加载常 @ 的人…
+        </p>
+      ) : null}
+
       {options.length === 0 ? (
         <p className="px-3 py-6 text-center text-[12px] text-muted-foreground">
           {mode === 'invoke' ? '没有可派活的 Agent' : '没有匹配的成员'}
@@ -106,59 +184,26 @@ export function MentionPicker({
           aria-label={mode === 'mention' ? '可提醒成员' : '可派活 Agent'}
           className="scrollbar-subtle max-h-64 overflow-y-auto p-1"
         >
-          {options.map((member, index) => {
-            const target = selected.find((item) => item.userId === member.userId);
-            const active = mode === 'mention' ? target?.mention === true : target?.invoke === true;
-            return (
-              <li key={member.userId} role="presentation">
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={index === activeIndex}
-                  data-active={index === activeIndex}
-                  className={cn(
-                    'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px]',
-                    index === activeIndex
-                      ? 'bg-accent text-accent-foreground'
-                      : 'hover:bg-muted/60',
-                  )}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                  }}
-                  onClick={() => {
-                    onSelect(member);
-                  }}
-                  onMouseEnter={() => {
-                    onActiveIndexChange(index);
-                  }}
-                >
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-medium">
-                    {getInitials(member.displayName)}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{member.displayName}</span>
-                  <span
-                    className={cn(
-                      'rounded px-1 py-0.5 text-[9px]',
-                      member.kind === 'agent'
-                        ? 'bg-primary/10 text-primary'
-                        : 'bg-muted text-muted-foreground',
-                    )}
-                  >
-                    {member.kind === 'agent'
-                      ? mode === 'mention'
-                        ? 'Agent · 会派活'
-                        : 'Agent'
-                      : '人类'}
-                  </span>
-                  {active ? (
-                    <span className="text-[10px] font-medium text-primary" aria-hidden="true">
-                      已选
-                    </span>
-                  ) : null}
-                </button>
-              </li>
-            );
-          })}
+          {suggestedOptions.length > 0 ? (
+            <li
+              role="presentation"
+              className="px-2 pt-1.5 pb-1 text-[10px] font-medium text-muted-foreground"
+              data-testid="mention-suggestions-section"
+            >
+              常 @ 的人
+            </li>
+          ) : null}
+          {suggestedOptions.map(renderOption)}
+          {suggestedOptions.length > 0 && otherOptions.length > 0 ? (
+            <li
+              role="presentation"
+              className="mt-1 border-t px-2 pt-2 pb-1 text-[10px] font-medium text-muted-foreground"
+              data-testid="mention-others-section"
+            >
+              {otherHeading}
+            </li>
+          ) : null}
+          {otherOptions.map(renderOption)}
         </ul>
       )}
 

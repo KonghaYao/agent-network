@@ -12,6 +12,7 @@ import { latestLoadedSeq, oldestLoadedSeq } from '../lib/timeline-cache';
 import { estimateRowSize } from '../lib/timeline-rows';
 import { maxSeq } from '../lib/seq';
 import { useMarkRoomRead } from '../hooks/use-mark-room-read';
+import { useMentionSuggestions } from '../hooks/use-mention-suggestions';
 import { useMessageSearch, type MessageSearchSource } from '../hooks/use-message-search';
 import { useRoomDetail } from '../hooks/use-room-detail';
 import { useRoomSync } from '../hooks/use-room-sync';
@@ -59,6 +60,7 @@ export function ChatPane({
 }: ChatPaneProps) {
   const queryClient = useQueryClient();
   const room = useRoomDetail(roomId);
+  const mentionSuggestions = useMentionSuggestions(roomId);
   // Both the send contract and the room stream compare the current user's own
   // membership row. The room-level counter advances on every member change and
   // would always read as stale against the server's per-membership generation.
@@ -620,6 +622,8 @@ export function ChatPane({
         roomId={roomId}
         members={detail.members}
         currentUserId={currentUserId}
+        mentionSuggestions={mentionSuggestions.data ?? []}
+        mentionSuggestionsLoading={mentionSuggestions.isPending}
         autoInvokeAgent={directAgentPeer}
         replyTo={replyTo}
         sending={sending}

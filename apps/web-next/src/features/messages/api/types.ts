@@ -16,6 +16,15 @@ export interface RoomDetail extends NetworkRoomSummary {
   readonly projectId: string | null;
 }
 
+/** Aggregated @ history for the current viewer in one room. */
+export interface MentionSuggestion {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly kind: PersonKind;
+  readonly count: number;
+  readonly lastMentionedAt: string;
+}
+
 export interface LeaveRoomResult {
   readonly roomId: string;
   readonly left: true;

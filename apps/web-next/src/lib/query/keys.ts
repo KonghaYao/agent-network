@@ -71,6 +71,8 @@ export const queryKeys = {
     deliveries: (roomId: string) => [...queryKeys.messages.room(roomId), 'deliveries'] as const,
     attachment: (roomId: string, fileRefId: string) =>
       [...queryKeys.messages.room(roomId), 'attachment', fileRefId] as const,
+    mentionSuggestions: (roomId: string) =>
+      [...queryKeys.messages.room(roomId), 'mention-suggestions'] as const,
   },
   inbox: {
     all: ['inbox'] as const,

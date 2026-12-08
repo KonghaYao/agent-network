@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/types';
 import type { PersonKind } from '@/lib/api/types';
+import type { MentionSuggestion } from '../../api/types';
 import type { PickableMember } from '../../hooks/use-composer';
 import type { OutgoingMessage, ReplyTarget } from '../../lib/composer-draft';
 import {
@@ -17,15 +18,42 @@ const MEMBERS: readonly { userId: string; displayName: string; kind: PersonKind 
   { userId: 'user_lin', displayName: '林可', kind: 'human' },
   { userId: 'agent_peri', displayName: 'Peri', kind: 'agent' },
   { userId: 'agent_orion', displayName: 'Orion', kind: 'agent' },
+  { userId: 'user_chen', displayName: '陈默', kind: 'human' },
+  { userId: 'agent_nova', displayName: 'Nova', kind: 'agent' },
+  { userId: 'agent_vega', displayName: 'Vega', kind: 'agent' },
+];
+
+function suggestion(
+  userId: string,
+  displayName: string,
+  kind: PersonKind,
+  count: number,
+  lastMentionedAt = '2026-11-04T08:00:00.000Z',
+): MentionSuggestion {
+  return { userId, displayName, kind, count, lastMentionedAt };
+}
+
+const SUGGESTIONS: readonly MentionSuggestion[] = [
+  suggestion('agent_orion', 'Orion', 'agent', 4),
+  suggestion('user_lin', '林可', 'human', 2),
+  suggestion('agent_peri', 'Peri', 'agent', 1),
 ];
 
 interface HarnessProps {
   readonly onSend: (outgoing: OutgoingMessage) => Promise<void>;
   readonly initialReplyTo?: ReplyTarget | null;
   readonly autoInvokeAgent?: PickableMember | null;
+  readonly mentionSuggestions?: readonly MentionSuggestion[];
+  readonly mentionSuggestionsLoading?: boolean;
 }
 
-function Harness({ onSend, initialReplyTo = null, autoInvokeAgent = null }: HarnessProps) {
+function Harness({
+  onSend,
+  initialReplyTo = null,
+  autoInvokeAgent = null,
+  mentionSuggestions = [],
+  mentionSuggestionsLoading = false,
+}: HarnessProps) {
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(initialReplyTo);
   const [sending, setSending] = useState(false);
 
@@ -34,6 +62,8 @@ function Harness({ onSend, initialReplyTo = null, autoInvokeAgent = null }: Harn
       roomId="room_test"
       members={MEMBERS}
       currentUserId="user_self"
+      mentionSuggestions={mentionSuggestions}
+      mentionSuggestionsLoading={mentionSuggestionsLoading}
       autoInvokeAgent={autoInvokeAgent}
       replyTo={replyTo}
       sending={sending}
@@ -57,6 +87,8 @@ function renderComposer(
     readonly onSend?: (outgoing: OutgoingMessage) => Promise<void>;
     readonly initialReplyTo?: ReplyTarget | null;
     readonly autoInvokeAgent?: PickableMember | null;
+    readonly mentionSuggestions?: readonly MentionSuggestion[];
+    readonly mentionSuggestionsLoading?: boolean;
   } = {},
 ) {
   const onSend = vi.fn(options.onSend ?? ((_outgoing: OutgoingMessage) => Promise.resolve()));
@@ -65,6 +97,8 @@ function renderComposer(
       onSend={onSend}
       initialReplyTo={options.initialReplyTo ?? null}
       autoInvokeAgent={options.autoInvokeAgent ?? null}
+      mentionSuggestions={options.mentionSuggestions ?? []}
+      mentionSuggestionsLoading={options.mentionSuggestionsLoading ?? false}
     />,
   );
   const textarea = screen.getByLabelText<HTMLTextAreaElement>('消息正文');
@@ -443,6 +477,111 @@ describe('Composer direct chat auto-invoke', () => {
         invoke: true,
       },
     ]);
+  });
+});
+
+describe('Composer frequent mention suggestions', () => {
+  it('renders frequent mentions first, shows counts and dedupes all members', () => {
+    const { textarea } = renderComposer({ mentionSuggestions: SUGGESTIONS });
+    fireEvent.change(textarea, { target: { value: '@' } });
+
+    expect(screen.getByTestId('mention-suggestions-section')).toHaveTextContent('常 @ 的人');
+    expect(screen.getByTestId('mention-others-section')).toHaveTextContent('全部成员');
+    const options = within(screen.getByRole('listbox')).getAllByRole('option');
+    expect(options[0]).toHaveTextContent('Orion');
+    expect(options[1]).toHaveTextContent('林可');
+    expect(options[2]).toHaveTextContent('Peri');
+    expect(options).toHaveLength(6);
+    expect(within(screen.getByRole('listbox')).getAllByText('Peri')).toHaveLength(1);
+    expect(screen.getByTestId('mention-suggestion-agent_orion')).toHaveTextContent('@过 4 次');
+    expect(screen.getByTestId('mention-suggestion-agent_orion')).toHaveTextContent('最近');
+  });
+
+  it('selects a frequent member with Enter and keeps Agent invoke semantics', async () => {
+    const { onSend, textarea } = renderComposer({ mentionSuggestions: SUGGESTIONS });
+    fireEvent.change(textarea, { target: { value: '@' } });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(textarea.value).toBe('@Orion ');
+    });
+    expect(screen.getByText('提醒 Orion')).toBeInTheDocument();
+    expect(screen.getByText('派活 Orion')).toBeInTheDocument();
+
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    const outgoing = onSend.mock.calls[0]?.[0] as OutgoingMessage;
+    expect(outgoing.targets).toEqual([
+      {
+        userId: 'agent_orion',
+        displayName: 'Orion',
+        kind: 'agent',
+        mention: true,
+        invoke: true,
+      },
+    ]);
+  });
+
+  it('moves the active index across frequent and all-member rows', async () => {
+    const { textarea } = renderComposer({
+      mentionSuggestions: [suggestion('user_lin', '林可', 'human', 2)],
+    });
+    fireEvent.change(textarea, { target: { value: '@' } });
+
+    // 0 = 林可 (frequent), 1 = Peri, 2 = Orion.
+    fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+    fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(textarea.value).toBe('@Orion ');
+    });
+  });
+
+  it('selects a frequent human by click as mention-only', async () => {
+    const { textarea } = renderComposer({ mentionSuggestions: SUGGESTIONS });
+    fireEvent.change(textarea, { target: { value: '@' } });
+    fireEvent.click(screen.getByTestId('mention-suggestion-user_lin'));
+
+    await waitFor(() => {
+      expect(textarea.value).toBe('@林可 ');
+    });
+    expect(screen.getByText('提醒 林可')).toBeInTheDocument();
+    expect(screen.queryByText('派活 林可')).not.toBeInTheDocument();
+  });
+
+  it('keeps at most five frequent rows and hides the section while loading', () => {
+    const six = [
+      suggestion('user_lin', '林可', 'human', 6),
+      suggestion('agent_peri', 'Peri', 'agent', 5),
+      suggestion('agent_orion', 'Orion', 'agent', 4),
+      suggestion('user_chen', '陈默', 'human', 3),
+      suggestion('agent_nova', 'Nova', 'agent', 2),
+      suggestion('agent_vega', 'Vega', 'agent', 1),
+    ];
+    const { textarea } = renderComposer({
+      mentionSuggestions: six,
+      mentionSuggestionsLoading: true,
+    });
+    fireEvent.change(textarea, { target: { value: '@' } });
+
+    expect(screen.getByTestId('mention-suggestions-loading')).toHaveTextContent(
+      '正在加载常 @ 的人',
+    );
+    expect(screen.getAllByTestId(/^mention-suggestion-(?!s)/)).toHaveLength(5);
+    expect(screen.queryByTestId('mention-suggestion-agent_vega')).not.toBeInTheDocument();
+  });
+
+  it('does not show frequent mentions in the invoke picker', () => {
+    const { textarea } = renderComposer({ mentionSuggestions: SUGGESTIONS });
+    fireEvent.click(screen.getByRole('button', { name: '请求 Agent 处理' }));
+
+    expect(screen.queryByTestId('mention-suggestions-section')).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /林可/ })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')[0]).toHaveTextContent('Peri');
+    expect(textarea.value).toBe('');
   });
 });
 

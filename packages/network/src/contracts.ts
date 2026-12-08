@@ -785,6 +785,18 @@ export interface RoomMessageSearchSnapshot {
   readonly snapshotAt: string;
 }
 
+/**
+ * A member the current viewer has @-mentioned in this room. Aggregated from
+ * `message_targets`; only active members are returned.
+ */
+export interface MentionSuggestionView {
+  readonly userId: string;
+  readonly displayName: string;
+  readonly kind: 'human' | 'agent';
+  readonly count: number;
+  readonly lastMentionedAt: string;
+}
+
 export interface RoomMessageSearchPage {
   readonly hits: readonly RoomMessageSearchHit[];
   readonly nextCursor: string | null;

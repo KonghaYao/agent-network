@@ -1,0 +1,6 @@
+# app log scan 2026-12-08T13:36:53Z
+{"request_id":"7d30c2dd-5285-461c-98dc-f717fc2ff99e","error_code":"UNAUTHORIZED","ts":"2026-12-08T13:34:48.776Z","level":"warn","service":"webots-server","event":"http_error"}
+{"request_id":"bbff4033-75d2-47fc-bc5a-0f40f6d56056","error_code":"UNAUTHORIZED","ts":"2026-12-08T13:35:54.616Z","level":"warn","service":"webots-server","event":"http_error"}
+# containers
+wbnext-m6-app-1 webots-next-app:m6-27-mention-suggestions Up 3 minutes (healthy)
+wbnext-m1-app-1 webots-next-app:m5-12-13 Up 2 days (healthy)

@@ -873,6 +873,19 @@ export function registerNetworkRoutes(
     return c.json(page);
   });
 
+  app.get('/api/network/rooms/:roomId/mention-suggestions', async (c) => {
+    const suggestions = await network.mentionSuggestions.listForRoom(
+      principalOf(c),
+      c.req.param('roomId'),
+      {
+        ...(c.req.query('limit') === undefined
+          ? {}
+          : { limit: optionalNumber(c.req.query('limit')) }),
+      },
+    );
+    return c.json({ suggestions });
+  });
+
   app.get('/api/network/rooms/:roomId/messages', async (c) => {
     const page = await network.messages.listMessages(
       principalOf(c),

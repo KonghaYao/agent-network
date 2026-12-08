@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import type { PersonKind } from '@/lib/api/types';
-import type { MessageBodyFormat } from '../api/types';
+import type { MentionSuggestion, MessageBodyFormat } from '../api/types';
 import {
   canonicalSendKey,
   clearComposerDraft,
@@ -37,6 +37,10 @@ export interface PickableMember {
   readonly userId: string;
   readonly displayName: string;
   readonly kind: PersonKind;
+  /** Set only on the "常 @ 的人" section, never on plain member rows. */
+  readonly suggested?: boolean;
+  readonly mentionCount?: number;
+  readonly lastMentionedAt?: string | null;
 }
 
 interface PickerState {
@@ -51,6 +55,8 @@ interface UseComposerOptions {
   readonly roomId: string;
   readonly members: readonly PickableMember[];
   readonly currentUserId: string;
+  /** Current viewer's @ frequency in this room; empty hides the section. */
+  readonly mentionSuggestions?: readonly MentionSuggestion[];
   /** Peer Agent of a direct room; messages to it always dispatch work. */
   readonly autoInvokeAgent?: PickableMember | null;
   readonly replyTo: ReplyTarget | null;
@@ -59,30 +65,55 @@ interface UseComposerOptions {
   readonly onSend: (outgoing: OutgoingMessage) => Promise<void>;
 }
 
-const PICKER_RESULT_MAX = 8;
+const PICKER_SUGGESTION_MAX = 5;
 
-function filterMembers(
+function matchesQuery(member: PickableMember, mode: PickerMode | null, query: string): boolean {
+  if (mode === 'invoke' && member.kind !== 'agent') return false;
+  if (query.length === 0) return true;
+  return member.displayName.toLocaleLowerCase('zh-CN').includes(query);
+}
+
+/**
+ * Merged picker order: "常 @ 的人" first (at most five), then every other
+ * member. The same array drives rendering and ArrowUp/ArrowDown/Enter, so the
+ * active index always points at the row a screen reader sees.
+ */
+function buildPickerOptions(
   members: readonly PickableMember[],
   currentUserId: string,
   mode: PickerMode | null,
-  query: string,
+  rawQuery: string,
+  mentionSuggestions: readonly MentionSuggestion[],
 ): PickableMember[] {
-  const normalized = query.trim().toLocaleLowerCase('zh-CN');
-  return members
+  const query = rawQuery.trim().toLocaleLowerCase('zh-CN');
+  const eligible = members
     .filter((member) => member.userId !== currentUserId)
-    .filter((member) => mode !== 'invoke' || member.kind === 'agent')
-    .filter(
-      (member) =>
-        normalized.length === 0 ||
-        member.displayName.toLocaleLowerCase('zh-CN').includes(normalized),
-    )
-    .slice(0, PICKER_RESULT_MAX);
+    .filter((member) => matchesQuery(member, mode, query));
+  if (mode !== 'mention' || mentionSuggestions.length === 0) return eligible;
+
+  const eligibleById = new Map(eligible.map((member) => [member.userId, member]));
+  const suggested: PickableMember[] = [];
+  const seen = new Set<string>();
+  for (const suggestion of mentionSuggestions) {
+    if (suggested.length >= PICKER_SUGGESTION_MAX) break;
+    const member = eligibleById.get(suggestion.userId);
+    if (member === undefined || seen.has(member.userId)) continue;
+    seen.add(member.userId);
+    suggested.push({
+      ...member,
+      suggested: true,
+      mentionCount: suggestion.count,
+      lastMentionedAt: suggestion.lastMentionedAt,
+    });
+  }
+  return [...suggested, ...eligible.filter((member) => !seen.has(member.userId))];
 }
 
 export function useComposer({
   roomId,
   members,
   currentUserId,
+  mentionSuggestions = [],
   autoInvokeAgent = null,
   replyTo,
   sending,
@@ -137,8 +168,15 @@ export function useComposer({
   }, [body, bodyFormat, identity, replyTo, roomId, targets]);
 
   const options = useMemo(
-    () => filterMembers(members, currentUserId, picker?.mode ?? null, picker?.query ?? ''),
-    [currentUserId, members, picker?.mode, picker?.query],
+    () =>
+      buildPickerOptions(
+        members,
+        currentUserId,
+        picker?.mode ?? null,
+        picker?.query ?? '',
+        mentionSuggestions,
+      ),
+    [currentUserId, members, mentionSuggestions, picker?.mode, picker?.query],
   );
 
   const safeActiveIndex = options.length === 0 ? 0 : activeIndex % options.length;

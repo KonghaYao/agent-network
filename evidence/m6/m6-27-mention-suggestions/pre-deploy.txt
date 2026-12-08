@@ -1,0 +1,5 @@
+# pre-deploy
+2026-12-08T13:32:39Z
+wbnext-m6-app-1 webots-next-app:m6-26-search Up 8 hours (healthy)
+healthz=200
+readyz=200

@@ -5,6 +5,7 @@ import { DeliveryService } from './delivery-service.ts';
 import { DeviceService } from './device-service.ts';
 import { MessageService } from './message-service.ts';
 import { MessageSearchService } from './message-search-service.ts';
+import { MentionSuggestionService } from './mention-suggestion-service.ts';
 import { RoomGovernanceService } from './room-governance-service.ts';
 import { RoomInvitationService } from './room-invitation-service.ts';
 import { RoomJoinRequestService } from './room-join-request-service.ts';
@@ -33,6 +34,7 @@ export class NetworkService {
   readonly annotations: AnnotationService;
   readonly messages: MessageService;
   readonly messageSearch: MessageSearchService;
+  readonly mentionSuggestions: MentionSuggestionService;
   readonly deliveries: DeliveryService;
   readonly devices: DeviceService;
   readonly streams: StreamService;
@@ -50,6 +52,7 @@ export class NetworkService {
       onMessageCommitted: options.onMessageCommitted ?? null,
     });
     this.messageSearch = new MessageSearchService(db);
+    this.mentionSuggestions = new MentionSuggestionService(db);
     this.deliveries = new DeliveryService(db);
     this.devices = new DeviceService(db);
     this.streams = new StreamService(db);

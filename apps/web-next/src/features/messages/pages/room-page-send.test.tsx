@@ -269,6 +269,36 @@ describe('RoomPage sending', () => {
   });
 });
 
+describe('RoomPage mention suggestions freshness', () => {
+  it('refetches suggestions after a successful send', async () => {
+    const bodies: SendMessageInput[] = [];
+    let requests = 0;
+    server.use(
+      http.get('*/api/network/rooms/:roomId/mention-suggestions', () => {
+        requests += 1;
+        return HttpResponse.json({ suggestions: [] });
+      }),
+      postHandler(bodies),
+    );
+    renderRoom();
+
+    const textarea = await screen.findByLabelText('消息正文');
+    await waitFor(() => {
+      expect(requests).toBeGreaterThan(0);
+    });
+    const before = requests;
+
+    fireEvent.change(textarea, { target: { value: '刷新建议' } });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(requests).toBeGreaterThan(before);
+    });
+  });
+});
+
 describe('RoomPage agent dispatch defaults', () => {
   it('sends mention + invoke when an Agent is picked in a group', async () => {
     const bodies: SendMessageInput[] = [];

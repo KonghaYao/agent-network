@@ -1,0 +1,47 @@
+                                                                             QUERY PLAN                                                                              
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.137..0.139 rows=3 loops=1)
+   Buffers: shared hit=30
+   ->  Sort (actual time=0.136..0.137 rows=3 loops=1)
+         Sort Key: (count(*)) DESC, (max(m.created_at)) DESC, u.id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=30
+         ->  GroupAggregate (actual time=0.095..0.098 rows=3 loops=1)
+               Group Key: u.id
+               Buffers: shared hit=21
+               ->  Sort (actual time=0.091..0.092 rows=4 loops=1)
+                     Sort Key: u.id
+                     Sort Method: quicksort  Memory: 25kB
+                     Buffers: shared hit=21
+                     ->  Nested Loop (actual time=0.069..0.078 rows=4 loops=1)
+                           Buffers: shared hit=21
+                           ->  Nested Loop (actual time=0.062..0.069 rows=4 loops=1)
+                                 Buffers: shared hit=13
+                                 ->  Hash Join (actual time=0.049..0.052 rows=4 loops=1)
+                                       Hash Cond: (t.message_id = m.id)
+                                       Buffers: shared hit=4
+                                       ->  Seq Scan on message_targets t (actual time=0.009..0.013 rows=45 loops=1)
+                                             Filter: (mention AND (user_id <> '2bf9fcd6-1fa0-493d-a37a-f482bf9ea112'::uuid))
+                                             Rows Removed by Filter: 24
+                                             Buffers: shared hit=1
+                                       ->  Hash (actual time=0.024..0.024 rows=4 loops=1)
+                                             Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                             Buffers: shared hit=3
+                                             ->  Index Scan using messages_room_id_id_key on messages m (actual time=0.018..0.019 rows=4 loops=1)
+                                                   Index Cond: (room_id = 'f2ad04f2-1bd6-4e2b-86dd-284771a2736d'::uuid)
+                                                   Filter: ((NOT tombstone) AND (room_seq >= 0) AND (sender_user_id = '2bf9fcd6-1fa0-493d-a37a-f482bf9ea112'::uuid))
+                                                   Buffers: shared hit=3
+                                 ->  Index Only Scan using room_memberships_active_member_key on room_memberships rm (actual time=0.003..0.004 rows=1 loops=4)
+                                       Index Cond: ((room_id = 'f2ad04f2-1bd6-4e2b-86dd-284771a2736d'::uuid) AND (user_id = t.user_id))
+                                       Heap Fetches: 4
+                                       Buffers: shared hit=9
+                           ->  Index Scan using users_pkey on users u (actual time=0.002..0.002 rows=1 loops=4)
+                                 Index Cond: (id = t.user_id)
+                                 Filter: (status = 'active'::text)
+                                 Buffers: shared hit=8
+ Planning:
+   Buffers: shared hit=537
+ Planning Time: 2.659 ms
+ Execution Time: 0.275 ms
+(43 rows)
+

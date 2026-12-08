@@ -1,0 +1,98 @@
+{
+  "room_id": "f2ad04f2-1bd6-4e2b-86dd-284771a2736d",
+  "suggestions": [
+    {
+      "userId": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+      "displayName": "Worker A",
+      "kind": "agent",
+      "count": 2,
+      "lastMentionedAt": "2026-12-08T13:36:23.840Z"
+    },
+    {
+      "userId": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+      "displayName": "乙",
+      "kind": "human",
+      "count": 1,
+      "lastMentionedAt": "2026-12-08T13:36:25.572Z"
+    },
+    {
+      "userId": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+      "displayName": "Worker B",
+      "kind": "agent",
+      "count": 1,
+      "lastMentionedAt": "2026-12-08T13:36:24.451Z"
+    }
+  ],
+  "results": [
+    {
+      "id": "API-order",
+      "name": "frequent mentions rank by count then latest mention",
+      "ok": true,
+      "detail": {
+        "roomId": "f2ad04f2-1bd6-4e2b-86dd-284771a2736d",
+        "suggestions": [
+          {
+            "userId": "c16672bf-54b4-4fd5-b9f6-2674557985be",
+            "displayName": "Worker A",
+            "kind": "agent",
+            "count": 2,
+            "lastMentionedAt": "2026-12-08T13:36:23.840Z"
+          },
+          {
+            "userId": "4f0be9a7-eb8a-4f11-a393-e6e245480077",
+            "displayName": "乙",
+            "kind": "human",
+            "count": 1,
+            "lastMentionedAt": "2026-12-08T13:36:25.572Z"
+          },
+          {
+            "userId": "41c33119-9cc0-4f0f-a30d-76dcde1c0a02",
+            "displayName": "Worker B",
+            "kind": "agent",
+            "count": 1,
+            "lastMentionedAt": "2026-12-08T13:36:24.451Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "UI-section",
+      "name": "@ picker shows the frequent section above all members",
+      "ok": true,
+      "detail": {
+        "rows": [
+          "WA\nWorker A\n@过 2 次 · 最近 6 秒\nAgent · 会派活",
+          "乙\n乙\n@过 1 次 · 最近 4 秒\n人类",
+          "WB\nWorker B\n@过 1 次 · 最近 5 秒\nAgent · 会派活"
+        ],
+        "allOptions": [
+          "WA\nWorker A\n@过 2 次 · 最近 6 秒\nAgent · 会派活",
+          "乙\n乙\n@过 1 次 · 最近 4 秒\n人类",
+          "WB\nWorker B\n@过 1 次 · 最近 5 秒\nAgent · 会派活",
+          "VI\nviewer\n人类"
+        ],
+        "screenshot": "/Users/konghayao/code/ai/webots-next-worktrees/web-next/evidence/m6/m6-27-mention-suggestions/ui/ui-01-frequent-section.png"
+      }
+    },
+    {
+      "id": "UI-click",
+      "name": "clicking a frequent Agent pre-fills @name and grants mention + invoke",
+      "ok": true,
+      "detail": {
+        "textarea": "@Worker A ",
+        "screenshot": "/Users/konghayao/code/ai/webots-next-worktrees/web-next/evidence/m6/m6-27-mention-suggestions/ui/ui-02-click-frequent-agent.png"
+      }
+    },
+    {
+      "id": "UI-mobile",
+      "name": "the picker fits a narrow mobile viewport without horizontal overflow",
+      "ok": true,
+      "detail": {
+        "viewport": "390x844",
+        "scrollWidth": 390,
+        "screenshot": "/Users/konghayao/code/ai/webots-next-worktrees/web-next/evidence/m6/m6-27-mention-suggestions/ui/ui-03-mobile-picker.png"
+      }
+    }
+  ],
+  "ok": true
+}

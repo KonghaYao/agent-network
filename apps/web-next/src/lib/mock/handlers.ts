@@ -983,6 +983,12 @@ export const handlers = [
     if (room === null) return errorResponse(404, 'NOT_FOUND', 'Room not found');
     return HttpResponse.json({ room });
   }),
+  http.get('*/api/network/rooms/:roomId/mention-suggestions', ({ params }) => {
+    const room = getRoomDetail(roomIdOf(params));
+    if (room === null) return errorResponse(404, 'NOT_FOUND', 'Room not found');
+    // Fixtures have no @ history; tests override this handler when needed.
+    return HttpResponse.json({ suggestions: [] });
+  }),
   http.get('*/api/network/inbox', ({ request }) => {
     const url = new URL(request.url);
     const category = url.searchParams.get('category') ?? 'all';

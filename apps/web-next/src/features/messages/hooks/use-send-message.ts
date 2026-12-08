@@ -160,6 +160,12 @@ export function useSendMessage({
           });
         }
 
+        // A successful send may have added @ history; the next picker open
+        // should rank the new mention counts without a manual refresh.
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.messages.mentionSuggestions(roomId),
+        });
+
         onSent?.(result.message);
       } catch (error) {
         const described = describeMessageError(error);
