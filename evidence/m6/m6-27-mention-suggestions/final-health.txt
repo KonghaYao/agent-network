@@ -1,0 +1,6 @@
+# final
+2026-12-08T13:37:24Z
+healthz=200
+readyz=200
+wbnext-m6-app-1 webots-next-app:m6-27-mention-suggestions Up 3 minutes (healthy)
+baff49c
