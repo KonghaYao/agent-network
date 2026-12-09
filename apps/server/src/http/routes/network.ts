@@ -6,6 +6,9 @@ import {
   type ContactRequestStatus,
   type DeliveryStatus,
   type EventStreamScope,
+  type GroupHistoryPolicy,
+  type GroupJoinPolicy,
+  type GroupMemberPolicy,
   type InboxCategory,
   type MessageAttachmentInput,
   type MessageTargetInput,
@@ -788,13 +791,66 @@ export function registerNetworkRoutes(
     if (role !== 'admin' && role !== 'member') {
       throw new AppError('INVALID_ARGUMENT', 'role must be admin or member');
     }
+    const expectedRoleRevision = optionalStringField(body, 'expectedRoleRevision');
     const member = await network.governance.setMemberRole(
       principalOf(c),
       c.req.param('roomId'),
       c.req.param('userId'),
       role,
+      expectedRoleRevision,
     );
     return c.json({ member });
+  });
+
+  app.patch('/api/network/rooms/:roomId/policies', async (c) => {
+    const body = await readBody(c);
+    const result = await network.governance.setPolicy(
+      principalOf(c),
+      c.req.param('roomId'),
+      {
+        ...(body.memberMessage === undefined
+          ? {}
+          : { memberMessage: memberPolicyField(body.memberMessage, 'memberMessage') }),
+        ...(body.memberInvite === undefined
+          ? {}
+          : { memberInvite: memberPolicyField(body.memberInvite, 'memberInvite') }),
+        ...(body.memberHistory === undefined
+          ? {}
+          : { memberHistory: historyPolicyField(body.memberHistory) }),
+        ...(body.memberJoin === undefined
+          ? {}
+          : { memberJoin: joinPolicyField(body.memberJoin) }),
+        ...(body.memberProfile === undefined
+          ? {}
+          : { memberProfile: memberPolicyField(body.memberProfile, 'memberProfile') }),
+        ...(body.memberMentionAll === undefined
+          ? {}
+          : {
+              memberMentionAll: memberPolicyField(
+                body.memberMentionAll,
+                'memberMentionAll',
+              ),
+            }),
+        expectedPolicyRevision: requireStringField(body, 'expectedPolicyRevision'),
+      },
+    );
+    return c.json(result);
+  });
+
+  app.patch('/api/network/rooms/:roomId/announcement', async (c) => {
+    const body = await readBody(c);
+    const result = await network.governance.setAnnouncement(
+      principalOf(c),
+      c.req.param('roomId'),
+      {
+        body: requireStringField(body, 'announcement'),
+        expectedAnnouncementRevision: requireStringField(
+          body,
+          'expectedAnnouncementRevision',
+        ),
+      },
+    );
+    return c.json(result);
   });
 
   app.post('/api/network/rooms/:roomId/transfer', async (c) => {
@@ -1144,6 +1200,39 @@ function requireStringField(body: Record<string, unknown>, field: string): strin
   const value = body[field];
   if (typeof value !== 'string') {
     throw new AppError('INVALID_ARGUMENT', `${field} is required`);
+  }
+  return value;
+}
+
+function optionalStringField(
+  body: Record<string, unknown>,
+  field: string,
+): string | undefined {
+  const value = body[field];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    throw new AppError('INVALID_ARGUMENT', `${field} must be a string`);
+  }
+  return value;
+}
+
+function memberPolicyField(value: unknown, field: string): GroupMemberPolicy {
+  if (value !== 'members' && value !== 'owner_admin') {
+    throw new AppError('INVALID_ARGUMENT', `${field} must be members or owner_admin`);
+  }
+  return value;
+}
+
+function historyPolicyField(value: unknown): GroupHistoryPolicy {
+  if (value !== 'from_join' && value !== 'full') {
+    throw new AppError('INVALID_ARGUMENT', 'memberHistory must be from_join or full');
+  }
+  return value;
+}
+
+function joinPolicyField(value: unknown): GroupJoinPolicy {
+  if (value !== 'open' && value !== 'approval') {
+    throw new AppError('INVALID_ARGUMENT', 'memberJoin must be open or approval');
   }
   return value;
 }

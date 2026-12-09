@@ -4,6 +4,8 @@ export const NETWORK_LIMITS = {
   roomPreviewMax: 240,
   groupMembersMax: 50,
   titleMax: 200,
+  /** Group announcement is room metadata, never a message. */
+  announcementMax: 4000,
   messagePageDefault: 50,
   messagePageMax: 200,
   inboxPageDefault: 50,

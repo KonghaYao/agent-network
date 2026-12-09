@@ -59,6 +59,7 @@ describeDb('network core (real PostgreSQL)', () => {
       '0013_coordinator_proactive.sql',
       '0014_message_thread_quote.sql',
       '0015_message_search.sql',
+      '0016_room_policies.sql',
     ]);
     const again = await runMigrations(db);
     expect(again.applied).toEqual([]);
@@ -498,6 +499,7 @@ describeDb('network core (real PostgreSQL)', () => {
     const { network, db } = requireHandle();
     const fixture = await seedFixture(db, false);
     const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    await useFromJoin(room.id, fixture.human1);
 
     await network.messages.sendMessage(principal(fixture.human1), room.id, {
       clientMessageId: 'preview-before-join',
@@ -814,6 +816,7 @@ describeDb('network core (real PostgreSQL)', () => {
     const { network, db } = requireHandle();
     const fixture = await seedFixture(db, false);
     const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    await useFromJoin(room.id, fixture.human1);
     const human = principal(fixture.human1);
     const agent = principal(fixture.agentA, 'agent');
 
@@ -1458,6 +1461,7 @@ describeDb('network core (real PostgreSQL)', () => {
     const { network, db } = requireHandle();
     const fixture = await seedFixture(db, false);
     const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    await useFromJoin(room.id, fixture.human1);
     for (let index = 1; index <= 3; index += 1) {
       await network.messages.sendMessage(principal(fixture.human1), room.id, {
         clientMessageId: `pre-join-${index}`,
@@ -1546,6 +1550,7 @@ describeDb('network core (real PostgreSQL)', () => {
     const { network, db } = requireHandle();
     const fixture = await seedFixture(db, false);
     const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    await useFromJoin(group.id, fixture.human1);
     const direct = await network.rooms.createDirect(principal(fixture.human1), {
       peerUserId: fixture.human2,
     });
@@ -1927,6 +1932,7 @@ describeDb('network core (real PostgreSQL)', () => {
     const { db, network } = requireHandle();
     const fixture = await seedFixture(db, false);
     const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    await useFromJoin(group.id, fixture.human1);
     await network.messages.sendMessage(principal(fixture.human1), group.id, {
       clientMessageId: 'fuzzy-before-join',
       body: '拖拽失效，加入前的中文内容',
@@ -2375,6 +2381,16 @@ describeDb('network core (real PostgreSQL)', () => {
 function requireHandle(): DatabaseHandle {
   if (!handle) throw new Error('database handle is not initialized');
   return handle;
+}
+
+/** New groups default to full history (V1); boundary scenarios opt into from_join. */
+async function useFromJoin(roomId: string, ownerUserId: string): Promise<void> {
+  const handle = requireHandle();
+  const room = await handle.network.rooms.getRoom(principal(ownerUserId), roomId);
+  await handle.network.governance.setPolicy(principal(ownerUserId), roomId, {
+    memberHistory: 'from_join',
+    expectedPolicyRevision: room.policyRevision,
+  });
 }
 
 async function addMemberUser(

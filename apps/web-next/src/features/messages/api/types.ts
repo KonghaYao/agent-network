@@ -6,7 +6,34 @@ export interface RoomMember {
   readonly kind: PersonKind;
   readonly role: 'owner' | 'admin' | 'member';
   readonly generation: string;
+  readonly roleRevision: string;
   readonly joinedAt: string;
+}
+
+export type GroupMemberPolicy = 'members' | 'owner_admin';
+export type GroupHistoryPolicy = 'from_join' | 'full';
+export type GroupJoinPolicy = 'open' | 'approval';
+
+export interface RoomPolicies {
+  readonly memberMessage: GroupMemberPolicy;
+  readonly memberInvite: GroupMemberPolicy;
+  readonly memberHistory: GroupHistoryPolicy;
+  readonly memberJoin: GroupJoinPolicy;
+  readonly memberProfile: GroupMemberPolicy;
+  readonly memberMentionAll: GroupMemberPolicy;
+}
+
+export interface RoomAnnouncement {
+  readonly body: string;
+  readonly revision: string;
+  readonly updatedAt: string | null;
+  readonly updatedByUserId: string | null;
+}
+
+export interface RoomCapabilities {
+  readonly managePolicy: boolean;
+  readonly manageAnnouncement: boolean;
+  readonly mentionAll: boolean;
 }
 
 export interface RoomDetail extends NetworkRoomSummary {
@@ -14,6 +41,11 @@ export interface RoomDetail extends NetworkRoomSummary {
   readonly readableFromSeq: string;
   readonly unreadFromSeq: string | null;
   readonly projectId: string | null;
+  readonly policies: RoomPolicies;
+  readonly policyRevision: string;
+  readonly myRoleRevision: string;
+  readonly announcement: RoomAnnouncement;
+  readonly capabilities: RoomCapabilities;
 }
 
 /** Aggregated @ history for the current viewer in one room. */

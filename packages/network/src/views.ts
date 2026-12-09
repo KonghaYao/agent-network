@@ -5,6 +5,9 @@ import type {
   DeliveryView,
   DeviceBindingView,
   DeviceConnectionView,
+  GroupHistoryPolicy,
+  GroupJoinPolicy,
+  GroupMemberPolicy,
   MessageBodyFormat,
   MessageAttachmentView,
   MessageDeliveryRecipientState,
@@ -12,8 +15,11 @@ import type {
   MessageQuoteView,
   MessageTargetView,
   MessageView,
+  RoomAnnouncement,
+  RoomCapabilities,
   RoomKind,
   RoomMemberView,
+  RoomPolicies,
   RoomStatus,
   RoomSummary,
 } from './contracts.ts';
@@ -34,6 +40,17 @@ export interface RoomRow {
   readonly direct_user_low: string | null;
   readonly direct_user_high: string | null;
   readonly created_at: Date | string;
+  readonly policy_revision: string | number | bigint;
+  readonly member_message_policy: GroupMemberPolicy;
+  readonly member_invite_policy: GroupMemberPolicy;
+  readonly member_history_policy: GroupHistoryPolicy;
+  readonly member_join_policy: GroupJoinPolicy;
+  readonly member_profile_policy: GroupMemberPolicy;
+  readonly member_mention_all_policy: GroupMemberPolicy;
+  readonly announcement: string;
+  readonly announcement_revision: string | number | bigint;
+  readonly announcement_updated_at: Date | string | null;
+  readonly announcement_updated_by: string | null;
 }
 
 export interface RoomListRow extends RoomRow {
@@ -54,8 +71,10 @@ export interface MembershipRow {
   readonly user_id: string;
   readonly generation: string | number | bigint;
   readonly role: 'owner' | 'admin' | 'member';
+  readonly role_revision: string | number | bigint;
   readonly readable_from_seq: string | number | bigint;
   readonly readable_from_event_seq: string | number | bigint;
+  readonly joined_seq: string | number | bigint;
   readonly joined_at: Date | string;
   readonly left_at: Date | string | null;
 }
@@ -270,7 +289,72 @@ export function memberView(row: MemberRow): RoomMemberView {
     kind: row.kind,
     role: row.role,
     generation: seqString(row.generation),
+    roleRevision: seqString(row.role_revision),
     joinedAt: requiredDateString(row.joined_at),
+  };
+}
+
+/** Policy projection shared by room detail and policy updates. */
+export function roomPoliciesFromRow(
+  room: Pick<
+    RoomRow,
+    | 'kind'
+    | 'member_message_policy'
+    | 'member_invite_policy'
+    | 'member_history_policy'
+    | 'member_join_policy'
+    | 'member_profile_policy'
+    | 'member_mention_all_policy'
+  >,
+): RoomPolicies {
+  // Direct rooms have no join boundary and no group policy surface; report the
+  // defaults so clients can render one schema without special cases.
+  if (room.kind === 'direct') {
+    return {
+      memberMessage: 'members',
+      memberInvite: 'owner_admin',
+      memberHistory: 'full',
+      memberJoin: 'open',
+      memberProfile: 'owner_admin',
+      memberMentionAll: 'owner_admin',
+    };
+  }
+  return {
+    memberMessage: room.member_message_policy,
+    memberInvite: room.member_invite_policy,
+    memberHistory: room.member_history_policy,
+    memberJoin: room.member_join_policy,
+    memberProfile: room.member_profile_policy,
+    memberMentionAll: room.member_mention_all_policy,
+  };
+}
+
+export function roomCapabilitiesFromRow(
+  room: Pick<RoomRow, 'kind' | 'member_mention_all_policy' | 'status'>,
+  role: 'owner' | 'admin' | 'member',
+): RoomCapabilities {
+  const group = room.kind === 'group';
+  const manager = role === 'owner' || role === 'admin';
+  const writable = group && room.status === 'active';
+  return {
+    managePolicy: writable && role === 'owner',
+    manageAnnouncement: writable && manager,
+    mentionAll:
+      room.kind === 'direct' || manager || room.member_mention_all_policy === 'members',
+  };
+}
+
+export function roomAnnouncementFromRow(
+  room: Pick<
+    RoomRow,
+    'announcement' | 'announcement_revision' | 'announcement_updated_at' | 'announcement_updated_by'
+  >,
+): RoomAnnouncement {
+  return {
+    body: room.announcement,
+    revision: seqString(room.announcement_revision),
+    updatedAt: dateString(room.announcement_updated_at),
+    updatedByUserId: room.announcement_updated_by,
   };
 }
 

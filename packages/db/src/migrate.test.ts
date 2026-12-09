@@ -110,6 +110,7 @@ describe('loadMigrations', () => {
       '0013_coordinator_proactive.sql',
       '0014_message_thread_quote.sql',
       '0015_message_search.sql',
+      '0016_room_policies.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 

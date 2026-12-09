@@ -1,22 +1,29 @@
 import { AppError } from '@webots/contracts';
-import type { Db } from '@webots/db';
+import type { Db, DbExecutor } from '@webots/db';
 import type {
   DissolveRoomResult,
   LeaveRoomResult,
   NetworkPrincipal,
   RoomMemberView,
+  RoomPolicies,
+  SetRoomAnnouncementInput,
+  SetRoomAnnouncementResult,
+  SetRoomPolicyInput,
+  SetRoomPolicyResult,
   TransferRoomOwnershipResult,
 } from './contracts.ts';
 import {
   loadRoomAccess,
   loadRoomMembers,
+  requireRepresentativeWriter,
   requireRoomRole,
 } from './access.ts';
 import { appendEvent, inboxStreamKey, roomStreamKey } from './events.ts';
+import { NETWORK_LIMITS } from './limits.ts';
 import { RoomService } from './room-service.ts';
-import { memberView, type MembershipRow } from './views.ts';
+import { memberView, roomPoliciesFromRow, type MembershipRow } from './views.ts';
 import { recordProjectRoomEvent } from './social.ts';
-import { parseUuid, roomNotFound } from './sql.ts';
+import { parseSeq, parseUuid, roomNotFound, seqString } from './sql.ts';
 import {
   bumpRoomGeneration,
   lockActiveMembership,
@@ -42,6 +49,7 @@ export class RoomGovernanceService {
     roomIdInput: string,
     userIdInput: string,
     roleInput: 'admin' | 'member',
+    expectedRoleRevision?: string,
   ): Promise<RoomMemberView> {
     if (principal.representative !== undefined) {
       throw new AppError('FORBIDDEN', 'Representative scope cannot change room roles');
@@ -51,6 +59,9 @@ export class RoomGovernanceService {
     }
     const roomId = parseUuid(roomIdInput, 'roomId');
     const userId = parseUuid(userIdInput, 'userId');
+    const expected = expectedRoleRevision === undefined
+      ? null
+      : parseSeq(expectedRoleRevision, 'expectedRoleRevision', 1n);
 
     const member = await this.#db.begin(async (tx) => {
       const access = await loadRoomAccess(tx, principal, roomId, true);
@@ -65,8 +76,20 @@ export class RoomGovernanceService {
       if (target.role === roleInput) {
         return memberView(await requireActiveMemberRow(tx, roomId, userId));
       }
+      if (expected !== null && BigInt(target.role_revision) !== expected) {
+        throw new AppError('STALE_REVISION', 'Member role changed; reload the room first', {
+          details: [
+            {
+              field: 'expectedRoleRevision',
+              reason: `expected:${expected.toString()}:actual:${seqString(target.role_revision)}`,
+            },
+          ],
+        });
+      }
       await tx`
-        update room_memberships set role = ${roleInput} where id = ${target.id}
+        update room_memberships
+        set role = ${roleInput}, role_revision = role_revision + 1
+        where id = ${target.id}
       `;
       await bumpRoomGeneration(tx, roomId);
       await appendEvent(tx, {
@@ -89,6 +112,176 @@ export class RoomGovernanceService {
     });
     await this.#rooms.notifyWorkspaceChanged(roomId);
     return member;
+  }
+
+  /**
+   * Owner-only group policy update guarded by `policy_revision`.
+   *
+   * A history-policy switch is applied to every active membership in the same
+   * transaction: `full` opens the whole archive (`readable_from_seq = 0`) and
+   * `from_join` restores the boundary derived from `joined_seq`. No policy
+   * change creates messages, deliveries or unread state.
+   */
+  async setPolicy(
+    principal: NetworkPrincipal,
+    roomIdInput: string,
+    input: SetRoomPolicyInput,
+  ): Promise<SetRoomPolicyResult> {
+    if (principal.representative !== undefined) {
+      throw new AppError('FORBIDDEN', 'Representative scope cannot change room policies');
+    }
+    const requested = [
+      input.memberMessage,
+      input.memberInvite,
+      input.memberHistory,
+      input.memberJoin,
+      input.memberProfile,
+      input.memberMentionAll,
+    ];
+    if (requested.every((value) => value === undefined)) {
+      throw new AppError('INVALID_ARGUMENT', 'At least one group policy must change');
+    }
+    const expected = parseSeq(input.expectedPolicyRevision, 'expectedPolicyRevision', 1n);
+    const roomId = parseUuid(roomIdInput, 'roomId');
+
+    const outcome = await this.#db.begin(async (tx) => {
+      const access = await loadRoomAccess(tx, principal, roomId, true);
+      requireRepresentativeWriter(access);
+      if (access.room.kind !== 'group') {
+        throw new AppError('INVALID_ARGUMENT', 'Direct rooms have no group policies');
+      }
+      requireRoomRole(access.membership, ['owner']);
+      requireRevision(access.room.policy_revision, expected, 'policyRevision', 'Group policies');
+
+      const previous = roomPoliciesFromRow(access.room);
+      const next: RoomPolicies = {
+        memberMessage: input.memberMessage ?? previous.memberMessage,
+        memberInvite: input.memberInvite ?? previous.memberInvite,
+        memberHistory: input.memberHistory ?? previous.memberHistory,
+        memberJoin: input.memberJoin ?? previous.memberJoin,
+        memberProfile: input.memberProfile ?? previous.memberProfile,
+        memberMentionAll: input.memberMentionAll ?? previous.memberMentionAll,
+      };
+      const historyChanged = previous.memberHistory !== next.memberHistory;
+      if (samePolicies(previous, next)) {
+        return { changed: false, affectedMemberCount: 0 };
+      }
+      const revision = BigInt(access.room.policy_revision) + 1n;
+      let affectedMemberCount = 0;
+      if (historyChanged) {
+        affectedMemberCount = await applyHistoryBoundary(tx, roomId, next.memberHistory);
+      }
+      await tx`
+        update rooms
+        set member_message_policy = ${next.memberMessage},
+            member_invite_policy = ${next.memberInvite},
+            member_history_policy = ${next.memberHistory},
+            member_join_policy = ${next.memberJoin},
+            member_profile_policy = ${next.memberProfile},
+            member_mention_all_policy = ${next.memberMentionAll},
+            policy_revision = policy_revision + 1,
+            updated_at = now()
+        where id = ${roomId}
+      `;
+      await appendEvent(tx, {
+        streamKey: roomStreamKey(roomId),
+        type: 'room.policy.updated',
+        actorUserId: principal.userId,
+        entityType: 'room',
+        entityId: roomId,
+        payload: {
+          roomId,
+          policyRevision: revision.toString(),
+          policies: {
+            memberMessage: next.memberMessage,
+            memberInvite: next.memberInvite,
+            memberHistory: next.memberHistory,
+            memberJoin: next.memberJoin,
+            memberProfile: next.memberProfile,
+            memberMentionAll: next.memberMentionAll,
+          },
+          affectedMemberCount,
+        },
+      });
+      return { changed: true, affectedMemberCount };
+    });
+
+    if (outcome.changed) await this.#rooms.notifyWorkspaceChanged(roomId);
+    return {
+      room: await this.#rooms.getRoom(principal, roomId),
+      affectedMemberCount: outcome.affectedMemberCount,
+    };
+  }
+
+  /** Owner/admin announcement write; empty string clears it. Never a message. */
+  async setAnnouncement(
+    principal: NetworkPrincipal,
+    roomIdInput: string,
+    input: SetRoomAnnouncementInput,
+  ): Promise<SetRoomAnnouncementResult> {
+    if (principal.representative !== undefined) {
+      throw new AppError('FORBIDDEN', 'Representative scope cannot change the announcement');
+    }
+    if (typeof input.body !== 'string') {
+      throw new AppError('INVALID_ARGUMENT', 'announcement must be a string');
+    }
+    if (input.body.length > NETWORK_LIMITS.announcementMax) {
+      throw new AppError(
+        'LIMIT',
+        `The announcement can contain at most ${NETWORK_LIMITS.announcementMax} characters`,
+      );
+    }
+    const expected = parseSeq(
+      input.expectedAnnouncementRevision,
+      'expectedAnnouncementRevision',
+      1n,
+    );
+    const roomId = parseUuid(roomIdInput, 'roomId');
+
+    await this.#db.begin(async (tx) => {
+      const access = await loadRoomAccess(tx, principal, roomId, true);
+      requireRepresentativeWriter(access);
+      if (access.room.kind !== 'group') {
+        throw new AppError('INVALID_ARGUMENT', 'Direct rooms have no announcement');
+      }
+      requireRoomRole(access.membership, ['owner', 'admin']);
+      requireRevision(
+        access.room.announcement_revision,
+        expected,
+        'announcementRevision',
+        'Group announcement',
+      );
+      const revision = BigInt(access.room.announcement_revision) + 1n;
+      const bytes = new TextEncoder().encode(input.body).byteLength;
+      await tx`
+        update rooms
+        set announcement = ${input.body},
+            announcement_revision = announcement_revision + 1,
+            announcement_updated_at = now(),
+            announcement_updated_by = ${principal.userId},
+            updated_at = now()
+        where id = ${roomId}
+      `;
+      await appendEvent(tx, {
+        streamKey: roomStreamKey(roomId),
+        type: 'room.announcement.updated',
+        actorUserId: principal.userId,
+        entityType: 'room',
+        entityId: roomId,
+        payload: {
+          roomId,
+          announcementRevision: revision.toString(),
+          changedByUserId: principal.userId,
+          bytes,
+          cleared: input.body.length === 0,
+        },
+      });
+    });
+
+    return {
+      room: await this.#rooms.getRoom(principal, roomId),
+      cleared: input.body.length === 0,
+    };
   }
 
   async transferOwnership(
@@ -358,4 +551,56 @@ export class RoomGovernanceService {
     await this.#rooms.notifyWorkspaceChanged(roomId);
     return { roomId, dissolved: true, memberUserIds, replayed: false };
   }
+}
+
+function requireRevision(
+  actual: string | number | bigint,
+  expected: bigint,
+  field: string,
+  label: string,
+): void {
+  if (BigInt(actual) !== expected) {
+    throw new AppError('STALE_REVISION', `${label} changed; reload the room first`, {
+      details: [
+        { field, reason: `expected:${expected.toString()}:actual:${seqString(actual)}` },
+      ],
+    });
+  }
+}
+
+function samePolicies(left: RoomPolicies, right: RoomPolicies): boolean {
+  return (
+    left.memberMessage === right.memberMessage &&
+    left.memberInvite === right.memberInvite &&
+    left.memberHistory === right.memberHistory &&
+    left.memberJoin === right.memberJoin &&
+    left.memberProfile === right.memberProfile &&
+    left.memberMentionAll === right.memberMentionAll
+  );
+}
+
+/**
+ * Re-materializes every active membership boundary. V1 derives the boundary
+ * from the current policy on each read; V2 stores it on the membership, so a
+ * policy switch must rewrite it consistently for history, search and files.
+ */
+async function applyHistoryBoundary(
+  tx: DbExecutor,
+  roomId: string,
+  policy: RoomPolicies['memberHistory'],
+): Promise<number> {
+  const rows = policy === 'full'
+    ? ((await tx`
+        update room_memberships
+        set readable_from_seq = 0
+        where room_id = ${roomId} and left_at is null
+        returning id
+      `) as unknown as { id: string }[])
+    : ((await tx`
+        update room_memberships
+        set readable_from_seq = case when joined_seq = 0 then 0 else joined_seq + 1 end
+        where room_id = ${roomId} and left_at is null
+        returning id
+      `) as unknown as { id: string }[]);
+  return rows.length;
 }

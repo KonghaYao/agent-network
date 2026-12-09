@@ -17,20 +17,31 @@ import {
   inviteRoomMember,
   rejectJoinRequest,
   removeRoomMember,
+  setRoomAnnouncement,
   setRoomMemberRole,
+  setRoomPolicies,
   transferRoomOwnership,
+  type RoomPolicyPatch,
 } from '../api/governance';
 import { leaveRoom } from '../api/rooms';
-import type { RoomDetail, RoomInvitation, RoomJoinRequest, RoomMember } from '../api/types';
+import type {
+  RoomDetail,
+  RoomInvitation,
+  RoomJoinRequest,
+  RoomMember,
+  RoomPolicies,
+} from '../api/types';
 import { describeGovernanceError } from '../lib/governance-errors';
 import { roomRoleLabel } from '../lib/inbox-format';
 import { useGovernanceActions, useJoinRequests, useRoomInvitations } from '../hooks/use-governance';
+import { GovernanceAnnouncementTab } from './governance-announcement-tab';
 import { GovernanceInvitesTab } from './governance-invites-tab';
 import { GovernanceMembersTab } from './governance-members-tab';
+import { GovernancePolicyTab } from './governance-policy-tab';
 import { GovernanceRequestsTab } from './governance-requests-tab';
 import { GovernanceConfirmDialog } from './governance-confirm-dialog';
 
-type GovernanceTab = 'members' | 'invitations' | 'join-requests';
+type GovernanceTab = 'members' | 'invitations' | 'join-requests' | 'policy' | 'announcement';
 type ConfirmState =
   | { readonly kind: 'remove'; readonly member: RoomMember }
   | { readonly kind: 'leave' }
@@ -73,19 +84,52 @@ export function RoomGovernanceDialog({
             { id: 'members', label: '成员' },
             { id: 'invitations', label: `邀请（${String(invitations.data?.length ?? 0)}）` },
             { id: 'join-requests', label: `申请（${String(joinRequests.data?.length ?? 0)}）` },
+            { id: 'announcement', label: '公告' },
+            ...(isOwner ? ([{ id: 'policy', label: '策略' }] as const) : []),
           ] as const)
         : ([{ id: 'members', label: '成员' }] as const),
-    [invitations.data?.length, isManager, joinRequests.data?.length],
+    [invitations.data?.length, isManager, isOwner, joinRequests.data?.length],
   );
 
   const handleSetRole = (member: RoomMember, role: 'admin' | 'member') => {
     if (member.role === role) return;
     void run(
       `role:${member.userId}`,
-      () => setRoomMemberRole(room.id, member.userId, role),
+      () => setRoomMemberRole(room.id, member.userId, role, member.roleRevision),
       `已将 ${member.displayName} 设为${roomRoleLabel(role)}`,
     );
   };
+
+  const handleSavePolicy = async (next: RoomPolicies): Promise<boolean> => {
+    const patch: RoomPolicyPatch = { expectedPolicyRevision: room.policyRevision };
+    const changed: RoomPolicyPatch = { ...patch };
+    if (next.memberMessage !== room.policies.memberMessage) {
+      Object.assign(changed, { memberMessage: next.memberMessage });
+    }
+    if (next.memberInvite !== room.policies.memberInvite) {
+      Object.assign(changed, { memberInvite: next.memberInvite });
+    }
+    if (next.memberHistory !== room.policies.memberHistory) {
+      Object.assign(changed, { memberHistory: next.memberHistory });
+    }
+    if (next.memberJoin !== room.policies.memberJoin) {
+      Object.assign(changed, { memberJoin: next.memberJoin });
+    }
+    if (next.memberProfile !== room.policies.memberProfile) {
+      Object.assign(changed, { memberProfile: next.memberProfile });
+    }
+    if (next.memberMentionAll !== room.policies.memberMentionAll) {
+      Object.assign(changed, { memberMentionAll: next.memberMentionAll });
+    }
+    return run('policy:save', () => setRoomPolicies(room.id, changed), '群策略已更新');
+  };
+
+  const handleSaveAnnouncement = async (body: string): Promise<boolean> =>
+    run(
+      'announcement:save',
+      () => setRoomAnnouncement(room.id, body, room.announcement.revision),
+      body.length === 0 ? '群公告已清除' : '群公告已更新',
+    );
 
   const handleInvite = async (
     inviteeIds: readonly string[],
@@ -297,6 +341,22 @@ export function RoomGovernanceDialog({
                     onReject={handleReject}
                   />
                 ) : null}
+              </TabsContent>
+            ) : null}
+
+            {isManager ? (
+              <TabsContent value="announcement" className="min-h-0 flex-1 overflow-y-auto pr-1">
+                <GovernanceAnnouncementTab
+                  room={room}
+                  busy={busy}
+                  onSave={handleSaveAnnouncement}
+                />
+              </TabsContent>
+            ) : null}
+
+            {isOwner ? (
+              <TabsContent value="policy" className="min-h-0 flex-1 overflow-y-auto pr-1">
+                <GovernancePolicyTab room={room} busy={busy} onSave={handleSavePolicy} />
               </TabsContent>
             ) : null}
           </Tabs>

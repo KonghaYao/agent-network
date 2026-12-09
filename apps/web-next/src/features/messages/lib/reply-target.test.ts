@@ -31,6 +31,7 @@ function member(userId: string, displayName: string, kind: 'human' | 'agent'): R
     kind,
     role: 'member',
     generation: '1',
+    roleRevision: '1',
     joinedAt: '2026-11-04T09:00:00.000Z',
   };
 }

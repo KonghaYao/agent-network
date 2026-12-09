@@ -45,6 +45,8 @@ import {
   searchMockMessages,
   sendMockMessage,
   setMockMemberRole,
+  setMockRoomAnnouncement,
+  setMockRoomPolicies,
   transferMockOwnership,
   unpinMockMessage,
   uploadMockRoomAttachment,
@@ -1076,6 +1078,48 @@ export const handlers = [
     const member = setMockMemberRole(roomIdOf(params), String(params.userId ?? ''), body.role);
     if (member === null) return errorResponse(404, 'NOT_FOUND', 'Member not found');
     return HttpResponse.json({ member });
+  }),
+  http.patch('*/api/network/rooms/:roomId/policies', async ({ params, request }) => {
+    if (request.headers.get('x-csrf-token') === null) {
+      return errorResponse(403, 'FORBIDDEN', 'CSRF token missing');
+    }
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (body === null || typeof body.expectedPolicyRevision !== 'string') {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'expectedPolicyRevision is required');
+    }
+    const patch: Record<string, unknown> = {};
+    for (const field of [
+      'memberMessage',
+      'memberInvite',
+      'memberHistory',
+      'memberJoin',
+      'memberProfile',
+      'memberMentionAll',
+    ]) {
+      if (body[field] !== undefined) patch[field] = body[field];
+    }
+    const room = setMockRoomPolicies(roomIdOf(params), patch);
+    if (room === null) return errorResponse(404, 'NOT_FOUND', 'Room not found');
+    return HttpResponse.json({ room, affectedMemberCount: room.members.length });
+  }),
+  http.patch('*/api/network/rooms/:roomId/announcement', async ({ params, request }) => {
+    if (request.headers.get('x-csrf-token') === null) {
+      return errorResponse(403, 'FORBIDDEN', 'CSRF token missing');
+    }
+    const body = (await request.json().catch(() => null)) as {
+      announcement?: unknown;
+      expectedAnnouncementRevision?: unknown;
+    } | null;
+    if (
+      body === null ||
+      typeof body.announcement !== 'string' ||
+      typeof body.expectedAnnouncementRevision !== 'string'
+    ) {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'announcement is required');
+    }
+    const room = setMockRoomAnnouncement(roomIdOf(params), body.announcement);
+    if (room === null) return errorResponse(404, 'NOT_FOUND', 'Room not found');
+    return HttpResponse.json({ room, cleared: body.announcement.length === 0 });
   }),
   http.delete('*/api/network/rooms/:roomId/members/:userId', ({ params, request }) => {
     if (request.headers.get('x-csrf-token') === null) {

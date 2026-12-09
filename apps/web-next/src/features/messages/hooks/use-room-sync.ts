@@ -49,6 +49,8 @@ const ROOM_EVENTS = [
   'room.membership.removed',
   'room.membership.role_changed',
   'room.owner.transferred',
+  'room.policy.updated',
+  'room.announcement.updated',
   'membership',
   'reset',
 ] as const;
@@ -569,6 +571,12 @@ export function useRoomSync({
         if (type.startsWith('delivery.')) {
           const delivery = asDeliveryEvent(data);
           if (delivery !== null) applyDeliveryEvent(delivery);
+          return;
+        }
+        if (type === 'room.policy.updated' || type === 'room.announcement.updated') {
+          // Policies may change history visibility and capabilities; the
+          // announcement is fetched with room detail. Neither touches head_seq.
+          void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.detail(roomId) });
           return;
         }
         if (type === 'reset') {

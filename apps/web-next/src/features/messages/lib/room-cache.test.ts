@@ -14,6 +14,18 @@ const DETAIL: RoomDetail = {
   readableFromSeq: '1',
   unreadFromSeq: null,
   projectId: null,
+  policies: {
+    memberMessage: 'members',
+    memberInvite: 'owner_admin',
+    memberHistory: 'full',
+    memberJoin: 'open',
+    memberProfile: 'owner_admin',
+    memberMentionAll: 'owner_admin',
+  },
+  policyRevision: '1',
+  myRoleRevision: '1',
+  announcement: { body: '', revision: '1', updatedAt: null, updatedByUserId: null },
+  capabilities: { managePolicy: false, manageAnnouncement: false, mentionAll: false },
 };
 
 describe('room cache patches', () => {

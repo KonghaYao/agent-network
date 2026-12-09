@@ -38,6 +38,7 @@ import { InboxPanel } from './inbox-panel';
 import { MessageSearchPanel } from './message-search-panel';
 import { MessageTimeline } from './message-timeline';
 import { PinnedBar } from './pinned-bar';
+import { RoomAnnouncementBar } from './room-announcement-bar';
 import { PinnedDialog } from './pinned-dialog';
 import { RecallDialog } from './recall-dialog';
 
@@ -505,6 +506,8 @@ export function ChatPane({
           onClose={search.close}
         />
       ) : null}
+
+      <RoomAnnouncementBar body={detail.announcement.body} />
 
       <PinnedBar
         pins={pins.data ?? []}

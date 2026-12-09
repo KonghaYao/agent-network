@@ -6,6 +6,36 @@ export type MessageBodyFormat = 'markdown' | 'text';
 export type DeliveryStatus = 'pending' | 'claimed' | 'completed' | 'failed' | 'cancelled';
 export type DeliveryOriginKind = 'message' | 'task_assignment';
 
+/** `members` lets every active member act; `owner_admin` restricts to managers. */
+export type GroupMemberPolicy = 'members' | 'owner_admin';
+/** `full` reads all history; `from_join` starts at this membership's join. */
+export type GroupHistoryPolicy = 'from_join' | 'full';
+/** `approval` requires an owner/admin to approve a join request. */
+export type GroupJoinPolicy = 'open' | 'approval';
+
+export interface RoomPolicies {
+  readonly memberMessage: GroupMemberPolicy;
+  readonly memberInvite: GroupMemberPolicy;
+  readonly memberHistory: GroupHistoryPolicy;
+  readonly memberJoin: GroupJoinPolicy;
+  readonly memberProfile: GroupMemberPolicy;
+  readonly memberMentionAll: GroupMemberPolicy;
+}
+
+export interface RoomAnnouncement {
+  readonly body: string;
+  readonly revision: string;
+  readonly updatedAt: string | null;
+  readonly updatedByUserId: string | null;
+}
+
+/** Derived from the caller's role and the room policies; never cached. */
+export interface RoomCapabilities {
+  readonly managePolicy: boolean;
+  readonly manageAnnouncement: boolean;
+  readonly mentionAll: boolean;
+}
+
 export interface NetworkPrincipal {
   readonly userId: string;
   readonly organizationId: string;
@@ -26,6 +56,8 @@ export interface RoomMemberView {
   readonly kind: 'human' | 'agent';
   readonly role: 'owner' | 'admin' | 'member';
   readonly generation: string;
+  /** Advanced whenever this member's role changes; used for optimistic checks. */
+  readonly roleRevision: string;
   readonly joinedAt: string;
 }
 
@@ -59,6 +91,14 @@ export interface RoomDetail extends RoomSummary {
   readonly unreadFromSeq: string | null;
   /** Linked project for project group rooms; direct/personal groups are null. */
   readonly projectId: string | null;
+  /** Group policies; direct rooms report the defaults and never change them. */
+  readonly policies: RoomPolicies;
+  /** Optimistic concurrency token for `policies`. */
+  readonly policyRevision: string;
+  /** The caller's own role revision, for role updates by another manager. */
+  readonly myRoleRevision: string;
+  readonly announcement: RoomAnnouncement;
+  readonly capabilities: RoomCapabilities;
 }
 
 export interface RoomListCursor {
@@ -408,6 +448,34 @@ export interface TransferRoomOwnershipResult {
   readonly previousOwnerUserId: string;
   readonly newOwnerUserId: string;
   readonly replayed: boolean;
+}
+
+export interface SetRoomPolicyInput {
+  readonly memberMessage?: GroupMemberPolicy;
+  readonly memberInvite?: GroupMemberPolicy;
+  readonly memberHistory?: GroupHistoryPolicy;
+  readonly memberJoin?: GroupJoinPolicy;
+  readonly memberProfile?: GroupMemberPolicy;
+  readonly memberMentionAll?: GroupMemberPolicy;
+  /** Current `RoomDetail.policyRevision`; a mismatch returns STALE_REVISION. */
+  readonly expectedPolicyRevision: string;
+}
+
+export interface SetRoomPolicyResult {
+  readonly room: RoomDetail;
+  /** Members whose readable boundary moved when history policy changed. */
+  readonly affectedMemberCount: number;
+}
+
+export interface SetRoomAnnouncementInput {
+  readonly body: string;
+  /** Current `RoomDetail.announcement.revision`; mismatch returns STALE_REVISION. */
+  readonly expectedAnnouncementRevision: string;
+}
+
+export interface SetRoomAnnouncementResult {
+  readonly room: RoomDetail;
+  readonly cleared: boolean;
 }
 
 export interface DeliveryView {

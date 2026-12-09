@@ -245,4 +245,76 @@ describe('room governance', () => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith('当前角色无权执行这个群治理操作。');
     });
   });
+
+  it('lets the owner change group policies with the current revision', async () => {
+    const user = userEvent.setup();
+    renderGovernance('room_web_next');
+    const dialog = await openDialog();
+
+    await user.click(within(dialog).getByRole('tab', { name: '策略' }));
+    const tab = await within(dialog).findByTestId('governance-policy-tab');
+    await user.selectOptions(within(tab).getByLabelText('群历史'), 'from_join');
+    await user.click(within(tab).getByRole('button', { name: '保存策略' }));
+
+    await waitFor(() => {
+      expect(vi.mocked(toast.success)).toHaveBeenCalledWith('群策略已更新');
+    });
+    const room = getRoomDetail('room_web_next');
+    expect(room?.policies.memberHistory).toBe('from_join');
+  });
+
+  it('lets a manager publish and clear the announcement', async () => {
+    const user = userEvent.setup();
+    renderGovernance('room_web_next');
+    const dialog = await openDialog();
+
+    await user.click(within(dialog).getByRole('tab', { name: '公告' }));
+    const tab = await within(dialog).findByTestId('governance-announcement-tab');
+    const input = within(tab).getByLabelText('群公告内容');
+    await user.type(input, '周五发布窗口');
+    await user.click(within(tab).getByRole('button', { name: '保存公告' }));
+
+    await waitFor(() => {
+      expect(vi.mocked(toast.success)).toHaveBeenCalledWith('群公告已更新');
+    });
+    expect(getRoomDetail('room_web_next')?.announcement.body).toBe('周五发布窗口');
+
+    await user.clear(input);
+    await user.click(within(tab).getByRole('button', { name: '保存公告' }));
+    await waitFor(() => {
+      expect(getRoomDetail('room_web_next')?.announcement.body).toBe('');
+    });
+  });
+
+  it('hides policy and announcement tabs from plain members', async () => {
+    server.use(
+      http.get('*/api/network/rooms/:roomId', ({ params }) => {
+        const room = getRoomDetail(String((params as { roomId?: string }).roomId ?? ''));
+        if (room === null) {
+          return HttpResponse.json(
+            { error: { code: 'NOT_FOUND', message: 'Room not found' } },
+            { status: 404 },
+          );
+        }
+        const members = room.members.map((member) =>
+          member.userId === mockMe.user.id ? { ...member, role: 'member' as const } : member,
+        );
+        return HttpResponse.json({
+          room: {
+            ...room,
+            members,
+            capabilities: {
+              ...room.capabilities,
+              managePolicy: false,
+              manageAnnouncement: false,
+            },
+          },
+        });
+      }),
+    );
+    renderGovernance('room_web_next');
+    const dialog = await openDialog();
+    expect(within(dialog).queryByRole('tab', { name: '策略' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('tab', { name: '公告' })).not.toBeInTheDocument();
+  });
 });

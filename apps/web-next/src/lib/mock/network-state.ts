@@ -16,6 +16,7 @@ import type {
   MessageSearchScope,
   MessageTargetView,
   RoomAttachmentUpload,
+  RoomAnnouncement,
   RoomDetail,
   RoomInvitation,
   RoomInvitationStatus,
@@ -23,6 +24,7 @@ import type {
   RoomJoinRequestStatus,
   RoomMember,
   RoomPin,
+  RoomPolicies,
   SendMessageInput,
   SendMessageResult,
   TransferRoomOwnershipResult,
@@ -140,6 +142,8 @@ interface MockNetworkState {
   rooms: NetworkRoomSummary[];
   messages: Map<string, ChatMessage[]>;
   members: Map<string, RoomMember[]>;
+  policies: Map<string, RoomPolicies>;
+  announcements: Map<string, RoomAnnouncement>;
   readPositions: Map<string, string>;
   deliveries: MessageDelivery[];
   pins: RoomPin[];
@@ -150,6 +154,15 @@ interface MockNetworkState {
   inboxEvents: InboxEvent[];
 }
 
+const DEFAULT_MOCK_POLICIES: RoomPolicies = {
+  memberMessage: 'members',
+  memberInvite: 'owner_admin',
+  memberHistory: 'full',
+  memberJoin: 'open',
+  memberProfile: 'owner_admin',
+  memberMentionAll: 'owner_admin',
+};
+
 function buildMembers(people: readonly MockPerson[]): RoomMember[] {
   return people.map((person, index) => ({
     userId: person.userId,
@@ -157,6 +170,7 @@ function buildMembers(people: readonly MockPerson[]): RoomMember[] {
     kind: person.kind,
     role: person.userId === CURRENT_USER.userId ? 'owner' : index === 1 ? 'admin' : 'member',
     generation: '1',
+    roleRevision: '1',
     joinedAt: new Date(Date.now() - (30 + index) * 86_400_000).toISOString(),
   }));
 }
@@ -291,6 +305,8 @@ function createNetworkState(): MockNetworkState {
     rooms,
     messages,
     members,
+    policies: new Map(),
+    announcements: new Map(),
     readPositions: new Map(),
     pins: [],
     attachments: new Map(),
@@ -379,12 +395,29 @@ export function getRoomDetail(roomId: string): RoomDetail | null {
   const members = state.members.get(roomId) ?? [];
   const head = parseSeq(room.headSeq) ?? 0n;
   const boundary = head - BigInt(room.unreadCount) + 1n;
+  const me = members.find((member) => member.userId === CURRENT_USER.userId);
+  const role = me?.role ?? 'member';
+  const manager = role === 'owner' || role === 'admin';
   return {
     ...room,
     members,
     readableFromSeq: '1',
     unreadFromSeq: room.unreadCount > 0 ? (boundary > 1n ? boundary : 1n).toString() : null,
     projectId: null,
+    policies: state.policies.get(roomId) ?? DEFAULT_MOCK_POLICIES,
+    policyRevision: '1',
+    myRoleRevision: me?.roleRevision ?? '1',
+    announcement: state.announcements.get(roomId) ?? {
+      body: '',
+      revision: '1',
+      updatedAt: null,
+      updatedByUserId: null,
+    },
+    capabilities: {
+      managePolicy: room.kind === 'group' && role === 'owner',
+      manageAnnouncement: room.kind === 'group' && manager,
+      mentionAll: room.kind === 'direct' || manager,
+    },
   };
 }
 
@@ -799,6 +832,7 @@ export function acceptMockInvitation(invitationId: string): RoomDetail | null {
       kind: CURRENT_USER.kind,
       role: invitation.role,
       generation: '1',
+      roleRevision: '1',
       joinedAt: new Date().toISOString(),
     });
     state.members.set(room.id, members);
@@ -887,6 +921,7 @@ export function approveMockJoinRequest(roomId: string, requestId: string): RoomM
       kind: 'human',
       role: 'member',
       generation: '1',
+      roleRevision: '1',
       joinedAt: new Date().toISOString(),
     } satisfies RoomMember);
   if (existing === undefined) {
@@ -933,7 +968,11 @@ export function setMockMemberRole(
   const members = state.members.get(roomId);
   const member = members?.find((item) => item.userId === userId);
   if (members === undefined || member === undefined || member.role === 'owner') return null;
-  const updated: RoomMember = { ...member, role };
+  const updated: RoomMember = {
+    ...member,
+    role,
+    roleRevision: String(Number(member.roleRevision) + 1),
+  };
   state.members.set(
     roomId,
     members.map((item) => (item.userId === userId ? updated : item)),
@@ -944,6 +983,29 @@ export function setMockMemberRole(
       : room,
   );
   return updated;
+}
+
+export function setMockRoomPolicies(
+  roomId: string,
+  patch: Partial<RoomPolicies>,
+): RoomDetail | null {
+  const room = state.rooms.find((item) => item.id === roomId);
+  if (room === undefined) return null;
+  state.policies.set(roomId, { ...DEFAULT_MOCK_POLICIES, ...patch });
+  return getRoomDetail(roomId);
+}
+
+export function setMockRoomAnnouncement(roomId: string, body: string): RoomDetail | null {
+  const room = state.rooms.find((item) => item.id === roomId);
+  if (room === undefined) return null;
+  const previous = state.announcements.get(roomId);
+  state.announcements.set(roomId, {
+    body,
+    revision: String(Number(previous?.revision ?? '1') + 1),
+    updatedAt: new Date().toISOString(),
+    updatedByUserId: CURRENT_USER.userId,
+  });
+  return getRoomDetail(roomId);
 }
 
 export function removeMockRoomMember(roomId: string, userId: string): boolean {

@@ -66,7 +66,17 @@ export class RoomInvitationService {
       if (access.room.kind !== 'group') {
         throw new AppError('INVALID_ARGUMENT', 'Direct rooms cannot be invited to');
       }
-      requireRoomRole(access.membership, ['owner', 'admin']);
+      // Policy: `owner_admin` keeps invites with managers, `members` also lets
+      // an ordinary member send one. The default preserves the old behaviour.
+      if (
+        access.membership.role === 'member' &&
+        access.room.member_invite_policy === 'owner_admin'
+      ) {
+        throw new AppError('FORBIDDEN', 'Room policy restricts invitations to owners and admins', {
+          details: [{ field: 'memberInvite', reason: 'owner_admin' }],
+        });
+      }
+      requireRoomRole(access.membership, ['owner', 'admin', 'member']);
       if (inviteeUserId === principal.userId) {
         throw new AppError('INVALID_ARGUMENT', 'The user is already a room member');
       }

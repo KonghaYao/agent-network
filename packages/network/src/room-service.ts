@@ -42,6 +42,9 @@ import {
 } from './sql.ts';
 import {
   memberView,
+  roomAnnouncementFromRow,
+  roomCapabilitiesFromRow,
+  roomPoliciesFromRow,
   roomSummaryFromRow,
   type MemberRow,
   type MembershipRow,
@@ -555,14 +558,14 @@ export class RoomService {
       head_seq: string | number | bigint;
     }[];
     const generation = BigInt(generations[0]?.membership_generation ?? 0);
-    const readableFrom = BigInt(generations[0]?.head_seq ?? 0) + 1n;
+    const joinedSeq = BigInt(generations[0]?.head_seq ?? 0);
     await this.#insertMembership(
       tx,
       input.roomId,
       input.userId,
       generation,
       input.role,
-      readableFrom,
+      joinedSeq,
       input.invitedByUserId ?? null,
     );
 
@@ -768,13 +771,26 @@ export class RoomService {
     userId: string,
     generation: bigint | number,
     role: 'owner' | 'admin' | 'member',
-    readableFromSeq: bigint | number,
+    joinedSeq: bigint | number,
     invitedBy: string | null = null,
   ): Promise<void> {
     // Callers hold the room lock, so the event head cannot advance between the
     // boundary read and the membership.insert. A new member starts at the next
-    // room event and never catches up on pre-join history.
+    // room event and never catches up on pre-join history, unless the group's
+    // history policy is full (V1 default for groups).
     const eventHead = await currentStreamHead(tx, roomStreamKey(roomId));
+    const policies = (await tx`
+      select kind, member_history_policy from rooms where id = ${roomId} limit 1
+    `) as unknown as { kind: 'direct' | 'group'; member_history_policy: 'from_join' | 'full' }[];
+    const policy = policies[0];
+    // V1 parity: the founder (joined_seq 0) keeps the whole room readable;
+    // later joins start at the next sequence after their join point.
+    const readableFrom =
+      policy === undefined || policy.kind === 'direct' || policy.member_history_policy === 'full'
+        ? 0n
+        : BigInt(joinedSeq) === 0n
+          ? 0n
+          : BigInt(joinedSeq) + 1n;
     // Defensive: older leaves may predate the cleanup in revokeMembership.
     await tx`
       delete from read_positions where room_id = ${roomId} and user_id = ${userId}
@@ -782,10 +798,11 @@ export class RoomService {
     await tx`
       insert into room_memberships (
         room_id, user_id, generation, role, readable_from_seq,
-        readable_from_event_seq, invited_by
+        readable_from_event_seq, joined_seq, invited_by
       ) values (
         ${roomId}, ${userId}, ${generation.toString()}, ${role},
-        ${String(readableFromSeq)}, ${(eventHead + 1n).toString()}, ${invitedBy}
+        ${String(readableFrom)}, ${(eventHead + 1n).toString()},
+        ${String(joinedSeq)}, ${invitedBy}
       )
     `;
   }
@@ -849,6 +866,11 @@ export class RoomService {
       readableFromSeq: seqString(access.membership.readable_from_seq),
       unreadFromSeq,
       projectId: projectRows[0]?.project_id ?? null,
+      policies: roomPoliciesFromRow(access.room),
+      policyRevision: seqString(access.room.policy_revision),
+      myRoleRevision: seqString(access.membership.role_revision),
+      announcement: roomAnnouncementFromRow(access.room),
+      capabilities: roomCapabilitiesFromRow(access.room, access.membership.role),
     };
   }
 }

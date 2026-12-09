@@ -3,6 +3,9 @@ import { apiRequest } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query/keys';
 import type {
   DissolveRoomResult,
+  GroupHistoryPolicy,
+  GroupJoinPolicy,
+  GroupMemberPolicy,
   InviteRoomMemberResult,
   RoomDetail,
   RoomInvitation,
@@ -11,6 +14,26 @@ import type {
   RoomJoinRequestStatus,
   TransferRoomOwnershipResult,
 } from './types';
+
+export interface RoomPolicyPatch {
+  readonly memberMessage?: GroupMemberPolicy;
+  readonly memberInvite?: GroupMemberPolicy;
+  readonly memberHistory?: GroupHistoryPolicy;
+  readonly memberJoin?: GroupJoinPolicy;
+  readonly memberProfile?: GroupMemberPolicy;
+  readonly memberMentionAll?: GroupMemberPolicy;
+  readonly expectedPolicyRevision: string;
+}
+
+export interface SetRoomPolicyResponse {
+  readonly room: RoomDetail;
+  readonly affectedMemberCount: number;
+}
+
+export interface SetRoomAnnouncementResponse {
+  readonly room: RoomDetail;
+  readonly cleared: boolean;
+}
 
 function roomPath(roomId: string): string {
   return `/api/network/rooms/${encodeURIComponent(roomId)}`;
@@ -105,14 +128,39 @@ export async function setRoomMemberRole(
   roomId: string,
   userId: string,
   role: 'admin' | 'member',
+  expectedRoleRevision?: string,
 ): Promise<void> {
   await apiRequest<{ member: unknown }>(
     `${roomPath(roomId)}/members/${encodeURIComponent(userId)}`,
     {
       method: 'PATCH',
-      body: JSON.stringify({ role }),
+      body: JSON.stringify({
+        role,
+        ...(expectedRoleRevision === undefined ? {} : { expectedRoleRevision }),
+      }),
     },
   );
+}
+
+export function setRoomPolicies(
+  roomId: string,
+  patch: RoomPolicyPatch,
+): Promise<SetRoomPolicyResponse> {
+  return apiRequest<SetRoomPolicyResponse>(`${roomPath(roomId)}/policies`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
+export function setRoomAnnouncement(
+  roomId: string,
+  announcement: string,
+  expectedAnnouncementRevision: string,
+): Promise<SetRoomAnnouncementResponse> {
+  return apiRequest<SetRoomAnnouncementResponse>(`${roomPath(roomId)}/announcement`, {
+    method: 'PATCH',
+    body: JSON.stringify({ announcement, expectedAnnouncementRevision }),
+  });
 }
 
 export async function removeRoomMember(roomId: string, userId: string): Promise<void> {

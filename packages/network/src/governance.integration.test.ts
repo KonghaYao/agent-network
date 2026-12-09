@@ -58,6 +58,14 @@ describeDb('room governance and message moderation (real PostgreSQL)', () => {
     const fixture = await seedFixture(requireDb(), false);
     const handle = { db: requireDb(), network: requireNetwork() };
     const room = await createGroup(handle, fixture.human1, [fixture.human2]);
+
+    // These scenarios exercise the V1 `from_join` boundary explicitly; the
+    // default for new groups is full history.
+    const policy = await requireNetwork().rooms.getRoom(principal(fixture.human1), room.id);
+    await requireNetwork().governance.setPolicy(principal(fixture.human1), room.id, {
+      memberHistory: 'from_join',
+      expectedPolicyRevision: policy.policyRevision,
+    });
     await sendTo(handle, room.id, fixture.human1, fixture.human2, {
       clientMessageId: 'before-invite',
       body: 'before invite secret',
@@ -205,6 +213,14 @@ describeDb('room governance and message moderation (real PostgreSQL)', () => {
     const fixture = await seedFixture(requireDb(), false);
     const handle = { db: requireDb(), network: requireNetwork() };
     const room = await createGroup(handle, fixture.human1, [fixture.human2]);
+
+    // These scenarios exercise the V1 `from_join` boundary explicitly; the
+    // default for new groups is full history.
+    const policy = await requireNetwork().rooms.getRoom(principal(fixture.human1), room.id);
+    await requireNetwork().governance.setPolicy(principal(fixture.human1), room.id, {
+      memberHistory: 'from_join',
+      expectedPolicyRevision: policy.policyRevision,
+    });
     await sendTo(handle, room.id, fixture.human1, fixture.human2, {
       clientMessageId: 'join-before',
       body: 'before join',
@@ -369,6 +385,14 @@ describeDb('room governance and message moderation (real PostgreSQL)', () => {
     const fixture = await seedFixture(requireDb(), false);
     const handle = { db: requireDb(), network: requireNetwork() };
     const room = await createGroup(handle, fixture.human1, [fixture.human2]);
+
+    // These scenarios exercise the V1 `from_join` boundary explicitly; the
+    // default for new groups is full history.
+    const policy = await requireNetwork().rooms.getRoom(principal(fixture.human1), room.id);
+    await requireNetwork().governance.setPolicy(principal(fixture.human1), room.id, {
+      memberHistory: 'from_join',
+      expectedPolicyRevision: policy.policyRevision,
+    });
     await sendTo(handle, room.id, fixture.human1, fixture.human2, {
       clientMessageId: 'leave-before',
       body: 'old history',
@@ -820,6 +844,382 @@ describeDb('room governance and message moderation (real PostgreSQL)', () => {
     expect(events.map((row) => row.type)).toEqual(
       expect.arrayContaining(['project.room.member_added', 'project.room.dissolved']),
     );
+  });
+
+  test('group policies are owner-only and guarded by policy_revision', async () => {
+    const fixture = await seedFixture(requireDb(), false);
+    const handle = { db: requireDb(), network: requireNetwork() };
+    const room = await createGroup(handle, fixture.human1, [fixture.human2]);
+
+    const initial = await requireNetwork().rooms.getRoom(principal(fixture.human1), room.id);
+    expect(initial.policies).toEqual({
+      memberMessage: 'members',
+      memberInvite: 'owner_admin',
+      memberHistory: 'full',
+      memberJoin: 'open',
+      memberProfile: 'owner_admin',
+      memberMentionAll: 'owner_admin',
+    });
+    expect(initial.policyRevision).toBe('1');
+    expect(initial.myRoleRevision).toBe('1');
+
+    await expectAppError(
+      requireNetwork().governance.setPolicy(principal(fixture.human2), room.id, {
+        memberMessage: 'owner_admin',
+        expectedPolicyRevision: '1',
+      }),
+      'FORBIDDEN',
+    );
+
+    const updated = await requireNetwork().governance.setPolicy(
+      principal(fixture.human1),
+      room.id,
+      { memberMessage: 'owner_admin', expectedPolicyRevision: '1' },
+    );
+    expect(updated.room.policies.memberMessage).toBe('owner_admin');
+    expect(updated.room.policyRevision).toBe('2');
+    expect(updated.affectedMemberCount).toBe(0);
+
+    const stale = await expectAppError(
+      requireNetwork().governance.setPolicy(principal(fixture.human1), room.id, {
+        memberInvite: 'members',
+        expectedPolicyRevision: '1',
+      }),
+      'STALE_REVISION',
+    );
+    expect(stale.details?.[0]?.field).toBe('policyRevision');
+
+    // The policy is enforced for ordinary members, not just exposed.
+    await expectAppError(
+      requireNetwork().messages.sendMessage(principal(fixture.human2), room.id, {
+        clientMessageId: 'blocked-member-send',
+        body: 'blocked',
+      }),
+      'FORBIDDEN',
+    );
+    const ownerSend = await requireNetwork().messages.sendMessage(
+      principal(fixture.human1),
+      room.id,
+      { clientMessageId: 'owner-send', body: 'allowed' },
+    );
+    expect(ownerSend.message.body).toBe('allowed');
+  });
+
+  test('member_invite policy lets ordinary members invite only when opened', async () => {
+    const fixture = await seedFixture(requireDb(), false);
+    const handle = { db: requireDb(), network: requireNetwork() };
+    const room = await createGroup(handle, fixture.human1, [fixture.human2]);
+
+    await expectAppError(
+      requireNetwork().invitations.invite(principal(fixture.human2), room.id, {
+        inviteeUserId: fixture.agentB,
+      }),
+      'FORBIDDEN',
+    );
+
+    const roomView = await requireNetwork().rooms.getRoom(principal(fixture.human1), room.id);
+    await requireNetwork().governance.setPolicy(principal(fixture.human1), room.id, {
+      memberInvite: 'members',
+      expectedPolicyRevision: roomView.policyRevision,
+    });
+    const invitation = await requireNetwork().invitations.invite(
+      principal(fixture.human2),
+      room.id,
+      { inviteeUserId: fixture.agentB },
+    );
+    expect(invitation.invitation.inviteeUserId).toBe(fixture.agentB);
+    expect(invitation.invitation.status).toBe('pending');
+  });
+
+  test('history policy switches re-materialize every membership boundary', async () => {
+    const fixture = await seedFixture(requireDb(), false);
+    const handle = { db: requireDb(), network: requireNetwork() };
+    const room = await createGroup(handle, fixture.human1, [fixture.human2]);
+    await sendTo(handle, room.id, fixture.human1, fixture.human2, {
+      clientMessageId: 'before-agent',
+      body: 'pre-join secret',
+    });
+
+    const invite = await requireNetwork().invitations.invite(
+      principal(fixture.human1),
+      room.id,
+      { inviteeUserId: fixture.agentA },
+    );
+    await requireNetwork().invitations.accept(
+      principal(fixture.agentA, 'agent'),
+      invite.invitation.id,
+    );
+
+    // V1 default for groups is full history: the invited Agent sees the
+    // message that existed before it joined.
+    const full = await requireNetwork().rooms.getRoom(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+    );
+    expect(full.policies.memberHistory).toBe('full');
+    expect(BigInt(full.readableFromSeq)).toBe(0n);
+    const before = await requireNetwork().messages.listMessages(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+    );
+    expect(before.messages.map((message) => message.body)).toEqual(['pre-join secret']);
+
+    const tightened = await requireNetwork().governance.setPolicy(
+      principal(fixture.human1),
+      room.id,
+      { memberHistory: 'from_join', expectedPolicyRevision: full.policyRevision },
+    );
+    expect(tightened.room.policies.memberHistory).toBe('from_join');
+    expect(tightened.affectedMemberCount).toBe(3);
+    const narrowed = await requireNetwork().rooms.getRoom(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+    );
+    // The Agent joined after seq 1, so its boundary starts at 2.
+    expect(BigInt(narrowed.readableFromSeq)).toBe(2n);
+    const hidden = await requireNetwork().messages.listMessages(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+    );
+    expect(hidden.messages).toEqual([]);
+
+    const reopened = await requireNetwork().governance.setPolicy(
+      principal(fixture.human1),
+      room.id,
+      { memberHistory: 'full', expectedPolicyRevision: narrowed.policyRevision },
+    );
+    expect(reopened.affectedMemberCount).toBe(3);
+    const restored = await requireNetwork().rooms.getRoom(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+    );
+    expect(BigInt(restored.readableFromSeq)).toBe(0n);
+    const visible = await requireNetwork().messages.listMessages(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+    );
+    expect(visible.messages.map((message) => message.body)).toEqual(['pre-join secret']);
+  });
+
+  test('announcement is manager-writable metadata with its own revision', async () => {
+    const fixture = await seedFixture(requireDb(), false);
+    const handle = { db: requireDb(), network: requireNetwork() };
+    const room = await createGroup(handle, fixture.human1, [fixture.human2]);
+    const initial = await requireNetwork().rooms.getRoom(principal(fixture.human1), room.id);
+    expect(initial.announcement).toEqual({
+      body: '',
+      revision: '1',
+      updatedAt: null,
+      updatedByUserId: null,
+    });
+
+    await expectAppError(
+      requireNetwork().governance.setAnnouncement(principal(fixture.human2), room.id, {
+        body: 'members cannot edit',
+        expectedAnnouncementRevision: '1',
+      }),
+      'FORBIDDEN',
+    );
+
+    await requireNetwork().governance.setMemberRole(
+      principal(fixture.human1),
+      room.id,
+      fixture.human2,
+      'admin',
+      '1',
+    );
+    const set = await requireNetwork().governance.setAnnouncement(
+      principal(fixture.human2),
+      room.id,
+      { body: '周五发布', expectedAnnouncementRevision: '1' },
+    );
+    expect(set.room.announcement.body).toBe('周五发布');
+    expect(set.room.announcement.revision).toBe('2');
+    expect(set.room.announcement.updatedByUserId).toBe(fixture.human2);
+    expect(set.cleared).toBe(false);
+
+    const stale = await expectAppError(
+      requireNetwork().governance.setAnnouncement(principal(fixture.human1), room.id, {
+        body: 'stale overwrite',
+        expectedAnnouncementRevision: '1',
+      }),
+      'STALE_REVISION',
+    );
+    expect(stale.details?.[0]?.field).toBe('announcementRevision');
+
+    const headBefore = set.room.headSeq;
+    const cleared = await requireNetwork().governance.setAnnouncement(
+      principal(fixture.human1),
+      room.id,
+      { body: '', expectedAnnouncementRevision: '2' },
+    );
+    expect(cleared.room.announcement.body).toBe('');
+    expect(cleared.room.announcement.revision).toBe('3');
+    expect(cleared.cleared).toBe(true);
+    // Announcement is metadata: it never advances the room sequence.
+    expect(cleared.room.headSeq).toBe(headBefore);
+  });
+
+  test('role_revision advances on role changes and guards stale writes', async () => {
+    const fixture = await seedFixture(requireDb(), false);
+    const handle = { db: requireDb(), network: requireNetwork() };
+    const room = await createGroup(handle, fixture.human1, [fixture.human2]);
+
+    const stale = await expectAppError(
+      requireNetwork().governance.setMemberRole(
+        principal(fixture.human1),
+        room.id,
+        fixture.human2,
+        'admin',
+        '9',
+      ),
+      'STALE_REVISION',
+    );
+    expect(stale.details?.[0]?.field).toBe('expectedRoleRevision');
+
+    const promoted = await requireNetwork().governance.setMemberRole(
+      principal(fixture.human1),
+      room.id,
+      fixture.human2,
+      'admin',
+      '1',
+    );
+    expect(promoted.role).toBe('admin');
+    expect(promoted.roleRevision).toBe('2');
+
+    const demoted = await requireNetwork().governance.setMemberRole(
+      principal(fixture.human1),
+      room.id,
+      fixture.human2,
+      'member',
+      '2',
+    );
+    expect(demoted.roleRevision).toBe('3');
+    const detail = await requireNetwork().rooms.getRoom(principal(fixture.human2), room.id);
+    const me = detail.members.find((member) => member.userId === fixture.human2);
+    expect(me?.roleRevision).toBe('3');
+    expect(detail.myRoleRevision).toBe('3');
+  });
+
+  test('@所有人 follows member_mention_all and only reminds humans', async () => {
+    const fixture = await seedFixture(requireDb(), false);
+    const handle = { db: requireDb(), network: requireNetwork() };
+    const room = await createGroup(handle, fixture.human1, [fixture.human2]);
+    const invite = await requireNetwork().invitations.invite(
+      principal(fixture.human1),
+      room.id,
+      { inviteeUserId: fixture.agentA },
+    );
+    await requireNetwork().invitations.accept(
+      principal(fixture.agentA, 'agent'),
+      invite.invitation.id,
+    );
+
+    const denied = await expectAppError(
+      requireNetwork().messages.sendMessage(principal(fixture.human2), room.id, {
+        clientMessageId: 'mention-all-denied',
+        body: '@所有人 请查看',
+      }),
+      'FORBIDDEN',
+    );
+    expect(denied.details?.[0]?.field).toBe('memberMentionAll');
+
+    const before = await requireNetwork().rooms.getRoom(principal(fixture.human1), room.id);
+    expect(before.capabilities.mentionAll).toBe(true);
+    const memberView = await requireNetwork().rooms.getRoom(principal(fixture.human2), room.id);
+    expect(memberView.capabilities.mentionAll).toBe(false);
+
+    await requireNetwork().governance.setPolicy(principal(fixture.human1), room.id, {
+      memberMentionAll: 'members',
+      expectedPolicyRevision: before.policyRevision,
+    });
+    const opened = await requireNetwork().rooms.getRoom(principal(fixture.human2), room.id);
+    expect(opened.capabilities.mentionAll).toBe(true);
+
+    const sent = await requireNetwork().messages.sendMessage(
+      principal(fixture.human2),
+      room.id,
+      { clientMessageId: 'mention-all-ok', body: '@所有人 请查看' },
+    );
+    expect(sent.deliveries).toEqual([]);
+    const targets = sent.message.targets;
+    expect(targets).toHaveLength(1);
+    expect(targets[0]).toEqual(
+      expect.objectContaining({
+        userId: fixture.human1,
+        kind: 'human',
+        mention: true,
+        invoke: false,
+      }),
+    );
+  });
+
+  test('governance HTTP routes expose policies and announcement', async () => {
+    const fixture = await seedFixture(requireDb(), false);
+    const app = buildTestApp(requireDb(), requireNetwork());
+    const session1 = await seedSession(requireDb(), fixture.human1);
+    const session2 = await seedSession(requireDb(), fixture.human2);
+    const room = await createGroup(
+      { db: requireDb(), network: requireNetwork() },
+      fixture.human1,
+      [fixture.human2],
+    );
+    const detail = await requireNetwork().rooms.getRoom(principal(fixture.human1), room.id);
+
+    const policyHeaders = {
+      'content-type': 'application/json',
+      cookie: session1.cookie,
+      'x-csrf-token': session1.csrf,
+    };
+    const denied = await app.request(`/api/network/rooms/${room.id}/policies`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        cookie: session2.cookie,
+        'x-csrf-token': session2.csrf,
+      },
+      body: JSON.stringify({
+        memberMessage: 'owner_admin',
+        expectedPolicyRevision: detail.policyRevision,
+      }),
+    });
+    expect(denied.status).toBe(403);
+
+    const policies = await app.request(`/api/network/rooms/${room.id}/policies`, {
+      method: 'PATCH',
+      headers: policyHeaders,
+      body: JSON.stringify({
+        memberHistory: 'from_join',
+        expectedPolicyRevision: detail.policyRevision,
+      }),
+    });
+    expect(policies.status).toBe(200);
+    const policyBody = (await policies.json()) as {
+      room: { policies: { memberHistory: string }; policyRevision: string };
+    };
+    expect(policyBody.room.policies.memberHistory).toBe('from_join');
+    expect(policyBody.room.policyRevision).toBe('2');
+
+    const announcement = await app.request(
+      `/api/network/rooms/${room.id}/announcement`,
+      {
+        method: 'PATCH',
+        headers: policyHeaders,
+        body: JSON.stringify({
+          announcement: '发布窗口：周五',
+          expectedAnnouncementRevision: '1',
+        }),
+      },
+    );
+    expect(announcement.status).toBe(200);
+    const announcementBody = (await announcement.json()) as {
+      room: { announcement: { body: string; revision: string } };
+      cleared: boolean;
+    };
+    expect(announcementBody.room.announcement).toEqual(
+      expect.objectContaining({ body: '发布窗口：周五', revision: '2' }),
+    );
+    expect(announcementBody.cleared).toBe(false);
   });
 
   test('governance HTTP routes enforce CSRF, roles and Agent Bearer', async () => {

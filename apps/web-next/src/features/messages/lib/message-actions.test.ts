@@ -9,6 +9,7 @@ function member(role: RoomMember['role']): RoomMember {
     kind: 'human',
     role,
     generation: '1',
+    roleRevision: '1',
     joinedAt: '2026-11-04T09:00:00.000Z',
   };
 }

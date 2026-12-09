@@ -127,6 +127,16 @@ export class MessageService {  readonly #db: Db;
       const access = await loadRoomAccess(tx, principal, roomId, true);
       requireRepresentativeWriter(access);
       requireMembershipGeneration(access.membership, normalized.senderGeneration ?? undefined);
+      // Group policy: when members may not post, only owner/admin can send.
+      if (
+        access.room.kind === 'group' &&
+        access.membership.role === 'member' &&
+        access.room.member_message_policy === 'owner_admin'
+      ) {
+        throw new AppError('FORBIDDEN', 'Only owners and admins can send in this group', {
+          details: [{ field: 'memberMessage', reason: 'owner_admin' }],
+        });
+      }
       if (access.room.kind === 'direct') {
         const peer = directPeerUserId(
           access.room.direct_user_low,
@@ -184,9 +194,32 @@ export class MessageService {  readonly #db: Db;
         (normalized.targetsProvided === false ||
           (normalized.targets.length === 0 && principal.kind === 'human'));
       let targets: readonly NormalizedTarget[] = normalized.targets;
+      let mentionAllExpanded = false;
       if (shouldResolveTextTargets) {
         const members = await loadMentionMembers(tx, roomId);
-        targets = resolveGroupTextTargets(normalized.body, principal.userId, members).targets;
+        const resolved = resolveGroupTextTargets(normalized.body, principal.userId, members);
+        targets = resolved.targets;
+        if (resolved.mentionAll) {
+          if (
+            access.membership.role === 'member' &&
+            access.room.member_mention_all_policy === 'owner_admin'
+          ) {
+            throw new AppError('FORBIDDEN', '@所有人 requires owner or admin permission', {
+              details: [{ field: 'memberMentionAll', reason: 'owner_admin' }],
+            });
+          }
+          const explicitMentions = targets.filter((target) => target.mention).length;
+          if (explicitMentions > NETWORK_LIMITS.mentionMax) {
+            throw new AppError(
+              'INVALID_ARGUMENT',
+              `A message can mention at most ${NETWORK_LIMITS.mentionMax} members`,
+            );
+          }
+          // V1 parity: @所有人 only reminds humans; it never dispatches Agents
+          // and the expanded reminder set is not capped by the explicit limit.
+          targets = mergeMentionAllTargets(targets, members, principal.userId);
+          mentionAllExpanded = true;
+        }
       }
 
       const targetIds = targets.map((target) => target.userId);
@@ -221,7 +254,7 @@ export class MessageService {  readonly #db: Db;
         );
       }
       const mentionCount = targets.filter((target) => target.mention).length;
-      if (mentionCount > NETWORK_LIMITS.mentionMax) {
+      if (!mentionAllExpanded && mentionCount > NETWORK_LIMITS.mentionMax) {
         throw new AppError(
           'INVALID_ARGUMENT',
           `A message can mention at most ${NETWORK_LIMITS.mentionMax} members`,
@@ -1082,6 +1115,29 @@ async function loadMentionMembers(
     displayName: row.display_name,
     kind: row.kind,
   }));
+}
+
+/**
+ * `@所有人` adds mention-only targets for every other human member. Existing
+ * targets keep their flags, so an explicitly invoked Agent still gets a
+ * delivery while humans only receive a reminder.
+ */
+function mergeMentionAllTargets(
+  targets: readonly NormalizedTarget[],
+  members: readonly MentionMember[],
+  senderUserId: string,
+): NormalizedTarget[] {
+  const merged = new Map(targets.map((target) => [target.userId, target]));
+  for (const member of members) {
+    if (member.kind !== 'human' || member.userId === senderUserId) continue;
+    const existing = merged.get(member.userId);
+    merged.set(member.userId, {
+      userId: member.userId,
+      mention: true,
+      invoke: existing?.invoke ?? false,
+    });
+  }
+  return [...merged.values()];
 }
 
 async function loadTargetKinds(
