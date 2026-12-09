@@ -1,0 +1,36 @@
+{
+  "app": "https://tmp-1.peri-code.dev",
+  "sourceRoom": "124366c4-9fa4-4747-acb4-bf0f466f39f5",
+  "targetRoom": "ba25c7d4-c346-498c-adc3-ddef2c84b15c",
+  "stamp": "20261209T033315Z",
+  "total": 3,
+  "passed": 3,
+  "failed": 0,
+  "results": [
+    {
+      "id": "forward-sent",
+      "name": "forward dialog sends to the selected direct room",
+      "ok": true,
+      "detail": {
+        "messageId": "da73eb50-3787-4658-85dd-9b26cfdbab9b"
+      }
+    },
+    {
+      "id": "forward-shape",
+      "name": "forwarded body includes note, sender header and safe quote summary",
+      "ok": true,
+      "detail": {
+        "body": "m6-32 UI 转发已发送 20261209T033315Z\n【转发消息】乙：\nm6-32 UI 引用回复 20261209T033054Z\n\n> 引用 甲：m6-32 UI 引用父消息 20261209T033054Z"
+      }
+    },
+    {
+      "id": "forward-no-attachment",
+      "name": "forwarded message has no attachments or dispatch targets",
+      "ok": true,
+      "detail": {
+        "attachments": [],
+        "targets": []
+      }
+    }
+  ]
+}

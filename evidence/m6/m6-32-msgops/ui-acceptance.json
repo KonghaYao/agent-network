@@ -1,0 +1,140 @@
+{
+  "app": "https://tmp-1.peri-code.dev",
+  "room": "124366c4-9fa4-4747-acb4-bf0f466f39f5",
+  "stamp": "20261209T033054Z",
+  "total": 17,
+  "passed": 17,
+  "failed": 0,
+  "results": [
+    {
+      "id": "room",
+      "name": "using the m6_jia / m6_yi direct room",
+      "ok": true,
+      "detail": {
+        "roomId": "124366c4-9fa4-4747-acb4-bf0f466f39f5"
+      }
+    },
+    {
+      "id": "fixture-parent",
+      "name": "direct parent message committed",
+      "ok": true,
+      "detail": {
+        "id": "1259a908-02ae-4097-a12a-91c622bc1080",
+        "status": 200
+      }
+    },
+    {
+      "id": "fixture-reply",
+      "name": "direct reply committed",
+      "ok": true,
+      "detail": {
+        "id": "e8a838a0-e4cf-4279-8f32-9a20604c9162",
+        "status": 200
+      }
+    },
+    {
+      "id": "quote-own-label",
+      "name": "a reply to the viewer’s own message renders 我：preview",
+      "ok": true,
+      "detail": {
+        "text": "我：m6-32 UI 引用父消息 20261209T033054Z"
+      }
+    },
+    {
+      "id": "quote-outside-bubble",
+      "name": "quote card is rendered outside the bubble",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "menu-always",
+      "name": "ordinary message menu has reply/copy/forward",
+      "ok": true,
+      "detail": {
+        "items": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "copy-clipboard",
+      "name": "copy writes the authoritative body to clipboard",
+      "ok": true,
+      "detail": {
+        "copied": "m6-32 UI 引用回复 20261209T033054Z"
+      }
+    },
+    {
+      "id": "context-menu",
+      "name": "right click opens the same action menu",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "forward-dialog",
+      "name": "forward dialog lists target conversations",
+      "ok": true,
+      "detail": {
+        "options": 22
+      }
+    },
+    {
+      "id": "recall-fixture",
+      "name": "direct message sent from the composer",
+      "ok": true,
+      "detail": {
+        "id": "44a50f22-cf85-42be-ace1-b19e9c75d1a2"
+      }
+    },
+    {
+      "id": "reedit",
+      "name": "recalled body with a local cache is restored into the composer",
+      "ok": true,
+      "detail": {
+        "value": "m6-32 UI 撤回原文 20261209T033054Z"
+      }
+    },
+    {
+      "id": "draft-refresh",
+      "name": "draft survives a page reload",
+      "ok": true,
+      "detail": {
+        "value": "m6-32 UI 草稿 20261209T033054Z"
+      }
+    },
+    {
+      "id": "quote-jump",
+      "name": "clicking a loaded quote does not report a missing target",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "mobile-overflow",
+      "name": "quote card does not overflow the mobile viewport",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "mobile-menu",
+      "name": "mobile action menu opens",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "yi-quote",
+      "name": "m6_yi sees the quoted parent with the sender label",
+      "ok": true,
+      "detail": {
+        "text": "甲：m6-32 UI 引用父消息 20261209T033054Z"
+      }
+    },
+    {
+      "id": "yi-menu",
+      "name": "m6_yi can open copy/forward on the reply",
+      "ok": true,
+      "detail": {}
+    }
+  ]
+}

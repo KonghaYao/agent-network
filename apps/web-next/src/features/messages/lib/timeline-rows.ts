@@ -191,6 +191,8 @@ export function estimateRowSize(row: TimelineRow | undefined): number {
   const lines = Math.min(8, Math.max(1, Math.ceil(row.message.body.length / 30)));
   const meta = row.message.attachments.length > 0 ? 18 : 0;
   const targets = row.message.targets.length > 0 ? 20 : 0;
+  // The V1-aligned quote card sits outside the bubble and adds one row.
+  const quote = row.message.replyToMessageId === null ? 0 : 30;
   const base = row.showSender ? 54 : 24;
-  return base + lines * 21 + meta + targets;
+  return base + lines * 21 + meta + targets + quote;
 }

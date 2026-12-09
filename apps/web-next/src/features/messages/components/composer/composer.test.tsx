@@ -7,6 +7,7 @@ import type { MentionSuggestion } from '../../api/types';
 import type { PickableMember } from '../../hooks/use-composer';
 import type { OutgoingMessage, ReplyTarget } from '../../lib/composer-draft';
 import {
+  composerDraftStorageKey,
   resetComposerDrafts,
   writeComposerDraft,
   type ComposerTarget,
@@ -21,7 +22,22 @@ const MEMBERS: readonly { userId: string; displayName: string; kind: PersonKind 
   { userId: 'user_chen', displayName: '陈默', kind: 'human' },
   { userId: 'agent_nova', displayName: 'Nova', kind: 'agent' },
   { userId: 'agent_vega', displayName: 'Vega', kind: 'agent' },
+  { userId: 'agent_atlas', displayName: 'Atlas', kind: 'agent' },
+  { userId: 'agent_echo', displayName: 'Echo', kind: 'agent' },
+  { userId: 'agent_flux', displayName: 'Flux', kind: 'agent' },
+  { userId: 'agent_gaia', displayName: 'Gaia', kind: 'agent' },
+  { userId: 'agent_helix', displayName: 'Helix', kind: 'agent' },
 ];
+
+const AGENT_TARGETS: readonly ComposerTarget[] = MEMBERS.filter(
+  (member) => member.kind === 'agent',
+).map((member) => ({
+  userId: member.userId,
+  displayName: member.displayName,
+  kind: 'agent',
+  mention: false,
+  invoke: true,
+}));
 
 function suggestion(
   userId: string,
@@ -133,6 +149,11 @@ describe('Composer IME and keyboard', () => {
     await waitFor(() => {
       expect(textarea.value).toBe('');
     });
+    await waitFor(() => {
+      expect(
+        window.localStorage.getItem(composerDraftStorageKey('user_self', 'room_test')),
+      ).toBeNull();
+    });
   });
 
   it('does not send while a composition is active or immediately after compositionend', async () => {
@@ -230,17 +251,10 @@ describe('Composer idempotent retry', () => {
   });
 
   it('blocks a restored draft that exceeds the invoke cap', () => {
-    const nine: ComposerTarget[] = Array.from({ length: 9 }, (_, index) => ({
-      userId: `agent_${String(index)}`,
-      displayName: `Agent ${String(index)}`,
-      kind: 'agent',
-      mention: false,
-      invoke: true,
-    }));
-    writeComposerDraft('room_test', {
+    writeComposerDraft('user_self', 'room_test', {
       body: '派活',
       bodyFormat: 'markdown',
-      targets: nine,
+      targets: AGENT_TARGETS,
       replyTo: null,
       identity: null,
     });
@@ -340,14 +354,8 @@ describe('Composer mentions and invoke targets', () => {
   });
 
   it('blocks @-mentioning another Agent past the invoke cap', () => {
-    const eight: ComposerTarget[] = Array.from({ length: 8 }, (_, index) => ({
-      userId: `agent_${String(index)}`,
-      displayName: `Agent ${String(index)}`,
-      kind: 'agent',
-      mention: false,
-      invoke: true,
-    }));
-    writeComposerDraft('room_test', {
+    const eight = AGENT_TARGETS.filter((target) => target.userId !== 'agent_peri');
+    writeComposerDraft('user_self', 'room_test', {
       body: '已经满员',
       bodyFormat: 'markdown',
       targets: eight,
@@ -491,7 +499,7 @@ describe('Composer frequent mention suggestions', () => {
     expect(options[0]).toHaveTextContent('Orion');
     expect(options[1]).toHaveTextContent('林可');
     expect(options[2]).toHaveTextContent('Peri');
-    expect(options).toHaveLength(6);
+    expect(options).toHaveLength(MEMBERS.length - 1);
     expect(within(screen.getByRole('listbox')).getAllByText('Peri')).toHaveLength(1);
 
     const orion = screen.getByTestId('mention-suggestion-agent_orion');
@@ -678,12 +686,15 @@ describe('Composer reply and drafts', () => {
     ]);
   });
 
-  it('keeps drafts per room in memory across unmounts', () => {
+  it('restores drafts from localStorage after unmount', () => {
     const onSend = vi.fn(() => Promise.resolve());
     const first = render(<Harness onSend={onSend} />);
     fireEvent.change(screen.getByLabelText('消息正文'), {
       target: { value: '还没发出去的草稿' },
     });
+    expect(
+      window.localStorage.getItem(composerDraftStorageKey('user_self', 'room_test')),
+    ).not.toBeNull();
     first.unmount();
 
     render(<Harness onSend={onSend} />);

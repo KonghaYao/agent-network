@@ -608,7 +608,7 @@ V2 跳转（`apps/web-next/src/features/messages/hooks/use-timeline-jump.ts:23-1
 草稿：
 
 - V1：localStorage key `agent-network-draft-v1:<actorId>:<roomId>`，按 actor+room 隔离；退出/切号/撤权清理该 actor 的全部草稿（`src/web/lib/drafts.ts`、`Composer.tsx:143,331,602`）。另有 `recalled-drafts` 缓存，撤回后可重新编辑。
-- V2：模块级 `Map<roomId, ComposerDraft>`，只在当前标签页生命周期内存在；刷新即丢；没有撤回草稿恢复（`composer-draft.ts:49-76`）。
+- V2：`webots:web-next:composer-draft:v1:<actorId>:<roomId>`，保存正文/格式/targets/reply/发送身份；7 天 TTL、每 actor 最多 30 个房间，读取时丢弃损坏或身份不匹配的信封；退出登录清理该 actor 的草稿与撤回原文。恢复时按当前成员表刷新 targets，移除已离群成员。撤回原文缓存按 actor+message 存 localStorage（7 天 TTL、单条 16KB），只有本机确有原文时才显示“再次编辑”。
 
 见 G25。
 
@@ -1112,7 +1112,21 @@ V2：
 | Q-04 | 已修 | 发送事务按 V1 增加 `hop > 4` 与新 invoke 的 root 32 次投递预算（`cooperationDepthMax`/`rootDeliveryMax`），只拦新派发，纯消息/文件卡/无 invoke 回复仍写 hop。错误 `CONFLICT` + `depth_exceeded`/`root_budget_exceeded`。 |
 | Q-05 | 已修（最小路径） | `network_send` 新增 `claim: {delivery_id, attempt, claim_id}`：校验归属/状态/attempt/房间，未显式 `reply_to` 时以 delivery 源消息为父并续 root/hop，不改变 delivery 状态；失败重试在 claim 完成后仍按 `client_message_id` replay。`delivery_finish` 新增 `final_body` + `client_message_id`，在同一事务写最终回复（无新派发）。 |
 
-验收证据：`evidence/m6/m6-31-quote-p1/`。P2 项（quote 卡片位置/文案/附件摘要、只读隐藏引用入口、anchor API）仍延后。
+验收证据：`evidence/m6/m6-31-quote-p1/`。P2 项（quote 卡片位置/文案/附件摘要、只读隐藏引用入口、anchor API）仍延后；quote 视觉与只读入口已在 §10.6 补齐，anchor API 仍延后。
+
+### 10.6 修复记录（m6-32-msgops）
+
+本轮按同一对比报告实现消息操作 P1 与 quote 视觉 P2，只改 V2 前端与测试：
+
+| ID | 结果 | 实现与证据 |
+|---|---|---|
+| Q-06 | 已修 | Quote 卡片移到气泡外、正文下方，文案统一为 `sender：preview`，引用自己显示“我”；所有来源统一 120 字符单行截断；已加载附件父消息显示 `[图片/文件] 名称（等 N 个）`；已撤回父消息显示“此消息已撤回”；只读/发言受限房间隐藏回复入口，复制与转发保留。未加载且正文为空的附件父消息仍受服务端 quote 投影限制，显示“引用消息 · 查看上下文”。 |
+| Q-08 / O-01 / O-05 | 已修 | 每条非撤回消息始终渲染 `···` 菜单（不再依赖 hover 或置顶/撤回权限），支持回复、复制、转发、置顶/取消、撤回；右键打开同一菜单；键盘聚焦菜单按钮可操作；移动端按钮常显。复制使用 Clipboard API + 失败降级 + toast。 |
+| O-02 | 已修 | 新增转发对话框：会话列表 + 搜索 + 可选说明 + 内容预览；转发正文含 `【转发消息】sender：`、安全引用摘要与附件未转发提示；`invoke: []`、附件不复制；403/404/超长/网络错误在对话框内提示。 |
+| O-03 | 已修 | 发送成功时按 actor+message 缓存正文；本人已撤回消息在本机有缓存时菜单显示“再次编辑”，回填 Composer；无缓存不显示，不伪造。 |
+| O-04 | 已修 | 草稿按 actor+room 写入 localStorage，刷新/切房间恢复；发送成功、清空正文、退出登录删除；损坏 JSON、过期、身份不匹配安全回退；恢复时校验成员。 |
+
+验收证据：`evidence/m6/m6-32-msgops/`。anchor API（Q-07）、服务端为未加载附件父消息生成 quote 摘要、三栏/时间胶囊等产品视觉项仍延后。
 
 ---
 
@@ -1178,7 +1192,7 @@ V2：
 | G04 | `@` 选择 Agent | 选择后发送 | 插入 token 并 invoke | `mentions.ts:58-79`、`chat.ts:802-817` | PASS（但删除文本后仍 invoke） | G16 |
 | G05 | 删除正文中的 `@B` | 发送 | 不派活 | `chat.ts:813`、`mentions.ts:82-91` | FAIL（target 仍在） | G16 |
 | G06 | 回复 Agent 消息 | 点击回复并发送 | 自动 `@Agent`，并 invoke | `chat.ts:501-540`、`Composer.tsx:272-286` | FAIL（只引用，不 @/invoke） | G15 |
-| G07 | 刷新页面 | 有未发送草稿 | 草稿恢复 | `drafts.ts` | FAIL（内存丢） | G25 |
+| G07 | 刷新页面 | 有未发送草稿 | 草稿恢复 | `drafts.ts` | PASS（localStorage，按 actor+room） | G25 |
 | H01 | 连续消息间隔 >5 分钟 | 浏览时间线 | 居中时间胶囊 | `timeline-shared.tsx:16,80` | FAIL（日期/发送者时间，无胶囊） | G23 |
 | H02 | 打开有未读的房间 | 浏览 | V1 无内联未读分隔；列表红点 | `rooms.ts:116` | FAIL（V2 新增分隔，边界可能错） | G23 |
 | H03 | 深链 `?message=` | 打开旧消息 | anchor 窗口居中；显示“之后还有更新” | `history.ts:74-145` | PARTIAL（逐页翻 50 页） | G21 |

@@ -21,6 +21,23 @@ export function canPinMessages(
 }
 
 /**
+ * V2 has no `read_only` flag; the equivalent is a group whose
+ * `memberMessage` policy is `owner_admin`. Members of such a room can read but
+ * must not see reply/quote/re-edit entry points. Direct rooms are writable
+ * unless the membership is gone; blocks are enforced by the server.
+ */
+export function canSendInRoom(
+  room: Pick<RoomDetail, 'kind' | 'members' | 'policies' | 'status'>,
+  currentUserId: string,
+): boolean {
+  if (room.status === 'dissolved') return false;
+  const member = currentMember(room, currentUserId);
+  if (member === null) return false;
+  if (room.kind === 'direct') return true;
+  return !(room.policies.memberMessage === 'owner_admin' && member.role === 'member');
+}
+
+/**
  * Reachability hint only. The server decides; the author window is 120s and
  * the group owner can moderate any message. Admin does not inherit it.
  */

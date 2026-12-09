@@ -259,8 +259,11 @@ describe('reply to an Agent', () => {
       expect(found).not.toBeNull();
       return found as HTMLElement;
     });
-    expect(within(row).getByTestId('reply-quote')).toHaveTextContent('回复 林可');
+    expect(within(row).getByTestId('reply-quote')).toHaveTextContent('林可：更早的引用摘要');
     expect(within(row).getByTestId('reply-quote')).toHaveTextContent('更早的引用摘要');
+    expect(within(row).getByTestId('message-bubble')).not.toContainElement(
+      within(row).getByTestId('reply-quote'),
+    );
 
     await user.click(within(row).getByRole('button', { name: '回复 Peri' }));
 

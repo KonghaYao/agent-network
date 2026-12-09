@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
 import type { MentionSuggestion } from '../../api/types';
 import type { PickableMember } from '../../hooks/use-composer';
-import { useComposer } from '../../hooks/use-composer';
+import { useComposer, type ComposerReedit } from '../../hooks/use-composer';
 import { ATTACHMENT_MAX_COUNT, ATTACHMENT_MAX_MIB_LABEL } from '../../lib/attachment';
 import { MESSAGE_BODY_MAX, type OutgoingMessage, type ReplyTarget } from '../../lib/composer-draft';
 import { AttachmentTray } from './attachment-tray';
@@ -21,6 +21,7 @@ interface ComposerProps {
   /** Direct-chat Agent peer: every message dispatches work to it. */
   readonly autoInvokeAgent?: PickableMember | null;
   readonly replyTo: ReplyTarget | null;
+  readonly reedit?: ComposerReedit | null;
   readonly sending: boolean;
   readonly onCancelReply: () => void;
   readonly onSend: (outgoing: OutgoingMessage) => Promise<void>;
@@ -39,6 +40,7 @@ export function Composer({
   mentionSuggestionsLoading = false,
   autoInvokeAgent = null,
   replyTo,
+  reedit = null,
   sending,
   onCancelReply,
   onSend,
@@ -50,6 +52,7 @@ export function Composer({
     mentionSuggestions,
     autoInvokeAgent,
     replyTo,
+    reedit,
     sending,
     onCancelReply,
     onSend,

@@ -8,6 +8,7 @@ import { ApiError } from '@/lib/api/types';
 import { queryKeys } from '@/lib/query/keys';
 import type { ChatMessage } from '../api/types';
 import { clearComposerDraft, readComposerDraft, type ReplyTarget } from '../lib/composer-draft';
+import { forwardSenderLabel } from '../lib/forward';
 import { latestLoadedSeq, oldestLoadedSeq } from '../lib/timeline-cache';
 import { estimateRowSize } from '../lib/timeline-rows';
 import { maxSeq } from '../lib/seq';
@@ -22,7 +23,7 @@ import { useTimelineJump } from '../hooks/use-timeline-jump';
 import { useRoomPins, usePinMutations } from '../hooks/use-pins';
 import { useDeliveryActions } from '../hooks/use-delivery-actions';
 import { useRecallMessage } from '../hooks/use-message-actions';
-import { canPinMessages, canRecallMessage } from '../lib/message-actions';
+import { canPinMessages, canRecallMessage, canSendInRoom } from '../lib/message-actions';
 import { resolveReplyAgentTarget } from '../lib/reply-target';
 import { ChatHeader } from './chat-header';
 import {
@@ -34,6 +35,8 @@ import {
   TimelineLoading,
 } from './chat-states';
 import { Composer } from './composer/composer';
+import type { ComposerReedit } from '../hooks/use-composer';
+import { ForwardDialog } from './forward-dialog';
 import { InboxPanel } from './inbox-panel';
 import { MessageSearchPanel } from './message-search-panel';
 import { MessageTimeline } from './message-timeline';
@@ -82,8 +85,10 @@ export function ChatPane({
   }, [room.data]);
 
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(
-    () => readComposerDraft(roomId)?.replyTo ?? null,
+    () => readComposerDraft(currentUserId, roomId)?.replyTo ?? null,
   );
+  const [reedit, setReedit] = useState<ComposerReedit | null>(null);
+  const reeditNonceRef = useRef(0);
   const [sentTick, setSentTick] = useState(0);
   const { send, sending, pending, outbox, retryOutbox, dismissOutbox, reconcileOutboxMessage } =
     useSendMessage({
@@ -362,6 +367,13 @@ export function ChatPane({
     [currentUserId, room.data],
   );
 
+  const canReply = useMemo(
+    () => (room.data === undefined ? false : canSendInRoom(room.data, currentUserId)),
+    [currentUserId, room.data],
+  );
+
+  const [forwardTarget, setForwardTarget] = useState<ChatMessage | null>(null);
+
   const handleRecallConfirm = useCallback(async () => {
     if (recallTarget === null) return;
     try {
@@ -428,13 +440,23 @@ export function ChatPane({
     setReplyTo(null);
   }, []);
 
+  const handleReedit = useCallback((message: ChatMessage, body: string) => {
+    if (!message.tombstone) return;
+    reeditNonceRef.current += 1;
+    setReedit({ body, nonce: reeditNonceRef.current });
+    setReplyTo(null);
+    requestAnimationFrame(() => {
+      document.getElementById('composer-body')?.focus();
+    });
+  }, []);
+
   const handleSend = useCallback(
     async (outgoing: Parameters<typeof send>[0]) => {
       await send(outgoing);
-      clearComposerDraft(roomId);
+      clearComposerDraft(currentUserId, roomId);
       setReplyTo(null);
     },
-    [roomId, send],
+    [currentUserId, roomId, send],
   );
 
   if (accessLost) {
@@ -595,13 +617,17 @@ export function ChatPane({
             newerCount={newerCount}
             pageCount={timeline.data?.pages.length ?? 0}
             roomId={roomId}
+            currentUserId={currentUserId}
             canPin={canPin}
             canRecall={canRecall}
+            canReply={canReply}
             recipientNames={recipientNames}
             onJumpToMessage={jump.jumpToMessage}
             onPin={pinMutations.pin}
             onUnpin={pinMutations.unpin}
             onRecall={setRecallTarget}
+            onForward={setForwardTarget}
+            onReedit={handleReedit}
             onCancelDelivery={(deliveryId) => {
               deliveryActions.cancel.mutate(deliveryId);
             }}
@@ -639,6 +665,7 @@ export function ChatPane({
         mentionSuggestionsLoading={mentionSuggestions.isPending}
         autoInvokeAgent={directAgentPeer}
         replyTo={replyTo}
+        reedit={reedit}
         sending={sending}
         onCancelReply={handleCancelReply}
         onSend={handleSend}
@@ -668,6 +695,18 @@ export function ChatPane({
           void handleRecallConfirm();
         }}
       />
+
+      {forwardTarget === null ? null : (
+        <ForwardDialog
+          open
+          message={forwardTarget}
+          senderLabel={forwardSenderLabel(forwardTarget, currentUserId)}
+          sourceRoomId={roomId}
+          onOpenChange={(open) => {
+            if (!open) setForwardTarget(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -25,6 +25,7 @@ import {
   optimisticMessageId,
   type OptimisticMessage,
 } from '../lib/optimistic';
+import { rememberRecalledDraft } from '../lib/recalled-drafts';
 import { patchRoomDetailAfterSend, patchRoomsAfterSend } from '../lib/room-cache';
 import { appendNewerMessages, latestLoadedSeq, type TimelineData } from '../lib/timeline-cache';
 
@@ -205,6 +206,7 @@ export function useSendMessage({
           // committed. This is the V1 send_status rule.
           const status = await getMessageSendStatus(roomId, outgoing.identity.clientMessageId);
           if (status.status === 'sent') {
+            rememberRecalledDraft(currentUserId, status.result.message.id, outgoing.body);
             markSent(outgoing.identity.clientMessageId, status.result);
             applyResult(status.result, optimisticId);
             return;
@@ -256,6 +258,7 @@ export function useSendMessage({
         }
 
         markSent(outgoing.identity.clientMessageId, result);
+        rememberRecalledDraft(currentUserId, result.message.id, outgoing.body);
         applyResult(result, optimisticId);
       } catch (error) {
         // An SSE `room.message.created` may have observed the commit before
@@ -374,6 +377,7 @@ export function useSendMessage({
       );
       if (entry === undefined || entry.state === 'sent') return;
       markSent(entry.id, { message, deliveries: [], replayed: true });
+      rememberRecalledDraft(currentUserId, message.id, entry.body);
     },
     [currentUserId, markSent, roomId],
   );
@@ -392,6 +396,7 @@ export function useSendMessage({
           const status = await getMessageSendStatus(roomId, entry.id);
           if (status.status === 'sent') {
             markSent(entry.id, status.result);
+            rememberRecalledDraft(currentUserId, status.result.message.id, entry.body);
             applyResult(status.result, optimisticMessageId(entry.id));
           } else if (entry.state === 'pending') {
             publishOutbox(

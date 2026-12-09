@@ -1,0 +1,49 @@
+# m6-32 verification (2026-12-09, local shell)
+
+## web-next
+$ bun run typecheck
+PASS (exit 0)
+
+$ bun run lint
+PASS (eslint --max-warnings=0)
+
+$ bun run format:check
+PASS (prettier)
+
+$ bun run test
+65 files passed / 365 tests passed / 0 failed
+  - room-page-actions.test.tsx: quote outside bubble / 我：/ 120 chars /
+    attachment summary / recalled + bounded parent / menu always visible /
+    right click / clipboard copy / forward dialog + send + 403 / re-edit /
+    no-cache re-edit hidden / read-only hides reply but keeps copy+forward
+  - composer.test.tsx: localStorage draft restore + removal after send +
+    restored draft member validation
+  - composer-draft.test.ts: actor+room isolation, TTL, corrupt JSON,
+    foreign envelope, logout cleanup
+  - recalled-drafts.test.ts: actor isolation, TTL, corrupt JSON, size caps
+  - quote.test.ts / forward.test.ts: V1 text, attachment summaries, recalled
+    parents, safe forward body, attachment-not-forwarded notice, length guard
+
+$ bun run build
+PASS (tsc + vite build)
+
+## live UI (tmp-1.peri-code.dev -> m6-32-msgops)
+$ python3 scripts/m6/accept-msgops-ui.py
+17/17 checks (ui-acceptance.json, ui/ui-01..08)
+  - direct room 124366c4-9fa4-4747-acb4-bf0f466f39f5 (m6_jia / m6_yi)
+  - quote outside bubble; 我：for own parent; 甲：for m6_yi
+  - menu always present; copy matches body; right click opens menu
+  - forward dialog lists 22 targets; note/preview visible
+  - recall -> 再次编辑 restores the cached body
+  - draft survives reload
+  - quote click does not report a missing target
+  - 390px mobile: no horizontal overflow; menu opens
+
+$ python3 scripts/m6/accept-msgops-forward.py
+3/3 checks (forward-acceptance.json, ui/ui-03-forward-dialog.png, ui/ui-09-forward-sent.png)
+  - sends to direct room ba25c7d4-c346-498c-adc3-ddef2c84b15c (Worker B)
+  - body has note + 【转发消息】乙：+ > 引用 甲：...
+  - attachments=[] targets=[]; delivery count 0
+
+## health
+healthz=200, readyz=200 (health.txt)

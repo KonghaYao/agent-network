@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   canonicalSendKey,
+  clearActorComposerDrafts,
+  clearComposerDraft,
+  COMPOSER_DRAFT_TTL_MS,
+  composerDraftStorageKey,
+  emptyComposerDraft,
   ensureSendIdentity,
   mergeAutoInvokeTarget,
   mergeReplyAgentTarget,
+  pruneBodyTargets,
+  readComposerDraft,
   setTargetMode,
   validateInvokeTargets,
+  writeComposerDraft,
+  type ComposerDraftStorage,
   type ComposerTarget,
 } from './composer-draft';
 
@@ -145,5 +154,151 @@ describe('composer agent dispatch defaults', () => {
       mergeAutoInvokeTarget([{ ...PERI, invoke: true }], { ...PERI, kind: 'agent' }),
     ).toHaveLength(1);
     expect(mergeAutoInvokeTarget([LIN], { ...LIN, kind: 'human' })).toEqual([LIN]);
+  });
+});
+
+class MemoryDraftStorage implements ComposerDraftStorage {
+  readonly values = new Map<string, string>();
+
+  get length(): number {
+    return this.values.size;
+  }
+
+  key(index: number): string | null {
+    return [...this.values.keys()][index] ?? null;
+  }
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+}
+
+const NOW = Date.parse('2026-11-04T12:00:00.000Z');
+
+describe('composer draft persistence', () => {
+  it('stores drafts by actor and room and restores the reply and targets', () => {
+    const storage = new MemoryDraftStorage();
+    writeComposerDraft(
+      'user_me',
+      'room_a',
+      {
+        body: '还没发',
+        bodyFormat: 'text',
+        targets: [PERI],
+        replyTo: {
+          id: 'msg_parent',
+          senderDisplayName: '林可',
+          body: '父消息',
+          mention: { userId: 'agent_peri', displayName: 'Peri' },
+        },
+        identity: { key: 'k', requestId: 'r', clientMessageId: 'c' },
+      },
+      { storage, now: NOW },
+    );
+
+    expect(readComposerDraft('user_me', 'room_a', { storage, now: NOW })).toMatchObject({
+      body: '还没发',
+      bodyFormat: 'text',
+      targets: [PERI],
+      replyTo: { id: 'msg_parent' },
+      identity: { clientMessageId: 'c' },
+    });
+    expect(readComposerDraft('user_other', 'room_a', { storage, now: NOW })).toBeNull();
+    expect(readComposerDraft('user_me', 'room_b', { storage, now: NOW })).toBeNull();
+  });
+
+  it('expires old drafts and treats corrupt JSON as no draft', () => {
+    const storage = new MemoryDraftStorage();
+    writeComposerDraft(
+      'user_me',
+      'room_a',
+      { ...emptyComposerDraft(), body: '旧草稿' },
+      { storage, now: NOW },
+    );
+    expect(
+      readComposerDraft('user_me', 'room_a', {
+        storage,
+        now: NOW + COMPOSER_DRAFT_TTL_MS + 1,
+      }),
+    ).toBeNull();
+    expect(storage.getItem(composerDraftStorageKey('user_me', 'room_a'))).toBeNull();
+
+    storage.setItem(composerDraftStorageKey('user_me', 'room_b'), '{bad json');
+    expect(readComposerDraft('user_me', 'room_b', { storage, now: NOW })).toBeNull();
+    expect(storage.getItem(composerDraftStorageKey('user_me', 'room_b'))).toBeNull();
+  });
+
+  it('removes the key when the draft becomes empty or is cleared', () => {
+    const storage = new MemoryDraftStorage();
+    writeComposerDraft(
+      'user_me',
+      'room_a',
+      { ...emptyComposerDraft(), body: '内容' },
+      { storage, now: NOW },
+    );
+    expect(storage.getItem(composerDraftStorageKey('user_me', 'room_a'))).not.toBeNull();
+
+    writeComposerDraft('user_me', 'room_a', emptyComposerDraft(), { storage, now: NOW });
+    expect(storage.getItem(composerDraftStorageKey('user_me', 'room_a'))).toBeNull();
+
+    writeComposerDraft(
+      'user_me',
+      'room_a',
+      { ...emptyComposerDraft(), body: '内容' },
+      { storage, now: NOW },
+    );
+    clearComposerDraft('user_me', 'room_a', { storage });
+    expect(storage.getItem(composerDraftStorageKey('user_me', 'room_a'))).toBeNull();
+  });
+
+  it('rejects a draft stored under a different actor or room', () => {
+    const storage = new MemoryDraftStorage();
+    storage.setItem(
+      composerDraftStorageKey('user_me', 'room_a'),
+      JSON.stringify({
+        v: 1,
+        actorId: 'user_other',
+        roomId: 'room_a',
+        body: '偷来的',
+        bodyFormat: 'text',
+        targets: [],
+        replyTo: null,
+        identity: null,
+        updatedAt: NOW,
+      }),
+    );
+    expect(readComposerDraft('user_me', 'room_a', { storage, now: NOW })).toBeNull();
+  });
+
+  it('clears one actor on logout without touching another actor', () => {
+    const storage = new MemoryDraftStorage();
+    writeComposerDraft(
+      'user_me',
+      'room_a',
+      { ...emptyComposerDraft(), body: '甲的草稿' },
+      { storage, now: NOW },
+    );
+    writeComposerDraft(
+      'user_other',
+      'room_a',
+      { ...emptyComposerDraft(), body: '乙的草稿' },
+      { storage, now: NOW },
+    );
+    clearActorComposerDrafts('user_me', storage);
+    expect(readComposerDraft('user_me', 'room_a', { storage, now: NOW })).toBeNull();
+    expect(readComposerDraft('user_other', 'room_a', { storage, now: NOW })?.body).toBe('乙的草稿');
+  });
+
+  it('prunes @name targets when the body token is gone', () => {
+    expect(pruneBodyTargets([PERI], '正文没有提及')).toEqual([]);
+    expect(pruneBodyTargets([PERI], '@Peri 请看')).toEqual([PERI]);
   });
 });

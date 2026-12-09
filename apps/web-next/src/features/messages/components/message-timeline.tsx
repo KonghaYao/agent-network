@@ -41,13 +41,17 @@ interface MessageTimelineProps {
   readonly newerCount: number;
   readonly pageCount: number;
   readonly roomId: string;
+  readonly currentUserId: string;
   readonly canPin: boolean;
   readonly canRecall: (message: ChatMessage) => boolean;
+  readonly canReply: boolean;
   readonly recipientNames: ReadonlyMap<string, string>;
   readonly onJumpToMessage: (messageId: string) => void;
   readonly onPin: (messageId: string) => void;
   readonly onUnpin: (messageId: string) => void;
   readonly onRecall: (message: ChatMessage) => void;
+  readonly onForward: (message: ChatMessage) => void;
+  readonly onReedit: (message: ChatMessage, body: string) => void;
   readonly onCancelDelivery: (deliveryId: string) => void;
   readonly onRetryDelivery: (deliveryId: string, attempt: number) => void;
   readonly deliveryActionBusy: boolean;
@@ -73,13 +77,17 @@ export function MessageTimeline({
   newerCount,
   pageCount,
   roomId,
+  currentUserId,
   canPin,
   canRecall,
+  canReply,
   recipientNames,
   onJumpToMessage,
   onPin,
   onUnpin,
   onRecall,
+  onForward,
+  onReedit,
   onCancelDelivery,
   onRetryDelivery,
   deliveryActionBusy,
@@ -311,14 +319,18 @@ export function MessageTimeline({
                     row={row}
                     highlighted={highlightedId === row.message.id}
                     roomId={roomId}
+                    currentUserId={currentUserId}
                     canPin={canPin}
                     canRecall={canRecall}
+                    canReply={canReply}
                     recipientNames={recipientNames}
                     onReply={onReply}
                     onJumpToMessage={onJumpToMessage}
                     onPin={onPin}
                     onUnpin={onUnpin}
                     onRecall={onRecall}
+                    onForward={onForward}
+                    onReedit={onReedit}
                     onCancelDelivery={onCancelDelivery}
                     onRetryDelivery={onRetryDelivery}
                     deliveryActionBusy={deliveryActionBusy}

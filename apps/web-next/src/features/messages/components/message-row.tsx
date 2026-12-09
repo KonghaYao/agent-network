@@ -1,5 +1,17 @@
-import { memo } from 'react';
-import { AtSign, MoreHorizontal, Pin, PinOff, Reply, Send, Undo2 } from 'lucide-react';
+import { memo, useState } from 'react';
+import {
+  AtSign,
+  Copy,
+  Forward,
+  MoreHorizontal,
+  PencilLine,
+  Pin,
+  PinOff,
+  Reply,
+  Send,
+  Undo2,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -7,12 +19,16 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { getInitials } from '@/lib/utils/initials';
 import { cn } from '@/lib/utils/cn';
 import type { ChatMessage } from '../api/types';
+import { copyText } from '../lib/clipboard';
 import { isOptimisticMessage } from '../lib/optimistic';
+import { buildQuoteCard, messageCopyText, type QuoteCardContent } from '../lib/quote';
+import { readRecalledDraft } from '../lib/recalled-drafts';
 import { formatMessageTime, type TimelineMessageRow } from '../lib/timeline-rows';
 import { MessageAttachments } from './message-attachments';
 import { MessageBody } from './message-body';
@@ -22,71 +38,43 @@ interface MessageRowProps {
   readonly row: TimelineMessageRow;
   readonly highlighted: boolean;
   readonly roomId: string;
+  readonly currentUserId: string;
   readonly canPin: boolean;
   readonly canRecall: (message: ChatMessage) => boolean;
+  /** False for rooms where the viewer cannot post (V1 `read_only`). */
+  readonly canReply: boolean;
   readonly recipientNames: ReadonlyMap<string, string>;
   readonly onReply: (message: ChatMessage) => void;
   readonly onJumpToMessage: (messageId: string) => void;
   readonly onPin: (messageId: string) => void;
   readonly onUnpin: (messageId: string) => void;
   readonly onRecall: (message: ChatMessage) => void;
+  readonly onForward: (message: ChatMessage) => void;
+  readonly onReedit: (message: ChatMessage, body: string) => void;
   readonly onCancelDelivery: (deliveryId: string) => void;
   readonly onRetryDelivery: (deliveryId: string, attempt: number) => void;
   readonly deliveryActionBusy: boolean;
 }
 
-/** V1 parity: a reply quote is a 120-character preview, never the body. */
-const QUOTE_PREVIEW_MAX = 120;
-
 function ReplyQuote({
-  replyTo,
-  quote,
-  quoteRecalled,
-  own,
+  content,
   onJump,
 }: {
-  readonly replyTo: ChatMessage | null;
-  readonly quote: ChatMessage['quote'] | null | undefined;
-  readonly quoteRecalled: boolean;
-  readonly own: boolean;
+  readonly content: QuoteCardContent;
   readonly onJump: () => void;
 }) {
-  const sender =
-    replyTo?.senderDisplayName ??
-    (quote === null || quote === undefined ? null : quote.senderDisplayName);
-  const preview =
-    replyTo !== null
-      ? replyTo.tombstone
-        ? '消息已撤回'
-        : replyTo.body.replace(/\s+/gu, ' ').trim().slice(0, QUOTE_PREVIEW_MAX)
-      : quote !== null && quote !== undefined
-        ? quote.preview
-        : quoteRecalled
-          ? '消息已撤回'
-          : '引用了一条更早的消息';
   return (
     <button
       type="button"
       onClick={onJump}
-      className={cn(
-        'mb-1.5 block w-full rounded border-l-2 px-2 py-1 text-left text-[11px]',
-        own ? 'border-primary-foreground/40 bg-primary-foreground/10' : 'border-border bg-muted/60',
-      )}
+      title={`${content.senderLabel}：${content.preview}`}
+      className="mt-1 block w-full max-w-full min-w-0 overflow-hidden rounded-md border-l-2 border-border bg-muted/50 px-2 py-1 text-left text-[11px] transition-colors hover:bg-muted"
       data-testid="reply-quote"
-      data-quote-bounded={quote === null || quote === undefined ? 'true' : 'false'}
+      data-quote-state={content.state}
     >
-      <span
-        className={cn('block font-medium', own ? 'text-primary-foreground' : 'text-foreground')}
-      >
-        {sender === null ? '更早的消息' : `回复 ${sender}`}
-      </span>
-      <span
-        className={cn(
-          'block truncate',
-          own ? 'text-primary-foreground/75' : 'text-muted-foreground',
-        )}
-      >
-        {preview}
+      <span className="block truncate">
+        <span className="font-medium text-foreground/80">{content.senderLabel}：</span>
+        <span className="text-muted-foreground">{content.preview}</span>
       </span>
     </button>
   );
@@ -96,14 +84,18 @@ export const MessageRow = memo(function MessageRow({
   row,
   highlighted,
   roomId,
+  currentUserId,
   canPin,
   canRecall,
+  canReply,
   recipientNames,
   onReply,
   onJumpToMessage,
   onPin,
   onUnpin,
   onRecall,
+  onForward,
+  onReedit,
   onCancelDelivery,
   onRetryDelivery,
   deliveryActionBusy,
@@ -111,9 +103,35 @@ export const MessageRow = memo(function MessageRow({
   const { message, isOwn, showSender, showTime, continuation, replyTo } = row;
   const time = formatMessageTime(message.createdAt);
   const optimistic = isOptimisticMessage(message) ? message : null;
+  const [menuOpen, setMenuOpen] = useState(false);
   const showPinAction = canPin && !message.tombstone;
   const showRecallAction = canRecall(message);
-  const showMenu = showPinAction || showRecallAction;
+  const showReplyAction = canReply && !message.tombstone && optimistic === null;
+  const reeditBody =
+    message.tombstone && isOwn && canReply ? readRecalledDraft(currentUserId, message.id) : null;
+  const hasMenu = optimistic === null && (!message.tombstone || reeditBody !== null);
+  const quote =
+    message.replyToMessageId === null
+      ? null
+      : buildQuoteCard({
+          replyTo,
+          quote: message.quote,
+          quoteRecalled: message.quoteRecalled === true,
+          currentUserId,
+        });
+
+  const handleCopy = async () => {
+    try {
+      await copyText(messageCopyText(message));
+      toast.success('已复制');
+    } catch (error) {
+      toast.error(
+        error instanceof Error && error.message.length > 0
+          ? error.message
+          : '复制失败，请手动选择文字复制。',
+      );
+    }
+  };
 
   return (
     <article
@@ -121,6 +139,13 @@ export const MessageRow = memo(function MessageRow({
       data-message-id={message.id}
       data-optimistic-state={optimistic?.optimisticState}
       aria-label={`${message.senderDisplayName} 的消息`}
+      onContextMenu={(event) => {
+        if (!hasMenu) return;
+        const target = event.target as HTMLElement | null;
+        if (target !== null && target.closest('a,button,input,textarea,select') !== null) return;
+        event.preventDefault();
+        setMenuOpen(true);
+      }}
       className={cn(
         'group flex w-full gap-2 px-3 sm:px-5',
         isOwn ? 'flex-row-reverse' : 'flex-row',
@@ -159,6 +184,7 @@ export const MessageRow = memo(function MessageRow({
         ) : null}
 
         <div
+          data-testid="message-bubble"
           className={cn(
             'max-w-full rounded-2xl border px-3.5 py-2.5 shadow-xs',
             isOwn
@@ -169,18 +195,6 @@ export const MessageRow = memo(function MessageRow({
               'border-destructive/60 ring-1 ring-destructive/30',
           )}
         >
-          {message.replyToMessageId === null ? null : (
-            <ReplyQuote
-              replyTo={replyTo}
-              quote={message.quote}
-              quoteRecalled={message.quoteRecalled === true}
-              own={isOwn}
-              onJump={() => {
-                if (message.replyToMessageId !== null) onJumpToMessage(message.replyToMessageId);
-              }}
-            />
-          )}
-
           {message.tombstone ? (
             <p
               className={cn(
@@ -256,14 +270,18 @@ export const MessageRow = memo(function MessageRow({
           )}
         </div>
 
-        <div
-          className={cn(
-            'mt-0.5 flex items-center gap-1 px-1 text-[10px] text-muted-foreground transition-opacity',
-            'opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100',
-          )}
-        >
+        {quote === null ? null : (
+          <ReplyQuote
+            content={quote}
+            onJump={() => {
+              if (message.replyToMessageId !== null) onJumpToMessage(message.replyToMessageId);
+            }}
+          />
+        )}
+
+        <div className="mt-0.5 flex items-center gap-1 px-1 text-[10px] text-muted-foreground">
           {!showTime ? <time dateTime={message.createdAt}>{time}</time> : null}
-          {optimistic === null && !message.tombstone ? (
+          {showReplyAction ? (
             <Button
               type="button"
               variant="ghost"
@@ -277,8 +295,8 @@ export const MessageRow = memo(function MessageRow({
               <Reply className="size-3" aria-hidden="true" />
             </Button>
           ) : null}
-          {optimistic === null && showMenu ? (
-            <DropdownMenu>
+          {hasMenu ? (
+            <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
@@ -286,12 +304,58 @@ export const MessageRow = memo(function MessageRow({
                   size="icon-sm"
                   className="size-6 text-muted-foreground"
                   aria-label={`${isOwn ? '我发的消息' : message.senderDisplayName} 的更多操作`}
+                  aria-haspopup="menu"
                   data-testid={`message-menu-${message.id}`}
                 >
                   <MoreHorizontal className="size-3" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align={isOwn ? 'end' : 'start'}>
+                {showReplyAction ? (
+                  <DropdownMenuItem
+                    data-testid="message-action-reply"
+                    onSelect={() => {
+                      onReply(message);
+                    }}
+                  >
+                    <Reply />
+                    回复
+                  </DropdownMenuItem>
+                ) : null}
+                {message.tombstone ? null : (
+                  <DropdownMenuItem
+                    data-testid="message-action-copy"
+                    onSelect={() => {
+                      void handleCopy();
+                    }}
+                  >
+                    <Copy />
+                    复制
+                  </DropdownMenuItem>
+                )}
+                {message.tombstone ? null : (
+                  <DropdownMenuItem
+                    data-testid="message-action-forward"
+                    onSelect={() => {
+                      onForward(message);
+                    }}
+                  >
+                    <Forward />
+                    转发
+                  </DropdownMenuItem>
+                )}
+                {reeditBody === null ? null : (
+                  <DropdownMenuItem
+                    data-testid="message-action-reedit"
+                    onSelect={() => {
+                      onReedit(message, reeditBody);
+                    }}
+                  >
+                    <PencilLine />
+                    再次编辑
+                  </DropdownMenuItem>
+                )}
+                {showPinAction || showRecallAction ? <DropdownMenuSeparator /> : null}
                 {showPinAction ? (
                   message.pinned ? (
                     <DropdownMenuItem

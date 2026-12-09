@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomMember } from '../api/types';
-import { canPinMessages, canRecallMessage } from './message-actions';
+import { canPinMessages, canRecallMessage, canSendInRoom } from './message-actions';
 
 function member(role: RoomMember['role']): RoomMember {
   return {
@@ -51,5 +51,43 @@ describe('V1 chat action permissions', () => {
         Date.parse('2026-11-04T12:03:00.000Z'),
       ),
     ).toBe(false);
+  });
+});
+
+describe('read-only room (memberMessage owner_admin)', () => {
+  function policyRoom(
+    kind: 'group' | 'direct',
+    role: RoomMember['role'],
+    memberMessage: 'members' | 'owner_admin',
+    status: 'active' | 'dissolved' = 'active',
+  ) {
+    return {
+      kind,
+      status,
+      members: [member(role)],
+      policies: {
+        memberMessage,
+        memberInvite: 'owner_admin',
+        memberHistory: 'full',
+        memberJoin: 'open',
+        memberProfile: 'owner_admin',
+        memberMentionAll: 'owner_admin',
+      },
+    } as const;
+  }
+
+  it('hides posting entry points for plain members of owner_admin groups', () => {
+    expect(canSendInRoom(policyRoom('group', 'member', 'owner_admin'), 'user_me')).toBe(false);
+    expect(canSendInRoom(policyRoom('group', 'admin', 'owner_admin'), 'user_me')).toBe(true);
+    expect(canSendInRoom(policyRoom('group', 'owner', 'owner_admin'), 'user_me')).toBe(true);
+    expect(canSendInRoom(policyRoom('group', 'member', 'members'), 'user_me')).toBe(true);
+  });
+
+  it('keeps direct rooms writable and dissolved rooms read-only', () => {
+    expect(canSendInRoom(policyRoom('direct', 'member', 'owner_admin'), 'user_me')).toBe(true);
+    expect(canSendInRoom(policyRoom('group', 'owner', 'members', 'dissolved'), 'user_me')).toBe(
+      false,
+    );
+    expect(canSendInRoom(policyRoom('group', 'member', 'members'), 'user_other')).toBe(false);
   });
 });

@@ -55,32 +55,268 @@ export function emptyComposerDraft(): ComposerDraft {
 }
 
 /**
- * Drafts live in memory for the lifetime of the tab. They are keyed by room so
- * switching conversations keeps work in progress; a successful send (or
- * emptying the draft) removes the entry. Nothing is written to storage:
- * attachments/targets can become invalid and message bodies are sensitive.
+ * Drafts are keyed by actor + room and persisted to localStorage so a reload
+ * or a room switch keeps work in progress. The V1 requirement is explicit
+ * about refresh survival, so the trade-off (message bodies at rest in the
+ * browser) is accepted. Attachments are deliberately not persisted: only the
+ * body, format, targets, reply and send identity survive.
+ *
+ * Safety rules:
+ * - 7-day TTL, at most 30 rooms per actor; oldest entries are swept on write.
+ * - Malformed/foreign/corrupt envelopes are removed and read as "no draft".
+ * - Storage failures (private mode, quota) fall back to an in-memory map.
  */
-const drafts = new Map<string, ComposerDraft>();
+export const COMPOSER_DRAFT_PREFIX = 'webots:web-next:composer-draft:v1:';
+export const COMPOSER_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const COMPOSER_DRAFT_MAX_PER_ACTOR = 30;
 
-export function readComposerDraft(roomId: string): ComposerDraft | null {
-  return drafts.get(roomId) ?? null;
+export type ComposerDraftStorage = Pick<
+  Storage,
+  'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'
+>;
+
+const memoryDrafts = new Map<string, ComposerDraft>();
+
+function defaultStorage(): ComposerDraftStorage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
 }
 
-export function writeComposerDraft(roomId: string, draft: ComposerDraft): void {
+export function composerDraftStorageKey(actorId: string, roomId: string): string {
+  return `${COMPOSER_DRAFT_PREFIX}${actorId}:${roomId}`;
+}
+
+function actorPrefix(actorId: string): string {
+  return `${COMPOSER_DRAFT_PREFIX}${actorId}:`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isTarget(value: unknown): value is ComposerTarget {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.userId === 'string' &&
+    value.userId.length > 0 &&
+    typeof value.displayName === 'string' &&
+    (value.kind === 'human' || value.kind === 'agent') &&
+    typeof value.mention === 'boolean' &&
+    typeof value.invoke === 'boolean'
+  );
+}
+
+function isReplyTarget(value: unknown): value is ReplyTarget {
+  if (!isRecord(value)) return false;
+  if (typeof value.id !== 'string' || value.id.length === 0) return false;
+  if (typeof value.senderDisplayName !== 'string') return false;
+  if (typeof value.body !== 'string') return false;
+  const mention = value.mention;
+  if (mention === null || mention === undefined) return true;
+  return (
+    isRecord(mention) &&
+    typeof mention.userId === 'string' &&
+    mention.userId.length > 0 &&
+    typeof mention.displayName === 'string'
+  );
+}
+
+function isIdentity(value: unknown): value is SendIdentity {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.key === 'string' &&
+    value.key.length > 0 &&
+    typeof value.requestId === 'string' &&
+    value.requestId.length > 0 &&
+    typeof value.clientMessageId === 'string' &&
+    value.clientMessageId.length > 0
+  );
+}
+
+function parseDraft(
+  raw: string,
+  actorId: string,
+  roomId: string,
+  now: number,
+): ComposerDraft | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed)) return null;
+  if (parsed.v !== 1 || parsed.actorId !== actorId || parsed.roomId !== roomId) return null;
+  if (typeof parsed.updatedAt !== 'number' || now - parsed.updatedAt > COMPOSER_DRAFT_TTL_MS) {
+    return null;
+  }
+  if (typeof parsed.body !== 'string') return null;
+  if (parsed.bodyFormat !== 'markdown' && parsed.bodyFormat !== 'text') return null;
+  if (!Array.isArray(parsed.targets) || parsed.targets.length > 64) return null;
+  if (!parsed.targets.every(isTarget)) return null;
+  if (parsed.replyTo !== null && !isReplyTarget(parsed.replyTo)) return null;
+  if (parsed.identity !== null && !isIdentity(parsed.identity)) return null;
+
+  return {
+    body: parsed.body,
+    bodyFormat: parsed.bodyFormat,
+    targets: parsed.targets,
+    replyTo: parsed.replyTo,
+    identity: parsed.identity,
+  };
+}
+
+function removeQuietly(storage: ComposerDraftStorage, key: string): void {
+  try {
+    storage.removeItem(key);
+  } catch {
+    // Ignore.
+  }
+}
+
+function sweepActorDrafts(actorId: string, storage: ComposerDraftStorage, now: number): void {
+  const prefix = actorPrefix(actorId);
+  const entries: { key: string; updatedAt: number }[] = [];
+  try {
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key === null || !key.startsWith(prefix)) continue;
+      const raw = storage.getItem(key);
+      if (raw === null) continue;
+      try {
+        const parsed = JSON.parse(raw) as { updatedAt?: unknown } | null;
+        const updatedAt = parsed?.updatedAt;
+        if (typeof updatedAt !== 'number' || now - updatedAt > COMPOSER_DRAFT_TTL_MS) {
+          removeQuietly(storage, key);
+          continue;
+        }
+        entries.push({ key, updatedAt });
+      } catch {
+        removeQuietly(storage, key);
+      }
+    }
+    if (entries.length <= COMPOSER_DRAFT_MAX_PER_ACTOR) return;
+    entries.sort((left, right) => left.updatedAt - right.updatedAt);
+    for (const entry of entries.slice(0, entries.length - COMPOSER_DRAFT_MAX_PER_ACTOR)) {
+      removeQuietly(storage, entry.key);
+    }
+  } catch {
+    // Storage can disappear mid-iteration; drafts are best effort.
+  }
+}
+
+export function readComposerDraft(
+  actorId: string,
+  roomId: string,
+  options: { readonly storage?: ComposerDraftStorage | null; readonly now?: number } = {},
+): ComposerDraft | null {
+  if (actorId.length === 0 || roomId.length === 0) return null;
+  const storage = options.storage === undefined ? defaultStorage() : options.storage;
+  if (storage === null) return memoryDrafts.get(composerDraftStorageKey(actorId, roomId)) ?? null;
+  const key = composerDraftStorageKey(actorId, roomId);
+  const now = options.now ?? Date.now();
+  let raw: string | null;
+  try {
+    raw = storage.getItem(key);
+  } catch {
+    return memoryDrafts.get(key) ?? null;
+  }
+  if (raw === null) return null;
+  const draft = parseDraft(raw, actorId, roomId, now);
+  if (draft === null) {
+    removeQuietly(storage, key);
+    memoryDrafts.delete(key);
+    return null;
+  }
+  memoryDrafts.set(key, draft);
+  return draft;
+}
+
+export function writeComposerDraft(
+  actorId: string,
+  roomId: string,
+  draft: ComposerDraft,
+  options: { readonly storage?: ComposerDraftStorage | null; readonly now?: number } = {},
+): void {
+  if (actorId.length === 0 || roomId.length === 0) return;
+  const key = composerDraftStorageKey(actorId, roomId);
   if (draft.body.trim().length === 0 && draft.targets.length === 0 && draft.replyTo === null) {
-    drafts.delete(roomId);
+    clearComposerDraft(actorId, roomId, options);
     return;
   }
-  drafts.set(roomId, draft);
+  memoryDrafts.set(key, draft);
+  const storage = options.storage === undefined ? defaultStorage() : options.storage;
+  if (storage === null) return;
+  const now = options.now ?? Date.now();
+  try {
+    storage.setItem(
+      key,
+      JSON.stringify({
+        v: 1,
+        actorId,
+        roomId,
+        body: draft.body,
+        bodyFormat: draft.bodyFormat,
+        targets: draft.targets,
+        replyTo: draft.replyTo,
+        identity: draft.identity,
+        updatedAt: now,
+      }),
+    );
+    sweepActorDrafts(actorId, storage, now);
+  } catch {
+    // Quota/private mode: the in-memory fallback keeps this tab working.
+  }
 }
 
-export function clearComposerDraft(roomId: string): void {
-  drafts.delete(roomId);
+export function clearComposerDraft(
+  actorId: string,
+  roomId: string,
+  options: { readonly storage?: ComposerDraftStorage | null } = {},
+): void {
+  const key = composerDraftStorageKey(actorId, roomId);
+  memoryDrafts.delete(key);
+  const storage = options.storage === undefined ? defaultStorage() : options.storage;
+  if (storage === null) return;
+  removeQuietly(storage, key);
 }
 
-/** Test isolation only; production drafts expire with the tab. */
-export function resetComposerDrafts(): void {
-  drafts.clear();
+/** Test isolation / identity boundary cleanup. */
+export function resetComposerDrafts(storage: ComposerDraftStorage | null = defaultStorage()): void {
+  memoryDrafts.clear();
+  if (storage === null) return;
+  try {
+    for (let index = storage.length - 1; index >= 0; index -= 1) {
+      const key = storage.key(index);
+      if (key !== null && key.startsWith(COMPOSER_DRAFT_PREFIX)) storage.removeItem(key);
+    }
+  } catch {
+    // Ignore.
+  }
+}
+
+/** Logout / account switch: drop only this actor's drafts. */
+export function clearActorComposerDrafts(
+  actorId: string,
+  storage: ComposerDraftStorage | null = defaultStorage(),
+): void {
+  if (actorId.length === 0) return;
+  const prefix = actorPrefix(actorId);
+  for (const key of [...memoryDrafts.keys()]) {
+    if (key.startsWith(prefix)) memoryDrafts.delete(key);
+  }
+  if (storage === null) return;
+  try {
+    for (let index = storage.length - 1; index >= 0; index -= 1) {
+      const key = storage.key(index);
+      if (key !== null && key.startsWith(prefix)) storage.removeItem(key);
+    }
+  } catch {
+    // Ignore.
+  }
 }
 
 function compareTargets(left: ComposerTarget, right: ComposerTarget): number {

@@ -34,6 +34,15 @@ import { useAttachmentUpload } from './use-attachment-upload';
 
 export type PickerMode = 'mention' | 'invoke';
 
+export interface ComposerReedit {
+  readonly body: string;
+  /**
+   * Monotonic trigger. The same body can be re-applied after the user clears
+   * the composer, but an unchanged request must not overwrite typing.
+   */
+  readonly nonce: number;
+}
+
 export interface PickableMember {
   readonly userId: string;
   readonly displayName: string;
@@ -61,9 +70,37 @@ interface UseComposerOptions {
   /** Peer Agent of a direct room; messages to it always dispatch work. */
   readonly autoInvokeAgent?: PickableMember | null;
   readonly replyTo: ReplyTarget | null;
+  /** Restore a locally cached sent body into the composer (recall re-edit). */
+  readonly reedit?: ComposerReedit | null;
   readonly sending: boolean;
   readonly onCancelReply: () => void;
   readonly onSend: (outgoing: OutgoingMessage) => Promise<void>;
+}
+
+/**
+ * Restored drafts may outlive a member removal or a role change. Keep known
+ * members, refresh display names/kinds, and never restore an invoke flag for a
+ * human target.
+ */
+function reconcileDraftTargets(
+  targets: readonly ComposerTarget[],
+  members: readonly PickableMember[],
+  currentUserId: string,
+): ComposerTarget[] {
+  const byId = new Map(members.map((member) => [member.userId, member]));
+  const result: ComposerTarget[] = [];
+  for (const target of targets) {
+    if (target.userId === currentUserId) continue;
+    const member = byId.get(target.userId);
+    if (member === undefined) continue;
+    result.push({
+      ...target,
+      displayName: member.displayName,
+      kind: member.kind,
+      invoke: member.kind === 'agent' ? target.invoke : false,
+    });
+  }
+  return result;
 }
 
 const PICKER_SUGGESTION_MAX = 5;
@@ -117,14 +154,22 @@ export function useComposer({
   mentionSuggestions = [],
   autoInvokeAgent = null,
   replyTo,
+  reedit = null,
   sending,
   onCancelReply,
   onSend,
 }: UseComposerOptions) {
-  const initial = useMemo(() => readComposerDraft(roomId) ?? emptyComposerDraft(), [roomId]);
+  const initial = useMemo(
+    () => readComposerDraft(currentUserId, roomId) ?? emptyComposerDraft(),
+    [currentUserId, roomId],
+  );
+  const initialTargets = useMemo(
+    () => reconcileDraftTargets(initial.targets, members, currentUserId),
+    [currentUserId, initial.targets, members],
+  );
   const [body, setBody] = useState(initial.body);
   const [bodyFormat, setBodyFormatState] = useState<MessageBodyFormat>(initial.bodyFormat);
-  const [targets, setTargets] = useState<readonly ComposerTarget[]>(initial.targets);
+  const [targets, setTargets] = useState<readonly ComposerTarget[]>(initialTargets);
   const [identity, setIdentity] = useState<SendIdentity | null>(initial.identity);
   const [picker, setPicker] = useState<PickerState | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -136,6 +181,22 @@ export function useComposer({
   const compositionEndedAtRef = useRef<number | null>(null);
   const submittingRef = useRef(false);
   const handledReplyRef = useRef<ReplyTarget | null>(null);
+  const handledReeditRef = useRef<number | null>(null);
+
+  /**
+   * Recall re-edit: only the tombstone row that actually owns a local body
+   * cache can request this. The nonce keeps later manual edits intact.
+   */
+  useEffect(() => {
+    if (reedit === null || handledReeditRef.current === reedit.nonce) return;
+    handledReeditRef.current = reedit.nonce;
+    // One local UI event, bounded by the nonce check above.
+    setBody(reedit.body);
+    setTargets((current) => pruneBodyTargets(current, reedit.body));
+    setPicker(null);
+    setError(null);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, [reedit]);
 
   /**
    * V1 parity: replying to an Agent prefills `@name` and registers invoke.
@@ -165,8 +226,8 @@ export function useComposer({
   }, [currentUserId, replyTo]);
 
   useEffect(() => {
-    writeComposerDraft(roomId, { body, bodyFormat, targets, replyTo, identity });
-  }, [body, bodyFormat, identity, replyTo, roomId, targets]);
+    writeComposerDraft(currentUserId, roomId, { body, bodyFormat, targets, replyTo, identity });
+  }, [body, bodyFormat, currentUserId, identity, replyTo, roomId, targets]);
 
   const options = useMemo(
     () =>
@@ -414,7 +475,7 @@ export function useComposer({
       setIdentity(null);
       setError(null);
       attachments.reset();
-      clearComposerDraft(roomId);
+      clearComposerDraft(currentUserId, roomId);
       onCancelReply();
       requestAnimationFrame(() => textareaRef.current?.focus());
     } catch (sendError) {
@@ -428,6 +489,7 @@ export function useComposer({
     attachments,
     body,
     bodyFormat,
+    currentUserId,
     identity,
     onCancelReply,
     onSend,

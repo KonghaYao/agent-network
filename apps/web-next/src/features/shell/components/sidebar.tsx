@@ -34,7 +34,9 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { logoutPath } from '@/features/auth/lib/login';
+import { clearActorComposerDrafts } from '@/features/messages/lib/composer-draft';
 import { clearOutbox } from '@/features/messages/lib/message-outbox';
+import { clearActorRecalledDrafts } from '@/features/messages/lib/recalled-drafts';
 import { getRoomTitle } from '@/features/messages/api';
 import { primaryNavigation } from '@/features/shell/lib/navigation';
 import type { ShellData } from '@/features/shell/hooks/use-shell-data';
@@ -463,6 +465,14 @@ interface AccountMenuProps {
   readonly onNavigate?: () => void;
 }
 
+function clearLocalIdentityCaches(userId: string): void {
+  // Drafts and recalled bodies are readable by the current actor only, but
+  // they must not survive logout / account switching on a shared device.
+  clearOutbox(userId);
+  clearActorComposerDrafts(userId);
+  clearActorRecalledDrafts(userId);
+}
+
 function AccountMenu({ data, onNavigate }: AccountMenuProps) {
   const me = data.me.data;
   if (me === undefined) {
@@ -520,7 +530,7 @@ function AccountMenu({ data, onNavigate }: AccountMenuProps) {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild variant="destructive">
-            <a href={logoutPath} onClick={() => clearOutbox(me.user.id)}>
+            <a href={logoutPath} onClick={() => clearLocalIdentityCaches(me.user.id)}>
               <LogOut aria-hidden="true" />
               退出登录
             </a>
@@ -536,7 +546,11 @@ function AccountMenu({ data, onNavigate }: AccountMenuProps) {
             size="icon-sm"
             className="shrink-0 text-muted-foreground hover:text-destructive"
           >
-            <a href={logoutPath} aria-label="退出登录" onClick={() => clearOutbox(me.user.id)}>
+            <a
+              href={logoutPath}
+              aria-label="退出登录"
+              onClick={() => clearLocalIdentityCaches(me.user.id)}
+            >
               <LogOut aria-hidden="true" />
             </a>
           </Button>

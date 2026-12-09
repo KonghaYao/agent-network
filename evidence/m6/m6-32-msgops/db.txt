@@ -1,0 +1,49 @@
+# m6-32 database evidence (target host, 2026-12-09 UTC)
+# psql: docker exec wbnext-m6-postgres-1 psql -U webots_app -d webots
+
+## m6-32 fixture / forward rows
+select id, room_id, room_seq, reply_to_message_id, tombstone, left(body,90)
+from webots.messages where body like 'm6-32 UI%' order by created_at desc limit 20;
+da73eb50-3787-4658-85dd-9b26cfdbab9b|ba25c7d4-c346-498c-adc3-ddef2c84b15c|20||f|m6-32 UI 转发已发送 20261209T033315Z\n【转发消息】乙：\nm6-32 UI 引用回复 20261209T033054Z\n\n> 引用 甲：m6-32 UI 引
+e8a838a0-e4cf-4279-8f32-9a20604c9162|124366c4-9fa4-4747-acb4-bf0f466f39f5|1027|1259a908-02ae-4097-a12a-91c622bc1080|f|m6-32 UI 引用回复 20261209T033054Z
+1259a908-02ae-4097-a12a-91c622bc1080|124366c4-9fa4-4747-acb4-bf0f466f39f5|1026||f|m6-32 UI 引用父消息 20261209T033054Z
+593b6446-9867-4937-bd4e-05dd33af96c1|124366c4-9fa4-4747-acb4-bf0f466f39f5|1024|a20f0953-cc76-45a4-93c1-4f6feb55ca04|f|m6-32 UI 引用回复 20261209T032757Z
+a20f0953-cc76-45a4-93c1-4f6feb55ca04|124366c4-9fa4-4747-acb4-bf0f466f39f5|1023||f|m6-32 UI 引用父消息 20261209T032757Z
+
+## recalled fill-in messages (UI sent, author recall)
+select id, room_id, room_seq, tombstone, recalled_at
+from webots.messages
+where room_id='124366c4-9fa4-4747-acb4-bf0f466f39f5'
+  and recalled_at is not null and created_at > '2026-12-09 03:27:00+00'
+order by created_at desc limit 5;
+44a50f22-cf85-42be-ace1-b19e9c75d1a2|124366c4-9fa4-4747-acb4-bf0f466f39f5|1028|t|2026-12-09 03:32:25.747907+00
+3bdd6a61-8c1b-4ce4-b9c7-e8ad0f0bacdf|124366c4-9fa4-4747-acb4-bf0f466f39f5|1025|t|2026-12-09 03:29:31.436183+00
+
+## deliveries for m6-32 fixtures / forward (expect 0; forward is invoke: [])
+select count(*) from webots.deliveries where source_message_id in
+('da73eb50-3787-4658-85dd-9b26cfdbab9b','e8a838a0-e4cf-4279-8f32-9a20604c9162','1259a908-02ae-4097-a12a-91c622bc1080','593b6446-9867-4937-bd4e-05dd33af96c1','a20f0953-cc76-45a4-93c1-4f6feb55ca04');
+0
+
+## attachments on the forwarded message (expect 0; text only)
+select count(*) from webots.message_attachments where message_id='da73eb50-3787-4658-85dd-9b26cfdbab9b';
+0
+
+## targets on fixtures / forward (expect 0)
+select count(*) from webots.message_targets where message_id in
+('da73eb50-3787-4658-85dd-9b26cfdbab9b','e8a838a0-e4cf-4279-8f32-9a20604c9162','1259a908-02ae-4097-a12a-91c622bc1080');
+0
+
+## group messages created by this acceptance (expect 0)
+select count(*) from webots.messages m join webots.rooms r on r.id=m.room_id
+where r.kind='group' and (m.body like 'm6-32%' or m.client_message_id like 'm6-32%');
+0
+
+## both touched rooms are direct
+select kind, count(*) from webots.rooms
+where id in ('124366c4-9fa4-4747-acb4-bf0f466f39f5','ba25c7d4-c346-498c-adc3-ddef2c84b15c')
+group by kind;
+direct|2
+
+## migrations (no new migration in this round)
+select version from webots.schema_migrations order by version desc limit 1;
+0017_attachment_cleanup.sql
