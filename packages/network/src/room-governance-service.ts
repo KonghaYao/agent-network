@@ -73,9 +73,8 @@ export class RoomGovernanceService {
       if (target.role === 'owner') {
         throw new AppError('CONFLICT', 'Transfer ownership instead of changing the owner role');
       }
-      if (target.role === roleInput) {
-        return memberView(await requireActiveMemberRow(tx, roomId, userId));
-      }
+      // V1 parity: the revision guard runs before the no-op check, so a stale
+      // writer cannot silently "succeed" by repeating the current role.
       if (expected !== null && BigInt(target.role_revision) !== expected) {
         throw new AppError('STALE_REVISION', 'Member role changed; reload the room first', {
           details: [
@@ -85,6 +84,9 @@ export class RoomGovernanceService {
             },
           ],
         });
+      }
+      if (target.role === roleInput) {
+        return memberView(await requireActiveMemberRow(tx, roomId, userId));
       }
       await tx`
         update room_memberships
