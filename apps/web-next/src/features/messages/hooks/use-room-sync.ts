@@ -110,6 +110,8 @@ interface UseRoomSyncOptions {
   readonly membershipGeneration: string | null;
   readonly isNearBottom: () => boolean;
   readonly onNewMessages: (count: number) => void;
+  /** A committed message, including the sender's own event/replay. */
+  readonly onMessageCommitted?: (message: ChatMessage) => void;
   readonly onMembershipChanged: (reason: MembershipChangeReason) => void;
   /** Room-level member list/role change; messages stay valid. */
   readonly onRoomMembersChanged?: () => void;
@@ -228,6 +230,7 @@ export function useRoomSync({
   membershipGeneration,
   isNearBottom,
   onNewMessages,
+  onMessageCommitted,
   onMembershipChanged,
   onRoomMembersChanged,
   onReset,
@@ -240,6 +243,7 @@ export function useRoomSync({
   const currentUserIdRef = useRef(currentUserId);
   const isNearBottomRef = useRef(isNearBottom);
   const onNewMessagesRef = useRef(onNewMessages);
+  const onMessageCommittedRef = useRef(onMessageCommitted);
   const onMembershipChangedRef = useRef(onMembershipChanged);
   const onRoomMembersChangedRef = useRef(onRoomMembersChanged);
   const onResetRef = useRef(onReset);
@@ -260,6 +264,9 @@ export function useRoomSync({
   useEffect(() => {
     onNewMessagesRef.current = onNewMessages;
   }, [onNewMessages]);
+  useEffect(() => {
+    onMessageCommittedRef.current = onMessageCommitted;
+  }, [onMessageCommitted]);
   useEffect(() => {
     onMembershipChangedRef.current = onMembershipChanged;
   }, [onMembershipChanged]);
@@ -357,6 +364,9 @@ export function useRoomSync({
         if (cancelled || result === null) return;
 
         if (result.messages.length > 0) {
+          for (const message of result.messages) {
+            onMessageCommittedRef.current?.(message);
+          }
           queryClient.setQueryData<TimelineData>(
             queryKeys.messages.infinite(roomId, TIMELINE_PAGE_SIZE),
             (current) =>
@@ -607,6 +617,7 @@ export function useRoomSync({
         if (type === 'room.message.created') {
           const view = asChatMessage(asRecord(data)?.message);
           if (view !== null) {
+            onMessageCommittedRef.current?.(view);
             mergeMessage(view);
             return;
           }

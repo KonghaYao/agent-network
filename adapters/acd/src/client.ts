@@ -161,6 +161,25 @@ export function createAcdAdapter(options: AcdAdapterOptions): AcdAdapter {
         }),
       ),
 
+    getFileForMaintenance: async (spaceId, fileId) =>
+      mapFile(
+        await json(baseUrl, fetchImpl, `/v2/spaces/${segment(spaceId)}/files/${segment(fileId)}`, {
+          method: 'GET',
+          token: service(),
+        }),
+      ),
+
+    deleteFile: async (spaceId, fileId, revision) => {
+      await json(
+        baseUrl,
+        fetchImpl,
+        withQuery(`/v2/spaces/${segment(spaceId)}/files/${segment(fileId)}`, {
+          revision: String(revision),
+        }),
+        { method: 'DELETE', token: service() },
+      );
+    },
+
     getVersion: async (userId, spaceId, versionId) =>
       mapVersion(
         await json(

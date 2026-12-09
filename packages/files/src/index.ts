@@ -20,6 +20,19 @@ export {
   type RoomWorkspaceServiceOptions,
 } from './room-workspace.ts';
 export {
+  AttachmentCleanupService,
+  type AttachmentCleanupOptions,
+  type AttachmentCleanupSweepInput,
+  type AttachmentCleanupSweepResult,
+} from './attachment-cleanup.ts';
+export {
+  claimAttachmentUploads,
+  recordAttachmentUpload,
+  type AttachmentUploadRow,
+  type ClaimableAttachment,
+  type RecordAttachmentUploadInput,
+} from './attachment-uploads.ts';
+export {
   loadRoomWorkspace,
   assertRoomMember,
   roomWorkspaceNotFound,

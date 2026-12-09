@@ -26,6 +26,7 @@ import {
   declineMockInvitation,
   dissolveMockRoom,
   getMockAttachment,
+  getMockSendStatus,
   getNetworkState,
   getRoomDetail,
   inviteMockRoomMember,
@@ -1181,6 +1182,16 @@ export const handlers = [
       return errorResponse(400, 'INVALID_ARGUMENT', 'Invalid search cursor');
     }
     return HttpResponse.json(result.page);
+  }),
+  http.get('*/api/network/rooms/:roomId/messages/send-status', ({ params, request }) => {
+    const clientMessageId = new URL(request.url).searchParams.get('clientMessageId');
+    if (clientMessageId === null || clientMessageId.trim() === '') {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'clientMessageId is required');
+    }
+    const result = getMockSendStatus(roomIdOf(params), clientMessageId);
+    return result === null
+      ? HttpResponse.json({ status: 'not_found' })
+      : HttpResponse.json({ status: 'sent', result });
   }),
   http.get('*/api/network/rooms/:roomId/messages', ({ params, request }) => {
     const url = new URL(request.url);

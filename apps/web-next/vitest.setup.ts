@@ -8,6 +8,41 @@ import { resetProjectState } from '@/lib/mock/project-state';
 import { resetMockLibraryState } from '@/lib/mock/library-state';
 import { resetCoordinatorState } from '@/lib/mock/coordinator-state';
 
+// Node 26 exposes `localStorage` only behind a flag; jsdom leaves it
+// undefined. The outbox is production localStorage, so tests need a real
+// Storage-shaped in-memory implementation.
+if (typeof window !== 'undefined' && window.localStorage === undefined) {
+  const values = new Map<string, string>();
+  const storage: Storage = {
+    get length() {
+      return values.size;
+    },
+    clear() {
+      values.clear();
+    },
+    getItem(key: string) {
+      return values.get(key) ?? null;
+    },
+    key(index: number) {
+      return [...values.keys()][index] ?? null;
+    },
+    removeItem(key: string) {
+      values.delete(key);
+    },
+    setItem(key: string, value: string) {
+      values.set(key, value);
+    },
+  };
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: storage,
+  });
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: storage,
+  });
+}
+
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
 });
@@ -25,6 +60,9 @@ afterEach(() => {
   resetMockLibraryState();
   resetCoordinatorState();
   document.cookie = 'webots_csrf=; path=/; max-age=0';
+  if (typeof window !== 'undefined' && window.localStorage !== undefined) {
+    window.localStorage.clear();
+  }
 });
 
 afterAll(() => {

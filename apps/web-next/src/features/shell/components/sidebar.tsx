@@ -34,6 +34,7 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { logoutPath } from '@/features/auth/lib/login';
+import { clearOutbox } from '@/features/messages/lib/message-outbox';
 import { getRoomTitle } from '@/features/messages/api';
 import { primaryNavigation } from '@/features/shell/lib/navigation';
 import type { ShellData } from '@/features/shell/hooks/use-shell-data';
@@ -519,7 +520,7 @@ function AccountMenu({ data, onNavigate }: AccountMenuProps) {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild variant="destructive">
-            <a href={logoutPath}>
+            <a href={logoutPath} onClick={() => clearOutbox(me.user.id)}>
               <LogOut aria-hidden="true" />
               退出登录
             </a>
@@ -535,7 +536,7 @@ function AccountMenu({ data, onNavigate }: AccountMenuProps) {
             size="icon-sm"
             className="shrink-0 text-muted-foreground hover:text-destructive"
           >
-            <a href={logoutPath} aria-label="退出登录">
+            <a href={logoutPath} aria-label="退出登录" onClick={() => clearOutbox(me.user.id)}>
               <LogOut aria-hidden="true" />
             </a>
           </Button>

@@ -37,6 +37,7 @@ import { Composer } from './composer/composer';
 import { InboxPanel } from './inbox-panel';
 import { MessageSearchPanel } from './message-search-panel';
 import { MessageTimeline } from './message-timeline';
+import { MessageOutboxBar } from './message-outbox-bar';
 import { PinnedBar } from './pinned-bar';
 import { RoomAnnouncementBar } from './room-announcement-bar';
 import { PinnedDialog } from './pinned-dialog';
@@ -84,17 +85,18 @@ export function ChatPane({
     () => readComposerDraft(roomId)?.replyTo ?? null,
   );
   const [sentTick, setSentTick] = useState(0);
-  const { send, sending, pending } = useSendMessage({
-    roomId,
-    currentUserId,
-    currentUserName,
-    headSeq: room.data?.headSeq ?? null,
-    senderMembershipGeneration,
-    roomMembershipGeneration: room.data?.membershipGeneration ?? null,
-    onSent: () => {
-      setSentTick((current) => current + 1);
-    },
-  });
+  const { send, sending, pending, outbox, retryOutbox, dismissOutbox, reconcileOutboxMessage } =
+    useSendMessage({
+      roomId,
+      currentUserId,
+      currentUserName,
+      headSeq: room.data?.headSeq ?? null,
+      senderMembershipGeneration,
+      roomMembershipGeneration: room.data?.membershipGeneration ?? null,
+      onSent: () => {
+        setSentTick((current) => current + 1);
+      },
+    });
 
   const timeline = useRoomTimeline({
     roomId,
@@ -229,6 +231,7 @@ export function ChatPane({
     membershipGeneration: selfMember?.generation ?? null,
     isNearBottom: () => nearBottomRef.current,
     onNewMessages: handleNewMessages,
+    onMessageCommitted: reconcileOutboxMessage,
     onMembershipChanged: handleMembershipChanged,
     onRoomMembersChanged: handleRoomMembersChanged,
     onReset: handleStreamReset,
@@ -620,6 +623,13 @@ export function ChatPane({
           </Button>
         ) : null}
       </div>
+
+      <MessageOutboxBar
+        entries={outbox}
+        sending={sending}
+        onRetry={retryOutbox}
+        onDismiss={dismissOutbox}
+      />
 
       <Composer
         roomId={roomId}

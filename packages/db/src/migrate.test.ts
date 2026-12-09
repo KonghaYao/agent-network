@@ -111,6 +111,7 @@ describe('loadMigrations', () => {
       '0014_message_thread_quote.sql',
       '0015_message_search.sql',
       '0016_room_policies.sql',
+      '0017_attachment_cleanup.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -388,6 +389,20 @@ describe('loadMigrations', () => {
     ]) {
       expect(proactive?.sql).toContain(fragment);
     }
+  });
+
+  test('loads 0017 with the attachment upload ledger and cleanup indexes', async () => {
+    const migrations = await loadMigrations();
+    const cleanup = migrations.find(
+      (item) => item.version === '0017_attachment_cleanup.sql',
+    );
+    expect(cleanup?.sql).toContain('CREATE TABLE attachment_uploads');
+    expect(cleanup?.sql).toContain(
+      "status IN ('uploaded', 'claimed', 'deleting', 'deleted', 'skipped')",
+    );
+    expect(cleanup?.sql).toContain('UNIQUE (space_id, acd_file_id, acd_version_id)');
+    expect(cleanup?.sql).toContain('CREATE INDEX attachment_uploads_cleanup_idx');
+    expect(cleanup?.sql).toContain('CREATE INDEX file_refs_acd_file_idx');
   });
 
   test('orders migrations by file name, not directory order', async () => {

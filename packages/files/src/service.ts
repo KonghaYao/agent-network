@@ -59,6 +59,7 @@ import {
 } from './repository.ts';
 import { FileSpaceService, type ProvisioningInput } from './space-service.ts';
 import { RoomWorkspaceService, type RoomWorkspaceServiceOptions } from './room-workspace.ts';
+import { AttachmentCleanupService } from './attachment-cleanup.ts';
 import { copyRoomAttachmentToProject } from './room-copy.ts';
 import {
   acdSpaceId,
@@ -105,6 +106,7 @@ export class FileService {
   readonly #db: Db;
   readonly #spaces: FileSpaceService;
   readonly #rooms: RoomWorkspaceService;
+  readonly #cleanup: AttachmentCleanupService;
   readonly #acd: AcdPort;
   readonly #logger: Logger | undefined;
 
@@ -117,12 +119,14 @@ export class FileService {
     this.#db = db;
     this.#spaces = spaces;
     this.#rooms = new RoomWorkspaceService(db, acd, options as RoomWorkspaceServiceOptions);
+    this.#cleanup = new AttachmentCleanupService(db, acd, options);
     this.#acd = acd;
     this.#logger = options.logger;
   }
 
   get spaces(): FileSpaceService { return this.#spaces; }
   get roomWorkspaces(): RoomWorkspaceService { return this.#rooms; }
+  get attachmentCleanup(): AttachmentCleanupService { return this.#cleanup; }
 
   async copyRoomAttachmentToProject(
     principal: ActorPrincipal,

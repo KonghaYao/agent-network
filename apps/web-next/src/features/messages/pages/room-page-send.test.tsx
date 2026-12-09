@@ -1,12 +1,13 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomDetail, SendMessageInput } from '@/features/messages/api/types';
 import { mockMe } from '@/lib/mock/fixtures';
-import { getRoomDetail, sendMockMessage } from '@/lib/mock/network-state';
+import { getNetworkState, getRoomDetail, sendMockMessage } from '@/lib/mock/network-state';
 import { server } from '@/lib/mock/server';
 import { renderAtPath } from '@/test/render';
 import { resetComposerDrafts } from '../lib/composer-draft';
+import { outboxStorageKey, upsertOutbox } from '../lib/message-outbox';
 import { RoomPage } from './room-page';
 
 vi.mock('@tanstack/react-virtual', () => ({
@@ -68,6 +69,7 @@ function roomDetailHandler(mutate: (room: RoomDetail) => RoomDetail) {
 
 afterEach(() => {
   resetComposerDrafts();
+  window.localStorage.clear();
 });
 
 describe('RoomPage sending', () => {
@@ -209,6 +211,7 @@ describe('RoomPage sending', () => {
     expect(await screen.findByTestId('composer-error')).toHaveTextContent('服务暂时不可用');
     expect(document.querySelector('[data-optimistic-state="failed"]')).not.toBeNull();
     expect(textarea).toHaveValue('重试不重复');
+    expect(screen.getByTestId('message-outbox-bar')).toHaveTextContent('重试不重复');
 
     fireEvent.click(screen.getByRole('button', { name: '重试发送' }));
     await waitFor(() => {
@@ -220,6 +223,132 @@ describe('RoomPage sending', () => {
       expect(document.querySelector('[data-optimistic-state]')).toBeNull();
     });
     expect(screen.getByText('重试不重复')).toBeInTheDocument();
+  });
+
+  it('restores a failed outbox after reload and retries with the same ids', async () => {
+    const bodies: SendMessageInput[] = [];
+    server.use(
+      postHandler(bodies, (_body, index) =>
+        index === 0
+          ? HttpResponse.json({ error: { code: 'UNAVAILABLE', message: 'down' } }, { status: 503 })
+          : null,
+      ),
+    );
+    renderRoom();
+
+    const textarea = await screen.findByLabelText('消息正文');
+    fireEvent.change(textarea, { target: { value: '刷新后重试' } });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    expect(await screen.findByTestId('message-outbox-bar')).toHaveTextContent('刷新后重试');
+
+    const first = bodies[0]!;
+    cleanup();
+    renderRoom();
+
+    const bar = await screen.findByTestId('message-outbox-bar');
+    expect(bar).toHaveTextContent('刷新后重试');
+    // The send-status reconciliation finds nothing because the first POST was
+    // rejected, so the failed intent is still retryable.
+    await waitFor(() => {
+      expect(bar).toHaveTextContent(/服务暂时不可用/);
+    });
+    fireEvent.click(within(bar).getByRole('button', { name: /^重试发送/ }));
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(2);
+    });
+    expect(bodies[1]?.clientMessageId).toBe(first.clientMessageId);
+    expect(bodies[1]?.requestId).toBe(first.requestId);
+    await waitFor(() => {
+      expect(screen.queryByTestId('message-outbox-bar')).not.toBeInTheDocument();
+    });
+    expect(
+      getNetworkState()
+        .messages.get('room_peri_close')
+        ?.filter((message) => message.body === '刷新后重试'),
+    ).toHaveLength(1);
+    expect(
+      Array.from(document.querySelectorAll('[data-message-id]')).filter((row) =>
+        row.textContent?.includes('刷新后重试'),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('picks up a failed outbox entry written by another tab', async () => {
+    renderRoom();
+    await screen.findByLabelText('消息正文');
+
+    const now = Date.now();
+    upsertOutbox(mockMe.user.id, {
+      id: 'cross-tab-client',
+      roomId: 'room_peri_close',
+      identity: {
+        key: 'cross-tab-key',
+        requestId: 'cross-tab-request',
+        clientMessageId: 'cross-tab-client',
+      },
+      body: '另一标签页的失败消息',
+      bodyFormat: 'markdown',
+      replyToMessageId: null,
+      targets: [],
+      attachments: [],
+      state: 'failed',
+      error: '服务暂时不可用',
+      retryable: true,
+      messageId: null,
+      roomSeq: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    window.dispatchEvent(new StorageEvent('storage', { key: outboxStorageKey(mockMe.user.id) }));
+
+    expect(await screen.findByTestId('message-outbox-bar')).toHaveTextContent(
+      '另一标签页的失败消息',
+    );
+  });
+
+  it('reconciles a lost send response on reload without resending', async () => {
+    const bodies: SendMessageInput[] = [];
+    server.use(
+      http.post('*/api/network/rooms/:roomId/messages', async ({ params, request }) => {
+        const body = (await request.json()) as SendMessageInput;
+        bodies.push(body);
+        const roomId = String((params as { roomId?: string }).roomId ?? '');
+        const result = sendMockMessage(roomId, body);
+        if (result.kind !== 'ok') {
+          return HttpResponse.json({ error: { code: 'INVALID_ARGUMENT' } }, { status: 400 });
+        }
+        // Commit happened, but the browser never sees the response.
+        return HttpResponse.error();
+      }),
+    );
+    renderRoom();
+
+    const textarea = await screen.findByLabelText('消息正文');
+    fireEvent.change(textarea, { target: { value: '响应丢失也不重复' } });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    expect(await screen.findByTestId('message-outbox-bar')).toHaveTextContent('响应丢失也不重复');
+
+    cleanup();
+    renderRoom();
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('message-outbox-bar')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getAllByText('响应丢失也不重复').length).toBeGreaterThan(0);
+    });
+    expect(
+      getNetworkState()
+        .messages.get('room_peri_close')
+        ?.filter((message) => message.body === '响应丢失也不重复'),
+    ).toHaveLength(1);
+    expect(
+      Array.from(document.querySelectorAll('[data-message-id]')).filter((row) =>
+        row.textContent?.includes('响应丢失也不重复'),
+      ),
+    ).toHaveLength(1);
+    expect(bodies).toHaveLength(1);
   });
 
   it('shows TARGET_INVALID inline and keeps the draft', async () => {

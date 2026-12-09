@@ -230,6 +230,14 @@ export interface AcdPort {
   }>;
 
   getFile(userId: string, spaceId: string, fileId: string): Promise<AcdFile>;
+  /** Space-owner read used only by orphan cleanup; never exposed to a user path. */
+  getFileForMaintenance(spaceId: string, fileId: string): Promise<AcdFile>;
+  /**
+   * Soft-delete one live file with a revision precondition. ACD keeps history
+   * rows but stops resolving the file; a repeated delete returns not_found.
+   * Used only by orphan cleanup, hence the service token.
+   */
+  deleteFile(spaceId: string, fileId: string, revision: number): Promise<void>;
   getVersion(userId: string, spaceId: string, versionId: string): Promise<AcdVersion>;
   readVersion(
     userId: string,

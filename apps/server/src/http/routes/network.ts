@@ -904,6 +904,19 @@ export function registerNetworkRoutes(
     return c.json(result);
   });
 
+  app.get('/api/network/rooms/:roomId/messages/send-status', async (c) => {
+    const clientMessageId = c.req.query('clientMessageId');
+    if (clientMessageId === undefined || clientMessageId.trim() === '') {
+      throw new AppError('INVALID_ARGUMENT', 'clientMessageId is required');
+    }
+    const status = await network.messages.getSendStatus(
+      principalOf(c),
+      c.req.param('roomId'),
+      clientMessageId,
+    );
+    return c.json(status);
+  });
+
   app.get('/api/network/rooms/:roomId/messages/search', async (c) => {
     const query = c.req.query('q') ?? c.req.query('query');
     if (query === undefined) {

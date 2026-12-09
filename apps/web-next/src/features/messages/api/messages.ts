@@ -6,6 +6,7 @@ import type {
   MessageDelivery,
   MessagePage,
   MessageSearchPage,
+  MessageSendStatus,
   PinResult,
   RoomPin,
   SearchRoomMessagesInput,
@@ -73,6 +74,22 @@ export function sendMessage(roomId: string, input: SendMessageInput): Promise<Se
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+/**
+ * Reconciles a send intent without creating a message. Call this before a
+ * retry (and after a reload) instead of blindly resending.
+ */
+export function getMessageSendStatus(
+  roomId: string,
+  clientMessageId: string,
+  signal?: AbortSignal,
+): Promise<MessageSendStatus> {
+  const query = new URLSearchParams({ clientMessageId });
+  return apiRequest<MessageSendStatus>(
+    `${messagesPath(roomId)}/send-status?${query.toString()}`,
+    signal === undefined ? {} : { signal },
+  );
 }
 
 function messagePath(messageId: string): string {

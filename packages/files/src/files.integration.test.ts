@@ -122,6 +122,23 @@ class FakeAcd implements AcdPort {
     return stored.file;
   }
 
+  async getFileForMaintenance(_spaceId: string, fileId: string): Promise<AcdFile> {
+    return this.getFile('maintenance', _spaceId, fileId);
+  }
+
+  async deleteFile(_spaceId: string, fileId: string, revision: number): Promise<void> {
+    const stored = this.files.get(fileId);
+    if (stored === undefined) throw new AcdError('file not found', { kind: 'http', status: 404 });
+    if (stored.file.revision !== revision) {
+      throw new AcdError('revision conflict', {
+        kind: 'http',
+        status: 409,
+        code: 'version_conflict',
+      });
+    }
+    this.files.delete(fileId);
+  }
+
   async getVersion(
     _userId: string,
     _spaceId: string,

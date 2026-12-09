@@ -508,6 +508,14 @@ export interface SendMessageResult {
   readonly replayed: boolean;
 }
 
+/**
+ * Sender-side reconciliation. `sent` returns the same committed result a
+ * replay would, so a client that lost the response never needs to resend.
+ */
+export type MessageSendStatus =
+  | { readonly status: 'sent'; readonly result: SendMessageResult }
+  | { readonly status: 'not_found' };
+
 export interface MessagePage {
   readonly messages: readonly MessageView[];
   readonly nextCursor: string | null;

@@ -1,0 +1,43 @@
+{
+  "generatedAt": "2026-12-09T02:17:47Z",
+  "roomId": "124366c4-9fa4-4747-acb4-bf0f466f39f5",
+  "results": [
+    {
+      "id": "ui-lost-outbox-visible",
+      "name": "lost response leaves a visible outbox entry",
+      "ok": true,
+      "detail": {
+        "text": "m6-30 UI 响应丢失 1796782646360· 正在核对发送状态\n重试"
+      }
+    },
+    {
+      "id": "ui-lost-reconciled",
+      "name": "reload reconciles send-status without a duplicate POST",
+      "ok": true,
+      "detail": {
+        "posts": 1,
+        "dbCount": 1,
+        "clientMessageId": "1aecf3bd-7e68-4c5a-9399-71383665b803"
+      }
+    },
+    {
+      "id": "ui-retry-persisted",
+      "name": "failed outbox survives reload with its body",
+      "ok": true,
+      "detail": {
+        "text": "m6-30 UI 失败重试 1796782654025· 服务暂时不可用，草稿已保留，可稍后重试。\n重试"
+      }
+    },
+    {
+      "id": "ui-retry-idempotent",
+      "name": "outbox retry reuses ids and commits exactly one message",
+      "ok": true,
+      "detail": {
+        "posts": 2,
+        "sameIds": true,
+        "dbCount": 1,
+        "clientMessageId": "7a2327c9-5ddc-4984-a1cd-15e806db0888"
+      }
+    }
+  ]
+}

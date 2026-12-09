@@ -1,5 +1,5 @@
 import { AppError, type ActorPrincipal } from '@webots/contracts';
-import type { Db } from '@webots/db';
+import type { Db, DbExecutor } from '@webots/db';
 import type { Logger } from '@webots/kernel';
 import {
   AcdError,
@@ -21,6 +21,7 @@ import type {
   RoomAttachmentView,
 } from './contracts.ts';
 import { FILE_LIMITS } from './limits.ts';
+import { claimAttachmentUploads, recordAttachmentUpload } from './attachment-uploads.ts';
 import {
   acdActorForUser,
   loadUserNames,
@@ -209,6 +210,23 @@ export class RoomWorkspaceService {
     }
 
     const names = await this.#db.begin((tx) => loadUserNames(tx, [principal.userId]));
+    await this.#db.begin((tx) =>
+      recordAttachmentUpload(tx, {
+        spaceId: access.space.id,
+        roomId,
+        uploaderUserId: principal.userId,
+        fileId: file.id,
+        versionId: version.id,
+        revision: file.revision,
+        path: file.path,
+        name: attachmentName(file.metadata, file.name),
+        mimeType: version.mediaType || mimeType,
+        sizeBytes: version.size,
+        versionSeq: version.seq,
+        hash: version.hash,
+        requestId,
+      }),
+    );
     return {
       space: spaceView(access.space),
       fileId: file.id,
@@ -296,6 +314,22 @@ export class RoomWorkspaceService {
       });
     }
     return prepared;
+  }
+
+  /**
+   * Claims ledger rows inside the network send transaction. The update is the
+   * race barrier against the orphan sweep: if the sweep already leased the row
+   * (`deleting`) this throws and the message transaction rolls back.
+   */
+  async claimMessageAttachments(
+    tx: DbExecutor,
+    roomIdInput: string,
+    messageId: string,
+    attachments: readonly PreparedRoomAttachment[],
+  ): Promise<void> {
+    if (attachments.length === 0) return;
+    const roomId = parseUuid(roomIdInput, 'roomId');
+    await claimAttachmentUploads(tx, roomId, messageId, attachments);
   }
 
   /** Metadata + inline text for the attachment panel; never returns a ticket. */

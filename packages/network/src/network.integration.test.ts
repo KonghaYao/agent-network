@@ -60,6 +60,7 @@ describeDb('network core (real PostgreSQL)', () => {
       '0014_message_thread_quote.sql',
       '0015_message_search.sql',
       '0016_room_policies.sql',
+      '0017_attachment_cleanup.sql',
     ]);
     const again = await runMigrations(db);
     expect(again.applied).toEqual([]);
@@ -596,6 +597,54 @@ describeDb('network core (real PostgreSQL)', () => {
       }),
       'CONFLICT',
     );
+  });
+
+  test('send status returns the committed message and never creates one', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const sent = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'status-send-1',
+      body: 'committed once',
+      targets: [{ userId: fixture.agentA, invoke: true }],
+    });
+
+    const found = await network.messages.getSendStatus(
+      principal(fixture.human1),
+      room.id,
+      'status-send-1',
+    );
+    expect(found.status).toBe('sent');
+    if (found.status !== 'sent') throw new Error('expected sent');
+    expect(found.result.replayed).toBe(true);
+    expect(found.result.message.id).toBe(sent.message.id);
+    expect(found.result.deliveries.map((item) => item.id)).toEqual(
+      sent.deliveries.map((item) => item.id),
+    );
+
+    const missing = await network.messages.getSendStatus(
+      principal(fixture.human1),
+      room.id,
+      'status-never-sent',
+    );
+    expect(missing).toEqual({ status: 'not_found' });
+
+    const count = (await db`select count(*)::int as count from messages`) as unknown as {
+      count: number;
+    }[];
+    expect(count[0]?.count).toBe(1);
+
+    await network.messages.recallMessage(principal(fixture.human1), sent.message.id, {
+      reason: 'status test',
+    });
+    const recalled = await network.messages.getSendStatus(
+      principal(fixture.human1),
+      room.id,
+      'status-send-1',
+    );
+    expect(recalled.status).toBe('sent');
+    if (recalled.status !== 'sent') throw new Error('expected sent');
+    expect(recalled.result.message.tombstone).toBe(true);
   });
 
   test('an invalid target rejects the whole send and leaves no partial writes', async () => {

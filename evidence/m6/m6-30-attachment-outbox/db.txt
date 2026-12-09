@@ -1,0 +1,69 @@
+# m6-30 DB facts (generated 2026-12-09T02:17:54Z)
+
+room_id=124366c4-9fa4-4747-acb4-bf0f466f39f5
+orphan_file_id=e1c043ec74c83325ab4d7f872dec5f85
+kept_file_id=d0b57de01a0036a2dae6ad6b28c66c3c
+
+## migration
+select version, checksum from webots.schema_migrations where version like '0017_%'
+0017_attachment_cleanup.sql|f9b90cbb713f2e3ee5c661e6ddd9013fb6db71b362b1731b97b224aa4a4a0d8c
+
+## columns
+select column_name, data_type from information_schema.columns where table_schema='webots' and table_name='attachment_uploads' order by ordinal_position
+id|uuid
+space_id|uuid
+room_id|uuid
+uploader_user_id|uuid
+acd_file_id|text
+acd_version_id|text
+acd_revision|bigint
+path|text
+attachment_name|text
+mime_type|text
+size_bytes|bigint
+version_seq|bigint
+sha256|text
+request_id|text
+status|text
+message_id|uuid
+cleanup_attempts|integer
+next_attempt_at|timestamp with time zone
+last_error|text
+deleted_at|timestamp with time zone
+created_at|timestamp with time zone
+updated_at|timestamp with time zone
+
+## indexes
+select indexname from pg_indexes where schemaname='webots' and tablename='attachment_uploads' order by indexname
+attachment_uploads_cleanup_idx
+attachment_uploads_pkey
+attachment_uploads_room_created_idx
+attachment_uploads_uploader_idx
+attachment_uploads_version_key
+
+## ledger
+select request_id, status, acd_file_id, acd_version_id, message_id, cleanup_attempts, last_error from webots.attachment_uploads where room_id='124366c4-9fa4-4747-acb4-bf0f466f39f5' and request_id in ('m6-30-upload-ab352a71-0f5b-4452-bfe2-ea293c0c176c','m6-30-upload-20ac9a09-a02b-4bb7-8b80-98097b15a8e5') order by created_at
+m6-30-upload-ab352a71-0f5b-4452-bfe2-ea293c0c176c|deleted|e1c043ec74c83325ab4d7f872dec5f85|f28b44352c8976ec8933440686224ac8||1|
+m6-30-upload-20ac9a09-a02b-4bb7-8b80-98097b15a8e5|claimed|d0b57de01a0036a2dae6ad6b28c66c3c|28023a594ec3ea52ff587737264e2b0f|d352facd-4604-4dc6-8271-8768be048690|0|
+
+## message-counts
+select client_message_id, count(*) from webots.messages where client_message_id in ('m6-30-retry-eaecab06-e7db-4a82-8449-5b437e846d60') group by client_message_id
+m6-30-retry-eaecab06-e7db-4a82-8449-5b437e846d60|1
+
+## audit
+select action, object_id, result, metadata->>'reason' from webots.audit_log where object_id in ('e1c043ec74c83325ab4d7f872dec5f85') order by id desc limit 5
+attachment.orphan_cleanup|e1c043ec74c83325ab4d7f872dec5f85|success|
+
+## acd-orphan
+select coalesce(deleted_at::text,'') from acd.files where space_id='15592d07578fc44eeecedcde1f0261c7' and entry_id='e1c043ec74c83325ab4d7f872dec5f85'
+2026-12-09 02:17:02.86659+00
+
+## acd-kept
+select coalesce(deleted_at::text,'') from acd.files where space_id='15592d07578fc44eeecedcde1f0261c7' and entry_id='d0b57de01a0036a2dae6ad6b28c66c3c'
+
+
+## status-counts
+select status, count(*) from webots.attachment_uploads where room_id='124366c4-9fa4-4747-acb4-bf0f466f39f5' group by status order by status
+claimed|2
+deleted|3
+

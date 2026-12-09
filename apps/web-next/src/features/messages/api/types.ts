@@ -238,6 +238,11 @@ export interface SendMessageResult {
   readonly replayed: boolean;
 }
 
+/** Sender-side reconciliation for a possibly lost send response. */
+export type MessageSendStatus =
+  | { readonly status: 'sent'; readonly result: SendMessageResult }
+  | { readonly status: 'not_found' };
+
 export interface ListMessagesInput {
   readonly beforeSeq?: string;
   readonly afterSeq?: string;

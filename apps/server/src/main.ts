@@ -355,9 +355,26 @@ const WATCH_TICK_INTERVAL_MS = 5_000;
 // keeps a just-sent @mention responsive without holding the send request.
 const INVOKE_TICK_INTERVAL_MS = 1_500;
 const PROACTIVE_TICK_INTERVAL_MS = 5_000;
+// Orphan cleanup never blocks a send: it runs after startup and on a slow
+// timer, claims a bounded batch, and retries failures with backoff.
+const ATTACHMENT_CLEANUP_TICK_INTERVAL_MS = 60_000;
 let watchTimer: ReturnType<typeof setInterval> | null = null;
 let invokeTimer: ReturnType<typeof setInterval> | null = null;
 let proactiveTimer: ReturnType<typeof setInterval> | null = null;
+let attachmentCleanupTimer: ReturnType<typeof setInterval> | null = null;
+
+if (files !== null) {
+  const sweepOrphans = (): void => {
+    void files.attachmentCleanup.sweep().catch((error: unknown) => {
+      logger.warn('attachment_orphan_sweep_failed', {
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
+    });
+  };
+  sweepOrphans();
+  attachmentCleanupTimer = setInterval(sweepOrphans, ATTACHMENT_CLEANUP_TICK_INTERVAL_MS);
+  attachmentCleanupTimer.unref();
+}
 
 if (coordinator !== null) {
   void coordinator.controller.start().catch((error: unknown) => {
@@ -410,6 +427,7 @@ async function shutdown(signal: string): Promise<void> {
     if (watchTimer !== null) clearInterval(watchTimer);
     if (invokeTimer !== null) clearInterval(invokeTimer);
     if (proactiveTimer !== null) clearInterval(proactiveTimer);
+    if (attachmentCleanupTimer !== null) clearInterval(attachmentCleanupTimer);
     notifyMessageCommitted = null;
     await coordinator?.controller.stop();
     await mcp?.service.close();

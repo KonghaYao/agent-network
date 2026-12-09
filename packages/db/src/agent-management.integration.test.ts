@@ -22,6 +22,10 @@ const EXPECTED_VERSIONS = [
   '0011_task_personal_hides.sql',
   '0012_contact_annotations.sql',
   '0013_coordinator_proactive.sql',
+  '0014_message_thread_quote.sql',
+  '0015_message_search.sql',
+  '0016_room_policies.sql',
+  '0017_attachment_cleanup.sql',
 ];
 const REPO_ROOT = join(import.meta.dir, '../../..');
 const MIGRATE_CLI = join(REPO_ROOT, 'apps/server/src/cli/migrate.ts');

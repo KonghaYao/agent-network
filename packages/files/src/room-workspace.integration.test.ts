@@ -46,9 +46,11 @@ class FakeAcd implements AcdPort {
   readonly grantMap = new Map<string, { spaceId: string; userId: string; role: string }>();
   readonly files = new Map<string, StoredFile>();
   readonly writeRequests = new Map<string, AcdWriteResult>();
+  readonly deleteCalls: string[] = [];
   failCreate = false;
   failGrants = false;
   failWrite = false;
+  failDelete = false;
 
   async ready(): Promise<boolean> {
     return true;
@@ -119,6 +121,27 @@ class FakeAcd implements AcdPort {
     const stored = this.files.get(fileId);
     if (stored === undefined) throw new AcdError('not found', { kind: 'http', status: 404 });
     return stored.file;
+  }
+
+  async getFileForMaintenance(_spaceId: string, fileId: string): Promise<AcdFile> {
+    return this.getFile('maintenance', _spaceId, fileId);
+  }
+
+  async deleteFile(_spaceId: string, fileId: string, revision: number): Promise<void> {
+    if (this.failDelete) {
+      throw new AcdError('ACD unavailable', { kind: 'unavailable' });
+    }
+    const stored = this.files.get(fileId);
+    if (stored === undefined) throw new AcdError('not found', { kind: 'http', status: 404 });
+    if (stored.file.revision !== revision) {
+      throw new AcdError('revision conflict', {
+        kind: 'http',
+        status: 409,
+        code: 'version_conflict',
+      });
+    }
+    this.deleteCalls.push(fileId);
+    this.files.delete(fileId);
   }
 
   async getVersion(_userId: string, _spaceId: string, versionId: string): Promise<AcdVersion> {
@@ -274,6 +297,18 @@ function actor(userId: string): ActorPrincipal {
 
 function principal(userId: string) {
   return actor(userId);
+}
+
+/** Isolates sweep tests from ledger rows created by earlier cases. */
+async function resetCleanupState(): Promise<void> {
+  await db`delete from attachment_uploads`;
+  acd.deleteCalls.length = 0;
+  acd.failDelete = false;
+}
+
+/** Avoids the Node/PostgreSQL clock ordering when TTL is zero. */
+function futureNow(): Date {
+  return new Date(Date.now() + 60_000);
 }
 
 async function createRoom(  creator: string,
@@ -703,5 +738,208 @@ describeDb('room workspaces (real PostgreSQL)', () => {
     `) as unknown as { messages: number; attachments: number }[];
     expect(counts[0]?.messages).toBe(0);
     expect(counts[0]?.attachments).toBe(0);
+  });
+
+  test('uploads are recorded as unclaimed until a message claims them', async () => {
+    const roomId = await createRoom(human1, [{ userId: human1, role: 'owner' }]);
+    const uploaded = await files.roomWorkspaces.upload(actor(human1), roomId, {
+      requestId: 'ledger-upload',
+      fileName: 'ledger.txt',
+      mimeType: 'text/plain',
+      data: new TextEncoder().encode('ledger'),
+    });
+    const before = (await db`
+      select * from attachment_uploads
+      where acd_file_id = ${uploaded.fileId} and acd_version_id = ${uploaded.versionId}
+    `) as unknown as { status: string; acd_revision: number; request_id: string }[];
+    expect(before).toHaveLength(1);
+    expect(before[0]?.status).toBe('uploaded');
+    expect(Number(before[0]?.acd_revision)).toBeGreaterThanOrEqual(1);
+    expect(before[0]?.request_id).toBe('ledger-upload');
+
+    await network.messages.sendMessage(principal(human1), roomId, {
+      clientMessageId: 'ledger-message',
+      body: 'claim it',
+      attachments: [{ fileId: uploaded.fileId, versionId: uploaded.versionId }],
+    });
+    const after = (await db`
+      select status, message_id from attachment_uploads
+      where acd_file_id = ${uploaded.fileId} and acd_version_id = ${uploaded.versionId}
+    `) as unknown as { status: string; message_id: string }[];
+    expect(after[0]?.status).toBe('claimed');
+    expect(after[0]?.message_id).toBeTruthy();
+    expect(acd.deleteCalls).toHaveLength(0);
+  });
+
+  test('sweep keeps a fresh orphan and deletes it after the TTL, idempotently', async () => {
+    await resetCleanupState();
+    const roomId = await createRoom(human1, [{ userId: human1, role: 'owner' }]);
+    const uploaded = await files.roomWorkspaces.upload(actor(human1), roomId, {
+      requestId: 'orphan-ttl',
+      fileName: 'orphan.txt',
+      mimeType: 'text/plain',
+      data: new TextEncoder().encode('orphan'),
+    });
+    const fresh = await files.attachmentCleanup.sweep();
+    expect(fresh.deleted).toBe(0);
+    expect(acd.deleteCalls).toHaveLength(0);
+
+    const sweepNow = futureNow();
+    const first = await files.attachmentCleanup.sweep({ now: sweepNow, ttlMs: 0 });
+    expect(first).toMatchObject({ scanned: 1, deleted: 1, failed: 0 });
+    expect(acd.deleteCalls).toEqual([uploaded.fileId]);
+
+    const second = await files.attachmentCleanup.sweep({ now: sweepNow, ttlMs: 0 });
+    expect(second.scanned).toBe(0);
+    expect(acd.deleteCalls).toHaveLength(1);
+
+    const rows = (await db`
+      select status, deleted_at from attachment_uploads where acd_file_id = ${uploaded.fileId}
+    `) as unknown as { status: string; deleted_at: Date | null }[];
+    expect(rows[0]?.status).toBe('deleted');
+    expect(rows[0]?.deleted_at).not.toBeNull();
+    const audit = (await db`
+      select result, metadata from audit_log
+      where action = 'attachment.orphan_cleanup' and object_id = ${uploaded.fileId}
+    `) as unknown as { result: string; metadata: Record<string, unknown> }[];
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.result).toBe('success');
+  });
+
+  test('sweep never deletes a version referenced by a message ref', async () => {
+    await resetCleanupState();
+    const roomId = await createRoom(human1, [{ userId: human1, role: 'owner' }]);
+    const uploaded = await files.roomWorkspaces.upload(actor(human1), roomId, {
+      requestId: 'orphan-referenced',
+      fileName: 'referenced.txt',
+      mimeType: 'text/plain',
+      data: new TextEncoder().encode('referenced'),
+    });
+    const ledger = (await db`
+      select space_id, path, attachment_name, mime_type, size_bytes, version_seq,
+             sha256, uploader_user_id
+      from attachment_uploads where acd_file_id = ${uploaded.fileId}
+    `) as unknown as {
+      space_id: string;
+      path: string;
+      attachment_name: string;
+      mime_type: string;
+      size_bytes: string;
+      version_seq: string;
+      sha256: string;
+      uploader_user_id: string;
+    }[];
+    const row = ledger[0]!;
+    await db`
+      insert into file_refs (
+        space_id, acd_file_id, acd_version_id, path, name, mime_type, size_bytes,
+        author_user_id, version_seq, sha256, metadata
+      ) values (
+        ${row.space_id}, ${uploaded.fileId}, ${uploaded.versionId}, ${row.path},
+        ${row.attachment_name}, ${row.mime_type}, ${row.size_bytes},
+        ${row.uploader_user_id}, ${row.version_seq}, ${row.sha256}, '{}'::jsonb
+      )
+    `;
+    const result = await files.attachmentCleanup.sweep({ now: futureNow(), ttlMs: 0 });
+    expect(result).toMatchObject({ scanned: 1, deleted: 0, skipped: 1 });
+    expect(acd.deleteCalls).toHaveLength(0);
+    const status = (await db`
+      select status, last_error from attachment_uploads where acd_file_id = ${uploaded.fileId}
+    `) as unknown as { status: string; last_error: string | null }[];
+    expect(status[0]?.status).toBe('skipped');
+    expect(status[0]?.last_error).toBe('referenced');
+  });
+
+  test('a failed ACD delete is retried with backoff and then succeeds', async () => {
+    await resetCleanupState();
+    const roomId = await createRoom(human1, [{ userId: human1, role: 'owner' }]);
+    const uploaded = await files.roomWorkspaces.upload(actor(human1), roomId, {
+      requestId: 'orphan-retry',
+      fileName: 'retry.txt',
+      mimeType: 'text/plain',
+      data: new TextEncoder().encode('retry'),
+    });
+    acd.failDelete = true;
+    const now = futureNow();
+    const failed = await files.attachmentCleanup.sweep({ now, ttlMs: 0 });
+    expect(failed).toMatchObject({ scanned: 1, deleted: 0, failed: 1 });
+    const pending = (await db`
+      select status, cleanup_attempts, next_attempt_at, last_error
+      from attachment_uploads where acd_file_id = ${uploaded.fileId}
+    `) as unknown as {
+      status: string;
+      cleanup_attempts: number;
+      next_attempt_at: Date | null;
+      last_error: string | null;
+    }[];
+    expect(pending[0]?.status).toBe('uploaded');
+    expect(pending[0]?.cleanup_attempts).toBe(1);
+    expect(pending[0]?.next_attempt_at).not.toBeNull();
+    expect(pending[0]?.last_error).toContain('cleanup_failed');
+
+    acd.failDelete = false;
+    const later = new Date(now.getTime() + 2 * 60 * 1000);
+    const retried = await files.attachmentCleanup.sweep({ now: later, ttlMs: 0 });
+    expect(retried).toMatchObject({ scanned: 1, deleted: 1 });
+    expect(acd.deleteCalls).toEqual([uploaded.fileId]);
+  });
+
+  test('concurrent sweeps claim each orphan once', async () => {
+    await resetCleanupState();
+    const roomId = await createRoom(human1, [{ userId: human1, role: 'owner' }]);
+    const uploaded = await files.roomWorkspaces.upload(actor(human1), roomId, {
+      requestId: 'orphan-concurrent',
+      fileName: 'concurrent.txt',
+      mimeType: 'text/plain',
+      data: new TextEncoder().encode('concurrent'),
+    });
+    const now = futureNow();
+    const [left, right] = await Promise.all([
+      files.attachmentCleanup.sweep({ now, ttlMs: 0 }),
+      files.attachmentCleanup.sweep({ now, ttlMs: 0 }),
+    ]);
+    expect(left.deleted + right.deleted).toBe(1);
+    expect(acd.deleteCalls).toEqual([uploaded.fileId]);
+  });
+
+  test('a stale deleting lease is recovered after a crash', async () => {
+    await resetCleanupState();
+    const roomId = await createRoom(human1, [{ userId: human1, role: 'owner' }]);
+    const uploaded = await files.roomWorkspaces.upload(actor(human1), roomId, {
+      requestId: 'orphan-stale-lease',
+      fileName: 'lease.txt',
+      mimeType: 'text/plain',
+      data: new TextEncoder().encode('lease'),
+    });
+    await db`
+      update attachment_uploads
+      set status = 'deleting',
+          cleanup_attempts = 1,
+          updated_at = now() - interval '11 minutes'
+      where acd_file_id = ${uploaded.fileId}
+    `;
+    const result = await files.attachmentCleanup.sweep({ now: futureNow(), ttlMs: 0 });
+    expect(result.deleted).toBe(1);
+    expect(acd.deleteCalls).toEqual([uploaded.fileId]);
+  });
+
+  test('a file whose head moved past the uploaded version is not deleted', async () => {
+    await resetCleanupState();
+    const roomId = await createRoom(human1, [{ userId: human1, role: 'owner' }]);
+    const uploaded = await files.roomWorkspaces.upload(actor(human1), roomId, {
+      requestId: 'orphan-head-changed',
+      fileName: 'head.txt',
+      mimeType: 'text/plain',
+      data: new TextEncoder().encode('head'),
+    });
+    const stored = acd.files.get(uploaded.fileId)!;
+    stored.file = {
+      ...stored.file,
+      revision: stored.file.revision + 1,
+      head: { ...stored.file.head, id: 'newer-version' },
+    };
+    const result = await files.attachmentCleanup.sweep({ now: futureNow(), ttlMs: 0 });
+    expect(result).toMatchObject({ scanned: 1, deleted: 0, skipped: 1 });
+    expect(acd.deleteCalls).toHaveLength(0);
   });
 });

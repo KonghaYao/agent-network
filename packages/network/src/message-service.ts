@@ -8,6 +8,7 @@ import type {
   MessageAttachmentInput,
   MessageBodyFormat,
   MessagePage,
+  MessageSendStatus,
   MessageTargetInput,
   MessageView,
   NetworkPrincipal,
@@ -358,6 +359,15 @@ export class MessageService {  readonly #db: Db;
         )
       `;
 
+      if (prepared.length > 0) {
+        if (this.#attachments === null) {
+          throw new AppError('UNAVAILABLE', 'Attachment support is not configured');
+        }
+        // The ledger claim and the message share one transaction. A sweep that
+        // already leased the version makes this throw before any ref is added.
+        await this.#attachments.claimMessageAttachments(tx, roomId, messageId, prepared);
+      }
+
       for (const target of targets) {
         await tx`
           insert into message_targets (message_id, user_id, mention, invoke)
@@ -621,6 +631,46 @@ export class MessageService {  readonly #db: Db;
       const view = views[0];
       if (!view) throw new AppError('NOT_FOUND', 'Message not found');
       return view;
+    });
+  }
+
+  /**
+   * Answers "did this send commit?" for one sender/room/clientMessageId. The
+   * query never creates a message; a missing row means the send was not
+   * committed (the caller may retry the exact same identity).
+   */
+  async getSendStatus(
+    principal: NetworkPrincipal,
+    roomIdInput: string,
+    clientMessageIdInput: string,
+  ): Promise<MessageSendStatus> {
+    const roomId = parseUuid(roomIdInput, 'roomId');
+    const clientMessageId = requiredString(
+      clientMessageIdInput,
+      'clientMessageId',
+      NETWORK_LIMITS.clientMessageIdMax,
+    );
+    return this.#db.begin(async (tx) => {
+      const access = await loadRoomAccess(tx, principal, roomId);
+      const rows = (await tx`
+        select id from messages
+        where room_id = ${roomId}
+          and sender_user_id = ${principal.userId}
+          and client_message_id = ${clientMessageId}
+        limit 1
+      `) as unknown as { id: string }[];
+      const messageId = rows[0]?.id;
+      if (messageId === undefined) return { status: 'not_found' } as const;
+      return {
+        status: 'sent',
+        result: await this.#replay(
+          tx,
+          messageId,
+          true,
+          principal.userId,
+          access.membership.readable_from_seq,
+        ),
+      } as const;
     });
   }
 

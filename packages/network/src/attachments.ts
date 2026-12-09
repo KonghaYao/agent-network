@@ -1,4 +1,5 @@
 import type { ActorPrincipal } from '@webots/contracts';
+import type { DbExecutor } from '@webots/db';
 import type { MessageAttachmentInput } from './contracts.ts';
 
 /**
@@ -25,4 +26,14 @@ export interface MessageAttachmentPort {
     roomId: string,
     attachments: readonly MessageAttachmentInput[],
   ): Promise<readonly PreparedMessageAttachment[]>;
+  /**
+   * Claims the upload ledger rows in the message transaction. A cleaned-up
+   * version is rejected so the message can never point at deleted bytes.
+   */
+  claimMessageAttachments(
+    tx: DbExecutor,
+    roomId: string,
+    messageId: string,
+    attachments: readonly PreparedMessageAttachment[],
+  ): Promise<void>;
 }

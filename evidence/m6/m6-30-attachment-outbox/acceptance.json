@@ -1,0 +1,206 @@
+{
+  "generatedAt": "2026-12-09T02:17:06.689Z",
+  "roomId": "124366c4-9fa4-4747-acb4-bf0f466f39f5",
+  "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
+  "marker": "m6-30 2026-12-09T02:16:48.057Z",
+  "directMessages": [
+    "62385275-5502-4a48-adc7-ac5f038de14e",
+    "d352facd-4604-4dc6-8271-8768be048690"
+  ],
+  "sendStatus": {
+    "retryClientId": "m6-30-retry-eaecab06-e7db-4a82-8449-5b437e846d60",
+    "retryRequestId": "m6-30-req-f51f1dff-f7d3-4a77-a4fc-944363c7ab7a",
+    "messageId": "62385275-5502-4a48-adc7-ac5f038de14e",
+    "replayed": true,
+    "dbCount": 1
+  },
+  "orphan": {
+    "requestId": "m6-30-upload-ab352a71-0f5b-4452-bfe2-ea293c0c176c",
+    "fileId": "e1c043ec74c83325ab4d7f872dec5f85",
+    "versionId": "f28b44352c8976ec8933440686224ac8",
+    "firstSweep": {
+      "ok": true,
+      "scanned": 1,
+      "deleted": 1,
+      "skipped": 0,
+      "failed": 0
+    },
+    "secondSweep": {
+      "ok": true,
+      "scanned": 0,
+      "deleted": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "ledger": {
+      "status": "deleted",
+      "fileId": "e1c043ec74c83325ab4d7f872dec5f85",
+      "versionId": "f28b44352c8976ec8933440686224ac8",
+      "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
+      "messageId": null
+    },
+    "acdDeletedAt": "2026-12-09 02:17:02.86659+00"
+  },
+  "kept": {
+    "requestId": "m6-30-upload-20ac9a09-a02b-4bb7-8b80-98097b15a8e5",
+    "fileId": "d0b57de01a0036a2dae6ad6b28c66c3c",
+    "versionId": "28023a594ec3ea52ff587737264e2b0f",
+    "messageId": "d352facd-4604-4dc6-8271-8768be048690",
+    "sweep": {
+      "ok": true,
+      "scanned": 0,
+      "deleted": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "ledger": {
+      "status": "claimed",
+      "fileId": "d0b57de01a0036a2dae6ad6b28c66c3c",
+      "versionId": "28023a594ec3ea52ff587737264e2b0f",
+      "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
+      "messageId": "d352facd-4604-4dc6-8271-8768be048690"
+    },
+    "acdDeletedAt": ""
+  },
+  "results": [
+    {
+      "id": "login",
+      "name": "m6_jia and m6_yi real Logto sessions",
+      "ok": true,
+      "detail": {
+        "jia": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+        "yi": "84e7febb-b88f-4b0d-8b52-a135abd70dee"
+      }
+    },
+    {
+      "id": "direct-room",
+      "name": "use the direct room (no group message)",
+      "ok": true,
+      "detail": {
+        "roomId": "124366c4-9fa4-4747-acb4-bf0f466f39f5",
+        "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7"
+      }
+    },
+    {
+      "id": "send-status-unknown",
+      "name": "unknown clientMessageId is not_found",
+      "ok": true,
+      "detail": {
+        "status": "not_found"
+      }
+    },
+    {
+      "id": "stale-send-fails",
+      "name": "a stale membership generation is visible as a failure",
+      "ok": true,
+      "detail": {
+        "status": 409,
+        "code": "MEMBERSHIP_GENERATION_STALE"
+      }
+    },
+    {
+      "id": "status-before-retry",
+      "name": "failed attempt did not commit",
+      "ok": true,
+      "detail": {
+        "status": "not_found"
+      }
+    },
+    {
+      "id": "send-idempotent",
+      "name": "retry and replay return the same message exactly once",
+      "ok": true,
+      "detail": {
+        "messageId": "62385275-5502-4a48-adc7-ac5f038de14e",
+        "replayed": true,
+        "status": "sent",
+        "dbCount": 1
+      }
+    },
+    {
+      "id": "orphan-uploaded",
+      "name": "upload is recorded as an unclaimed version",
+      "ok": true,
+      "detail": {
+        "status": "uploaded",
+        "fileId": "e1c043ec74c83325ab4d7f872dec5f85",
+        "versionId": "f28b44352c8976ec8933440686224ac8",
+        "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
+        "messageId": null
+      }
+    },
+    {
+      "id": "orphan-live",
+      "name": "ACD version is live before the sweep",
+      "ok": true,
+      "detail": {
+        "deletedAt": ""
+      }
+    },
+    {
+      "id": "orphan-cleaned",
+      "name": "TTL sweep soft-deletes an unreferenced version",
+      "ok": true,
+      "detail": {
+        "sweep": {
+          "ok": true,
+          "scanned": 1,
+          "deleted": 1,
+          "skipped": 0,
+          "failed": 0
+        },
+        "ledger": {
+          "status": "deleted",
+          "fileId": "e1c043ec74c83325ab4d7f872dec5f85",
+          "versionId": "f28b44352c8976ec8933440686224ac8",
+          "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
+          "messageId": null
+        },
+        "acdDeletedAt": "2026-12-09 02:17:02.86659+00"
+      }
+    },
+    {
+      "id": "orphan-idempotent",
+      "name": "a repeated sweep does not delete again",
+      "ok": true,
+      "detail": {
+        "sweep": {
+          "ok": true,
+          "scanned": 0,
+          "deleted": 0,
+          "skipped": 0,
+          "failed": 0
+        },
+        "ledger": {
+          "status": "deleted",
+          "fileId": "e1c043ec74c83325ab4d7f872dec5f85",
+          "versionId": "f28b44352c8976ec8933440686224ac8",
+          "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
+          "messageId": null
+        }
+      }
+    },
+    {
+      "id": "referenced-kept",
+      "name": "a message-claimed version survives the sweep",
+      "ok": true,
+      "detail": {
+        "sweep": {
+          "ok": true,
+          "scanned": 0,
+          "deleted": 0,
+          "skipped": 0,
+          "failed": 0
+        },
+        "ledger": {
+          "status": "claimed",
+          "fileId": "d0b57de01a0036a2dae6ad6b28c66c3c",
+          "versionId": "28023a594ec3ea52ff587737264e2b0f",
+          "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
+          "messageId": "d352facd-4604-4dc6-8271-8768be048690"
+        },
+        "acdDeletedAt": ""
+      }
+    }
+  ]
+}

@@ -1330,6 +1330,22 @@ export function sendMockMessage(roomId: string, input: SendMessageInput): SendMo
   };
 }
 
+/** Sender-side reconciliation used by the persistent outbox tests/UI. */
+export function getMockSendStatus(
+  roomId: string,
+  clientMessageId: string,
+): SendMessageResult | null {
+  const messages = state.messages.get(roomId);
+  const message = messages?.find((item) => item.clientMessageId === clientMessageId);
+  if (message === undefined) return null;
+  const deliveries = state.deliveries.filter((delivery) => delivery.sourceMessageId === message.id);
+  return {
+    message: projectMessageDeliveryStates(message),
+    deliveries,
+    replayed: true,
+  };
+}
+
 function findMessageLocation(
   messageId: string,
 ): { readonly roomId: string; readonly message: ChatMessage } | null {

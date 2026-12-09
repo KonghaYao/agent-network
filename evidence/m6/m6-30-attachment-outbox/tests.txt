@@ -1,0 +1,44 @@
+# m6-30 verification (2026-12-09)
+
+## root typecheck
+$ bun run typecheck
+PASS (exit 0)
+
+## root tests (no TEST_DATABASE_URL)
+$ bun run test
+194 pass / 295 skip / 0 fail (489 tests, 47 files)
+
+## real PostgreSQL
+files
+  $ TEST_DATABASE_URL=.../webots_files_test bun test packages/files/src/files.integration.test.ts
+  10 pass / 0 fail
+room-workspace
+  $ TEST_DATABASE_URL=.../webots_room_workspace_test bun test packages/files/src/room-workspace.integration.test.ts
+  17 pass / 0 fail (includes 8 cleanup cases)
+network
+  $ TEST_DATABASE_URL=.../webots_network_test bun test packages/network/src/network.integration.test.ts
+  44 pass / 0 fail (includes send-status)
+board / project / agents / db agent-management
+  16 / 6 / 17 / 12 pass, 0 fail
+
+## web-next
+$ bun run typecheck        PASS
+$ bun run lint             PASS (0 warnings)
+$ bun run format:check     PASS
+$ bun run build            PASS
+$ bun run test             326 pass / 0 fail (61 files)
+
+## image
+$ docker build -f apps/server/Dockerfile -t webots-next-app:m6-30-attachment-outbox .
+Successfully tagged webots-next-app:m6-30-attachment-outbox
+id=sha256:d3a460b75f6339259ec63e965035116d9a940a22a9d49e9f1867c50c85f6f983
+
+## migration
+$ docker exec wbnext-m6-app-1 bun apps/server/src/cli/migrate.ts
+{"ok":true,"applied":["0017_attachment_cleanup.sql"],...}
+
+## live acceptance
+$ bun scripts/m6/accept-attachment-outbox.mjs
+11/11 true (direct room only; no group messages)
+$ python3 scripts/m6/accept-attachment-outbox-ui.py
+4/4 true (Chromium; screenshots in ui/)
