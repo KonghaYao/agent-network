@@ -698,7 +698,7 @@ export function Composer({
             <p className="mention-group-title" aria-hidden="true">
               常 @ 的人
             </p>
-            {frequentMentions.map(({ member, mentionCount }) => (
+            {frequentMentions.map(({ member }) => (
               <Ariakit.ComboboxItem
                 key={`frequent-${member.actor_id}`}
                 className="mention-item"
@@ -710,8 +710,6 @@ export function Composer({
                 onClick={() => pickMention(member)}
               >
                 <span>{member.name}</span>
-                <span className="mention-count">{mentionCount} 次</span>
-                <span className="mention-kind">{member.kind === 'agent' ? 'Agent' : '人'}</span>
               </Ariakit.ComboboxItem>
             ))}
           </div>

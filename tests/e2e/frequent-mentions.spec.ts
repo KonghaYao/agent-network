@@ -94,14 +94,16 @@ test.describe.serial('常 @ 的人', () => {
     await expect(frequent.locator('.mention-group-title')).toHaveText('常 @ 的人');
     const frequentItems = frequent.locator('.mention-item');
     await expect(frequentItems).toHaveCount(2);
-    await expect(frequentItems.first()).toContainText(frequent1.name);
-    await expect(frequentItems.first()).toContainText('2 次');
+    // 常 @ 行只显示名字：用户反馈次数与类型挤占名字空间。
+    await expect(frequentItems.first()).toHaveText(frequent1.name);
+    await expect(frequent.locator('.mention-count, .mention-kind')).toHaveCount(0);
 
-    // 下方全部成员排除重复：只有从未被 @ 的 memberOnly。
+    // 下方全部成员排除重复：只有从未被 @ 的 memberOnly，仍保留类型标识。
     const all = picker.locator('[data-mention-section="all"]');
     await expect(all.locator('.mention-group-title')).toHaveText('全部成员');
     await expect(all.locator('.mention-item')).toHaveCount(1);
     await expect(all.locator('.mention-item')).toContainText(memberOnly.name);
+    await expect(all.locator('.mention-item .mention-kind')).toHaveText('人');
 
     // 常用项与全部成员不允许同一 actor 出现两次。
     const actorIds = await picker.locator('.mention-item').evaluateAll((nodes) =>
@@ -141,7 +143,7 @@ test.describe.serial('常 @ 的人', () => {
     await page.fill('#body', '');
     await page.locator('#body').click();
     await page.keyboard.type('@');
-    await expect(frequentItems.first()).toContainText('2 次');
+    await expect(frequentItems.first()).toHaveText(frequent1.name);
     await page.keyboard.type(frequent1.name);
     await page.keyboard.press('Enter');
     await expect(page.locator('#body')).toHaveValue(`@${frequent1.name} `);
@@ -168,9 +170,10 @@ test.describe.serial('常 @ 的人', () => {
     await page.locator('#body').click();
     await page.keyboard.type('@');
     await expect(picker).toBeVisible();
-    await expect(picker.locator('[data-mention-section="frequent"] .mention-item').first()).toContainText(
-      '3 次',
-    );
+    await expect(
+      picker.locator('[data-mention-section="frequent"] .mention-item').first(),
+    ).toHaveText(frequent1.name);
+    await expect(picker.locator('[data-mention-section="frequent"] .mention-count')).toHaveCount(0);
   });
 
   test('无历史时不显示常 @ 分区，仍可选择全部成员', async ({ page }) => {
@@ -221,5 +224,29 @@ test.describe.serial('常 @ 的人', () => {
     expect(box!.x + box!.width).toBeLessThanOrEqual(390);
     expect(box!.y + box!.height).toBeLessThanOrEqual(844);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    // 名字单行占满行宽；常 @ 行没有次数/类型挤占，浮层内部也不横向滚动。
+    const row = picker.locator('[data-mention-section="frequent"] .mention-item').first();
+    const layout = await row.evaluate((item) => {
+      const label = item.querySelector('span');
+      if (!label) throw new Error('missing mention label');
+      const itemStyle = getComputedStyle(item);
+      const labelStyle = getComputedStyle(label);
+      return {
+        labelWidth: label.getBoundingClientRect().width,
+        available:
+          item.clientWidth -
+          Number.parseFloat(itemStyle.paddingLeft) -
+          Number.parseFloat(itemStyle.paddingRight),
+        overflow: labelStyle.overflow,
+        textOverflow: labelStyle.textOverflow,
+        whiteSpace: labelStyle.whiteSpace,
+      };
+    });
+    expect(Math.abs(layout.labelWidth - layout.available)).toBeLessThanOrEqual(1);
+    expect(layout.overflow).toBe('hidden');
+    expect(layout.textOverflow).toBe('ellipsis');
+    expect(layout.whiteSpace).toBe('nowrap');
+    expect(await picker.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   });
 });

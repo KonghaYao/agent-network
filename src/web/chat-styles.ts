@@ -586,13 +586,12 @@ export const APP_STYLE = `
   .mention-item { display: flex; width: 100%; align-items: center; gap: 8px;
     padding: 7px 8px; border: 0; background: none; border-radius: 4px;
     text-align: left; font-size: 13px; color: inherit; }
-  /* 名字占剩余宽度并省略，次数/类型保持可读，窄屏不撑破浮层。 */
-  .mention-item > span:first-child { min-width: 0; margin-right: auto; overflow: hidden;
+  /* 名字占满整行并省略，窄屏不撑破浮层；常 @ 分区不再附带次数与类型。 */
+  .mention-item > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; }
   /* Ariakit 用 data-active-item 标记键盘活动项，焦点始终留在 textarea。 */
   .mention-item:hover, .mention-item:focus,
   .mention-item[data-active-item] { background: var(--wx-hover); }
-  .mention-count { flex: 0 0 auto; margin-left: auto; font-size: 11px; color: var(--wx-muted); }
   .mention-kind { flex: 0 0 auto; margin-left: 6px; font-size: 11px; color: var(--wx-muted); }
   /* 分区标题只做视觉分组，键盘导航仍按 DOM 顺序覆盖两个分区。 */
   .mention-group + .mention-group { margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--wx-line); }
