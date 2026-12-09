@@ -1,0 +1,12 @@
+# m6-29 deployment facts (generated 2026-12-09T01:46:59Z)
+
+## image
+image=webots-next-app:m6-29-policies id=sha256:b93fc756ddeaf2c77d506e56f51a32726f116dfef0d3f26bec080dbcf50c87c4
+
+## container
+wbnext-m6-app-1 Up 3 minutes (healthy)
+
+## healthz/readyz
+healthz=200
+readyz=200
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-09T01:47:00.555Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"ready"},{"name":"swarm","status":"ready"}]}

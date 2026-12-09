@@ -1,0 +1,37 @@
+# m6-29 DB facts (generated 2026-12-09T01:47:05Z)
+
+## applied migrations (tail)
+0016_room_policies.sql
+0015_message_search.sql
+0014_message_thread_quote.sql
+0013_coordinator_proactive.sql
+
+## room_policies columns
+announcement|text|''::text
+announcement_revision|bigint|1
+member_history_policy|text|'full'::text
+member_invite_policy|text|'owner_admin'::text
+member_join_policy|text|'open'::text
+member_mention_all_policy|text|'owner_admin'::text
+member_message_policy|text|'members'::text
+member_profile_policy|text|'owner_admin'::text
+policy_revision|bigint|1
+
+## room_memberships columns
+joined_seq|bigint|0
+readable_from_seq|bigint|0
+role_revision|bigint|1
+
+## acceptance room (restored)
+ae6cd7dc-d346-480c-ac0a-03f1e2324576|Dogfood 核心流程 104209|0|full|owner_admin|6|8|
+
+## acceptance room member role revisions
+84e7febb-b88f-4b0d-8b52-a135abd70dee|member|5|0|0
+2bf9fcd6-1fa0-493d-a37a-f482bf9ea112|owner|1|0|0
+
+## policy/announcement events in acceptance room
+room.announcement.updated|7
+room.policy.updated|4
+
+## group rooms history policy distribution
+full|50

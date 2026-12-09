@@ -1,0 +1,199 @@
+{
+  "generated_at": "2026-12-09T01:43:37.177Z",
+  "app": "https://tmp-1.peri-code.dev",
+  "room": "ae6cd7dc-d346-480c-ac0a-03f1e2324576",
+  "room_title": "Dogfood 核心流程 104209",
+  "identities": {
+    "jia": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+    "yi": "84e7febb-b88f-4b0d-8b52-a135abd70dee"
+  },
+  "checks": [
+    {
+      "id": "login",
+      "name": "m6_jia and m6_yi real Logto sessions",
+      "ok": true,
+      "detail": {
+        "jia": "2bf9fcd6-1fa0-493d-a37a-f482bf9ea112",
+        "yi": "84e7febb-b88f-4b0d-8b52-a135abd70dee"
+      }
+    },
+    {
+      "id": "G14-detail",
+      "name": "room detail exposes policies, announcement and revisions",
+      "ok": true,
+      "detail": {
+        "roomId": "ae6cd7dc-d346-480c-ac0a-03f1e2324576",
+        "kind": "group",
+        "policyRevision": "4",
+        "myRoleRevision": "1",
+        "policies": {
+          "memberMessage": "members",
+          "memberInvite": "owner_admin",
+          "memberHistory": "full",
+          "memberJoin": "open",
+          "memberProfile": "owner_admin",
+          "memberMentionAll": "owner_admin"
+        },
+        "announcementRevision": "3",
+        "capabilities": {
+          "managePolicy": true,
+          "manageAnnouncement": true,
+          "mentionAll": true
+        },
+        "headSeq": "0"
+      }
+    },
+    {
+      "id": "G14-member-view",
+      "name": "member sees policies but cannot manage them",
+      "ok": true,
+      "detail": {
+        "role": "member",
+        "capabilities": {
+          "managePolicy": false,
+          "manageAnnouncement": false,
+          "mentionAll": false
+        }
+      }
+    },
+    {
+      "id": "G14-policy-forbidden",
+      "name": "ordinary member cannot change group policy",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "id": "G14-policy-stale",
+      "name": "stale policy revision is rejected",
+      "ok": true,
+      "detail": {
+        "status": 409,
+        "code": "STALE_REVISION"
+      }
+    },
+    {
+      "id": "G14-policy-applied",
+      "name": "mention_all policy changes and is visible to both identities",
+      "ok": true,
+      "detail": {
+        "previous": "owner_admin",
+        "current": "members",
+        "policyRevision": "5",
+        "yiMentionAll": true
+      }
+    },
+    {
+      "id": "G14-policy-restored",
+      "name": "mention_all policy restored to its original value",
+      "ok": true,
+      "detail": {
+        "current": "owner_admin",
+        "policyRevision": "6"
+      }
+    },
+    {
+      "id": "G14-announcement",
+      "name": "announcement reaches the member view without advancing head_seq",
+      "ok": true,
+      "detail": {
+        "revision": "4",
+        "headSeq": "0"
+      }
+    },
+    {
+      "id": "G14-announcement-forbidden",
+      "name": "ordinary member cannot edit the announcement",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "id": "G14-announcement-restored",
+      "name": "announcement restored to its original body",
+      "ok": true,
+      "detail": {
+        "revision": "5"
+      }
+    },
+    {
+      "id": "G14-role-revision",
+      "name": "role change advances the member role revision",
+      "ok": true,
+      "detail": {
+        "previousRole": "member",
+        "currentRole": "admin",
+        "previousRevision": "3",
+        "currentRevision": "4",
+        "myRoleRevision": "4"
+      }
+    },
+    {
+      "id": "G14-role-restored",
+      "name": "role restored with a further revision increment",
+      "ok": true,
+      "detail": {
+        "role": "member",
+        "roleRevision": "5"
+      }
+    },
+    {
+      "id": "G14-role-stale",
+      "name": "stale role revision is rejected",
+      "ok": true,
+      "detail": {
+        "status": 409,
+        "code": "STALE_REVISION"
+      }
+    },
+    {
+      "id": "G14-no-message",
+      "name": "no group message was sent; head_seq is unchanged",
+      "ok": true,
+      "detail": {
+        "initialHead": "0",
+        "finalHead": "0",
+        "announcement": true,
+        "mentionAll": true,
+        "role": "member"
+      }
+    },
+    {
+      "id": "G14-db",
+      "name": "database row matches the restored API state",
+      "ok": true,
+      "detail": {
+        "row": [
+          "owner_admin",
+          "6",
+          "5",
+          "",
+          "0"
+        ]
+      }
+    },
+    {
+      "id": "G14-events",
+      "name": "policy and announcement events were appended",
+      "ok": true,
+      "detail": {
+        "events": [
+          [
+            "room.announcement.updated",
+            "4"
+          ],
+          [
+            "room.policy.updated",
+            "4"
+          ]
+        ]
+      }
+    }
+  ],
+  "passed": 16,
+  "failed": 0
+}

@@ -1,0 +1,58 @@
+{
+  "room": "ae6cd7dc-d346-480c-ac0a-03f1e2324576",
+  "checks": [
+    {
+      "name": "ui-announcement-write",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "revision": "7"
+      }
+    },
+    {
+      "name": "ui-announcement-bar",
+      "ok": true,
+      "detail": {
+        "text": "m6-29 验收公告：周五 18:00 发布，请提前完成自测。"
+      }
+    },
+    {
+      "name": "ui-announcement-tab",
+      "ok": true,
+      "detail": {
+        "value": "m6-29 验收公告：周五 18:00 发布，请提前完成自测。"
+      }
+    },
+    {
+      "name": "ui-policy-tab",
+      "ok": true,
+      "detail": {
+        "selects": 6,
+        "values": [
+          "members",
+          "owner_admin",
+          "full",
+          "open",
+          "owner_admin",
+          "owner_admin"
+        ]
+      }
+    },
+    {
+      "name": "ui-announcement-mobile",
+      "ok": true,
+      "detail": {
+        "text": "m6-29 验收公告：周五 18:00 发布，请提前完成自测。"
+      }
+    },
+    {
+      "name": "ui-announcement-restored",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    }
+  ],
+  "passed": 6,
+  "failed": 0
+}
