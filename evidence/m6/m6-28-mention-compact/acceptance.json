@@ -1,0 +1,43 @@
+{
+  "room_id": "f2ad04f2-1bd6-4e2b-86dd-284771a2736d",
+  "room_title": "m6-27 常 @ 验收 1796736981776",
+  "suggestions": [
+    {
+      "displayName": "Worker A",
+      "kind": "agent",
+      "count": 2
+    },
+    {
+      "displayName": "乙",
+      "kind": "human",
+      "count": 1
+    },
+    {
+      "displayName": "Worker B",
+      "kind": "agent",
+      "count": 1
+    }
+  ],
+  "frequentRows": [
+    "WA\nWorker A",
+    "乙\n乙",
+    "WB\nWorker B"
+  ],
+  "allOptionRows": [
+    "WA\nWorker A",
+    "乙\n乙",
+    "WB\nWorker B",
+    "VI\nviewer\n人类"
+  ],
+  "checks": {
+    "frequentRowsNameOnly": true,
+    "frequentRowsMatchSuggestions": true,
+    "allMembersKeepKind": true,
+    "mobileNoOverflow": true
+  },
+  "screenshots": {
+    "desktop": "/Users/konghayao/code/ai/webots-next-worktrees/web-next/evidence/m6/m6-28-mention-compact/ui/ui-01-desktop.png",
+    "mobile": "/Users/konghayao/code/ai/webots-next-worktrees/web-next/evidence/m6/m6-28-mention-compact/ui/ui-02-mobile-390.png"
+  },
+  "ok": true
+}

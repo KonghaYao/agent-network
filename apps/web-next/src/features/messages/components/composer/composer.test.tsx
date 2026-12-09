@@ -481,7 +481,7 @@ describe('Composer direct chat auto-invoke', () => {
 });
 
 describe('Composer frequent mention suggestions', () => {
-  it('renders frequent mentions first, shows counts and dedupes all members', () => {
+  it('renders frequent mentions first as name-only rows and dedupes all members', () => {
     const { textarea } = renderComposer({ mentionSuggestions: SUGGESTIONS });
     fireEvent.change(textarea, { target: { value: '@' } });
 
@@ -493,8 +493,20 @@ describe('Composer frequent mention suggestions', () => {
     expect(options[2]).toHaveTextContent('Peri');
     expect(options).toHaveLength(6);
     expect(within(screen.getByRole('listbox')).getAllByText('Peri')).toHaveLength(1);
-    expect(screen.getByTestId('mention-suggestion-agent_orion')).toHaveTextContent('@过 4 次');
-    expect(screen.getByTestId('mention-suggestion-agent_orion')).toHaveTextContent('最近');
+
+    const orion = screen.getByTestId('mention-suggestion-agent_orion');
+    expect(orion).toHaveTextContent('Orion');
+    expect(orion).not.toHaveTextContent('@过');
+    expect(orion).not.toHaveTextContent('次');
+    expect(orion).not.toHaveTextContent('Agent');
+    expect(screen.getByTestId('mention-suggestion-user_lin')).not.toHaveTextContent('人类');
+
+    expect(
+      within(screen.getByRole('option', { name: /陈默/ })).getByText('人类'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('option', { name: /Nova/ })).getByText('Agent · 会派活'),
+    ).toBeInTheDocument();
   });
 
   it('selects a frequent member with Enter and keeps Agent invoke semantics', async () => {

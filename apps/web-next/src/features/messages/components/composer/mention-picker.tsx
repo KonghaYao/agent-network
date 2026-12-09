@@ -2,7 +2,6 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils/cn';
-import { formatRelativeShort } from '@/lib/utils/format';
 import { getInitials } from '@/lib/utils/initials';
 import type { PickerMode, PickableMember } from '../../hooks/use-composer';
 import type { ComposerTarget } from '../../lib/composer-draft';
@@ -76,7 +75,7 @@ export function MentionPicker({
     const index = indexByUserId.get(member.userId) ?? 0;
     const target = selected.find((item) => item.userId === member.userId);
     const active = mode === 'mention' ? target?.mention === true : target?.invoke === true;
-    const lastMentioned = member.lastMentionedAt ?? null;
+    const frequent = member.suggested === true;
     return (
       <li key={member.userId} role="presentation">
         <button
@@ -104,25 +103,19 @@ export function MentionPicker({
           <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-medium">
             {getInitials(member.displayName)}
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate">{member.displayName}</span>
-            {member.suggested === true ? (
-              <span className="mt-0.5 block truncate text-[9px] text-muted-foreground">
-                @过 {String(member.mentionCount ?? 0)} 次
-                {lastMentioned === null ? '' : ` · 最近 ${formatRelativeShort(lastMentioned)}`}
-              </span>
-            ) : null}
-          </span>
-          <span
-            className={cn(
-              'shrink-0 rounded px-1 py-0.5 text-[9px]',
-              member.kind === 'agent'
-                ? 'bg-primary/10 text-primary'
-                : 'bg-muted text-muted-foreground',
-            )}
-          >
-            {member.kind === 'agent' ? (mode === 'mention' ? 'Agent · 会派活' : 'Agent') : '人类'}
-          </span>
+          <span className="min-w-0 flex-1 truncate">{member.displayName}</span>
+          {frequent ? null : (
+            <span
+              className={cn(
+                'shrink-0 rounded px-1 py-0.5 text-[9px]',
+                member.kind === 'agent'
+                  ? 'bg-primary/10 text-primary'
+                  : 'bg-muted text-muted-foreground',
+              )}
+            >
+              {member.kind === 'agent' ? (mode === 'mention' ? 'Agent · 会派活' : 'Agent') : '人类'}
+            </span>
+          )}
           {active ? (
             <span className="shrink-0 text-[10px] font-medium text-primary" aria-hidden="true">
               已选
