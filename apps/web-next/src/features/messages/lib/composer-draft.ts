@@ -1,5 +1,6 @@
 import type { MessageAttachmentInput, MessageBodyFormat, MessageTargetInput } from '../api/types';
 import type { PersonKind } from '@/lib/api/types';
+import { bodyHasMention } from './reply-target';
 
 /** Server limits (`packages/network/src/limits.ts`). */
 export const MESSAGE_BODY_MAX = 20_000;
@@ -92,6 +93,19 @@ function effectiveTargets(targets: readonly ComposerTarget[]): readonly Composer
     .filter((target) => target.mention || target.invoke)
     .slice()
     .sort(compareTargets);
+}
+
+/**
+ * V1 `pruneSelections`: a target that exists because of an `@name` token stops
+ * being sent once the body no longer contains that token. This is what makes
+ * deleting the auto-inserted reply mention revoke the dispatch. Invoke-only
+ * targets (the explicit "请求处理" picker) never came from body text and stay.
+ */
+export function pruneBodyTargets(
+  targets: readonly ComposerTarget[],
+  body: string,
+): ComposerTarget[] {
+  return targets.filter((target) => !target.mention || bodyHasMention(body, target.displayName));
 }
 
 /**

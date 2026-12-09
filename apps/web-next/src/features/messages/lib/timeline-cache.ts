@@ -99,6 +99,39 @@ export function patchTimelineMessage(
   return changed ? { ...data, pages } : data;
 }
 
+/**
+ * A recalled parent may not be in the loaded window, so patching only the
+ * recalled message leaves every reply's cached `quote` showing pre-recall
+ * text. Drop those quotes and mark the card as recalled; the next read also
+ * returns a null quote.
+ */
+export function clearQuotesForRecalledParent(
+  data: TimelineData | undefined,
+  parentMessageId: string,
+): TimelineData | undefined {
+  if (data === undefined) return data;
+  let changed = false;
+  const pages = data.pages.map((page) => {
+    if (
+      !page.messages.some(
+        (message) => message.replyToMessageId === parentMessageId && message.quoteRecalled !== true,
+      )
+    ) {
+      return page;
+    }
+    changed = true;
+    return {
+      ...page,
+      messages: page.messages.map((message) =>
+        message.replyToMessageId === parentMessageId
+          ? { ...message, quote: null, quoteRecalled: true }
+          : message,
+      ),
+    };
+  });
+  return changed ? { ...data, pages } : data;
+}
+
 export function replaceTimelineMessage(
   data: TimelineData | undefined,
   message: ChatMessage,

@@ -174,7 +174,7 @@ function registerFinish(server: McpServer, options: ManualToolOptions): void {
     {
       title: 'Delivery finish',
       description:
-        'Finish the caller\'s current delivery as completed or failed with an optional result/reason. attempt and claim_id must match the active claim; a superseded attempt returns STALE_ATTEMPT. Only delivery metadata is returned, never another user\'s or private message content.',
+        'Finish the caller\'s current delivery as completed or failed with an optional result/reason. attempt and claim_id must match the active claim; a superseded attempt returns STALE_ATTEMPT. When completing, final_body is inserted atomically as a reply to the source message (continuing the Agent root/hop chain) with no new dispatch; client_message_id makes that reply retry-safe. Only delivery metadata is returned, never another user\'s or private message content.',
       inputSchema: z
         .object({
           delivery_id: UUID,
@@ -182,6 +182,12 @@ function registerFinish(server: McpServer, options: ManualToolOptions): void {
           claim_id: UUID,
           status: z.enum(['completed', 'failed']),
           result: RESULT.nullable().optional(),
+          final_body: z.string().max(NETWORK_LIMITS.messageBodyMax).nullable().optional(),
+          client_message_id: z
+            .string()
+            .min(1)
+            .max(NETWORK_LIMITS.clientMessageIdMax)
+            .optional(),
         })
         .strict(),
       annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
@@ -192,6 +198,8 @@ function registerFinish(server: McpServer, options: ManualToolOptions): void {
       claim_id: string;
       status: 'completed' | 'failed';
       result?: string | null;
+      final_body?: string | null;
+      client_message_id?: string;
     }): Promise<CallToolResult> =>
       runTool('delivery_finish', options, async () => {
         requireScope(options.principal, 'network:write');
@@ -207,6 +215,10 @@ function registerFinish(server: McpServer, options: ManualToolOptions): void {
                 {
                   ...progress,
                   ...(input.result === undefined ? {} : { report: input.result }),
+                  ...(input.final_body === undefined ? {} : { finalBody: input.final_body }),
+                  ...(input.client_message_id === undefined
+                    ? {}
+                    : { clientMessageId: input.client_message_id }),
                 },
               )
             : await options.network.deliveries.fail(

@@ -1,0 +1,52 @@
+{
+  "app": "https://tmp-1.peri-code.dev",
+  "group": "39c85c66-f4c6-4f68-b2e0-48ed1f40af85",
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "results": [
+    {
+      "id": "Q-02-prefill",
+      "name": "replying to an Agent prefills @name",
+      "ok": true,
+      "detail": {
+        "prefilled": "@Worker B "
+      }
+    },
+    {
+      "id": "Q-02-deleted",
+      "name": "deleting the token removes the dispatch chip from the composer",
+      "ok": true,
+      "detail": {
+        "body": "m6-31 Q-02 删除自动 @ 后不派活 2026-12-09T03:08:45.915Z"
+      }
+    },
+    {
+      "id": "Q-02-committed",
+      "name": "the message without @name is committed",
+      "ok": true,
+      "detail": {
+        "messageId": "2f373be2-8e65-4663-bb46-4d38c093a1db"
+      }
+    },
+    {
+      "id": "Q-02-no-dispatch",
+      "name": "no target and no delivery for the deleted mention",
+      "ok": true,
+      "detail": {
+        "targets": [],
+        "deliveryStates": {
+          "total": 0,
+          "pending": 0,
+          "claimed": 0,
+          "completed": 0,
+          "failed": 0,
+          "cancelled": 0,
+          "claimedAt": null,
+          "updatedAt": null,
+          "recipients": []
+        }
+      }
+    }
+  ]
+}

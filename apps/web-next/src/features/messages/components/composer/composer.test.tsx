@@ -627,6 +627,57 @@ describe('Composer reply and drafts', () => {
     expect(outgoing.replyToMessageId).toBe('msg_42');
   });
 
+  it('drops the auto reply mention and its dispatch when the token is deleted', async () => {
+    const { onSend, textarea } = renderComposer({
+      initialReplyTo: {
+        id: 'msg_agent',
+        senderDisplayName: 'Peri',
+        body: 'Agent 的回复',
+        mention: { userId: 'agent_peri', displayName: 'Peri' },
+      },
+    });
+    await waitFor(() => {
+      expect(textarea.value).toBe('@Peri ');
+    });
+    expect(screen.getByRole('button', { name: '移除派活 Peri' })).toBeInTheDocument();
+
+    fireEvent.change(textarea, { target: { value: '验证删除自动 @ 后是否仍派活' } });
+    expect(screen.queryByRole('button', { name: '移除派活 Peri' })).not.toBeInTheDocument();
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    const outgoing = onSend.mock.calls[0]?.[0] as OutgoingMessage;
+    expect(outgoing.body).toBe('验证删除自动 @ 后是否仍派活');
+    expect(outgoing.targets).toEqual([]);
+  });
+
+  it('keeps an explicit 请求处理 invoke target that never came from body text', async () => {
+    const { onSend, textarea } = renderComposer();
+    fireEvent.click(screen.getByRole('button', { name: '请求 Agent 处理' }));
+    fireEvent.keyDown(screen.getByLabelText('搜索派活 Agent'), { key: 'Enter' });
+    await waitFor(() => {
+      expect(screen.getByText('派活 Peri')).toBeInTheDocument();
+    });
+    fireEvent.change(textarea, { target: { value: '只派活，不写艾特' } });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    const outgoing = onSend.mock.calls[0]?.[0] as OutgoingMessage;
+    expect(outgoing.targets).toEqual([
+      {
+        userId: 'agent_peri',
+        displayName: 'Peri',
+        kind: 'agent',
+        mention: false,
+        invoke: true,
+      },
+    ]);
+  });
+
   it('keeps drafts per room in memory across unmounts', () => {
     const onSend = vi.fn(() => Promise.resolve());
     const first = render(<Harness onSend={onSend} />);

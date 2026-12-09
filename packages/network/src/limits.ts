@@ -37,6 +37,10 @@ export const NETWORK_LIMITS = {
   /** V1 parity: dispatch and reminder lists are separately bounded. */
   invokeMax: 8,
   mentionMax: 8,
+  /** V1 parity: an Agent reply chain may not exceed this depth when it dispatches new work. */
+  cooperationDepthMax: 4,
+  /** V1 parity: one root thread accepts at most this many deliveries in total. */
+  rootDeliveryMax: 32,
   attachmentsMax: 5,
   reportMax: 1000,
   leaseSecondsDefault: 90,

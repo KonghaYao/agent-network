@@ -1,0 +1,5 @@
+image=sha256:8b0bb3de56407a2817e332ed64d2d3420311c8849b75a9d9b4e5b436f6076d2f
+container=wbnext-m6-app-1 webots-next-app:m6-31-quote-p1 Up 4 minutes (healthy)
+healthz=200
+readyz=200
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-09T03:09:53.771Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"ready"},{"name":"swarm","status":"ready"}]}

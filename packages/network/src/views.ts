@@ -442,11 +442,17 @@ export function deliveryView(row: DeliveryRow): DeliveryView {
   };
 }
 
+/**
+ * Every read path must pass the reader's history boundary explicitly. `null`
+ * is only allowed for a caller reconciling its own committed send, where the
+ * message is known to be inside the sender's window; it is not a way to skip
+ * the boundary for quote projection.
+ */
 export async function loadMessageViews(
   tx: DbExecutor,
   rows: readonly MessageRow[],
-  viewerUserId: string | null = null,
-  readableFromSeq: string | number | bigint | null = null,
+  viewerUserId: string | null,
+  readableFromSeq: string | number | bigint | null,
 ): Promise<MessageView[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);

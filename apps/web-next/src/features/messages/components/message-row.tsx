@@ -35,14 +35,19 @@ interface MessageRowProps {
   readonly deliveryActionBusy: boolean;
 }
 
+/** V1 parity: a reply quote is a 120-character preview, never the body. */
+const QUOTE_PREVIEW_MAX = 120;
+
 function ReplyQuote({
   replyTo,
   quote,
+  quoteRecalled,
   own,
   onJump,
 }: {
   readonly replyTo: ChatMessage | null;
   readonly quote: ChatMessage['quote'] | null | undefined;
+  readonly quoteRecalled: boolean;
   readonly own: boolean;
   readonly onJump: () => void;
 }) {
@@ -53,10 +58,12 @@ function ReplyQuote({
     replyTo !== null
       ? replyTo.tombstone
         ? '消息已撤回'
-        : replyTo.body.replace(/\s+/gu, ' ').trim().slice(0, 80)
-      : quote === null || quote === undefined
-        ? '引用了一条更早的消息'
-        : quote.preview;
+        : replyTo.body.replace(/\s+/gu, ' ').trim().slice(0, QUOTE_PREVIEW_MAX)
+      : quote !== null && quote !== undefined
+        ? quote.preview
+        : quoteRecalled
+          ? '消息已撤回'
+          : '引用了一条更早的消息';
   return (
     <button
       type="button"
@@ -166,6 +173,7 @@ export const MessageRow = memo(function MessageRow({
             <ReplyQuote
               replyTo={replyTo}
               quote={message.quote}
+              quoteRecalled={message.quoteRecalled === true}
               own={isOwn}
               onJump={() => {
                 if (message.replyToMessageId !== null) onJumpToMessage(message.replyToMessageId);

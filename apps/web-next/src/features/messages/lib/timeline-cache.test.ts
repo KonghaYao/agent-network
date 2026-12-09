@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeMessage, makePage } from '@/test/message-fixtures';
 import {
   appendNewerMessages,
+  clearQuotesForRecalledParent,
   dedupeMessages,
   findMessage,
   flattenTimeline,
@@ -78,6 +79,34 @@ describe('timeline-cache', () => {
     });
     expect(result?.pages[0]?.messages).toHaveLength(1);
     expect(result?.pages[0]?.watermark).toBe('6');
+  });
+
+  it('clears reply quotes when the parent is recalled outside the loaded window', () => {
+    const reply = makeMessage({
+      id: 'reply',
+      roomSeq: '9',
+      replyToMessageId: 'parent',
+      quote: {
+        messageId: 'parent',
+        senderUserId: 'user_other',
+        senderDisplayName: '甲',
+        senderKind: 'human',
+        preview: '撤回前的引用内容',
+        createdAt: '2026-11-04T10:00:00.000Z',
+      },
+    });
+    const other = makeMessage({ id: 'other', roomSeq: '10', body: '无关消息' });
+    const data: TimelineData = {
+      pages: [makePage([reply, other], { watermark: '10' })],
+      pageParams: [null],
+    };
+
+    const result = clearQuotesForRecalledParent(data, 'parent');
+    expect(result?.pages[0]?.messages[0]?.quote).toBeNull();
+    expect(result?.pages[0]?.messages[0]?.quoteRecalled).toBe(true);
+    expect(result?.pages[0]?.messages[1]).toEqual(other);
+    // Replaying the same event is a no-op, so React Query keeps the cache object.
+    expect(clearQuotesForRecalledParent(result, 'parent')).toBe(result);
   });
 
   it('updates the watermark when no new messages arrive', () => {

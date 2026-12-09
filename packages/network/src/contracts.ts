@@ -137,6 +137,12 @@ export interface MessageTargetInput {
   readonly invoke?: boolean;
 }
 
+export interface MessageClaimInput {
+  readonly deliveryId: string;
+  readonly attempt: number;
+  readonly claimId: string;
+}
+
 export interface SendMessageInput {
   readonly requestId?: string;
   readonly clientMessageId: string;
@@ -145,6 +151,13 @@ export interface SendMessageInput {
   readonly bodyFormat?: MessageBodyFormat;
   readonly replyToMessageId?: string | null;
   readonly targets?: readonly MessageTargetInput[];
+  /**
+   * V1 parity: an Agent reply may attach itself to the delivery it currently
+   * holds. The claim must match the active attempt; when `replyToMessageId`
+   * is omitted the delivery's source message becomes the parent, which
+   * continues `root_id`/`hop`. Claim attachment never changes delivery state.
+   */
+  readonly claim?: MessageClaimInput | null;
   /**
    * Immutable ACD versions previously uploaded to this room's workspace.
    * The send transaction writes the refs and attachment rows atomically.
@@ -752,6 +765,15 @@ export interface DeliveryRetryInput {
 
 export interface DeliveryFinishInput extends DeliveryProgressInput {
   readonly report?: string | null;
+  /**
+   * V1 parity: completing work may write the final reply atomically. The
+   * message is inserted in the delivery's room as a reply to the source
+   * message, continuing the Agent's root/hop chain, in the same transaction
+   * that marks the delivery completed.
+   */
+  readonly finalBody?: string | null;
+  /** Idempotency key for the final reply; defaults to the delivery id. */
+  readonly clientMessageId?: string | null;
 }
 
 export interface DeliveryFailInput extends DeliveryProgressInput {

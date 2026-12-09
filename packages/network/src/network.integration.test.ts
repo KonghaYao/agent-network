@@ -664,6 +664,321 @@ describeDb('network core (real PostgreSQL)', () => {
     expect(afterPolicy.result.message.id).toBe(sent.message.id);
   });
 
+  test('stream and pin quote projection respect the from-join history boundary', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    await useFromJoin(room.id, fixture.human1);
+
+    const parent = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'quote-parent-before-join',
+      body: '加入前的父消息内容',
+    });
+    await network.rooms.addMember(principal(fixture.human1), room.id, fixture.human2);
+    const reply = await network.messages.sendMessage(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+      {
+        clientMessageId: 'quote-reply-after-join',
+        body: '加入后的回复',
+        replyToMessageId: parent.message.id,
+      },
+    );
+
+    const membershipRows = (await db`
+      select readable_from_event_seq
+      from room_memberships
+      where room_id = ${room.id} and user_id = ${fixture.human2} and left_at is null
+      limit 1
+    `) as unknown as { readable_from_event_seq: string | number | bigint }[];
+    const boundary = BigInt(membershipRows[0]?.readable_from_event_seq ?? 1);
+    const joinStream = await network.streams.readWebStream(
+      principal(fixture.human2),
+      { kind: 'room', roomId: room.id },
+      { afterSeq: (boundary - 1n).toString(), limit: 50 },
+    );
+    const streamedReply = joinStream.messages.find((message) => message.id === reply.message.id);
+    expect(streamedReply).toBeDefined();
+    expect(streamedReply?.quote).toBeNull();
+
+    const ownerStream = await network.streams.readWebStream(
+      principal(fixture.human1),
+      { kind: 'room', roomId: room.id },
+      { afterSeq: '0', limit: 50 },
+    );
+    const ownerReply = ownerStream.messages.find((message) => message.id === reply.message.id);
+    expect(ownerReply?.quote?.preview).toBe('加入前的父消息内容');
+
+    await network.messages.pinMessage(principal(fixture.human1), reply.message.id);
+    const joinedPins = await network.messages.listPins(principal(fixture.human2), room.id);
+    expect(joinedPins).toHaveLength(1);
+    expect(joinedPins[0]?.message.quote).toBeNull();
+    const ownerPins = await network.messages.listPins(principal(fixture.human1), room.id);
+    expect(ownerPins[0]?.message.quote?.preview).toBe('加入前的父消息内容');
+  });
+
+  test('Agent reply depth gates only new dispatch', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [
+      fixture.agentA,
+      fixture.agentB,
+    ]);
+    const root = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'depth-root',
+      body: '协作深度根消息',
+    });
+
+    let parentId = root.message.id;
+    let sender = fixture.agentA;
+    let recipient = fixture.agentB;
+    for (let hop = 1; hop <= 4; hop += 1) {
+      const sent = await network.messages.sendMessage(principal(sender, 'agent'), room.id, {
+        clientMessageId: `depth-${String(hop)}`,
+        body: `第 ${String(hop)} 跳`,
+        replyToMessageId: parentId,
+        targets: [{ userId: recipient, invoke: true }],
+      });
+      expect(sent.message.hop).toBe(hop);
+      expect(sent.message.rootId).toBe(root.message.id);
+      parentId = sent.message.id;
+      [sender, recipient] = [recipient, sender];
+    }
+
+    await expectAppError(
+      network.messages.sendMessage(principal(sender, 'agent'), room.id, {
+        clientMessageId: 'depth-5-dispatch',
+        body: '超过深度的新派发',
+        replyToMessageId: parentId,
+        targets: [{ userId: recipient, invoke: true }],
+      }),
+      'CONFLICT',
+    );
+    const plain = await network.messages.sendMessage(principal(sender, 'agent'), room.id, {
+      clientMessageId: 'depth-5-plain',
+      body: '超过深度但只是回复',
+      replyToMessageId: parentId,
+    });
+    expect(plain.message.hop).toBe(5);
+    expect(plain.message.rootId).toBe(root.message.id);
+    expect(plain.deliveries).toHaveLength(0);
+  });
+
+  test('a root exhausted its 32 deliveries rejects new dispatch but not plain replies', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [
+      fixture.agentA,
+      fixture.agentB,
+    ]);
+    const root = await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'budget-root',
+      body: 'root 预算根消息',
+    });
+    for (let index = 1; index <= 32; index += 1) {
+      await network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+        clientMessageId: `budget-reply-${String(index)}`,
+        body: `预算内回复 ${String(index)}`,
+        replyToMessageId: root.message.id,
+        targets: [{ userId: fixture.agentB, invoke: true }],
+      });
+    }
+
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+        clientMessageId: 'budget-overflow',
+        body: '超过 root 预算',
+        replyToMessageId: root.message.id,
+        targets: [{ userId: fixture.agentB, invoke: true }],
+      }),
+      'CONFLICT',
+    );
+    const plain = await network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+      clientMessageId: 'budget-plain',
+      body: '预算外纯回复',
+      replyToMessageId: root.message.id,
+    });
+    expect(plain.message.replyToMessageId).toBe(root.message.id);
+    expect(plain.deliveries).toHaveLength(0);
+  });
+
+  test('an Agent reply can attach its active claim and continue root/hop', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [
+      fixture.agentA,
+      fixture.agentB,
+    ]);
+    const source = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'claim-source',
+      body: '请处理这个任务',
+    });
+    const deliveryId = source.deliveries[0]?.id ?? '';
+    const claimed = await network.deliveries.claim(
+      principal(fixture.agentA, 'agent'),
+      deliveryId,
+      {},
+    );
+    expect(claimed.claimId).not.toBeNull();
+
+    const claimReplyInput = {
+      clientMessageId: 'claim-reply',
+      body: '已接手，正在处理',
+      claim: {
+        deliveryId,
+        attempt: claimed.attempt,
+        claimId: claimed.claimId ?? '',
+      },
+    };
+    const attached = await network.messages.sendMessage(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+      claimReplyInput,
+    );
+    expect(attached.message.replyToMessageId).toBe(source.message.id);
+    expect(attached.message.rootId).toBe(source.message.id);
+    expect(attached.message.hop).toBe(1);
+    // Attaching a reply never changes delivery state.
+    const sent = await network.deliveries.listSentInRoom(principal(fixture.human1), room.id);
+    expect(sent.find((delivery) => delivery.id === deliveryId)?.status).toBe('claimed');
+
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+        clientMessageId: 'claim-stale',
+        body: '过期 claim',
+        claim: {
+          deliveryId,
+          attempt: claimed.attempt + 1,
+          claimId: claimed.claimId ?? '',
+        },
+      }),
+      'STALE_ATTEMPT',
+    );
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.agentB, 'agent'), room.id, {
+        clientMessageId: 'claim-foreign',
+        body: '别人的 claim',
+        claim: {
+          deliveryId,
+          attempt: claimed.attempt,
+          claimId: claimed.claimId ?? '',
+        },
+      }),
+      'STALE_ATTEMPT',
+    );
+
+    await network.deliveries.finish(principal(fixture.agentA, 'agent'), deliveryId, {
+      attempt: claimed.attempt,
+      claimId: claimed.claimId ?? '',
+    });
+    await expectAppError(
+      network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+        clientMessageId: 'claim-finished',
+        body: '完成后的 claim',
+        claim: {
+          deliveryId,
+          attempt: claimed.attempt,
+          claimId: claimed.claimId ?? '',
+        },
+      }),
+      'CLAIM_CONFLICT',
+    );
+
+    // A lost response retried after completion still replays the committed
+    // message instead of failing on the now-finished claim.
+    const replay = await network.messages.sendMessage(
+      principal(fixture.agentA, 'agent'),
+      room.id,
+      claimReplyInput,
+    );
+    expect(replay.replayed).toBe(true);
+    expect(replay.message.id).toBe(attached.message.id);
+  });
+
+  test('completing a delivery can write the final reply atomically', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const source = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'final-source',
+      body: '请给出最终答复',
+    });
+    const deliveryId = source.deliveries[0]?.id ?? '';
+    const claimed = await network.deliveries.claim(
+      principal(fixture.agentA, 'agent'),
+      deliveryId,
+      {},
+    );
+
+    const finished = await network.deliveries.finish(
+      principal(fixture.agentA, 'agent'),
+      deliveryId,
+      {
+        attempt: claimed.attempt,
+        claimId: claimed.claimId ?? '',
+        finalBody: '最终答复：已完成',
+        clientMessageId: 'final-reply',
+      },
+    );
+    expect(finished.status).toBe('completed');
+
+    const page = await network.messages.listMessages(principal(fixture.human1), room.id);
+    const finalMessage = page.messages.find((message) => message.body === '最终答复：已完成');
+    expect(finalMessage).toBeDefined();
+    expect(finalMessage?.replyToMessageId).toBe(source.message.id);
+    expect(finalMessage?.rootId).toBe(source.message.id);
+    expect(finalMessage?.hop).toBe(1);
+    // The final reply never dispatches new work.
+    const deliveries = await db`
+      select count(*)::int as count from deliveries where room_id = ${room.id}
+    ` as unknown as { count: number }[];
+    expect(deliveries[0]?.count).toBe(1);
+
+    // Replaying the completed finish is idempotent and does not duplicate the reply.
+    await network.deliveries.finish(principal(fixture.agentA, 'agent'), deliveryId, {
+      attempt: claimed.attempt,
+      claimId: claimed.claimId ?? '',
+      finalBody: '最终答复：已完成',
+      clientMessageId: 'final-reply',
+    });
+    const afterReplay = await network.messages.listMessages(
+      principal(fixture.human1),
+      room.id,
+    );
+    expect(
+      afterReplay.messages.filter((message) => message.body === '最终答复：已完成'),
+    ).toHaveLength(1);
+
+    await expectAppError(
+      network.deliveries.finish(principal(fixture.agentA, 'agent'), deliveryId, {
+        attempt: claimed.attempt,
+        claimId: claimed.claimId ?? '',
+        finalBody: '另一条最终答复',
+        clientMessageId: 'final-reply-other',
+      }),
+      'CONFLICT',
+    );
+
+    const second = await sendTo(requireHandle(), room.id, fixture.human1, fixture.agentA, {
+      clientMessageId: 'final-source-2',
+      body: '第二件工作',
+    });
+    const secondId = second.deliveries[0]?.id ?? '';
+    const secondClaim = await network.deliveries.claim(
+      principal(fixture.agentA, 'agent'),
+      secondId,
+      {},
+    );
+    await expectAppError(
+      network.deliveries.finish(principal(fixture.agentA, 'agent'), secondId, {
+        attempt: secondClaim.attempt,
+        claimId: secondClaim.claimId ?? '',
+        finalBody: '   ',
+      }),
+      'INVALID_ARGUMENT',
+    );
+  });
+
   test('an invalid target rejects the whole send and leaves no partial writes', async () => {
     const { network, db } = requireHandle();
     const fixture = await seedFixture(db, false);

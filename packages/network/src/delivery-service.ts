@@ -43,6 +43,30 @@ import {
 
 interface TerminalInput extends DeliveryProgressInput {
   readonly report?: string | null;
+  readonly finalBody?: string | null;
+  readonly clientMessageId?: string | null;
+}
+
+/**
+ * Writes the final reply inside the delivery transaction. Implemented by
+ * MessageService and wired in NetworkService; keeping it a port avoids a
+ * delivery-service -> message-service dependency cycle.
+ */
+export interface FinalReplyPort {
+  insertFinalReplyInTransaction(
+    tx: DbExecutor,
+    principal: NetworkPrincipal,
+    input: {
+      readonly roomId: string;
+      readonly sourceMessageId: string;
+      readonly body: string;
+      readonly clientMessageId: string;
+    },
+  ): Promise<unknown>;
+}
+
+export interface DeliveryServiceOptions {
+  readonly finalReplies?: FinalReplyPort | null;
 }
 
 export type RunDeliveryOutcome = 'succeeded' | 'failed' | 'cancelled';
@@ -66,9 +90,11 @@ export interface FinalizeRunDeliveryResult {
 
 export class DeliveryService {
   readonly #db: Db;
+  readonly #finalReplies: FinalReplyPort | null;
 
-  constructor(db: Db) {
+  constructor(db: Db, options: DeliveryServiceOptions = {}) {
     this.#db = db;
+    this.#finalReplies = options.finalReplies ?? null;
   }
 
   async listInbox(
@@ -908,8 +934,38 @@ export class DeliveryService {
       const delivery = await lockDelivery(tx, principal, deliveryId);
       requireCurrentAttempt(delivery, attempt, claimId);
 
+      if (input.finalBody !== undefined && input.finalBody !== null) {
+        if (status !== 'completed') {
+          throw new AppError('INVALID_ARGUMENT', 'final_body is only valid when completing work');
+        }
+      }
+
       if (delivery.status === status) {
-        // A lost response may replay the same terminal commit.
+        // A lost response may replay the same terminal commit. A caller that
+        // asks for a final reply must get the reply it already committed, not a
+        // silent success with no message.
+        if (
+          status === 'completed' &&
+          input.finalBody !== undefined &&
+          input.finalBody !== null &&
+          delivery.room_id !== null
+        ) {
+          const clientMessageId =
+            input.clientMessageId ?? `delivery-final-${delivery.id}`;
+          const existingReply = (await tx`
+            select 1 from messages
+            where sender_user_id = ${principal.userId}
+              and room_id = ${delivery.room_id}
+              and client_message_id = ${clientMessageId}
+            limit 1
+          `) as unknown as unknown[];
+          if (existingReply.length === 0) {
+            throw new AppError(
+              'CONFLICT',
+              'Delivery is already completed without this final reply',
+            );
+          }
+        }
         return deliveryView(delivery);
       }
       if (delivery.status !== 'claimed') {
@@ -917,6 +973,23 @@ export class DeliveryService {
       }
       await requireUnexpiredLease(tx, deliveryId);
       await ensureDeliveryMembership(tx, principal, delivery);
+
+      if (input.finalBody !== undefined && input.finalBody !== null) {
+        if (this.#finalReplies === null) {
+          throw new AppError('UNAVAILABLE', 'Final reply support is not configured');
+        }
+        if (delivery.room_id === null || delivery.source_message_id === null) {
+          throw new AppError('INVALID_ARGUMENT', 'The delivery has no source message to reply to');
+        }
+        await this.#finalReplies.insertFinalReplyInTransaction(tx, principal, {
+          roomId: delivery.room_id,
+          sourceMessageId: delivery.source_message_id,
+          body: input.finalBody,
+          clientMessageId:
+            input.clientMessageId ??
+            `delivery-final-${delivery.id}`,
+        });
+      }
 
       const updated = (await tx`
         update deliveries

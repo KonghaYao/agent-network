@@ -118,6 +118,12 @@ export interface ChatMessage {
   readonly rootId?: string | null;
   readonly hop?: number;
   readonly quote?: MessageQuote | null;
+  /**
+   * Client-only projection: a live `message.recalled` arrived for the quoted
+   * parent while it was outside the loaded window. The server returns a null
+   * quote on the next read; this flag keeps the card honest until then.
+   */
+  readonly quoteRecalled?: boolean;
   readonly tombstone: boolean;
   readonly pinned: boolean;
   readonly recalledAt: string | null;
@@ -198,6 +204,12 @@ export interface ChatMessage {
   readonly rootId?: string | null;
   readonly hop?: number;
   readonly quote?: MessageQuote | null;
+  /**
+   * Client-only projection: a live `message.recalled` arrived for the quoted
+   * parent while it was outside the loaded window. The server returns a null
+   * quote on the next read; this flag keeps the card honest until then.
+   */
+  readonly quoteRecalled?: boolean;
   readonly tombstone: boolean;
   readonly pinned: boolean;
   readonly recalledAt: string | null;

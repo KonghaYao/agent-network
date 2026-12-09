@@ -1,0 +1,35 @@
+# m6-31 verification (2026-12-09, local shell)
+
+## root typecheck
+$ bun run typecheck
+PASS (exit 0)
+
+## root tests (no TEST_DATABASE_URL)
+$ bun run test
+194 pass / 300 skip / 0 fail (494 tests, 47 files)
+
+## real PostgreSQL (webots_network_test)
+$ TEST_DATABASE_URL=.../webots_network_test bun test packages/network
+81 pass / 43 skip / 0 fail (124 tests, 8 files)
+  - network core: 49/49, includes new Q-01 stream/pin from_join, Q-04 depth/root,
+    Q-05 claim attach + atomic final_body.
+  - web-stream: pass
+  - governance/social/annotations: skipped (need their own TEST_*_DATABASE_URL)
+
+## web-next
+$ bun run typecheck            PASS
+$ bun run lint                 PASS (eslint --max-warnings=0)
+$ bun run format:check         PASS (prettier)
+$ bun run build                PASS (tsc + vite build)
+$ bun run test                 PASS (329 tests, 61 files)
+  - composer.test.tsx: 27/27 (Q-02 prune + explicit invoke)
+  - timeline-cache.test.ts: 9/9 (Q-03 recalled-parent quote invalidation)
+
+## live acceptance
+$ bun scripts/m6/accept-quote-p1.mjs
+12/12 checks (acceptance.json)
+$ python3 scripts/m6/accept-quote-p1-ui.py
+4/4 UI checks (ui-acceptance.json, ui/*.png)
+
+## health
+healthz=200, readyz=200 (health.txt)

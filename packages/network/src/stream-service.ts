@@ -193,6 +193,7 @@ export class StreamService {
                   and m.id = any(${messageIds}::uuid[])
               `) as unknown as MessageRow[],
               principal.userId,
+              context.readableFrom,
             );
 
       return {

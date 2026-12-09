@@ -53,7 +53,7 @@ export class NetworkService {
     });
     this.messageSearch = new MessageSearchService(db);
     this.mentionSuggestions = new MentionSuggestionService(db);
-    this.deliveries = new DeliveryService(db);
+    this.deliveries = new DeliveryService(db, { finalReplies: this.messages });
     this.devices = new DeviceService(db);
     this.streams = new StreamService(db);
     this.search = new SearchService(db);

@@ -7,6 +7,7 @@ import type {
   MarkReadResult,
   MessageAttachmentInput,
   MessageBodyFormat,
+  MessageClaimInput,
   MessagePage,
   MessageSendStatus,
   MessageTargetInput,
@@ -75,6 +76,7 @@ interface NormalizedSend {
   readonly targets: readonly NormalizedTarget[];
   /** False only when the caller omitted `targets`; an explicit empty array wins. */
   readonly targetsProvided: boolean;
+  readonly claim: MessageClaimInput | null;
   readonly attachments: readonly MessageAttachmentInput[];
   readonly contentHash: string;
 }
@@ -154,13 +156,46 @@ export class MessageService {  readonly #db: Db;
         }
       }
 
+      // V1 parity: `claim` attaches the reply to the delivery the Agent holds.
+      // An explicit `replyToMessageId` still wins; the claim only supplies the
+      // parent when the caller did not choose one.
+      let replyToMessageId = normalized.replyToMessageId;
+      let contentHash = normalized.contentHash;
+      let claimFailure: AppError | null = null;
+      if (normalized.claim !== null) {
+        try {
+          const claimParent = await resolveClaimParent(
+            tx,
+            principal,
+            roomId,
+            normalized.claim,
+          );
+          if (replyToMessageId === null) {
+            replyToMessageId = claimParent;
+            contentHash = hashSendContent({
+              body: normalized.body,
+              bodyFormat: normalized.bodyFormat,
+              replyToMessageId,
+              targets: normalized.targets,
+              attachments: normalized.attachments,
+            });
+          }
+        } catch (error) {
+          // A lost response may be retried after the claim was completed. The
+          // client_message_id replay below still returns the committed message;
+          // only a fresh send fails on the stale claim.
+          if (!(error instanceof AppError)) throw error;
+          claimFailure = error;
+        }
+      }
+
       let rootId: string | null = null;
       let hop = 0;
-      if (normalized.replyToMessageId !== null) {
+      if (replyToMessageId !== null) {
         const replies = (await tx`
           select id, room_seq, tombstone, root_id, hop
           from messages
-          where room_id = ${roomId} and id = ${normalized.replyToMessageId}
+          where room_id = ${roomId} and id = ${replyToMessageId}
           limit 1
         `) as unknown as {
           id: string;
@@ -263,7 +298,7 @@ export class MessageService {  readonly #db: Db;
       }
 
       const existing = (await tx`
-        select id, room_seq, content_hash from messages
+        select id, room_seq, content_hash, reply_to_message_id from messages
         where room_id = ${roomId}
           and sender_user_id = ${principal.userId}
           and client_message_id = ${normalized.clientMessageId}
@@ -272,9 +307,23 @@ export class MessageService {  readonly #db: Db;
         id: string;
         room_seq: string | number | bigint;
         content_hash: string;
+        reply_to_message_id: string | null;
       }[];
       if (existing[0]) {
-        if (existing[0].content_hash !== normalized.contentHash) {
+        // When the original send attached a claim, its implicit parent is only
+        // known from the stored row. Compare against that parent so a retry is
+        // a replay even after the claim moved on.
+        const replayHash =
+          replyToMessageId === null && existing[0].reply_to_message_id !== null
+            ? hashSendContent({
+                body: normalized.body,
+                bodyFormat: normalized.bodyFormat,
+                replyToMessageId: existing[0].reply_to_message_id,
+                targets: normalized.targets,
+                attachments: normalized.attachments,
+              })
+            : contentHash;
+        if (existing[0].content_hash !== replayHash) {
           throw new AppError(
             'CONFLICT',
             'clientMessageId was already used with different content',
@@ -289,13 +338,45 @@ export class MessageService {  readonly #db: Db;
         );
       }
 
+      if (claimFailure !== null) throw claimFailure;
+
+      // V1 parity: depth and root budgets only gate *new dispatch*. A plain
+      // message, a file card or a reply without invoke still records hop.
+      if (invokeCount > 0) {
+        if (hop > NETWORK_LIMITS.cooperationDepthMax) {
+          throw new AppError(
+            'CONFLICT',
+            'The collaboration depth or root delivery budget is exhausted',
+            { details: [{ field: 'replyToMessageId', reason: 'depth_exceeded' }] },
+          );
+        }
+        if (rootId !== null) {
+          const rootDeliveries = (await tx`
+            select count(*)::int as count
+            from deliveries d
+            join messages m on m.id = d.source_message_id
+            where coalesce(m.root_id, m.id) = ${rootId}
+          `) as unknown as { count: number }[];
+          if (
+            (rootDeliveries[0]?.count ?? 0) + invokeCount >
+            NETWORK_LIMITS.rootDeliveryMax
+          ) {
+            throw new AppError(
+              'CONFLICT',
+              'The collaboration depth or root delivery budget is exhausted',
+              { details: [{ field: 'invoke', reason: 'root_budget_exceeded' }] },
+            );
+          }
+        }
+      }
+
       let requestHash: string | null = null;
       if (normalized.requestId !== null) {
         requestHash = hashJson({
           operation: 'network.send_message',
           roomId,
           clientMessageId: normalized.clientMessageId,
-          contentHash: normalized.contentHash,
+          contentHash,
         });
         const inserted = (await tx`
           insert into idempotency_keys (
@@ -354,8 +435,8 @@ export class MessageService {  readonly #db: Db;
           content_hash, body, body_format, reply_to_message_id, root_id, hop
         ) values (
           ${messageId}, ${roomId}, ${principal.userId}, ${String(roomSeq)},
-          ${normalized.clientMessageId}, ${normalized.contentHash}, ${normalized.body},
-          ${normalized.bodyFormat}, ${normalized.replyToMessageId}, ${rootId}, ${hop}
+          ${normalized.clientMessageId}, ${contentHash}, ${normalized.body},
+          ${normalized.bodyFormat}, ${replyToMessageId}, ${rootId}, ${hop}
         )
       `;
 
@@ -390,7 +471,7 @@ export class MessageService {  readonly #db: Db;
           roomId,
           roomSeq: String(roomSeq),
           senderUserId: principal.userId,
-          replyToMessageId: normalized.replyToMessageId,
+          replyToMessageId,
           mentionUserIds: targets
             .filter((target) => target.mention)
             .map((target) => target.userId),
@@ -480,11 +561,150 @@ export class MessageService {  readonly #db: Db;
         `;
       }
 
-      return this.#replay(tx, messageId, false, principal.userId);
+      return this.#replay(
+        tx,
+        messageId,
+        false,
+        principal.userId,
+        access.membership.readable_from_seq,
+      );
     });
 
     this.#notifyCommitted(result);
     return result;
+  }
+
+  /**
+   * V1 `delivery_complete.final_body`: insert the final reply inside the
+   * caller's transaction so the message and the delivery's completed state
+   * commit or roll back together. The reply never dispatches new work; it
+   * only continues the source message's root/hop chain.
+   */
+  async insertFinalReplyInTransaction(
+    tx: DbExecutor,
+    principal: NetworkPrincipal,
+    input: {
+      readonly roomId: string;
+      readonly sourceMessageId: string;
+      readonly body: string;
+      readonly clientMessageId: string;
+    },
+  ): Promise<MessageView> {
+    const roomId = parseUuid(input.roomId, 'roomId');
+    const sourceMessageId = parseUuid(input.sourceMessageId, 'sourceMessageId');
+    const clientMessageId = requiredString(
+      input.clientMessageId,
+      'clientMessageId',
+      NETWORK_LIMITS.clientMessageIdMax,
+    );
+    const body = optionalString(input.body, 'finalBody', NETWORK_LIMITS.messageBodyMax);
+    if (body === null || body.trim().length === 0) {
+      throw new AppError('INVALID_ARGUMENT', 'final_body cannot be empty');
+    }
+
+    const access = await loadRoomAccess(tx, principal, roomId, true);
+    requireRepresentativeWriter(access);
+    const replies = (await tx`
+      select id, room_seq, tombstone, root_id, hop
+      from messages
+      where room_id = ${roomId} and id = ${sourceMessageId}
+      limit 1
+    `) as unknown as {
+      id: string;
+      room_seq: string | number | bigint;
+      tombstone: boolean;
+      root_id: string | null;
+      hop: number;
+    }[];
+    const parent = replies[0];
+    if (
+      !parent ||
+      parent.tombstone ||
+      BigInt(parent.room_seq) < BigInt(access.membership.readable_from_seq)
+    ) {
+      throw new AppError('INVALID_ARGUMENT', 'Reply target is not visible in this room');
+    }
+    const rootId = principal.kind === 'agent' ? parent.root_id ?? parent.id : null;
+    const hop = principal.kind === 'agent' ? parent.hop + 1 : 0;
+    const contentHash = hashSendContent({
+      body,
+      bodyFormat: 'markdown',
+      replyToMessageId: sourceMessageId,
+      targets: [],
+      attachments: [],
+    });
+
+    const existing = (await tx`
+      select id, content_hash from messages
+      where room_id = ${roomId}
+        and sender_user_id = ${principal.userId}
+        and client_message_id = ${clientMessageId}
+      limit 1
+    `) as unknown as { id: string; content_hash: string }[];
+    if (existing[0] !== undefined) {
+      if (existing[0].content_hash !== contentHash) {
+        throw new AppError(
+          'CONFLICT',
+          'clientMessageId was already used with different content',
+        );
+      }
+      return this.#messageViewById(
+        tx,
+        existing[0].id,
+        principal.userId,
+        access.membership.readable_from_seq,
+      );
+    }
+
+    const messageId = crypto.randomUUID();
+    const sequences = (await tx`
+      update rooms
+      set head_seq = head_seq + 1,
+          last_message_seq = head_seq + 1,
+          last_message_at = clock_timestamp(),
+          updated_at = clock_timestamp()
+      where id = ${roomId}
+      returning head_seq
+    `) as unknown as { head_seq: string | number | bigint }[];
+    const roomSeq = sequences[0]?.head_seq;
+    if (roomSeq === undefined) throw new Error('room sequence allocation failed');
+
+    await tx`
+      insert into messages (
+        id, room_id, sender_user_id, room_seq, client_message_id,
+        content_hash, body, body_format, reply_to_message_id, root_id, hop
+      ) values (
+        ${messageId}, ${roomId}, ${principal.userId}, ${String(roomSeq)},
+        ${clientMessageId}, ${contentHash}, ${body},
+        'markdown', ${sourceMessageId}, ${rootId}, ${hop}
+      )
+    `;
+    await appendEvent(tx, {
+      streamKey: roomStreamKey(roomId),
+      type: 'room.message.created',
+      actorUserId: principal.userId,
+      onBehalfOfUserId: principal.representative?.requestingUserId ?? null,
+      entityType: 'message',
+      entityId: messageId,
+      payload: {
+        messageId,
+        roomId,
+        roomSeq: String(roomSeq),
+        senderUserId: principal.userId,
+        replyToMessageId: sourceMessageId,
+        mentionUserIds: [],
+        invokeUserIds: [],
+        attachmentFileRefIds: [],
+        finalDelivery: true,
+      },
+    });
+
+    return this.#messageViewById(
+      tx,
+      messageId,
+      principal.userId,
+      access.membership.readable_from_seq,
+    );
   }
 
   /**
@@ -763,7 +983,13 @@ export class MessageService {  readonly #db: Db;
       }
 
       return {
-        pin: await this.#pinView(tx, message.room_id, messageId, principal.userId),
+        pin: await this.#pinView(
+          tx,
+          message.room_id,
+          messageId,
+          principal.userId,
+          access.membership.readable_from_seq,
+        ),
         replayed: existing.length > 0,
       };
     });
@@ -828,7 +1054,12 @@ export class MessageService {  readonly #db: Db;
         order by p.created_at desc, p.message_id desc
         limit ${NETWORK_LIMITS.roomPinsMax}
       `) as unknown as PinRow[];
-      const messages = await loadMessageViews(tx, rows, principal.userId);
+      const messages = await loadMessageViews(
+        tx,
+        rows,
+        principal.userId,
+        access.membership.readable_from_seq,
+      );
       return rows.map((row, index) => {
         const message = messages[index];
         if (!message) throw new Error('pin message view missing');
@@ -1053,7 +1284,7 @@ export class MessageService {  readonly #db: Db;
     tx: DbExecutor,
     messageId: string,
     viewerUserId: string,
-    readableFromSeq: string | number | bigint | null = null,
+    readableFromSeq: string | number | bigint | null,
   ): Promise<MessageView> {
     const rows = (await tx`
       select
@@ -1080,6 +1311,7 @@ export class MessageService {  readonly #db: Db;
     roomId: string,
     messageId: string,
     viewerUserId: string,
+    readableFromSeq: string | number | bigint,
   ): Promise<RoomPinView> {
     const rows = (await tx`
       select
@@ -1096,7 +1328,7 @@ export class MessageService {  readonly #db: Db;
     `) as unknown as PinRow[];
     const row = rows[0];
     if (!row) throw new AppError('NOT_FOUND', 'Pinned message not found');
-    const views = await loadMessageViews(tx, [row], viewerUserId);
+    const views = await loadMessageViews(tx, [row], viewerUserId, readableFromSeq);
     const message = views[0];
     if (!message) throw new Error('pin message view missing');
     return pinView(row, message);
@@ -1107,7 +1339,7 @@ export class MessageService {  readonly #db: Db;
     messageId: string,
     replayed: boolean,
     viewerUserId: string,
-    readableFromSeq: string | number | bigint | null = null,
+    readableFromSeq: string | number | bigint | null,
   ): Promise<SendMessageResult> {
     const rows = (await tx`
       select
@@ -1225,15 +1457,14 @@ function normalizeSend(input: SendMessageInput): NormalizedSend {
       : parseUuid(input.replyToMessageId, 'replyToMessageId');
 
   const targets = normalizeTargets(input.targets);
+  const claim = normalizeClaim(input.claim);
   const attachments = normalizeAttachments(input.attachments);
-  const contentHash = hashJson({
+  const contentHash = hashSendContent({
     body,
     bodyFormat,
     replyToMessageId,
     targets,
-    // Keep the historical hash for text-only sends so pre-upgrade idempotent
-    // retries still replay instead of conflicting.
-    ...(attachments.length === 0 ? {} : { attachments }),
+    attachments,
   });
 
   return {
@@ -1245,9 +1476,101 @@ function normalizeSend(input: SendMessageInput): NormalizedSend {
     replyToMessageId,
     targets,
     targetsProvided: input.targets !== undefined,
+    claim,
     attachments,
     contentHash,
   };
+}
+
+/**
+ * Canonical send payload. `claim` is resolved to a parent message before the
+ * hash is compared, so a retried claim reply replays instead of conflicting.
+ * Text-only sends keep the historical shape for pre-upgrade retries.
+ */
+function hashSendContent(input: {
+  readonly body: string;
+  readonly bodyFormat: MessageBodyFormat;
+  readonly replyToMessageId: string | null;
+  readonly targets: readonly NormalizedTarget[];
+  readonly attachments: readonly MessageAttachmentInput[];
+}): string {
+  return hashJson({
+    body: input.body,
+    bodyFormat: input.bodyFormat,
+    replyToMessageId: input.replyToMessageId,
+    targets: input.targets,
+    ...(input.attachments.length === 0 ? {} : { attachments: input.attachments }),
+  });
+}
+
+function normalizeClaim(value: MessageClaimInput | null | undefined): MessageClaimInput | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new AppError('INVALID_ARGUMENT', 'claim must be an object');
+  }
+  if (!Number.isInteger(value.attempt) || value.attempt < 1) {
+    throw new AppError('INVALID_ARGUMENT', 'claim.attempt must be a positive integer');
+  }
+  return {
+    deliveryId: parseUuid(value.deliveryId, 'claim.deliveryId'),
+    attempt: value.attempt,
+    claimId: parseUuid(value.claimId, 'claim.claimId'),
+  };
+}
+
+/**
+ * V1 `resolveRootLink` claim branch: the delivery must belong to the caller,
+ * still be claimed under the same attempt, and live in the target room. The
+ * check reads without locking so attaching a reply cannot deadlock with a
+ * concurrent finish; a superseded claim simply loses the attach race.
+ */
+async function resolveClaimParent(
+  tx: DbExecutor,
+  principal: NetworkPrincipal,
+  roomId: string,
+  claim: MessageClaimInput,
+): Promise<string> {
+  const rows = (await tx`
+    select id, recipient_user_id, room_id, source_message_id, status, attempt, claim_id
+    from deliveries
+    where id = ${claim.deliveryId}
+    limit 1
+  `) as unknown as {
+    id: string;
+    recipient_user_id: string;
+    room_id: string | null;
+    source_message_id: string | null;
+    status: string;
+    attempt: number;
+    claim_id: string | null;
+  }[];
+  const delivery = rows[0];
+  if (!delivery || delivery.recipient_user_id !== principal.userId) {
+    throw new AppError('STALE_ATTEMPT', 'The claim does not belong to the current identity', {
+      details: [{ field: 'claim', reason: 'delivery_owner_mismatch' }],
+    });
+  }
+  if (delivery.status !== 'claimed') {
+    throw new AppError('CLAIM_CONFLICT', 'The delivery is not claimed', {
+      details: [{ field: 'claim', reason: `delivery_${delivery.status}` }],
+    });
+  }
+  if (delivery.attempt !== claim.attempt || delivery.claim_id !== claim.claimId) {
+    throw new AppError('STALE_ATTEMPT', 'The attempt or claim id was superseded', {
+      details: [{ field: 'claim', reason: 'attempt_mismatch' }],
+    });
+  }
+  if (delivery.room_id !== roomId) {
+    throw new AppError('INVALID_ARGUMENT', 'The reply must happen in the delivery room', {
+      details: [{ field: 'claim', reason: 'room_mismatch' }],
+    });
+  }
+  if (delivery.source_message_id === null) {
+    throw new AppError('INVALID_ARGUMENT', 'The delivery has no source message', {
+      details: [{ field: 'claim', reason: 'no_source_message' }],
+    });
+  }
+  return delivery.source_message_id;
 }
 
 function normalizeTargets(

@@ -1100,6 +1100,20 @@ V2：
 
 验收证据：`evidence/m6/m6-25-chat-p1/`（真实 BFF/MCP、Chromium 截图、DB 快照）。G13/G14/G19/G20 与 MCP 默认目录（G29）仍按原计划延后。
 
+### 10.5 修复记录（m6-31-quote-p1）
+
+本轮按 V1↔V2 消息区对比修引用/回复 P0+P1（Q-01~Q-05），未改 V1、权限模型或引用架构：
+
+| ID | 结果 | 实现与证据 |
+|---|---|---|
+| Q-01 | 已修 | `loadMessageViews` 的 `readableFromSeq` 改为必传；`room.message.created` 流投影使用 `context.readableFrom`（事件边界），`listPins`/`#pinView` 使用 `membership.readable_from_seq`。新增 `from_join` + Agent 回复 + live stream + pin 集成测试，新成员看不到加入前父消息的 quote。 |
+| Q-02 | 已修 | Composer 在正文变化时按 V1 `pruneSelections` 语义丢弃已删除 `@名字` 的 mention 来源 target（`composer-draft.ts:pruneBodyTargets`）；发送前再 prune 一次。显式“请求处理”invoke 目标不依赖正文，继续保留。组件测试覆盖“删除自动 @ 后无 invoke/delivery”。 |
+| Q-03 | 已修 | `message.recalled` 除 patch 被撤回消息外，同时清理所有 `replyToMessageId` 指向它的已缓存消息 `quote`，并标记 `quoteRecalled`，未加载父消息时显示“消息已撤回”；跨页同样生效。 |
+| Q-04 | 已修 | 发送事务按 V1 增加 `hop > 4` 与新 invoke 的 root 32 次投递预算（`cooperationDepthMax`/`rootDeliveryMax`），只拦新派发，纯消息/文件卡/无 invoke 回复仍写 hop。错误 `CONFLICT` + `depth_exceeded`/`root_budget_exceeded`。 |
+| Q-05 | 已修（最小路径） | `network_send` 新增 `claim: {delivery_id, attempt, claim_id}`：校验归属/状态/attempt/房间，未显式 `reply_to` 时以 delivery 源消息为父并续 root/hop，不改变 delivery 状态；失败重试在 claim 完成后仍按 `client_message_id` replay。`delivery_finish` 新增 `final_body` + `client_message_id`，在同一事务写最终回复（无新派发）。 |
+
+验收证据：`evidence/m6/m6-31-quote-p1/`。P2 项（quote 卡片位置/文案/附件摘要、只读隐藏引用入口、anchor API）仍延后。
+
 ---
 
 ## 11. 验收矩阵

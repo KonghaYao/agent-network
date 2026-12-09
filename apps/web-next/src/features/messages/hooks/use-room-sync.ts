@@ -20,6 +20,7 @@ import { maxSeq } from '../lib/seq';
 import { subscribeSse, type SseSubscription } from '../lib/sse';
 import {
   appendNewerMessages,
+  clearQuotesForRecalledParent,
   dedupeMessages,
   patchTimelineDeliveryState,
   patchTimelineMessage,
@@ -631,13 +632,17 @@ export function useRoomSync({
             queryClient.setQueryData<TimelineData>(
               queryKeys.messages.infinite(roomId, TIMELINE_PAGE_SIZE),
               (timeline) =>
-                patchTimelineMessage(timeline, messageId, {
-                  body: '',
-                  tombstone: true,
-                  pinned: false,
-                  recalledAt: new Date().toISOString(),
-                  recalledByUserId: typeof recalledByUserId === 'string' ? recalledByUserId : null,
-                }),
+                clearQuotesForRecalledParent(
+                  patchTimelineMessage(timeline, messageId, {
+                    body: '',
+                    tombstone: true,
+                    pinned: false,
+                    recalledAt: new Date().toISOString(),
+                    recalledByUserId:
+                      typeof recalledByUserId === 'string' ? recalledByUserId : null,
+                  }),
+                  messageId,
+                ),
             );
             void queryClient.invalidateQueries({ queryKey: queryKeys.messages.pins(roomId) });
             void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.list(ROOM_LIST_LIMIT) });

@@ -302,6 +302,7 @@ type SendInput = {
   reply_to_message_id?: string | null;
   mentions?: string[];
   invoke?: string[];
+  claim?: { delivery_id: string; attempt: number; claim_id: string };
   attachments?: { file_id: string; version_id: string }[];
 };
 
@@ -322,6 +323,14 @@ function registerSend(server: McpServer, options: NetworkToolOptions): void {
       reply_to_message_id: UUID_SCHEMA.nullable().optional(),
       mentions: z.array(UUID_SCHEMA).max(NETWORK_LIMITS.targetsMax).optional(),
       invoke: z.array(UUID_SCHEMA).max(NETWORK_LIMITS.targetsMax).optional(),
+      claim: z
+        .object({
+          delivery_id: UUID_SCHEMA,
+          attempt: z.number().int().min(1),
+          claim_id: UUID_SCHEMA,
+        })
+        .strict()
+        .optional(),
       attachments: z
         .array(
           z
@@ -341,7 +350,7 @@ function registerSend(server: McpServer, options: NetworkToolOptions): void {
     {
       title: 'Network send',
       description:
-        'Send a message or reply. mentions only notify; each explicit invoke target creates exactly one Delivery. client_message_id is the idempotency key; request_id additionally isolates the whole request. Returns stable message and delivery IDs.',
+        'Send a message or reply. mentions only notify; each explicit invoke target creates exactly one Delivery. client_message_id is the idempotency key; request_id additionally isolates the whole request. An Agent may attach its active claim: when reply_to_message_id is omitted the claimed delivery source message becomes the parent, continuing root/hop without changing delivery state. Returns stable message and delivery IDs.',
       inputSchema: schema,
       annotations: {
         readOnlyHint: false,
@@ -372,6 +381,15 @@ function registerSend(server: McpServer, options: NetworkToolOptions): void {
               ? {}
               : { replyToMessageId: input.reply_to_message_id }),
             ...(targets === undefined ? {} : { targets }),
+            ...(input.claim === undefined
+              ? {}
+              : {
+                  claim: {
+                    deliveryId: input.claim.delivery_id,
+                    attempt: input.claim.attempt,
+                    claimId: input.claim.claim_id,
+                  },
+                }),
             ...(input.attachments === undefined
               ? {}
               : {

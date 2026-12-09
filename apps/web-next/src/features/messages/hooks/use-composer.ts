@@ -18,6 +18,7 @@ import {
   INVOKE_TARGETS_MAX,
   mergeAutoInvokeTarget,
   mergeReplyAgentTarget,
+  pruneBodyTargets,
   readComposerDraft,
   setTargetMode,
   validateInvokeTargets,
@@ -182,9 +183,11 @@ export function useComposer({
   const safeActiveIndex = options.length === 0 ? 0 : activeIndex % options.length;
   // Direct chats with an Agent dispatch work without an explicit `@` or the
   // "请求处理" button, matching V1. Explicit targets are never duplicated.
+  // A mention target whose `@name` token was deleted is dropped here too, so a
+  // restored draft cannot dispatch work the body no longer asks for.
   const payloadTargets = useMemo(
-    () => mergeAutoInvokeTarget(targets, autoInvokeAgent),
-    [autoInvokeAgent, targets],
+    () => mergeAutoInvokeTarget(pruneBodyTargets(targets, body), autoInvokeAgent),
+    [autoInvokeAgent, body, targets],
   );
   const invokeCount = countInvokeTargets(payloadTargets);
   const canSend =
@@ -199,6 +202,8 @@ export function useComposer({
       const value = event.target.value;
       const caret = event.target.selectionStart ?? value.length;
       setBody(value);
+      // V1 parity: deleting an `@name` token drops the selection it created.
+      setTargets((current) => pruneBodyTargets(current, value));
       setError(null);
 
       // Open the mention picker only for a freshly typed `@` at a word
