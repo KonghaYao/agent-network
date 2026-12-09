@@ -31,7 +31,7 @@ $ bun run test             326 pass / 0 fail (61 files)
 ## image
 $ docker build -f apps/server/Dockerfile -t webots-next-app:m6-30-attachment-outbox .
 Successfully tagged webots-next-app:m6-30-attachment-outbox
-id=sha256:d3a460b75f6339259ec63e965035116d9a940a22a9d49e9f1867c50c85f6f983
+id=sha256:37a7c85b93d8eb3ea134482ae7c9465f0097a8110f94468234650df92d2a49ae
 
 ## migration
 $ docker exec wbnext-m6-app-1 bun apps/server/src/cli/migrate.ts

@@ -645,6 +645,23 @@ describeDb('network core (real PostgreSQL)', () => {
     expect(recalled.status).toBe('sent');
     if (recalled.status !== 'sent') throw new Error('expected sent');
     expect(recalled.result.message.tombstone).toBe(true);
+
+    // A policy switch can move the readable window past an already committed
+    // message. The sender's own reconciliation must still find it, otherwise a
+    // lost response would turn into a permanent 500.
+    await db`
+      update room_memberships
+      set readable_from_seq = ${BigInt(sent.message.roomSeq) + 1n}
+      where room_id = ${room.id} and user_id = ${fixture.human1}
+    `;
+    const afterPolicy = await network.messages.getSendStatus(
+      principal(fixture.human1),
+      room.id,
+      'status-send-1',
+    );
+    expect(afterPolicy.status).toBe('sent');
+    if (afterPolicy.status !== 'sent') throw new Error('expected sent');
+    expect(afterPolicy.result.message.id).toBe(sent.message.id);
   });
 
   test('an invalid target rejects the whole send and leaves no partial writes', async () => {

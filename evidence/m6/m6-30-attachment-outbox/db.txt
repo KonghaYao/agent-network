@@ -1,8 +1,8 @@
-# m6-30 DB facts (generated 2026-12-09T02:17:54Z)
+# m6-30 DB facts (generated 2026-12-09T02:22:58+00:00)
 
 room_id=124366c4-9fa4-4747-acb4-bf0f466f39f5
-orphan_file_id=e1c043ec74c83325ab4d7f872dec5f85
-kept_file_id=d0b57de01a0036a2dae6ad6b28c66c3c
+orphan_file_id=ab11ea2ea943043a45792cb3424d4d5e
+kept_file_id=7a914c185c2f35c4ee6b5a7dbd8d3012
 
 ## migration
 select version, checksum from webots.schema_migrations where version like '0017_%'
@@ -42,28 +42,28 @@ attachment_uploads_uploader_idx
 attachment_uploads_version_key
 
 ## ledger
-select request_id, status, acd_file_id, acd_version_id, message_id, cleanup_attempts, last_error from webots.attachment_uploads where room_id='124366c4-9fa4-4747-acb4-bf0f466f39f5' and request_id in ('m6-30-upload-ab352a71-0f5b-4452-bfe2-ea293c0c176c','m6-30-upload-20ac9a09-a02b-4bb7-8b80-98097b15a8e5') order by created_at
-m6-30-upload-ab352a71-0f5b-4452-bfe2-ea293c0c176c|deleted|e1c043ec74c83325ab4d7f872dec5f85|f28b44352c8976ec8933440686224ac8||1|
-m6-30-upload-20ac9a09-a02b-4bb7-8b80-98097b15a8e5|claimed|d0b57de01a0036a2dae6ad6b28c66c3c|28023a594ec3ea52ff587737264e2b0f|d352facd-4604-4dc6-8271-8768be048690|0|
+select request_id, status, acd_file_id, acd_version_id, message_id, cleanup_attempts, last_error from webots.attachment_uploads where room_id='124366c4-9fa4-4747-acb4-bf0f466f39f5' and request_id in ('m6-30-upload-0283d87c-62f3-4cf9-bdcc-4c08fb680db5','m6-30-upload-e4c45b5e-579f-4681-b1ba-d320e1812d10') order by created_at
+m6-30-upload-0283d87c-62f3-4cf9-bdcc-4c08fb680db5|deleted|ab11ea2ea943043a45792cb3424d4d5e|51c89487c8c0635585b4aa5ddc939a52||1|
+m6-30-upload-e4c45b5e-579f-4681-b1ba-d320e1812d10|claimed|7a914c185c2f35c4ee6b5a7dbd8d3012|673958e74ebb673a7f28c745d4e32b58|ba483bb2-6c86-439c-b434-1715be89fbcc|0|
 
 ## message-counts
-select client_message_id, count(*) from webots.messages where client_message_id in ('m6-30-retry-eaecab06-e7db-4a82-8449-5b437e846d60') group by client_message_id
-m6-30-retry-eaecab06-e7db-4a82-8449-5b437e846d60|1
+select client_message_id, count(*) from webots.messages where client_message_id in ('m6-30-retry-17bc5fa4-8141-43e6-a214-5c9fedfc2a9e') group by client_message_id
+m6-30-retry-17bc5fa4-8141-43e6-a214-5c9fedfc2a9e|1
 
 ## audit
-select action, object_id, result, metadata->>'reason' from webots.audit_log where object_id in ('e1c043ec74c83325ab4d7f872dec5f85') order by id desc limit 5
-attachment.orphan_cleanup|e1c043ec74c83325ab4d7f872dec5f85|success|
+select action, object_id, result, metadata->>'reason' from webots.audit_log where object_id in ('ab11ea2ea943043a45792cb3424d4d5e') order by id desc limit 5
+attachment.orphan_cleanup|ab11ea2ea943043a45792cb3424d4d5e|success|
 
 ## acd-orphan
-select coalesce(deleted_at::text,'') from acd.files where space_id='15592d07578fc44eeecedcde1f0261c7' and entry_id='e1c043ec74c83325ab4d7f872dec5f85'
-2026-12-09 02:17:02.86659+00
+select coalesce(deleted_at::text,'') from acd.files where space_id='15592d07578fc44eeecedcde1f0261c7' and entry_id='ab11ea2ea943043a45792cb3424d4d5e'
+2026-12-09 02:22:05.790732+00
 
 ## acd-kept
-select coalesce(deleted_at::text,'') from acd.files where space_id='15592d07578fc44eeecedcde1f0261c7' and entry_id='d0b57de01a0036a2dae6ad6b28c66c3c'
+select coalesce(deleted_at::text,'') from acd.files where space_id='15592d07578fc44eeecedcde1f0261c7' and entry_id='7a914c185c2f35c4ee6b5a7dbd8d3012'
 
 
 ## status-counts
 select status, count(*) from webots.attachment_uploads where room_id='124366c4-9fa4-4747-acb4-bf0f466f39f5' group by status order by status
-claimed|2
-deleted|3
+claimed|3
+deleted|4
 

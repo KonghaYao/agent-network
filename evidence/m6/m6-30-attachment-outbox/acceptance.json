@@ -1,23 +1,23 @@
 {
-  "generatedAt": "2026-12-09T02:17:06.689Z",
+  "generatedAt": "2026-12-09T02:22:10.088Z",
   "roomId": "124366c4-9fa4-4747-acb4-bf0f466f39f5",
   "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
-  "marker": "m6-30 2026-12-09T02:16:48.057Z",
+  "marker": "m6-30 2026-12-09T02:21:50.028Z",
   "directMessages": [
-    "62385275-5502-4a48-adc7-ac5f038de14e",
-    "d352facd-4604-4dc6-8271-8768be048690"
+    "3b8ca472-0897-4ee3-9765-59608eb5d8b7",
+    "ba483bb2-6c86-439c-b434-1715be89fbcc"
   ],
   "sendStatus": {
-    "retryClientId": "m6-30-retry-eaecab06-e7db-4a82-8449-5b437e846d60",
-    "retryRequestId": "m6-30-req-f51f1dff-f7d3-4a77-a4fc-944363c7ab7a",
-    "messageId": "62385275-5502-4a48-adc7-ac5f038de14e",
+    "retryClientId": "m6-30-retry-17bc5fa4-8141-43e6-a214-5c9fedfc2a9e",
+    "retryRequestId": "m6-30-req-3d821f15-e08e-4458-937f-8043a7249efc",
+    "messageId": "3b8ca472-0897-4ee3-9765-59608eb5d8b7",
     "replayed": true,
     "dbCount": 1
   },
   "orphan": {
-    "requestId": "m6-30-upload-ab352a71-0f5b-4452-bfe2-ea293c0c176c",
-    "fileId": "e1c043ec74c83325ab4d7f872dec5f85",
-    "versionId": "f28b44352c8976ec8933440686224ac8",
+    "requestId": "m6-30-upload-0283d87c-62f3-4cf9-bdcc-4c08fb680db5",
+    "fileId": "ab11ea2ea943043a45792cb3424d4d5e",
+    "versionId": "51c89487c8c0635585b4aa5ddc939a52",
     "firstSweep": {
       "ok": true,
       "scanned": 1,
@@ -34,18 +34,18 @@
     },
     "ledger": {
       "status": "deleted",
-      "fileId": "e1c043ec74c83325ab4d7f872dec5f85",
-      "versionId": "f28b44352c8976ec8933440686224ac8",
+      "fileId": "ab11ea2ea943043a45792cb3424d4d5e",
+      "versionId": "51c89487c8c0635585b4aa5ddc939a52",
       "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
       "messageId": null
     },
-    "acdDeletedAt": "2026-12-09 02:17:02.86659+00"
+    "acdDeletedAt": "2026-12-09 02:22:05.790732+00"
   },
   "kept": {
-    "requestId": "m6-30-upload-20ac9a09-a02b-4bb7-8b80-98097b15a8e5",
-    "fileId": "d0b57de01a0036a2dae6ad6b28c66c3c",
-    "versionId": "28023a594ec3ea52ff587737264e2b0f",
-    "messageId": "d352facd-4604-4dc6-8271-8768be048690",
+    "requestId": "m6-30-upload-e4c45b5e-579f-4681-b1ba-d320e1812d10",
+    "fileId": "7a914c185c2f35c4ee6b5a7dbd8d3012",
+    "versionId": "673958e74ebb673a7f28c745d4e32b58",
+    "messageId": "ba483bb2-6c86-439c-b434-1715be89fbcc",
     "sweep": {
       "ok": true,
       "scanned": 0,
@@ -55,10 +55,10 @@
     },
     "ledger": {
       "status": "claimed",
-      "fileId": "d0b57de01a0036a2dae6ad6b28c66c3c",
-      "versionId": "28023a594ec3ea52ff587737264e2b0f",
+      "fileId": "7a914c185c2f35c4ee6b5a7dbd8d3012",
+      "versionId": "673958e74ebb673a7f28c745d4e32b58",
       "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
-      "messageId": "d352facd-4604-4dc6-8271-8768be048690"
+      "messageId": "ba483bb2-6c86-439c-b434-1715be89fbcc"
     },
     "acdDeletedAt": ""
   },
@@ -111,7 +111,7 @@
       "name": "retry and replay return the same message exactly once",
       "ok": true,
       "detail": {
-        "messageId": "62385275-5502-4a48-adc7-ac5f038de14e",
+        "messageId": "3b8ca472-0897-4ee3-9765-59608eb5d8b7",
         "replayed": true,
         "status": "sent",
         "dbCount": 1
@@ -123,8 +123,8 @@
       "ok": true,
       "detail": {
         "status": "uploaded",
-        "fileId": "e1c043ec74c83325ab4d7f872dec5f85",
-        "versionId": "f28b44352c8976ec8933440686224ac8",
+        "fileId": "ab11ea2ea943043a45792cb3424d4d5e",
+        "versionId": "51c89487c8c0635585b4aa5ddc939a52",
         "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
         "messageId": null
       }
@@ -151,12 +151,12 @@
         },
         "ledger": {
           "status": "deleted",
-          "fileId": "e1c043ec74c83325ab4d7f872dec5f85",
-          "versionId": "f28b44352c8976ec8933440686224ac8",
+          "fileId": "ab11ea2ea943043a45792cb3424d4d5e",
+          "versionId": "51c89487c8c0635585b4aa5ddc939a52",
           "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
           "messageId": null
         },
-        "acdDeletedAt": "2026-12-09 02:17:02.86659+00"
+        "acdDeletedAt": "2026-12-09 02:22:05.790732+00"
       }
     },
     {
@@ -173,8 +173,8 @@
         },
         "ledger": {
           "status": "deleted",
-          "fileId": "e1c043ec74c83325ab4d7f872dec5f85",
-          "versionId": "f28b44352c8976ec8933440686224ac8",
+          "fileId": "ab11ea2ea943043a45792cb3424d4d5e",
+          "versionId": "51c89487c8c0635585b4aa5ddc939a52",
           "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
           "messageId": null
         }
@@ -194,10 +194,10 @@
         },
         "ledger": {
           "status": "claimed",
-          "fileId": "d0b57de01a0036a2dae6ad6b28c66c3c",
-          "versionId": "28023a594ec3ea52ff587737264e2b0f",
+          "fileId": "7a914c185c2f35c4ee6b5a7dbd8d3012",
+          "versionId": "673958e74ebb673a7f28c745d4e32b58",
           "acdSpaceId": "15592d07578fc44eeecedcde1f0261c7",
-          "messageId": "d352facd-4604-4dc6-8271-8768be048690"
+          "messageId": "ba483bb2-6c86-439c-b434-1715be89fbcc"
         },
         "acdDeletedAt": ""
       }

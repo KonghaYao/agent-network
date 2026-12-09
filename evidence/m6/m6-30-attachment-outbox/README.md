@@ -106,7 +106,7 @@ G26/G32 能力，未改动 G19/G20 的正文与上限语义。
   agents 17/17、db agent-management 12/12；web-next `typecheck`/`lint`/
   `format:check`/`build` 通过，vitest 326/326。
 - 镜像：`webots-next-app:m6-30-attachment-outbox`，
-  `sha256:d3a460b75f6339259ec63e965035116d9a940a22a9d49e9f1867c50c85f6f983`。
+  `sha256:37a7c85b93d8eb3ea134482ae7c9465f0097a8110f94468234650df92d2a49ae`。
 - 迁移：在旧 app 容器内执行 `bun apps/server/src/cli/migrate.ts`，仅应用
   `0017_attachment_cleanup.sql`。
 - 发布：备份 `.env` 为

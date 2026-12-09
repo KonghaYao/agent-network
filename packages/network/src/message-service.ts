@@ -663,13 +663,10 @@ export class MessageService {  readonly #db: Db;
       if (messageId === undefined) return { status: 'not_found' } as const;
       return {
         status: 'sent',
-        result: await this.#replay(
-          tx,
-          messageId,
-          true,
-          principal.userId,
-          access.membership.readable_from_seq,
-        ),
+        // The sender is reconciling their own commit. Do not hide it behind a
+        // later readable-window change (rejoin / from_join policy); otherwise
+        // a lost response would become an unrecoverable 500.
+        result: await this.#replay(tx, messageId, true, principal.userId, null),
       } as const;
     });
   }

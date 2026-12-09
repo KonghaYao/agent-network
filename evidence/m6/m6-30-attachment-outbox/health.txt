@@ -1,7 +1,7 @@
-# m6-30 deployment facts (generated 2026-12-09T02:18:05Z)
+# m6-30 deployment facts (generated 2026-12-09T02:23:07Z)
 
 ## image
-image=webots-next-app:m6-30-attachment-outbox id=sha256:d3a460b75f6339259ec63e965035116d9a940a22a9d49e9f1867c50c85f6f983
+image=webots-next-app:m6-30-attachment-outbox id=sha256:37a7c85b93d8eb3ea134482ae7c9465f0097a8110f94468234650df92d2a49ae
 
 ## container
 wbnext-m6-app-1 webots-next-app:m6-30-attachment-outbox Up About a minute (healthy)
@@ -9,4 +9,4 @@ wbnext-m6-app-1 webots-next-app:m6-30-attachment-outbox Up About a minute (healt
 ## healthz/readyz
 healthz=200
 readyz=200
-{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-09T02:18:05.513Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"ready"},{"name":"swarm","status":"ready"}]}
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-09T02:23:07.641Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"ready"},{"name":"swarm","status":"ready"}]}
