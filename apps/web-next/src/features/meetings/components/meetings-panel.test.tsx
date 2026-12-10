@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -66,23 +66,25 @@ describe('MeetingsPanel', () => {
     expect(within(observer).queryByRole('link', { name: '查看对话' })).toBeNull();
   });
 
-  it('shows the empty state when the group has no meetings', async () => {
-    server.use(http.get('*/api/meetings', emptyPage));
+  it('shows the empty state and starts a meeting directly with only the creator', async () => {
+    let posted: { participantUserIds?: unknown } | null = null;
+    server.use(
+      http.get('*/api/meetings', emptyPage),
+      http.post('*/api/meetings', async ({ request }) => {
+        posted = (await request.json()) as { participantUserIds?: unknown };
+        return HttpResponse.json({ meeting: activeMeeting(), replayed: false }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
     renderPanel();
 
     expect(
-      await screen.findByText('还没有会议。发起一场，把群里的 Agent 拉进来。'),
+      await screen.findByText('还没有会议。发起后只有你自己，@ 群里的成员或 Agent 会自动入会。'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('群里还没有 Agent，先邀请 Agent 再加入会议。')).toBeNull();
-  });
-
-  it('explains that a group without Agents cannot start a meeting', async () => {
-    server.use(http.get('*/api/meetings', emptyPage));
-    renderPanel('room_web_next');
-
-    expect(
-      await screen.findByText('群里还没有 Agent，先邀请 Agent 再加入会议。'),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '发起会议' }));
+    await waitFor(() => {
+      expect(posted?.participantUserIds).toEqual([]);
+    });
   });
 
   it('renders a loading skeleton while meetings load', () => {
@@ -174,7 +176,7 @@ describe('MeetingsPanel', () => {
     const item = await screen.findByTestId('meeting-item-meeting_active_peri');
     expect(panel).toHaveClass('w-full', 'max-w-none');
     expect(item).toHaveClass('min-w-0', 'flex-wrap');
-    expect(within(panel).queryByText('群内进行中和已归档的会议')).toBeInTheDocument();
+    expect(within(panel).queryByText(/群内进行中和已归档的会议/)).toBeInTheDocument();
     expect(panel.className).not.toMatch(/overflow-x-auto/);
     expect(item.className).not.toMatch(/w-\[\d+px\]/);
   });

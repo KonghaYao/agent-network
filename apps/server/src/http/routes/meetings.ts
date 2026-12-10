@@ -48,7 +48,10 @@ export function registerMeetingRoutes(app: Hono<AppEnv>, options: MeetingRouteOp
     const result = await options.meetings.create(principalOf(c), {
       parentRoomId: requireUuid(body.parentRoomId, 'parentRoomId'),
       ...(body.title === undefined ? {} : { title: nullableString(body.title, 'title') }),
-      participantUserIds: stringArray(body.participantUserIds, 'participantUserIds'),
+      participantUserIds:
+        body.participantUserIds === undefined
+          ? undefined
+          : stringArray(body.participantUserIds, 'participantUserIds'),
       requestId: requireString(body.requestId, 'requestId'),
     });
     return c.json(result, result.replayed ? 200 : 201);

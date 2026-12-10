@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CalendarClock, RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,10 +13,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { useMeetings, useEligibleAgents } from '../hooks/use-meetings';
+import { useMeetings } from '../hooks/use-meetings';
+import { useMeetingMutations } from '../hooks/use-meeting-mutations';
 import type { MeetingView } from '../api/types';
 import { ApiError } from '@/lib/api/types';
-import { CreateMeetingDialog } from './create-meeting-dialog';
 import { EndMeetingDialog } from './end-meeting-dialog';
 
 function errorText(error: Error): string {
@@ -25,11 +26,9 @@ function errorText(error: Error): string {
 function MeetingList({
   parentRoomId,
   status,
-  noAgents,
 }: {
   parentRoomId: string;
   status: 'active' | 'archived';
-  noAgents: boolean;
 }) {
   const query = useMeetings(parentRoomId, status);
   const meetings = query.data?.pages.flatMap((page) => page.meetings) ?? [];
@@ -59,13 +58,8 @@ function MeetingList({
     return (
       <div className="grid gap-2 p-8 text-center" data-testid="meetings-empty">
         <p className="text-sm text-muted-foreground">
-          还没有会议。发起一场，把群里的 Agent 拉进来。
+          还没有会议。发起后只有你自己，@ 群里的成员或 Agent 会自动入会。
         </p>
-        {noAgents ? (
-          <p className="text-xs text-muted-foreground">
-            群里还没有 Agent，先邀请 Agent 再加入会议。
-          </p>
-        ) : null}
       </div>
     );
   }
@@ -180,9 +174,23 @@ export function MeetingsPanel({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [createOpen, setCreateOpen] = useState(false);
   const [tab, setTab] = useState('active');
-  const eligible = useEligibleAgents(parentRoomId);
+  const mutations = useMeetingMutations();
+  const navigate = useNavigate();
+
+  async function createNow(): Promise<void> {
+    try {
+      const meeting = await mutations.create.mutateAsync({
+        parentRoomId,
+        participantUserIds: [],
+        requestId: crypto.randomUUID(),
+      });
+      onOpenChange(false);
+      await navigate(`/meetings/${meeting.id}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '发起会议失败');
+    }
+  }
 
   return (
     <>
@@ -195,11 +203,11 @@ export function MeetingsPanel({
           <SheetHeader className="shrink-0 border-b pr-12">
             <div className="flex items-center justify-between gap-3">
               <SheetTitle>会议</SheetTitle>
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
-                发起会议
+              <Button size="sm" disabled={mutations.create.isPending} onClick={() => void createNow()}>
+                {mutations.create.isPending ? '正在创建…' : '发起会议'}
               </Button>
             </div>
-            <SheetDescription>群内进行中和已归档的会议</SheetDescription>
+            <SheetDescription>{parentRoomTitle} · 群内进行中和已归档的会议</SheetDescription>
           </SheetHeader>
           <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
             <TabsList className="mx-4 mt-3 grid shrink-0 grid-cols-2">
@@ -207,37 +215,14 @@ export function MeetingsPanel({
               <TabsTrigger value="archived">已归档</TabsTrigger>
             </TabsList>
             <TabsContent value="active" className="min-h-0 flex-1">
-              <MeetingList
-                parentRoomId={parentRoomId}
-                status="active"
-                noAgents={!eligible.isPending && eligible.data?.length === 0}
-              />
+              <MeetingList parentRoomId={parentRoomId} status="active" />
             </TabsContent>
             <TabsContent value="archived" className="min-h-0 flex-1">
-              <MeetingList
-                parentRoomId={parentRoomId}
-                status="archived"
-                noAgents={!eligible.isPending && eligible.data?.length === 0}
-              />
+              <MeetingList parentRoomId={parentRoomId} status="archived" />
             </TabsContent>
           </Tabs>
         </SheetContent>
       </Sheet>
-      {createOpen ? (
-        <CreateMeetingDialog
-          parentRoomId={parentRoomId}
-          parentRoomTitle={parentRoomTitle}
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-          onViewActive={() => {
-            setTab('active');
-            setCreateOpen(false);
-          }}
-          onCreated={() => {
-            onOpenChange(false);
-          }}
-        />
-      ) : null}
     </>
   );
 }

@@ -68,7 +68,14 @@ describeDb('会议生命周期（隔离 PostgreSQL）', () => {
     await error(meetings.create(actor(), { ...input, requestId: crypto.randomUUID(), participantUserIds: [coordinator] }), 'TARGET_INVALID');
     await error(meetings.create(actor(), { ...input, requestId: crypto.randomUUID(), participantUserIds: [observer] }), 'TARGET_INVALID');
     await error(meetings.create(actor(), { ...input, requestId: crypto.randomUUID(), participantUserIds: [outsider] }), 'TARGET_INVALID');
-    await error(meetings.create(actor(), { ...input, requestId: crypto.randomUUID(), participantUserIds: [] }), 'INVALID_ARGUMENT');
+    const solo = await meetings.create(actor(), {
+      ...input,
+      requestId: crypto.randomUUID(),
+      participantUserIds: [],
+    });
+    expect(solo.meeting.participantCount).toBe(1);
+    expect(solo.meeting.participants.map((person) => person.userId)).toEqual([human]);
+    await meetings.end(actor(), solo.meeting.id);
     await error(meetings.create(actor(), { ...input, title: '不同标题' }), 'CONFLICT');
     expect((await meetings.eligibleAgents(actor(), parentId)).map((agent) => agent.userId)).not.toContain(coordinator);
     await meetings.end(actor(), first.meeting.id);

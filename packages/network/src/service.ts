@@ -49,6 +49,7 @@ export class NetworkService {
     this.annotations = new AnnotationService(db);
     this.messages = new MessageService(db, {
       attachments: options.attachments ?? null,
+      meetingMembers: this.rooms,
       onMessageCommitted: options.onMessageCommitted ?? null,
     });
     this.messageSearch = new MessageSearchService(db);

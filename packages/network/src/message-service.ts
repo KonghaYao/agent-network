@@ -87,8 +87,17 @@ interface IdempotentResult {
   readonly roomSeq?: string;
   readonly deliveryIds?: readonly string[];
 }
+export interface MeetingMembershipPort {
+  ensureMeetingMembersInTransaction(
+    tx: DbExecutor,
+    input: { readonly roomId: string; readonly userIds: readonly string[]; readonly actorUserId: string },
+  ): Promise<readonly string[]>;
+}
+
 export interface MessageServiceOptions {
   readonly attachments?: MessageAttachmentPort | null;
+  /** 会议房间 @ 到主群成员时，负责在发送事务内补成员关系。 */
+  readonly meetingMembers?: MeetingMembershipPort | null;
   /**
    * Post-commit notification for server-side consumers (for example the
    * Coordinator invoke bridge). It runs after the send transaction commits and
@@ -99,11 +108,13 @@ export interface MessageServiceOptions {
 
 export class MessageService {  readonly #db: Db;
   readonly #attachments: MessageAttachmentPort | null;
+  readonly #meetingMembers: MeetingMembershipPort | null;
   readonly #onMessageCommitted: ((result: SendMessageResult) => void) | null;
 
   constructor(db: Db, options: MessageServiceOptions = {}) {
     this.#db = db;
     this.#attachments = options.attachments ?? null;
+    this.#meetingMembers = options.meetingMembers ?? null;
     this.#onMessageCommitted = options.onMessageCommitted ?? null;
   }
   async sendMessage(
@@ -304,6 +315,13 @@ export class MessageService {  readonly #db: Db;
       }
 
       const targetIds = targets.map((target) => target.userId);
+      if (access.room.kind === 'meeting' && targetIds.length > 0 && this.#meetingMembers !== null) {
+        await this.#meetingMembers.ensureMeetingMembersInTransaction(tx, {
+          roomId,
+          userIds: targetIds,
+          actorUserId: principal.userId,
+        });
+      }
       const targetMemberships = await loadTargetMemberships(tx, roomId, targetIds);
       const missingTargets = targetIds.filter((userId) => !targetMemberships.has(userId));
       if (missingTargets.length > 0) {

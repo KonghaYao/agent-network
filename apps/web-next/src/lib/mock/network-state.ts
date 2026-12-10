@@ -686,7 +686,7 @@ export function createMockMeeting(input: CreateMeetingInput): MockMeetingMutatio
   if (parent.kind !== 'group' || parent.status !== 'active') return { kind: 'invalid' };
   const eligible = listMockMeetingEligibleAgents(input.parentRoomId) ?? [];
   const participantIds = [...new Set(input.participantUserIds)];
-  if (participantIds.length < 1 || participantIds.length > 8) return { kind: 'invalid' };
+  if (participantIds.length > 8) return { kind: 'invalid' };
   if (participantIds.some((userId) => !eligible.some((agent) => agent.userId === userId))) {
     return { kind: 'invalid' };
   }

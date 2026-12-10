@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { AppError } from '@webots/contracts';
 import type { Db, DbExecutor } from '@webots/db';
 import { appendEvent, createNetworkService, loadRoomAccess, roomStreamKey, type NetworkService } from '@webots/network';
@@ -37,9 +38,9 @@ export class MeetingService {
     requireHuman(principal);
     const parentRoomId = uuid(input.parentRoomId, 'parentRoomId');
     const title = normalizeTitle(input.title);
-    if (!Array.isArray(input.participantUserIds)) throw new AppError('INVALID_ARGUMENT', 'participantUserIds 必须是数组');
-    const participantUserIds = [...new Set(input.participantUserIds.map((id) => uuid(id, 'participantUserIds')))].sort();
-    requireAgentCount(participantUserIds.length);
+    const requested = input.participantUserIds ?? [];
+    if (!Array.isArray(requested)) throw new AppError('INVALID_ARGUMENT', 'participantUserIds 必须是数组');
+    const participantUserIds = [...new Set(requested.map((id) => uuid(id, 'participantUserIds')))].sort();
     if (typeof input.requestId !== 'string' || !input.requestId.trim() || input.requestId.length > MEETING_LIMITS.requestIdMax) {
       throw new AppError('INVALID_ARGUMENT', 'requestId 无效');
     }
@@ -53,15 +54,16 @@ export class MeetingService {
       if (parent.room.member_message_policy === 'owner_admin' && parent.membership.role === 'member') {
         throw new AppError('FORBIDDEN', '只有群主或管理员可以在该群创建会议');
       }
-      await validateAgents(tx, principal, parentRoomId, participantUserIds);
+      if (participantUserIds.length > 0) {
+        await validateAgents(tx, principal, parentRoomId, participantUserIds);
+      }
       const counts = (await tx`
         select count(*)::int as count from meetings where parent_room_id = ${parentRoomId} and status = 'active'
       `) as unknown as { count: number }[];
       if ((counts[0]?.count ?? 0) >= MEETING_LIMITS.activePerParentMax) {
         throw new AppError('LIMIT', `该群进行中的会议已达上限（${MEETING_LIMITS.activePerParentMax} 场），请先结束一场。`);
       }
-      const times = (await tx`select now() as started_at`) as unknown as { started_at: Date }[];
-      const resolvedTitle = title ?? `会议 ${iso(times[0]!.started_at).slice(0, 16).replace('T', ' ')}`;
+      const resolvedTitle = title ?? `会议 ${randomBytes(2).toString('hex').toUpperCase()}`;
       const roomId = await this.#network.rooms.createMeetingRoomInTransaction(tx, principal, { title: resolvedTitle, participantUserIds });
       const rows = (await tx`
         insert into meetings (organization_id, parent_room_id, room_id, project_id, title, created_by_user_id)

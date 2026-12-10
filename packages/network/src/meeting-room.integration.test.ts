@@ -13,6 +13,7 @@ const orgId = `meeting-room-${crypto.randomUUID()}`;
 const human = crypto.randomUUID();
 const agentA = crypto.randomUUID();
 const agentB = crypto.randomUUID();
+const humanB = crypto.randomUUID();
 const actor = (userId = human, kind: 'human' | 'agent' = 'human'): NetworkPrincipal => ({ userId, organizationId: orgId, kind, scopes: ['network:read', 'network:write'] });
 let parentId: string;
 async function create() {
@@ -33,13 +34,58 @@ describeDb('meeting room 投递与归档（隔离 PostgreSQL）', () => {
     network = createNetworkService(db);
     meetings = new MeetingService(db, network);
     await db`insert into organizations (id, name, status, synced_at) values (${orgId}, '投递测试', 'active', now())`;
-    for (const [id, kind, name] of [[human, 'human', '人类'], [agentA, 'agent', 'Agent A'], [agentB, 'agent', 'Agent B']]) {
+    for (const [id, kind, name] of [[human, 'human', '人类'], [humanB, 'human', '人类 B'], [agentA, 'agent', 'Agent A'], [agentB, 'agent', 'Agent B']]) {
       await db`insert into users (id, kind, display_name, status) values (${id!}, ${kind!}, ${name!}, 'active')`;
       await db`insert into organization_members (organization_id, user_id, roles, status, synced_at) values (${orgId}, ${id!}, array['Member'], 'active', now())`;
     }
-    parentId = (await network.rooms.createGroup(actor(), { title: '主群', memberUserIds: [agentA, agentB] })).id;
+    parentId = (await network.rooms.createGroup(actor(), { title: '主群', memberUserIds: [agentA, agentB, humanB] })).id;
   });
   afterAll(async () => { await db?.end({ timeout: 3 }); });
+
+  test('默认仅创建者，@ 主群人类/Agent 时自动入会并投递', async () => {
+    const meeting = (await meetings.create(actor(), {
+      parentRoomId: parentId,
+      requestId: crypto.randomUUID(),
+    })).meeting;
+    expect(meeting.participantCount).toBe(1);
+    expect(meeting.participants.map((person) => person.userId)).toEqual([human]);
+
+    const sent = await network.messages.sendMessage(actor(), meeting.roomId, {
+      body: '@人类 B @Agent A 请进会',
+      clientMessageId: crypto.randomUUID(),
+      targets: [
+        { userId: humanB, mention: true, invoke: false },
+        { userId: agentA, mention: true, invoke: true },
+      ],
+    });
+    expect(sent.deliveries).toHaveLength(1);
+    expect(sent.deliveries[0]?.recipientUserId).toBe(agentA);
+    const detail = await meetings.get(actor(), meeting.id);
+    expect(detail.participantCount).toBe(3);
+    expect(new Set(detail.participants.map((person) => person.userId))).toEqual(
+      new Set([human, humanB, agentA]),
+    );
+    const room = await network.rooms.getRoom(actor(), meeting.roomId);
+    expect(room.memberCount).toBe(3);
+    const memberships = await db`
+      select user_id, invited_by from room_memberships
+      where room_id = ${meeting.roomId} and left_at is null
+    `;
+    expect(memberships).toHaveLength(3);
+    expect(memberships.filter((row) => row.user_id === human)[0]?.invited_by).toBeNull();
+    expect(
+      memberships
+        .filter((row) => row.user_id !== human)
+        .every((row) => row.invited_by === human),
+    ).toBe(true);
+    const delivery = sent.deliveries[0]!;
+    const claim = await network.deliveries.claim(actor(agentA, 'agent'), delivery.id, {});
+    await network.deliveries.finish(actor(agentA, 'agent'), delivery.id, {
+      attempt: claim.attempt,
+      claimId: claim.claimId!,
+      finalBody: '已入会',
+    });
+  });
 
   test('invoke 两个 Agent、claim/send/final reply 均在会议内，Agent @正文不级联', async () => {
     const meeting = await create();

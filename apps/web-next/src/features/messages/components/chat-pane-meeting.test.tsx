@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { endMockMeeting } from '@/lib/mock/network-state';
 import { FakeEventSource } from '@/test/fake-event-source';
@@ -51,22 +50,15 @@ describe('ChatPane meeting mode', () => {
     vi.unstubAllGlobals();
   });
 
-  it('defaults invoke targets to every active Agent and lets the user remove them', async () => {
-    const user = userEvent.setup();
+  it('starts with an empty composer and hides attachment controls', async () => {
     renderMeetingRoom();
 
     expect(await screen.findByTestId('composer')).toBeInTheDocument();
-    expect(await screen.findByLabelText('移除派活 Peri')).toBeInTheDocument();
-    expect(screen.getByLabelText('移除派活 Orion')).toBeInTheDocument();
+    expect(screen.queryByLabelText('移除派活 Peri')).toBeNull();
+    expect(screen.queryByLabelText('移除派活 Orion')).toBeNull();
     expect(screen.queryByLabelText('移除派活 Grok Build')).toBeNull();
     expect(screen.queryByTestId('attachment-pick')).toBeNull();
     expect(screen.queryByTestId('attachment-input')).toBeNull();
-
-    await user.click(screen.getByLabelText('移除派活 Peri'));
-    await waitFor(() => {
-      expect(screen.queryByLabelText('移除派活 Peri')).toBeNull();
-    });
-    expect(screen.getByLabelText('移除派活 Orion')).toBeInTheDocument();
   });
 
   it('does not overwrite an existing draft or its manual targets', async () => {
@@ -90,8 +82,7 @@ describe('ChatPane meeting mode', () => {
     const textarea = await screen.findByLabelText('消息正文');
     expect(textarea).toHaveValue('保留我的会议草稿');
     expect(screen.getByLabelText('移除派活 Orion')).toBeInTheDocument();
-    expect(screen.queryByLabelText('移除派活 Peri')).toBeNull();
-  });
+    expect(screen.queryByLabelText('移除派活 Peri')).toBeNull();  });
 
   it('switches to read-only and refetches when sending returns MEETING_ARCHIVED', async () => {
     renderMeetingRoom();

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api/types';
 import { queryKeys } from '@/lib/query/keys';
 import { useChatReference } from '@/features/projects/lib/chat-reference-context';
-import type { ChatMessage } from '../api/types';
+import type { ChatMessage, RoomMember } from '../api/types';
 import { clearComposerDraft, readComposerDraft, type ReplyTarget } from '../lib/composer-draft';
 import { forwardSenderLabel } from '../lib/forward';
 import { latestLoadedSeq, oldestLoadedSeq } from '../lib/timeline-cache';
@@ -17,6 +17,7 @@ import { useMarkRoomRead } from '../hooks/use-mark-room-read';
 import { useMentionSuggestions } from '../hooks/use-mention-suggestions';
 import { useMessageSearch, type MessageSearchSource } from '../hooks/use-message-search';
 import { useRoomDetail } from '../hooks/use-room-detail';
+import { roomDetailQueryOptions } from '../api';
 import { useRoomSync } from '../hooks/use-room-sync';
 import { useRoomTimeline } from '../hooks/use-room-timeline';
 import { useSendMessage } from '../hooks/use-send-message';
@@ -80,6 +81,13 @@ export function ChatPane({
     initialData: meeting,
   });
   const activeMeeting = meeting ?? linkedMeeting.data;
+  const activeMeetingId = activeMeeting?.id ?? null;
+  // 会议默认只有创建者；@ 主群成员时服务端自动入会，所以 @ 选择器要包含主群成员。
+  const parentRoomId = activeMeeting?.parentRoomId ?? null;
+  const parentRoom = useQuery({
+    ...roomDetailQueryOptions(parentRoomId ?? ''),
+    enabled: parentRoomId !== null,
+  });
   const chatReference = useChatReference();
   const pendingReference = chatReference?.pendingTaskReference;
   const taskReference = pendingReference?.roomId === roomId ? pendingReference.task : null;
@@ -474,10 +482,16 @@ export function ChatPane({
         await send(outgoing);
         clearComposerDraft(currentUserId, roomId);
         setReplyTo(null);
+        // 会议中 @ 主群成员会新增参与者；刷新详情以更新参与者列表。
+        if (activeMeetingId !== null) {
+          await queryClient.invalidateQueries({
+            queryKey: queryKeys.meetings.detail(activeMeetingId),
+          });
+        }
       } catch (error) {
         if (error instanceof ApiError && error.code === 'MEETING_ARCHIVED') {
           toast.error(error.message);
-          const archivedMeetingId = activeMeeting?.id ?? meetingId;
+          const archivedMeetingId = activeMeetingId ?? meetingId;
           if (archivedMeetingId !== null) {
             await queryClient.invalidateQueries({
               queryKey: queryKeys.meetings.detail(archivedMeetingId),
@@ -490,7 +504,7 @@ export function ChatPane({
         throw error;
       }
     },
-    [activeMeeting?.id, currentUserId, meetingId, queryClient, roomId, send],
+    [activeMeetingId, currentUserId, meetingId, queryClient, roomId, send],
   );
 
   if (accessLost) {
@@ -530,7 +544,10 @@ export function ChatPane({
       : null;
   const meetingMode =
     detail.kind === 'meeting' || (detail.meeting !== null && detail.meeting !== undefined);
-  const meetingAgents = detail.members.filter((member) => member.kind === 'agent');
+  const pickerMembers =
+    meetingMode && parentRoom.data !== undefined
+      ? mergePickerMembers(detail.members, parentRoom.data.members)
+      : detail.members;
   const renderComposer = meetingMode
     ? activeMeeting?.capabilities.canReadTranscript === true && activeMeeting.status === 'active'
     : true;
@@ -715,12 +732,11 @@ export function ChatPane({
         <Composer
           roomId={roomId}
           roomKind={detail.kind}
-          initialInvokeAgents={meetingMode ? meetingAgents : []}
           allowAttachments={!meetingMode}
           roomMembers={detail.members}
           loadedMessages={timeline.messages}
           currentUserKind={detail.members.find((member) => member.userId === currentUserId)?.kind}
-          members={detail.members}
+          members={pickerMembers}
           currentUserId={currentUserId}
           mentionSuggestions={mentionSuggestions.data ?? []}
           mentionSuggestionsLoading={mentionSuggestions.isPending}
@@ -777,4 +793,13 @@ export function ChatPane({
       )}
     </div>
   );
+}
+
+/** 会议 @ 选择器合并会议成员与主群成员；主群成员在发送时由服务端自动入会。 */
+function mergePickerMembers(
+  roomMembers: readonly RoomMember[],
+  parentMembers: readonly RoomMember[],
+): RoomMember[] {
+  const seen = new Set(roomMembers.map((member) => member.userId));
+  return [...roomMembers, ...parentMembers.filter((member) => !seen.has(member.userId))];
 }

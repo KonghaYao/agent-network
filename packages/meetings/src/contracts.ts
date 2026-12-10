@@ -73,7 +73,8 @@ export interface MeetingPage {
 export interface CreateMeetingInput {
   readonly parentRoomId: string;
   readonly title?: string | null;
-  readonly participantUserIds: readonly string[];
+  /** 可选：会议默认只有创建者，参与者在 @ 时自动入会。 */
+  readonly participantUserIds?: readonly string[];
   readonly requestId: string;
 }
 export interface ListMeetingsInput {

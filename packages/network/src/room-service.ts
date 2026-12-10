@@ -280,7 +280,7 @@ export class RoomService {
     }
     const normalized = normalizeGroupInput(principal.userId, {
       title: input.title, memberUserIds: input.participantUserIds,
-    });
+    }, { allowSolo: true });
     await ensureActiveOrganizationUsers(tx, principal.organizationId, normalized.sortedMembers, 'TARGET_INVALID');
     const rows = (await tx`
       insert into rooms (organization_id, kind, title, created_by, member_history_policy)
@@ -562,6 +562,52 @@ export class RoomService {
    * and join-request approval use this so membership and history boundaries
    * are written exactly once.
    */
+  /**
+   * 会议中 @ 到主群成员时，在发送事务内自动入会。只允许主群 active 成员，
+   * 调用方持有会议房间锁；已入会成员跳过，重复发送保持幂等。
+   */
+  async ensureMeetingMembersInTransaction(
+    tx: DbExecutor,
+    input: { readonly roomId: string; readonly userIds: readonly string[]; readonly actorUserId: string },
+  ): Promise<readonly string[]> {
+    const rows = (await tx`
+      select id, parent_room_id, status from meetings where room_id = ${input.roomId} limit 1
+    `) as unknown as { id: string; parent_room_id: string; status: 'active' | 'archived' }[];
+    const meeting = rows[0];
+    if (meeting === undefined) return [];
+    if (meeting.status !== 'active') {
+      throw new AppError('MEETING_ARCHIVED', '会议已结束，不能继续发送或修改内容。');
+    }
+    const active = new Set(
+      ((await tx`
+        select user_id from room_memberships where room_id = ${input.roomId} and left_at is null
+      `) as unknown as { user_id: string }[]).map((row) => row.user_id),
+    );
+    const added: string[] = [];
+    for (const userId of input.userIds) {
+      if (userId === input.actorUserId || active.has(userId)) continue;
+      const parentMember = (await tx`
+        select 1 from room_memberships
+        where room_id = ${meeting.parent_room_id} and user_id = ${userId} and left_at is null
+        limit 1
+      `) as unknown as unknown[];
+      if (parentMember.length === 0) {
+        throw new AppError('TARGET_INVALID', '只能 @ 主群成员，目标用户不在主群');
+      }
+      await this.addMemberInTransaction(tx, {
+        roomId: input.roomId,
+        userId,
+        actorUserId: input.actorUserId,
+        role: 'member',
+        via: 'meeting_mention',
+        invitedByUserId: input.actorUserId,
+      });
+      active.add(userId);
+      added.push(userId);
+    }
+    return added;
+  }
+
   async addMemberInTransaction(
     tx: DbExecutor,
     input: {
@@ -923,6 +969,7 @@ interface NormalizedGroupInput {
 function normalizeGroupInput(
   principalUserId: string,
   input: CreateGroupRoomInput,
+  options: { readonly allowSolo?: boolean } = {},
 ): NormalizedGroupInput {
   if (!Array.isArray(input.memberUserIds)) {
     throw new AppError('INVALID_ARGUMENT', 'memberUserIds must be an array');
@@ -932,7 +979,7 @@ function normalizeGroupInput(
     memberIds.add(parseUuid(value, 'memberUserIds'));
   }
   memberIds.delete(principalUserId);
-  if (memberIds.size === 0) {
+  if (memberIds.size === 0 && options.allowSolo !== true) {
     throw new AppError('INVALID_ARGUMENT', 'A group needs at least one other member');
   }
   if (memberIds.size + 1 > NETWORK_LIMITS.groupMembersMax) {
