@@ -285,6 +285,13 @@ export const LIMITS = {
    * 不是通讯录/成员列举上限。
    */
   mentionSuggestionsMax: 5,
+  /**
+   * 房间详情返回的“可拉入 Agent”条数上限。
+   *
+   * 只包含当前人类查看者可管理/受委托/好友、且不在该群的 Agent；用于
+   * 输入框 @ 选择器，不代表全量 Agent 目录。
+   */
+  invitableAgentsMax: 50,
   /** 群角色审计默认 / 最大条数。 */
   roomRoleHistoryPageDefault: 20,
   roomRoleHistoryPageMax: 100,

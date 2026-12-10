@@ -167,6 +167,16 @@ export const mentionSuggestionSchema = z.object({
   last_mentioned_at: z.string(),
 });
 
+export const invitableAgentSchema = z.object({
+  actor_id: z.string(),
+  kind: z.literal('agent'),
+  name: z.string(),
+  avatar_url: z.string().nullable(),
+  relation: z.enum(['manager', 'delegate', 'friend']),
+  /** 目标 Agent 的 active manager 展示名；未认领为 null。 */
+  manager_name: z.string().nullable(),
+});
+
 export const roomDetailSchema = z.object({
   room: roomSchema,
   members: z.array(memberSchema),
@@ -177,6 +187,11 @@ export const roomDetailSchema = z.object({
    * direct 与无历史时为 []。只用于输入框选择器，不改变 invoke 语义。
    */
   mention_suggestions: z.array(mentionSuggestionSchema),
+  /**
+   * 当前人类查看者可拉入本群、且不在群内的 Agent；direct、只读群与
+   * Agent 查看者恒为 []。发送时显式 invoke 会自动加入并投递。
+   */
+  invitable_agents: z.array(invitableAgentSchema),
   /**
    * 历史遗留的 pending 定向邀请；新版“人拉人”直接入群，不再产生新行。
    * 只有群主/管理员可见，不计入 member_count。

@@ -1,5 +1,11 @@
 import { LIMITS } from '../../contracts/limits';
-import type { MentionSelection, MentionSuggestion, RoomMember } from './chat';
+import type {
+  InvitableAgent,
+  MentionSelection,
+  MentionSuggestion,
+  MentionTarget,
+  RoomMember,
+} from './chat';
 
 export interface MentionQuery {
   /** `@` 的绝对位置。 */
@@ -46,6 +52,24 @@ export function mentionCandidates(
     if (excluded?.has(member.actor_id)) continue;
     if (lower && !member.name.toLowerCase().includes(lower)) continue;
     items.push(member);
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+
+/** 可拉入 Agent 候选：排除已在成员/常 @ 分区的重复项，按名称过滤。 */
+export function invitableCandidates(
+  agents: readonly InvitableAgent[],
+  query: string,
+  limit = MENTION_LIMIT,
+  excluded?: ReadonlySet<string>,
+): InvitableAgent[] {
+  const lower = query.toLowerCase();
+  const items: InvitableAgent[] = [];
+  for (const agent of agents) {
+    if (excluded?.has(agent.actor_id)) continue;
+    if (lower && !agent.name.toLowerCase().includes(lower)) continue;
+    items.push(agent);
     if (items.length >= limit) break;
   }
   return items;
@@ -111,13 +135,13 @@ export interface MentionInsertion {
 export function insertMention(
   text: string,
   query: MentionQuery,
-  member: RoomMember,
+  target: MentionTarget,
 ): MentionInsertion {
-  const next = `${text.slice(0, query.start)}@${member.name} ${text.slice(query.end)}`;
+  const next = `${text.slice(0, query.start)}@${target.name} ${text.slice(query.end)}`;
   return {
     text: next,
-    caret: query.start + member.name.length + 2,
-    selection: { actor_id: member.actor_id, name: member.name, kind: member.kind },
+    caret: query.start + target.name.length + 2,
+    selection: { actor_id: target.actor_id, name: target.name, kind: target.kind },
   };
 }
 
@@ -136,9 +160,10 @@ export function pruneSelections(
   selections: MentionSelection[],
   text: string,
   members: Map<string, RoomMember>,
+  invitable?: ReadonlyMap<string, MentionTarget>,
 ): MentionSelection[] {
   return selections.filter((selection) => {
-    const member = members.get(selection.actor_id);
-    return Boolean(member && text.includes(`@${member.name}`));
+    const target = members.get(selection.actor_id) ?? invitable?.get(selection.actor_id);
+    return Boolean(target && text.includes(`@${target.name}`));
   });
 }

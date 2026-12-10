@@ -18,8 +18,10 @@ import {
   appendMention,
   composeMessageBody,
   messageBodyBytes,
+  type InvitableAgent,
   type MentionSelection,
   type MentionSuggestion,
+  type MentionTarget,
   type RoomMember,
   type RoomView,
 } from '../../lib/chat';
@@ -46,6 +48,7 @@ import {
 import {
   findMentionQuery,
   insertMention,
+  invitableCandidates,
   mentionCandidates,
   mentionSuggestionMembers,
   pruneSelections,
@@ -85,6 +88,8 @@ interface ComposerProps {
   members: Map<string, RoomMember>;
   /** 当前查看者的“常 @ 的人”；旧服务端缺失时按空数组处理。 */
   mentionSuggestions: readonly MentionSuggestion[];
+  /** 可拉入本群的 Agent；旧服务端缺失时按空数组处理。 */
+  invitableAgents: readonly InvitableAgent[];
   identity: WebIdentity;
   token: string;
   reply: ComposerReply | null;
@@ -133,6 +138,7 @@ export function Composer({
   room,
   members,
   mentionSuggestions,
+  invitableAgents,
   identity,
   token,
   reply,
@@ -404,7 +410,28 @@ export function Composer({
     const excluded = new Set(frequentMentions.map((item) => item.member.actor_id));
     return mentionCandidates(members, identity.actor_id, mention.query, undefined, excluded);
   }, [mention, members, identity.actor_id, frequentMentions]);
-  const noMentionMatches = mention !== null && candidates.length === 0 && frequentMentions.length === 0;
+  const invitableMatches = useMemo(() => {
+    if (!mention) return [];
+    const excluded = new Set([
+      ...frequentMentions.map((item) => item.member.actor_id),
+      ...candidates.map((member) => member.actor_id),
+    ]);
+    return invitableCandidates(
+      invitableAgents,
+      mention.query,
+      LIMITS.invitableAgentsMax,
+      excluded,
+    );
+  }, [mention, invitableAgents, frequentMentions, candidates]);
+  const invitableById = useMemo(
+    () => new Map(invitableAgents.map((agent) => [agent.actor_id, agent])),
+    [invitableAgents],
+  );
+  const noMentionMatches =
+    mention !== null &&
+    candidates.length === 0 &&
+    frequentMentions.length === 0 &&
+    invitableMatches.length === 0;
 
   const uploading = files.some((file) => file.status === 'uploading');
   const busy = sending || localSending;
@@ -441,9 +468,9 @@ export function Composer({
     [room.kind],
   );
 
-  const pickMention = (member: RoomMember) => {
+  const pickMention = (target: MentionTarget) => {
     if (!mention) return;
-    const insertion = insertMention(text, mention, member);
+    const insertion = insertMention(text, mention, target);
     /*
      * Ariakit 可能在同一次 Enter 事件里先完成选择，再轮到我们的 keydown；
      * 如果此时 mention 已变成 null，就会把“选择”当成“发送”。用一次性
@@ -659,7 +686,7 @@ export function Composer({
     const value = event.target.value;
     rememberSelection(event.target);
     setText(value);
-    setSelections((previous) => pruneSelections(previous, value, members));
+    setSelections((previous) => pruneSelections(previous, value, members, invitableById));
     const caret = event.target.selectionStart ?? value.length;
     if (!composingRef.current) refreshMention(value, caret);
   };
@@ -677,7 +704,7 @@ export function Composer({
         store={combobox}
         id="mention-picker"
         className="mention-picker spa-floating"
-        aria-label="选择要 @ 的成员"
+        aria-label="选择要 @ 的成员或可拉入的 Agent"
         hidden={mention === null}
         unmountOnHide
         fitViewport
@@ -685,7 +712,7 @@ export function Composer({
       >
         {noMentionMatches ? (
           <p className="list-hint">
-            {mention?.query ? '没有匹配成员' : '房间还没有其他成员'}
+            {mention?.query ? '没有匹配的成员或 Agent' : '房间还没有其他成员'}
           </p>
         ) : null}
         {frequentMentions.length > 0 ? (
@@ -718,14 +745,12 @@ export function Composer({
           <div
             className="mention-group"
             role="group"
-            aria-label="全部成员"
+            aria-label="群成员"
             data-mention-section="all"
           >
-            {frequentMentions.length > 0 ? (
-              <p className="mention-group-title" aria-hidden="true">
-                全部成员
-              </p>
-            ) : null}
+            <p className="mention-group-title" aria-hidden="true">
+              群成员
+            </p>
             {candidates.map((member) => (
               <Ariakit.ComboboxItem
                 key={member.actor_id}
@@ -738,6 +763,33 @@ export function Composer({
               >
                 <span>{member.name}</span>
                 <span className="mention-kind">{member.kind === 'agent' ? 'Agent' : '人'}</span>
+              </Ariakit.ComboboxItem>
+            ))}
+          </div>
+        ) : null}
+        {invitableMatches.length > 0 ? (
+          <div
+            className="mention-group"
+            role="group"
+            aria-label="可拉入的 Agent"
+            data-mention-section="invitable"
+          >
+            <p className="mention-group-title" aria-hidden="true">
+              可拉入的 Agent
+            </p>
+            {invitableMatches.map((agent) => (
+              <Ariakit.ComboboxItem
+                key={agent.actor_id}
+                className="mention-item"
+                value={agent.name}
+                id={`mention-option-${agent.actor_id.replace(/[^a-zA-Z0-9_-]/gu, '-')}`}
+                data-actor-id={agent.actor_id}
+                data-invitable="true"
+                focusOnHover
+                onClick={() => pickMention(agent)}
+              >
+                <span>{agent.name}</span>
+                <span className="mention-hint">不在群内，将自动拉入</span>
               </Ariakit.ComboboxItem>
             ))}
           </div>

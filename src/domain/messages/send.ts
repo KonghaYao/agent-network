@@ -9,6 +9,7 @@ import { getMessage } from '../../storage/queries';
 import { type DeliveryRow, type MessageRow } from '../../storage/rows';
 import { isMessageConflict, operationsStatement, runIdempotent } from '../../storage/transactions/runner';
 import { filterMutedMentions } from '../contact-blocks';
+import { agentAutoJoinStatements, planAgentAutoJoin } from '../agent-resources';
 import { type MentionSource } from '../message-view-helpers';
 import { actorId, type Principal } from '../principal';
 import { assertRoomWritable, loadRoomAccess } from '../room-access';
@@ -76,6 +77,13 @@ export async function messageSend(
   // 拉黑只静默定向通知（delivery），不改变群消息本体、正文 @ 或成员资格。
   const requestedInvoke = assertInvoke(resolvedInvoke, sender);
   const invoke = await filterMutedMentions(db, room.kind, sender, requestedInvoke);
+  const at = nowMs();
+  // 人类显式 invoke 的可访问非成员 Agent 在发送事务内先入群再投递。正文
+  // 纯文本 @ 仍只解析当前成员；Agent 发送者不获得扩大成员边界的能力。
+  const autoJoin =
+    room.kind === 'group' && principal.actor?.kind === 'human'
+      ? await planAgentAutoJoin(db, room, sender, invoke, at)
+      : [];
 
   const mentionAll = textResolution?.mentionAll ?? false;
   const mentionMap = new Map<string, MentionSeed>();
@@ -110,7 +118,6 @@ export async function messageSend(
     }));
   const link = await resolveRootLink(db, sender, room.room_id, input, boundary, principal.actor!.kind);
 
-  const at = nowMs();
   const messageId = newId('msg');
   const deliveries: DeliverySeed[] = invoke.map((recipientId) => ({
     deliveryId: newId('dlv'),
@@ -173,7 +180,14 @@ export async function messageSend(
     result: { message_id: messageId },
     build: (resultJson) => [
       operationsStatement(db, sender, input.request_id, payloadHash, resultJson, at),
-      ...messageGuardStatements(db, core),
+      ...messageGuardStatements(db, core, autoJoin),
+      ...agentAutoJoinStatements(db, {
+        roomId: room.room_id,
+        caller: sender,
+        joins: autoJoin,
+        messageId,
+        at,
+      }),
       ...messageCoreStatements(db, core),
       ...memoryStatements,
       db

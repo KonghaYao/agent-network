@@ -593,6 +593,9 @@ export const APP_STYLE = `
   .mention-item:hover, .mention-item:focus,
   .mention-item[data-active-item] { background: var(--wx-hover); }
   .mention-kind { flex: 0 0 auto; margin-left: 6px; font-size: 11px; color: var(--wx-muted); }
+  /* 非成员 Agent 明确标注自动拉入；名字已占满剩余空间，提示不换行。 */
+  .mention-hint { flex: 0 0 auto; margin-left: 6px; font-size: 11px;
+    color: var(--wx-muted); white-space: nowrap; }
   /* 分区标题只做视觉分组，键盘导航仍按 DOM 顺序覆盖两个分区。 */
   .mention-group + .mention-group { margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--wx-line); }
   .mention-group-title { position: sticky; top: -6px; z-index: 1; margin: 0;

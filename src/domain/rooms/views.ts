@@ -8,6 +8,7 @@ import { nowMs } from '../../storage/db';
 import { countActiveRoomMembers, getMessage, listActiveRoomPeers, visibleActorSql } from '../../storage/queries';
 import { type ActorRow, type MessageRow, type RoomManagementAuditRow, type RoomMemberRow, type RoomRow } from '../../storage/rows';
 import { manageableAgentIds } from '../agent-access';
+import type { InvitableAgentView } from '../agent-resources';
 import { introSummariesForMembers, type IntroSummaryView } from '../actor-intro';
 import { avatarUrl } from '../avatar';
 import { relationEndedByBlockSql } from '../contact-relations';
@@ -174,6 +175,15 @@ export interface RoomDetail {
    * @ 选择器分区，不改变 invoke 语义。
    */
   mention_suggestions: MentionSuggestionView[];
+  /**
+   * 当前人类查看者可拉入本群的 Agent：active manager、`manage_agent`
+   * 委托或 active 好友，且不是本群 active 成员。
+   *
+   * direct、只读群、无发言权与 Agent 查看者恒为 []；最多
+   * `LIMITS.invitableAgentsMax` 条，仅用于 @ 选择器与发送时的自动入群，
+   * 不改变成员邀请规则。
+   */
+  invitable_agents: InvitableAgentView[];
   /**
    * 待确认的定向邀请成员；仅 `approve_joins` 能力持有者可见。
    * 邀请不是成员，不计入 `member_count`，也不能渲染成已加入。

@@ -94,6 +94,23 @@ export interface RoomMember {
   } | null;
 }
 
+/** 选择器与发送计划需要的最小目标字段；成员与可拉入 Agent 共用。 */
+export type MentionTarget = Pick<RoomMember, 'actor_id' | 'name' | 'kind'>;
+
+/**
+ * `network_room_get.invitable_agents`：当前人类可拉入本群、且不在群内的
+ * Agent。旧服务端缺失该字段时按空数组处理。
+ */
+export interface InvitableAgent {
+  actor_id: string;
+  kind: 'agent';
+  name: string;
+  avatar_url: string | null;
+  relation: 'manager' | 'delegate' | 'friend';
+  /** 目标 Agent 的 active manager 展示名；未认领为 null。 */
+  manager_name: string | null;
+}
+
 export interface RoomView {
   room_id: string;
   kind: 'direct' | 'group';
@@ -147,6 +164,12 @@ export interface RoomDetail {
    * 只用于 @ 选择器分区，已由服务端按次数/最近时间排序并限制条数。
    */
   mention_suggestions?: MentionSuggestion[];
+  /**
+   * 可拉入本群的 Agent；旧服务端缺失按空数组处理。
+   *
+   * 只在群聊、可发言且人类查看者时返回；发送时显式 invoke 会先入群。
+   */
+  invitable_agents?: InvitableAgent[];
   owner_transfer?: OwnerTransferView | null;
 }
 
@@ -663,12 +686,13 @@ function resolvedSelectionCount(
   selections: MentionSelection[],
   members: Map<string, RoomMember>,
   body: string,
+  invitable?: ReadonlyMap<string, MentionTarget>,
 ): number {
   let resolved = 0;
   for (const selection of selections) {
-    const member = members.get(selection.actor_id);
-    if (!member) continue;
-    if (!body.includes(`@${member.name}`)) continue;
+    const target = members.get(selection.actor_id) ?? invitable?.get(selection.actor_id);
+    if (!target) continue;
+    if (!body.includes(`@${target.name}`)) continue;
     resolved += 1;
   }
   return resolved;
@@ -678,6 +702,8 @@ function resolvedSelectionCount(
 export interface AutoMentionProbeInput {
   room: RoomView | null;
   members: Map<string, RoomMember>;
+  /** 选择器里可拉入的非成员 Agent；用于避免把有效的资源选择误判为未解析。 */
+  invitableAgents?: ReadonlyMap<string, MentionTarget>;
   identityId: string;
   identityKind: ActorKind;
   body: string;
@@ -740,6 +766,7 @@ export function needsLatestMentionProbe(input: AutoMentionProbeInput): boolean {
   const {
     room,
     members,
+    invitableAgents,
     identityId,
     identityKind,
     body,
@@ -753,7 +780,7 @@ export function needsLatestMentionProbe(input: AutoMentionProbeInput): boolean {
   if (hasReply) return false;
   if (bodyHasAnyMention(body, members)) return false;
   if (bodyMemberMention(body, members, identityId) !== null) return false;
-  if (resolvedSelectionCount(selections, members, body) > 0) return false;
+  if (resolvedSelectionCount(selections, members, body, invitableAgents) > 0) return false;
   if (historyWindowLagsHead(room, items)) return true;
   return historyStale === true;
 }
@@ -762,6 +789,8 @@ export function needsLatestMentionProbe(input: AutoMentionProbeInput): boolean {
  * 发送计划。
  *
  * - 只信选择器保存的 actor_id：Agent 进 invoke，人类进 mentions；
+ * - 选择器里的可拉入 Agent 与群成员同等解析；非成员 Agent 仍进 invoke，
+ *   由服务端在发送事务内自动入群，不在前端伪造成员关系；
  * - 人类群聊没有存活选择器目标时不传 invoke（`invokeExplicit = false`），
  *   把正文唯一精确成员的兜底解析留给服务端；有目标时显式发送，包含空列表；
  * - Agent 身份始终显式发送 invoke（无目标时为空数组），避免服务端把省略
@@ -775,6 +804,8 @@ export function needsLatestMentionProbe(input: AutoMentionProbeInput): boolean {
 export function buildSendPlan(input: {
   room: RoomView | null;
   members: Map<string, RoomMember>;
+  /** 服务端返回的可拉入 Agent；缺失时只允许当前成员。 */
+  invitableAgents?: ReadonlyMap<string, MentionTarget>;
   identityId: string;
   identityKind: ActorKind;
   body: string;
@@ -786,6 +817,7 @@ export function buildSendPlan(input: {
   const {
     room,
     members,
+    invitableAgents,
     identityId,
     identityKind,
     body,
@@ -817,20 +849,21 @@ export function buildSendPlan(input: {
   const mentions: string[] = [];
   let resolved = 0;
   for (const selection of selections) {
-    const member = members.get(selection.actor_id);
-    if (!member) {
+    const target =
+      members.get(selection.actor_id) ?? invitableAgents?.get(selection.actor_id) ?? null;
+    if (!target) {
       return {
         body,
         invoke: [],
         invokeExplicit: false,
         mentions: [],
-        error: '所选成员已不在房间，请重新选择',
+        error: '所选成员或 Agent 已不可用，请重新选择',
       };
     }
-    if (!body.includes(`@${member.name}`)) continue;
+    if (!body.includes(`@${target.name}`)) continue;
     resolved += 1;
-    if (member.kind === 'agent') invoke.push(member.actor_id);
-    else mentions.push(member.actor_id);
+    if (target.kind === 'agent') invoke.push(target.actor_id);
+    else mentions.push(target.actor_id);
   }
   const failed = (error: string): SendPlan => ({
     body,

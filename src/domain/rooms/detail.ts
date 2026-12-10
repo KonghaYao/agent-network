@@ -4,6 +4,7 @@ import { nowMs } from '../../storage/db';
 import { LIMITS } from '../../contracts/limits';
 import { listRoomMentionSuggestions, listRoomPinnedMessages } from '../../storage/queries';
 import { manageableAgentIds } from '../agent-access';
+import { listInvitableAgents } from '../agent-resources';
 import { avatarUrl } from '../avatar';
 import { loadOwnerTransferView } from '../owner-transfers';
 import { actorId, type Principal } from '../principal';
@@ -20,10 +21,12 @@ import {
 export async function roomDetail(db: D1Database, roomId: string, viewer: string): Promise<RoomDetail> {
   const { room, member } = await loadRoomAccess(db, roomId, viewer);
   const boundary = historyBoundary(room, member);
-  const [view, members, invited, ownerTransfer, pinned, mentionSuggestions] = await Promise.all([
+  const capabilities = roomCapabilitiesFor(room, member);
+  const [view, members, invited, ownerTransfer, pinned, mentionSuggestions, invitableAgents] =
+    await Promise.all([
     loadRoomView(db, room, member),
     loadMembers(db, room, member),
-    roomCapabilitiesFor(room, member).approve_joins && room.dissolved_at === null
+    capabilities.approve_joins && room.dissolved_at === null
       ? loadInvitedMembers(db, room.room_id, nowMs())
       : Promise.resolve([] as InvitedMemberView[]),
     loadOwnerTransferView(db, room.room_id, viewer, nowMs()),
@@ -42,6 +45,9 @@ export async function roomDetail(db: D1Database, roomId: string, viewer: string)
           fromSeq: boundary.fromSeq,
           limit: LIMITS.mentionSuggestionsMax,
         }),
+    room.kind === 'group' && capabilities.send_message
+      ? listInvitableAgents(db, room.room_id, viewer, LIMITS.invitableAgentsMax)
+      : Promise.resolve([]),
   ]);
   const pinnedMessages: PinnedMessageView[] = pinned.map((row) => ({
     message_id: row.message_id,
@@ -66,6 +72,7 @@ export async function roomDetail(db: D1Database, roomId: string, viewer: string)
       mention_count: row.mention_count,
       last_mentioned_at: String(row.last_mentioned_at),
     })),
+    invitable_agents: invitableAgents,
     invited,
     owner_transfer: ownerTransfer,
   };

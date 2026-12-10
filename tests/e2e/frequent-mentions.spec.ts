@@ -98,14 +98,14 @@ test.describe.serial('常 @ 的人', () => {
     await expect(frequentItems.first()).toHaveText(frequent1.name);
     await expect(frequent.locator('.mention-count, .mention-kind')).toHaveCount(0);
 
-    // 下方全部成员排除重复：只有从未被 @ 的 memberOnly，仍保留类型标识。
+    // 下方群成员排除重复：只有从未被 @ 的 memberOnly，仍保留类型标识。
     const all = picker.locator('[data-mention-section="all"]');
-    await expect(all.locator('.mention-group-title')).toHaveText('全部成员');
+    await expect(all.locator('.mention-group-title')).toHaveText('群成员');
     await expect(all.locator('.mention-item')).toHaveCount(1);
     await expect(all.locator('.mention-item')).toContainText(memberOnly.name);
     await expect(all.locator('.mention-item .mention-kind')).toHaveText('人');
 
-    // 常用项与全部成员不允许同一 actor 出现两次。
+    // 常用项与群成员不允许同一 actor 出现两次。
     const actorIds = await picker.locator('.mention-item').evaluateAll((nodes) =>
       nodes.map((node) => node.getAttribute('data-actor-id')),
     );
@@ -176,7 +176,7 @@ test.describe.serial('常 @ 的人', () => {
     await expect(picker.locator('[data-mention-section="frequent"] .mention-count')).toHaveCount(0);
   });
 
-  test('无历史时不显示常 @ 分区，仍可选择全部成员', async ({ page }) => {
+  test('无历史时不显示常 @ 分区，仍可选择群成员', async ({ page }) => {
     const peer = await registerHuman('新成员');
     await makeFriends(sender, peer);
     const created = await callTool<{ room: { room_id: string } }>(

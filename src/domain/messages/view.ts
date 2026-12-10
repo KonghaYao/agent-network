@@ -10,6 +10,10 @@ import { guardSql } from '../../storage/guards';
 import { getClaimedDelivery, getDelivery, getMessage, listDeliveryStates } from '../../storage/queries';
 import { type MessageRow } from '../../storage/rows';
 import { directBlockGuardStatement } from '../contact-blocks';
+import {
+  agentAutoJoinGuardStatements,
+  agentAutoJoinTargetGuardStatement,
+} from '../agent-resources';
 import { directMessageGuardStatement } from '../contact-relations';
 import { mentionsFor, nullableString, summarizeDeliveryStates, type MentionSource, type MentionView } from '../message-view-helpers';
 import { actorId } from '../principal';
@@ -140,7 +144,13 @@ export function messageGuardStatements(
     MessageCore,
     'roomId' | 'senderId' | 'hop' | 'rootKey' | 'invoke' | 'mentions' | 'mentionAll' | 'at'
   >,
+  /**
+   * 发送前解析出的可访问非成员 Agent；这些目标会在同一事务内先入群再投递。
+   * 每个目标仍要重新校验关系与成员状态，容量与群主完整性也在提交时复核。
+   */
+  autoJoinAgents: string[] = [],
 ): D1PreparedStatement[] {
+  const autoJoin = new Set(autoJoinAgents.filter((agentId) => core.invoke.includes(agentId)));
   const statements: D1PreparedStatement[] = [
     db
       .prepare(
@@ -162,6 +172,9 @@ export function messageGuardStatements(
   if (core.mentionAll) {
     statements.push(capabilityGuardStatement(db, core.roomId, core.senderId, 'mention_all'));
   }
+  statements.push(
+    ...agentAutoJoinGuardStatements(db, core.roomId, core.senderId, [...autoJoin], core.at),
+  );
 
   // 显式 mentions 必须在发送事务内复核：Web 选择器可能持有过期成员列表。
   // 正文解析与 @所有人 的提醒范围来自同一事务前的 active 成员查询，属于提示性
@@ -192,17 +205,25 @@ export function messageGuardStatements(
 
   for (const recipient of core.invoke) {
     statements.push(
-      db
-        .prepare(
-          guardSql(
-            'invalidTarget',
-            `NOT EXISTS (
-               SELECT 1 FROM room_members m JOIN actors a ON a.actor_id = m.actor_id
-                WHERE m.room_id = ? AND m.actor_id = ? AND m.status = 'active' AND a.kind = 'agent'
-             )`,
-          ),
-        )
-        .bind(core.roomId, recipient),
+      autoJoin.has(recipient)
+        ? agentAutoJoinTargetGuardStatement(
+            db,
+            core.roomId,
+            core.senderId,
+            recipient,
+            core.at,
+          )
+        : db
+            .prepare(
+              guardSql(
+                'invalidTarget',
+                `NOT EXISTS (
+                   SELECT 1 FROM room_members m JOIN actors a ON a.actor_id = m.actor_id
+                    WHERE m.room_id = ? AND m.actor_id = ? AND m.status = 'active' AND a.kind = 'agent'
+                 )`,
+              ),
+            )
+            .bind(core.roomId, recipient),
       db
         .prepare(
           guardSql(

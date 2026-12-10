@@ -202,6 +202,13 @@ export function ChatPage({ roomId }: ChatPageProps) {
     () => new Map((chat.detail?.members ?? []).map((member) => [member.actor_id, member])),
     [chat.detail],
   );
+  const invitableAgents = useMemo(
+    () =>
+      new Map(
+        (chat.detail?.invitable_agents ?? []).map((agent) => [agent.actor_id, agent]),
+      ),
+    [chat.detail],
+  );
   const mentions = useMemo(
     () => mentionNames(members, identity?.name ?? null),
     [members, identity?.name],
@@ -419,6 +426,7 @@ export function ChatPage({ roomId }: ChatPageProps) {
       const planInput = {
         room,
         members,
+        invitableAgents,
         identityId: identity.actor_id,
         identityKind: identity.kind,
         body,
@@ -473,6 +481,7 @@ export function ChatPage({ roomId }: ChatPageProps) {
       room,
       identity,
       members,
+      invitableAgents,
       chat.items,
       chat.historyStale,
       recovery.phase,
@@ -922,6 +931,7 @@ export function ChatPage({ roomId }: ChatPageProps) {
                       room={room}
                       members={members}
                       mentionSuggestions={chat.detail?.mention_suggestions ?? []}
+                      invitableAgents={chat.detail?.invitable_agents ?? []}
                       identity={identity}
                       token={token}
                       reply={reply}
