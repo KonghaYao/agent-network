@@ -2,6 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { AppError } from '@webots/contracts';
 import { createDb, runMigrations, type Db } from '@webots/db';
 import { createNetworkService, type NetworkService, type NetworkPrincipal } from '@webots/network';
+import type {
+  MeetingCoordinatorPort,
+  MeetingCoordinatorRun,
+  MeetingCoordinatorSubmitInput,
+} from './coordinator-port.ts';
+import type { MeetingLibraryPort } from './library.ts';
 import { MeetingService } from './service.ts';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -15,6 +21,47 @@ const observer = crypto.randomUUID();
 const agent = crypto.randomUUID();
 const actor = (userId = human): NetworkPrincipal => ({ userId, organizationId: orgId, kind: 'human', scopes: ['network:read', 'network:write'] });
 let parentId: string;
+let projectId = '';
+
+class FakeCoordinator implements MeetingCoordinatorPort {
+  readonly submitted: MeetingCoordinatorSubmitInput[] = [];
+  readonly cancelled: string[] = [];
+  mode: 'success' | 'invalid' | 'failure' | 'timeout' | 'conflict' = 'success';
+  readonly fileRefId = crypto.randomUUID();
+  async submit(input: MeetingCoordinatorSubmitInput): Promise<MeetingCoordinatorRun> {
+    this.submitted.push(input);
+    if (this.mode === 'conflict') throw new AppError('CONFLICT', 'active run');
+    if (this.mode === 'failure') throw new AppError('UNAVAILABLE', 'coordinator failed');
+    return {
+      id: crypto.randomUUID(), status: this.mode === 'timeout' ? 'running' : 'succeeded', errorCode: null,
+      resultFileRefs: this.mode === 'invalid'
+        ? [{ ...fileRef('wrong', input.context.meetingId), path: '/Research/wrong.md' }]
+        : [fileRef(this.fileRefId, input.context.meetingId)],
+      unexpectedMessageIds: [],
+    };
+  }
+  async getRun(runId: string): Promise<MeetingCoordinatorRun> {
+    return { id: runId, status: 'running', errorCode: null, resultFileRefs: [], unexpectedMessageIds: [] };
+  }
+  async requestCancel(runId: string): Promise<void> { this.cancelled.push(runId); }
+  classifyError(error: unknown): 'active_run' | 'timeout' | 'failed' | 'unavailable' | 'invalid_result' {
+    if (error instanceof AppError && error.code === 'CONFLICT') return 'active_run';
+    if (error instanceof AppError && error.code === 'UNAVAILABLE') return this.mode === 'timeout' ? 'timeout' : 'unavailable';
+    return 'failed';
+  }
+}
+
+function fileRef(fileRefId: string, meetingId: string) {
+  return {
+    fileRefId, spaceId: crypto.randomUUID(), projectId, spacePurpose: 'library', path: '/Deliverables/meeting-test.md',
+    mediaType: 'text/markdown', sizeBytes: 100, metadata: { kind: 'meeting_minutes', meeting_id: meetingId },
+    contentText: '# Coordinator minutes', fileId: crypto.randomUUID(), versionId: crypto.randomUUID(),
+  };
+}
+
+class FailingLibrary implements MeetingLibraryPort {
+  async writeMinutes(): Promise<never> { throw new AppError('FORBIDDEN', 'library write denied'); }
+}
 async function create() {
   return (await meetings.create(actor(), { parentRoomId: parentId, title: '系统纪要', participantUserIds: [agent], requestId: crypto.randomUUID() })).meeting;
 }

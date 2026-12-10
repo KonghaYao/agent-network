@@ -134,6 +134,7 @@ export interface ChatMessage {
   readonly attachments: readonly MessageAttachment[];
   readonly systemKind?: 'meeting_summary' | null;
   readonly meetingId?: string | null;
+  readonly meetingSummaryPath?: string | null;
 }
 
 export interface MessagePage {

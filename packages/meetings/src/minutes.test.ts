@@ -4,6 +4,7 @@ import { MEETING_LIMITS } from './limits.ts';
 import type { MeetingMinutesContext } from './contracts.ts';
 
 const context: MeetingMinutesContext = {
+  meetingId: 'meeting-id', organizationId: 'org-id', createdByUserId: 'creator-id', parentRoomId: 'parent-id', projectId: null,
   title: '设计讨论', parentRoomTitle: '产品组', startedAt: '2026-12-10T01:00:00Z', endedAt: '2026-12-10T01:15:00Z', endReason: 'manual',
   participants: [{ userId: 'a', displayName: 'Agent A', kind: 'agent', role: 'member', joinedAt: '2026-12-10T01:00:00Z', leftAt: null }],
   transcript: { messages: [{ id: 'm', roomSeq: '1', senderUserId: 'a', displayName: 'Agent A', kind: 'agent', body: '不应向非参与者公开的正文', createdAt: '2026-12-10T01:01:00Z' }],

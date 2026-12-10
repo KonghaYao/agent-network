@@ -14,7 +14,9 @@ export {
 export {
   COORDINATOR_INSTRUCTIONS,
   buildCoordinatorRunInput,
+  buildMeetingSummaryRunInput,
   type CoordinatorRunPromptInput,
+  type MeetingSummaryPromptContext,
 } from './prompt.ts';
 export {
   CoordinatorController,

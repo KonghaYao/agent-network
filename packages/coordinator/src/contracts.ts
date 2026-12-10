@@ -6,7 +6,7 @@ export type CoordinatorSessionStatus = 'pending' | 'active' | 'unavailable';
  * passes agent.model through to the provider unchanged (M4-01).
  */
 export const COORDINATOR_SWARM_MODEL = 'deepseek-v4-flash';
-export const COORDINATOR_INSTRUCTIONS_VERSION = 'm6-24-v1';
+export const COORDINATOR_INSTRUCTIONS_VERSION = 'm6-24-v2';
 export const COORDINATOR_MCP_PROTOCOL_VERSION = '2026-07-28';
 
 /** Full implemented catalog, in registration order. */
@@ -98,6 +98,7 @@ export const COORDINATOR_RUN_SOURCE_KINDS = [
   'retry',
   'manual',
   'proactive',
+  'meeting_summary',
 ] as const;
 
 export type CoordinatorRunSourceKind = (typeof COORDINATOR_RUN_SOURCE_KINDS)[number];
@@ -119,6 +120,7 @@ export interface CoordinatorRun {
   readonly sourceKind: CoordinatorRunSourceKind;
   readonly sourceRoomId: string | null;
   readonly sourceMessageId: string | null;
+  readonly sourceMeetingId: string | null;
   readonly sourceDeliveryId: string | null;
   readonly triggerDeliveryAttempt: number | null;
   readonly triggerDeliveryClaimId: string | null;
@@ -151,6 +153,7 @@ export interface CreateRunInput {
   readonly sourceKind: CoordinatorRunSourceKind;
   readonly sourceRoomId?: string | null;
   readonly sourceMessageId?: string | null;
+  readonly sourceMeetingId?: string | null;
   readonly sourceDeliveryId?: string | null;
   readonly triggerDeliveryAttempt?: number | null;
   readonly triggerDeliveryClaimId?: string | null;

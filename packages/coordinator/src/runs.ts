@@ -27,6 +27,7 @@ interface NormalizedRun {
   readonly sourceKind: CoordinatorRunSourceKind;
   readonly sourceRoomId: string | null;
   readonly sourceMessageId: string | null;
+  readonly sourceMeetingId: string | null;
   readonly sourceDeliveryId: string | null;
   readonly triggerDeliveryAttempt: number | null;
   readonly triggerDeliveryClaimId: string | null;
@@ -80,14 +81,14 @@ export class RunRepository {
       const inserted = (await tx`
         insert into coordinator_runs (
           binding_id, request_key, request_hash, source_kind,
-          source_room_id, source_message_id, source_delivery_id,
+          source_room_id, source_message_id, source_meeting_id, source_delivery_id,
           trigger_delivery_attempt, trigger_delivery_claim_id, retry_of_run_id,
           status, swarm_logical_id, swarm_input_id, swarm_session_generation
         ) values (
           ${normalized.bindingId}, ${normalized.requestKey},
           ${normalized.requestHash}, ${normalized.sourceKind},
           ${normalized.sourceRoomId}, ${normalized.sourceMessageId},
-          ${normalized.sourceDeliveryId}, ${normalized.triggerDeliveryAttempt},
+          ${normalized.sourceMeetingId}, ${normalized.sourceDeliveryId}, ${normalized.triggerDeliveryAttempt},
           ${normalized.triggerDeliveryClaimId}, ${normalized.retryOfRunId},
           'pending', ${normalized.swarmLogicalId}, ${normalized.swarmInputId},
           ${normalized.swarmSessionGeneration}
@@ -163,13 +164,13 @@ export class RunRepository {
       const inserted = (await tx`
         insert into coordinator_runs (
           binding_id, request_key, request_hash, source_kind,
-          source_room_id, source_message_id, source_delivery_id,
+          source_room_id, source_message_id, source_meeting_id, source_delivery_id,
           trigger_delivery_attempt, trigger_delivery_claim_id, retry_of_run_id,
           status, swarm_logical_id, swarm_input_id, swarm_session_generation
         ) values (
           ${normalized.bindingId}, ${normalized.requestKey},
           ${normalized.requestHash}, ${normalized.sourceKind},
-          null, null, null, null, null, null,
+          null, null, null, null, null, null, null,
           'pending', ${normalized.swarmLogicalId}, ${normalized.swarmInputId},
           ${normalized.swarmSessionGeneration}
         )
@@ -386,6 +387,7 @@ function normalizeRunInput(input: CreateRunInput): NormalizedRun {
   }
   const sourceRoomId = optionalUuid(input.sourceRoomId, 'sourceRoomId');
   const sourceMessageId = optionalUuid(input.sourceMessageId, 'sourceMessageId');
+  const sourceMeetingId = optionalUuid(input.sourceMeetingId, 'sourceMeetingId');
   const sourceDeliveryId = optionalUuid(input.sourceDeliveryId, 'sourceDeliveryId');
   const triggerDeliveryAttempt = optionalAttempt(input.triggerDeliveryAttempt);
   const triggerDeliveryClaimId = optionalUuid(
@@ -406,6 +408,9 @@ function normalizeRunInput(input: CreateRunInput): NormalizedRun {
   if (sourceMessageId !== null && sourceRoomId === null) {
     throw new AppError('INVALID_ARGUMENT', 'sourceMessageId requires sourceRoomId');
   }
+  if (input.sourceKind === 'meeting_summary' && sourceMeetingId === null) {
+    throw new AppError('INVALID_ARGUMENT', 'meeting_summary requires sourceMeetingId');
+  }
 
   const requestHash = createHash('sha256')
     .update(
@@ -414,6 +419,7 @@ function normalizeRunInput(input: CreateRunInput): NormalizedRun {
         sourceKind: input.sourceKind,
         sourceRoomId,
         sourceMessageId,
+        sourceMeetingId,
         sourceDeliveryId,
         retryOfRunId,
       }),
@@ -427,6 +433,7 @@ function normalizeRunInput(input: CreateRunInput): NormalizedRun {
     sourceKind: input.sourceKind,
     sourceRoomId,
     sourceMessageId,
+    sourceMeetingId,
     sourceDeliveryId,
     triggerDeliveryAttempt,
     triggerDeliveryClaimId,

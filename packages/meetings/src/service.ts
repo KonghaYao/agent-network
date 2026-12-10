@@ -10,17 +10,17 @@ import { claimIdempotency, completeIdempotency, hashCreate } from './idempotency
 import { MEETING_LIMITS } from './limits.ts';
 import { iso, loadMeeting, readTranscript, uuid, type MeetingRow } from './sql.ts';
 import { meetingView } from './views.ts';
-import { MeetingSummaryService } from './summary.ts';
+import { MeetingSummaryService, type MeetingSummaryServiceOptions } from './summary.ts';
 
 export class MeetingService {
   readonly #db: Db;
   readonly #network: NetworkService;
   readonly summary: MeetingSummaryService;
 
-  constructor(db: Db, network: NetworkService = createNetworkService(db)) {
+  constructor(db: Db, network: NetworkService = createNetworkService(db), summaryOptions: MeetingSummaryServiceOptions = {}) {
     this.#db = db;
     this.#network = network;
-    this.summary = new MeetingSummaryService(db, network);
+    this.summary = new MeetingSummaryService(db, network, summaryOptions);
   }
 
   async eligibleAgents(principal: MeetingPrincipal, parentRoomIdInput: string) {
@@ -220,6 +220,6 @@ function normalizeTitle(value: string | null | undefined): string | null {
   return value.trim();
 }
 
-export function createMeetingService(db: Db, network?: NetworkService): MeetingService {
-  return new MeetingService(db, network);
+export function createMeetingService(db: Db, network?: NetworkService, summaryOptions: MeetingSummaryServiceOptions = {}): MeetingService {
+  return new MeetingService(db, network, summaryOptions);
 }

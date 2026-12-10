@@ -5,17 +5,20 @@ import {
   createCoordinatorController,
   createCoordinatorService,
   type CoordinatorController,
+  type CoordinatorRun,
   type CoordinatorService,
 } from '@webots/coordinator';
 import { createDb } from '@webots/db';
 import { createFileService, taskFileRefPort } from '@webots/files';
 import { LogtoClient, LogtoResourceVerifier } from '@webots/identity';
 import { createLogger } from '@webots/kernel';
-import { createMeetingService } from '@webots/meetings';
+import { createMeetingService, createMeetingLibraryPort } from '@webots/meetings';
 import { createNetworkService, createTaskAssignmentPort } from '@webots/network';
 import { createSwarmClient } from '@webots/peri-swarm';
 import { createProjectService } from '@webots/project';
 import { readFileSync } from 'node:fs';
+import { ServerMeetingCoordinatorAdapter } from './meetings/coordinator-adapter.ts';
+import { createMeetingSummaryContextBuilder } from './meetings/summary-context.ts';
 import { createApp } from './app.ts';
 import { AuthServiceImpl } from './auth/service.ts';
 import { SessionStore } from './auth/store.ts';
@@ -213,6 +216,8 @@ if (config.mcp !== null && agentClaims === null) {
   logger.warn('agent_claim_configuration_incomplete');
 }
 
+const meetings = db === undefined || network === null ? null : createMeetingService(db, network);
+
 interface CoordinatorRuntime {
   readonly service: CoordinatorService;
   readonly controller: CoordinatorController;
@@ -234,9 +239,7 @@ const coordinator: CoordinatorRuntime | null = (() => {
     baseUrl: coordinatorConfig.swarmUrl,
     apiKey: coordinatorConfig.swarmApiKey,
   });
-  return {
-    service,
-    controller: createCoordinatorController({
+  const controller = createCoordinatorController({
       coordinator: service,
       network,
       swarm,
@@ -245,7 +248,13 @@ const coordinator: CoordinatorRuntime | null = (() => {
       model: coordinatorConfig.model,
       pollIntervalMs: coordinatorConfig.pollIntervalMs,
       reconcileTimeoutMs: coordinatorConfig.reconcileTimeoutMs,
-    }),
+      ...(meetings === null
+        ? {}
+        : { meetingSummaryContext: (run: CoordinatorRun) => createMeetingSummaryContextBuilder(meetings.summary, service).build(run) }),
+    });
+  return {
+    service,
+    controller,
     authenticator: new CoordinatorMcpAuthenticator({ coordinator: service, logger }),
     // A separate handler keeps task_dependency_update out of the regular MCP
     // catalog while the Coordinator gets the dependency write it needs.
@@ -293,7 +302,15 @@ if (config.dependencies.swarmUrl !== undefined) {
   probes.swarm = swarmProbe(config.dependencies.swarmUrl);
 }
 
-const meetings = db === undefined || network === null ? null : createMeetingService(db, network);
+const meetingsWithProviders = meetings;
+if (meetingsWithProviders !== null) {
+  meetingsWithProviders.summary.setProviders({
+    coordinator: coordinator === null || files === null
+      ? null
+      : new ServerMeetingCoordinatorAdapter(coordinator.controller, coordinator.service, files),
+    library: files === null ? null : createMeetingLibraryPort(files),
+  });
+}
 
 const app = createApp({
   config,

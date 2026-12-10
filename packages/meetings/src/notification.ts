@@ -11,10 +11,13 @@ export async function notifyMeetingReady(db: Db, network: NetworkService, meetin
     join users u on u.id = rm.user_id where rm.room_id = ${meeting.room_id} and u.kind = 'agent'
   `) as unknown as { count: number }[];
   const minutes = meeting.ended_at === null ? 0 : Math.max(0, Math.round((new Date(meeting.ended_at).getTime() - new Date(meeting.started_at).getTime()) / 60_000));
+  const location = meeting.summary_storage === 'library' && meeting.summary_file_path
+    ? `纪要：${meeting.summary_file_path.replace(/^\//, '')}`
+    : '纪要未写入资料库，可在会议页查看。';
   const body = [
     `会议「${meeting.title}」已结束，纪要已生成。`,
     `参与：${counts[0]?.count ?? 0} 位 Agent；时长：${minutes} 分钟。`,
-    '纪要未写入资料库，可在会议页查看。',
+    location,
   ].join('\n');
   try {
     const result = await network.messages.sendMeetingSummaryMessage({

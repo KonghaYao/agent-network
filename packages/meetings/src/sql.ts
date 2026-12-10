@@ -33,7 +33,11 @@ export interface MeetingRow {
   readonly file_id: string | null;
   readonly version_id: string | null;
   readonly summary_attempts: number;
+  readonly summary_coordinator_attempts: number;
   readonly summary_ready_at: Timestamp | null;
+  readonly summary_next_attempt_at: Timestamp | null;
+  readonly summary_lease_expires_at: Timestamp | null;
+  readonly summary_deadline_at: Timestamp | null;
   readonly summary_error_code: string | null;
   readonly summary_error_message: string | null;
   readonly notify_on_ready: boolean;

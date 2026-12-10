@@ -20,7 +20,7 @@ import {
 } from './contracts.ts';
 import { PROACTIVE_LIMITS } from './limits.ts';
 import type { ProactiveStatus, ProactiveTarget } from './proactive.ts';
-import { COORDINATOR_INSTRUCTIONS, buildCoordinatorRunInput } from './prompt.ts';
+import { COORDINATOR_INSTRUCTIONS, buildCoordinatorRunInput, buildMeetingSummaryRunInput, type MeetingSummaryPromptContext } from './prompt.ts';
 import { normalizeRunResult } from './result.ts';
 import type { RunTransition } from './runs.ts';
 import type { CoordinatorService } from './service.ts';
@@ -37,6 +37,7 @@ export interface CoordinatorControllerOptions {
   readonly reconcileTimeoutMs?: number;
   readonly workspace?: string;
   readonly now?: () => number;
+  readonly meetingSummaryContext?: (run: CoordinatorRun) => Promise<MeetingSummaryPromptContext | null>;
 }
 
 export interface SubmitRunInput {
@@ -49,8 +50,9 @@ export interface SubmitRunInput {
   readonly bindingId?: string;
   readonly requestKey: string;
   readonly sourceKind?: CoordinatorRunSourceKind;
-  readonly sourceRoomId: string;
-  readonly sourceMessageId: string;
+  readonly sourceRoomId?: string | null;
+  readonly sourceMessageId?: string | null;
+  readonly sourceMeetingId?: string | null;
   readonly sourceDeliveryId?: string | null;
   readonly retryOfRunId?: string | null;
 }
@@ -104,6 +106,7 @@ export class CoordinatorController {
   readonly #reconcileTimeoutMs: number;
   readonly #workspace: string;
   readonly #now: () => number;
+  readonly #meetingSummaryContext: ((run: CoordinatorRun) => Promise<MeetingSummaryPromptContext | null>) | undefined;
   readonly #loops = new Map<string, Promise<void>>();
   #started = false;
   #watchTick: Promise<WatchTickSummary> | null = null;
@@ -122,6 +125,7 @@ export class CoordinatorController {
       (options.reconcileTimeoutMs ?? DEFAULT_RECONCILE_TIMEOUT_SECONDS) * 1000;
     this.#workspace = options.workspace ?? DEFAULT_WORKSPACE;
     this.#now = options.now ?? Date.now;
+    this.#meetingSummaryContext = options.meetingSummaryContext;
   }
 
   /** Reconciles every non-terminal run after a process start. */
@@ -170,6 +174,7 @@ export class CoordinatorController {
       sourceKind: input.sourceKind ?? 'manual',
       sourceRoomId: input.sourceRoomId,
       sourceMessageId: input.sourceMessageId,
+      sourceMeetingId: input.sourceMeetingId ?? null,
       sourceDeliveryId: input.sourceDeliveryId ?? null,
       ...(input.retryOfRunId === undefined ? {} : { retryOfRunId: input.retryOfRunId }),
       swarmLogicalId: binding.swarmLogicalId,
@@ -623,7 +628,7 @@ export class CoordinatorController {
       return this.#unknown(run, errorClass(error));
     }
 
-    let request: string;
+    let request: string | MeetingSummaryPromptContext;
     try {
       request = await this.#loadRequest(run, binding);
     } catch (error) {
@@ -734,7 +739,15 @@ export class CoordinatorController {
   async #loadRequest(
     run: CoordinatorRun,
     binding: CoordinatorBinding,
-  ): Promise<string> {
+  ): Promise<string | MeetingSummaryPromptContext> {
+    if (run.sourceKind === 'meeting_summary') {
+      if (this.#meetingSummaryContext === undefined || run.sourceMeetingId === null) {
+        throw new AppError('INVALID_ARGUMENT', 'Meeting summary context is unavailable');
+      }
+      const context = await this.#meetingSummaryContext(run);
+      if (context === null) throw new AppError('NOT_FOUND', 'Meeting summary context is unavailable');
+      return context;
+    }
     if (run.sourceKind === 'proactive') {
       return this.#coordinator.proactive.buildRequest(
         proactiveTargetOf(binding),
@@ -754,10 +767,13 @@ export class CoordinatorController {
     return message.body;
   }
 
-  #runInput(run: CoordinatorRun, binding: CoordinatorBinding, request: string): string {
+  #runInput(run: CoordinatorRun, binding: CoordinatorBinding, request: string | MeetingSummaryPromptContext): string {
+    if (run.sourceKind === 'meeting_summary') {
+      return buildMeetingSummaryRunInput(request as MeetingSummaryPromptContext);
+    }
     // Proactive input is already fully built from the Board snapshot; it has no
     // source room and must never acquire a receipt-room instruction.
-    if (run.sourceKind === 'proactive') return request;
+    if (run.sourceKind === 'proactive') return request as string;
     // A group invoke replies in the room where the request arrived. Direct
     // runs (including the panel path) keep the binding direct room.
     const sourceRoomId = run.sourceRoomId ?? binding.directRoomId;
@@ -769,7 +785,7 @@ export class CoordinatorController {
       directRoomId: binding.directRoomId,
       sourceRoomId,
       replyRoomId: sourceRoomId,
-      request,
+      request: request as string,
     });
   }
 

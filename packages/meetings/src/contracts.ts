@@ -101,6 +101,11 @@ export interface MeetingTranscript {
   readonly lastSpeaker: { readonly displayName: string; readonly createdAt: string } | null;
 }
 export interface MeetingMinutesContext {
+  readonly meetingId: string;
+  readonly organizationId: string;
+  readonly createdByUserId: string;
+  readonly parentRoomId: string;
+  readonly projectId: string | null;
   readonly title: string;
   readonly parentRoomTitle: string | null;
   readonly startedAt: string;

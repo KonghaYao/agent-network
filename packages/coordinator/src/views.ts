@@ -44,6 +44,7 @@ export interface RunRow {
   readonly source_kind: CoordinatorRunSourceKind;
   readonly source_room_id: string | null;
   readonly source_message_id: string | null;
+  readonly source_meeting_id: string | null;
   readonly source_delivery_id: string | null;
   readonly trigger_delivery_attempt: number | null;
   readonly trigger_delivery_claim_id: string | null;
@@ -117,6 +118,7 @@ export function runView(row: RunRow): CoordinatorRun {
     sourceKind: row.source_kind,
     sourceRoomId: row.source_room_id,
     sourceMessageId: row.source_message_id,
+    sourceMeetingId: row.source_meeting_id,
     sourceDeliveryId: row.source_delivery_id,
     triggerDeliveryAttempt: row.trigger_delivery_attempt,
     triggerDeliveryClaimId: row.trigger_delivery_claim_id,
