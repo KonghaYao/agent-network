@@ -287,6 +287,9 @@ export function BoardPage() {
               receipts={receipts}
               canWrite={canWrite}
               hidePendingId={hideMutation.isPending ? (hideMutation.variables?.id ?? null) : null}
+              projectRole={detail.project.role}
+              currentUserId={me.data?.user.id ?? ''}
+              scopes={scopes}
               onMoveTask={moveTask}
               onHideTask={
                 canWrite

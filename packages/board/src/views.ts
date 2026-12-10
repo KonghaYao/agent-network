@@ -71,6 +71,24 @@ export async function taskViews(
   `) as unknown as CountRow[];
   const countByTask = new Map(counts.map((row) => [row.task_id, row]));
 
+  // One batch regardless of row count: Board rows render these directly.
+  const todoRows = (await tx`
+    select td.*, u.display_name as assignee_display_name
+    from todos td
+    left join users u on u.id = td.assignee_user_id
+    where td.task_id = any(${taskIds}::uuid[])
+    order by td.task_id, td.sort_key, td.id
+  `) as unknown as TodoNameRow[];
+  const todosByTask = new Map<string, TodoView[]>();
+  for (const row of todoRows) {
+    const todos = todosByTask.get(row.task_id);
+    if (todos === undefined) {
+      todosByTask.set(row.task_id, [todoView(row)]);
+    } else {
+      todos.push(todoView(row));
+    }
+  }
+
   return rows.map((row) => {
     const count = countByTask.get(row.id);
     const total = count?.total ?? 0;
@@ -110,6 +128,7 @@ export async function taskViews(
       updatedAt: requiredDateString(row.updated_at),
       closedAt: dateString(row.closed_at),
       progress,
+      todos: todosByTask.get(row.id) ?? [],
       todoCount: total,
       doneTodoCount: done,
     };
@@ -132,14 +151,6 @@ export async function taskDetail(
   });
   if (!view) throw new Error('task view missing');
 
-  const todos = (await tx`
-    select td.*, u.display_name as assignee_display_name
-    from todos td
-    left join users u on u.id = td.assignee_user_id
-    where td.task_id = ${access.task.id}
-    order by td.sort_key, td.id
-  `) as unknown as TodoNameRow[];
-
   const dependencies = (await tx`
     select
       d.task_id, d.depends_on_task_id, d.created_at,
@@ -152,7 +163,6 @@ export async function taskDetail(
 
   return {
     ...view,
-    todos: todos.map(todoView),
     dependsOn: dependencies.map(
       (row): DependencyView => ({
         taskId: row.task_id,

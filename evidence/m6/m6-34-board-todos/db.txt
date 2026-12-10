@@ -1,0 +1,14 @@
+# m6-34 read-only DB checks (target UTC)
+
+Acceptance window: 2026-12-10 02:13:00+00 onward (m6-34 UI script).
+
+- group messages created during acceptance: 0
+- acceptance task `eeea0580-e51b-4ba0-a155-4e1e81b0aaec`: status pending
+- todos after cleanup: 3 total (2 done, 1 pending) — original shape restored
+- activity in the acceptance window (two script runs):
+  board.todo.completed 2, board.todo.reopened 2,
+  board.todo.created 2, board.todo.deleted 2
+
+Conclusion: the UI script only toggled the demo todo (then reverted it) and
+created/deleted one temporary todo to show the collapsed/expanded states. It
+did not send any room message and left no extra todo behind.

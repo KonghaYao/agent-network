@@ -1,4 +1,4 @@
-import type { TaskDetailView, TaskProgress, TodoView } from '@/lib/api/types';
+import type { TaskDetailView, TaskProgress, TaskView, TodoView } from '@/lib/api/types';
 
 function progressFor(todos: readonly TodoView[]): TaskProgress | null {
   if (todos.length === 0) return null;
@@ -10,7 +10,9 @@ function progressFor(todos: readonly TodoView[]): TaskProgress | null {
   };
 }
 
-export function withTodos(task: TaskDetailView, todos: readonly TodoView[]): TaskDetailView {
+export function withTodos(task: TaskView, todos: readonly TodoView[]): TaskView;
+export function withTodos(task: TaskDetailView, todos: readonly TodoView[]): TaskDetailView;
+export function withTodos(task: TaskView, todos: readonly TodoView[]): TaskView {
   return {
     ...task,
     todos,
@@ -21,10 +23,20 @@ export function withTodos(task: TaskDetailView, todos: readonly TodoView[]): Tas
 }
 
 export function withTodoStatus(
+  task: TaskView,
+  todoId: string,
+  status: TodoView['status'],
+): TaskView;
+export function withTodoStatus(
   task: TaskDetailView,
   todoId: string,
   status: TodoView['status'],
-): TaskDetailView {
+): TaskDetailView;
+export function withTodoStatus(
+  task: TaskView,
+  todoId: string,
+  status: TodoView['status'],
+): TaskView {
   return withTodos(
     task,
     task.todos.map((todo) => (todo.id === todoId ? { ...todo, status } : todo)),

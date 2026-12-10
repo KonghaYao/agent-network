@@ -3,8 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { renderProjectAt } from '@/test/project-render';
-import { createMockTask, listMockTasks, updateMockTask } from '@/lib/mock/project-state';
+import {
+  createMockTask,
+  listMockTasks,
+  updateMockTask,
+  updateMockTodo,
+} from '@/lib/mock/project-state';
 import { server } from '@/lib/mock/server';
+import type { TaskView, TodoView } from '@/lib/api/types';
 
 const PROJECT_ID = 'prj_peri_close';
 
@@ -14,6 +20,46 @@ function group(name: string) {
 
 function lane(name: string) {
   return screen.getByRole('region', { name });
+}
+
+function taskRow(name: string): HTMLElement {
+  const row = screen.getByRole('link', { name: new RegExp(name) }).closest('li');
+  if (row === null) throw new Error(`Task row missing: ${name}`);
+  return row;
+}
+
+function todo(id: string, title: string, status: TodoView['status'] = 'pending'): TodoView {
+  const now = new Date().toISOString();
+  return {
+    id,
+    taskId: 'task_inline',
+    title,
+    status,
+    assigneeUserId: null,
+    assigneeDisplayName: null,
+    createdBy: 'user_chen_mo',
+    sortKey: `a${id}`,
+    revision: '1',
+    blockedReason: null,
+    closedReason: null,
+    createdAt: now,
+    updatedAt: now,
+    closedAt: status === 'done' || status === 'closed' ? now : null,
+  };
+}
+
+function taskWithTodos(base: TaskView, todos: readonly TodoView[]): TaskView {
+  const done = todos.filter((item) => item.status === 'done').length;
+  return {
+    ...base,
+    id: 'task_inline',
+    title: '多 Todo 任务',
+    status: 'pending',
+    todos,
+    todoCount: todos.length,
+    doneTodoCount: done,
+    progress: { total: todos.length, done, percent: Math.round((done / todos.length) * 100) },
+  };
 }
 
 describe('project board', () => {
@@ -34,11 +80,14 @@ describe('project board', () => {
     expect(pendingHeader).toHaveAttribute('aria-expanded', 'true');
     expect(pendingHeader).toHaveTextContent(/待处理\s*1/);
     expect(within(pending).getByText('补齐验收截图')).toBeInTheDocument();
-    expect(within(pending).getByText('陈默')).toBeInTheDocument();
+    expect(within(pending).getAllByText('陈默').length).toBeGreaterThan(0);
+    expect(within(pending).getByText('补充桌面端截图')).toBeInTheDocument();
 
     const running = group('进行中');
     expect(within(running).getByText('整理迁移清单')).toBeInTheDocument();
-    expect(within(running).getByText('林可')).toBeInTheDocument();
+    expect(within(running).getAllByText('林可').length).toBeGreaterThan(0);
+    expect(within(running).getByText('整理两端差异清单')).toBeInTheDocument();
+    expect(within(running).getByText('与 QA 对齐回归范围')).toBeInTheDocument();
     expect(within(running).getByText('Peri 近端收口（非 V6）')).toBeInTheDocument();
     expect(within(running).getByText('1/2')).toBeInTheDocument();
     expect(within(running).getByText(/分钟/)).toBeInTheDocument();
@@ -84,6 +133,249 @@ describe('project board', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/tasks/task_migration_list');
     });
+  });
+
+  it('renders inline todos and toggles one optimistically without opening detail', async () => {
+    const user = userEvent.setup();
+    const { router } = renderProjectAt(`/projects/${PROJECT_ID}/board`);
+
+    await screen.findByText('共 5 条任务');
+    const running = group('进行中');
+    const row = taskRow('整理迁移清单');
+    expect(within(row).getByText('整理两端差异清单')).toBeInTheDocument();
+    expect(within(row).getByText('与 QA 对齐回归范围')).toBeInTheDocument();
+    expect(within(row).getByText('1/2')).toBeInTheDocument();
+
+    let releaseRequest!: () => void;
+    const requestGate = new Promise<void>((resolve) => {
+      releaseRequest = resolve;
+    });
+    server.use(
+      http.patch('*/api/tasks/:taskId/todos/:todoId', async ({ params, request }) => {
+        const body = (await request.json()) as {
+          readonly revision: string;
+          readonly status: TodoView['status'];
+        };
+        await requestGate;
+        const updated = updateMockTodo(String(params.taskId), String(params.todoId), {
+          revision: body.revision,
+          status: body.status,
+        });
+        if (!('id' in updated)) {
+          return HttpResponse.json(
+            { error: { code: updated.code, message: updated.message } },
+            { status: updated.status },
+          );
+        }
+        return HttpResponse.json({ todo: updated });
+      }),
+    );
+
+    const checkbox = within(row).getByRole('checkbox', {
+      name: '标记完成：与 QA 对齐回归范围',
+    });
+    await user.click(checkbox);
+
+    // The list cache flips before the PATCH resolves; the row stays on Board.
+    await waitFor(() => {
+      expect(checkbox).toBeChecked();
+    });
+    expect(within(row).getByText('2/2')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/projects/${PROJECT_ID}/board`);
+
+    releaseRequest();
+    await waitFor(() => {
+      const refreshed = taskRow('整理迁移清单');
+      expect(
+        within(refreshed).getByRole('checkbox', { name: '标记未完成：与 QA 对齐回归范围' }),
+      ).toBeChecked();
+      expect(within(refreshed).getByText('2/2')).toBeInTheDocument();
+    });
+    expect(within(running).getByText('与 QA 对齐回归范围')).toBeInTheDocument();
+  });
+
+  it('rolls back an inline todo and shows a toast when the update fails', async () => {
+    const user = userEvent.setup();
+    const { router } = renderProjectAt(`/projects/${PROJECT_ID}/board`);
+
+    await screen.findByText('共 5 条任务');
+    const row = taskRow('整理迁移清单');
+    const checkbox = within(row).getByRole('checkbox', {
+      name: '标记完成：与 QA 对齐回归范围',
+    });
+
+    let releaseRequest!: () => void;
+    const requestGate = new Promise<void>((resolve) => {
+      releaseRequest = resolve;
+    });
+    server.use(
+      http.patch('*/api/tasks/:taskId/todos/:todoId', async () => {
+        await requestGate;
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'STALE_REVISION',
+              message: 'The record changed; reload before retrying',
+            },
+          },
+          { status: 409 },
+        );
+      }),
+    );
+
+    await user.click(checkbox);
+    await waitFor(() => {
+      expect(checkbox).toBeChecked();
+    });
+    releaseRequest();
+
+    await waitFor(() => {
+      expect(checkbox).not.toBeChecked();
+    });
+    expect(
+      await screen.findByText(
+        '其他人刚刚修改过这条记录，已保留你的输入。请采用最新值或基于最新值重试。',
+      ),
+    ).toBeInTheDocument();
+    expect(within(row).getByText('1/2')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/projects/${PROJECT_ID}/board`);
+  });
+
+  it('disables inline todos for closed tasks and explains why', async () => {
+    renderProjectAt(`/projects/${PROJECT_ID}/board`);
+
+    await screen.findByText('共 5 条任务');
+    const row = taskRow('整理 #718 发布说明');
+    const checkbox = within(row).getByRole('checkbox', { name: '标记未完成：合并发布说明' });
+    expect(checkbox).toBeDisabled();
+    expect(checkbox).toHaveAttribute('title', '任务已关闭，Todo 只读');
+    expect(within(row).getByText('任务已关闭，Todo 只读')).toBeInTheDocument();
+  });
+
+  it('disables inline todos when the caller may see but not edit the task', async () => {
+    const base = listMockTasks('prj_agent_ops')[0];
+    if (base === undefined) throw new Error('Mock task missing');
+    const otherTodo = todo('todo_other_member', '别人的 Todo');
+    server.use(
+      http.get('*/api/projects/:projectId/tasks', () =>
+        HttpResponse.json({
+          tasks: [
+            {
+              ...base,
+              id: 'task_other_member',
+              title: '别人的任务',
+              createdBy: 'user_chen_mo',
+              assigneeUserId: 'user_lin_ke',
+              assigneeDisplayName: '林可',
+              status: 'running',
+              todos: [otherTodo],
+              todoCount: 1,
+              doneTodoCount: 0,
+              progress: { total: 1, done: 0, percent: 0 },
+            },
+          ],
+        }),
+      ),
+    );
+
+    renderProjectAt('/projects/prj_agent_ops/board');
+
+    const row = await screen.findByRole('link', { name: /别人的任务/ }).then((link) => {
+      const item = link.closest('li');
+      if (item === null) throw new Error('Task row missing');
+      return item;
+    });
+    const checkbox = within(row).getByRole('checkbox', { name: '标记完成：别人的 Todo' });
+    expect(checkbox).toBeDisabled();
+    expect(
+      within(row).getByText('只有任务创建者、负责人、Todo 负责人或项目管理员可以勾选'),
+    ).toBeInTheDocument();
+  });
+
+  it('collapses long inline todo lists and expands them on demand', async () => {
+    const user = userEvent.setup();
+    const base = listMockTasks(PROJECT_ID)[0];
+    if (base === undefined) throw new Error('Mock task missing');
+    const todos = [
+      todo('todo_1', '步骤一'),
+      todo('todo_2', '步骤二'),
+      todo('todo_3', '步骤三'),
+      todo('todo_4', '步骤四'),
+      todo('todo_5', '步骤五'),
+    ];
+    server.use(
+      http.get('*/api/projects/:projectId/tasks', () =>
+        HttpResponse.json({ tasks: [taskWithTodos(base, todos)] }),
+      ),
+    );
+
+    renderProjectAt(`/projects/${PROJECT_ID}/board`);
+
+    expect(await screen.findByText('多 Todo 任务')).toBeInTheDocument();
+    expect(screen.getByText('步骤一')).toBeInTheDocument();
+    expect(screen.getByText('步骤三')).toBeInTheDocument();
+    expect(screen.queryByText('步骤四')).not.toBeInTheDocument();
+
+    const expand = screen.getByRole('button', { name: '展开更多（+2）' });
+    expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await user.click(expand);
+
+    expect(screen.getByText('步骤四')).toBeInTheDocument();
+    expect(screen.getByText('步骤五')).toBeInTheDocument();
+    const collapse = screen.getByRole('button', { name: '收起' });
+    expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    await user.click(collapse);
+
+    expect(screen.queryByText('步骤四')).not.toBeInTheDocument();
+    expect(screen.queryByText('步骤五')).not.toBeInTheDocument();
+  });
+
+  it('does not render an empty todo block for tasks without todos', async () => {
+    const base = listMockTasks(PROJECT_ID)[0];
+    if (base === undefined) throw new Error('Mock task missing');
+    server.use(
+      http.get('*/api/projects/:projectId/tasks', () =>
+        HttpResponse.json({
+          tasks: [
+            {
+              ...base,
+              id: 'task_no_todos',
+              title: '无 Todo 任务',
+              todos: [],
+              todoCount: 0,
+              doneTodoCount: 0,
+              progress: null,
+            },
+          ],
+        }),
+      ),
+    );
+
+    renderProjectAt(`/projects/${PROJECT_ID}/board`);
+
+    expect(await screen.findByText('无 Todo 任务')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: '无 Todo 任务 的 Todo' })).not.toBeInTheDocument();
+  });
+
+  it('keeps inline todos rendered at a 390px viewport', async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    try {
+      renderProjectAt(`/projects/${PROJECT_ID}/board`);
+
+      await screen.findByText('共 5 条任务');
+      const row = taskRow('整理迁移清单');
+      const list = within(row).getByRole('list', { name: '整理迁移清单 的 Todo' });
+      expect(list).toHaveClass('min-w-0');
+      expect(
+        within(row).getByRole('checkbox', { name: '标记完成：与 QA 对齐回归范围' }),
+      ).toBeEnabled();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: originalWidth,
+      });
+    }
   });
 
   it('filters loaded tasks by assignee, source and search and hides empty groups', async () => {

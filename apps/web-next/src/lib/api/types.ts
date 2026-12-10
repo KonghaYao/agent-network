@@ -128,6 +128,8 @@ export interface TaskView {
   readonly updatedAt: string;
   readonly closedAt: string | null;
   readonly progress: TaskProgress | null;
+  /** Board list rows render these inline; loaded in one batch by the server. */
+  readonly todos: readonly TodoView[];
   readonly todoCount: number;
   readonly doneTodoCount: number;
 }
@@ -160,7 +162,6 @@ export interface DependencyView {
 }
 
 export interface TaskDetailView extends TaskView {
-  readonly todos: readonly TodoView[];
   readonly dependsOn: readonly DependencyView[];
   readonly projectRole: ProjectRole;
 }

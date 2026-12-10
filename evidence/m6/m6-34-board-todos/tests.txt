@@ -1,0 +1,65 @@
+# m6-34 verification (2026-12-10, local shell)
+
+## web-next
+
+$ cd apps/web-next && bun run typecheck
+PASS (exit 0)
+
+$ bun run lint
+PASS (eslint . --max-warnings=0)
+
+$ bun run format:check
+PASS (prettier)
+
+$ bun run test
+65 files passed / 378 tests passed / 0 failed
+  - board-page.test.tsx (18): grouped list fields, inline todos + 2/3 progress,
+    optimistic toggle without navigation, failure rollback + STALE_REVISION toast,
+    server-persisted toggle, closed-task read-only reason, member-without-write
+    reason, >3 collapse/expand, no empty block, 390px viewport, filtering,
+    list/kanban switch, 200 cap, create/move/hide, empty states
+  - task-detail-page.test.tsx unchanged (detail still renders and toggles todos)
+  - board-status-mutation.test.tsx unchanged
+
+$ bun run build
+PASS (tsc -p tsconfig.json --noEmit && vite build)
+
+## root
+
+$ bun run typecheck
+PASS (exit 0)
+
+$ bun run test
+194 pass / 302 skip / 0 fail (no TEST_DATABASE_URL; DB suites skipped)
+
+## database integration
+
+$ TEST_DATABASE_URL=postgres://.../webots_project_board_test \
+    bun test packages/board/src/board.integration.test.ts
+18 pass / 0 fail / 174 expect() calls
+  - listTasks returns todos per task with assignees, permissions and the 200 cap
+  - listTasks caps at 200 rows while still returning todos for every row
+  - existing Board filters, personal hide, Todo lifecycle and guards unchanged
+
+$ TEST_DATABASE_URL=postgres://.../webots_task_tools_test \
+    bun test apps/server/src/mcp/task-tools.integration.test.ts
+5 pass / 0 fail / 36 expect() calls (task_list/task_read unchanged)
+
+## docker
+
+$ docker build -f apps/server/Dockerfile -t webots-next-app:m6-34-board-todos .
+PASS
+image=sha256:be17872faa2096f64a7d9279a3a7d04f68e06def1e887f83038971862ee5f772
+
+## live UI (tmp-1.peri-code.dev -> m6-34-board-todos)
+
+$ python3 scripts/m6/accept-board-todos-ui.py
+13/13 checks (ui-acceptance.json, ui/ui-01..06)
+  - App Shell 验收 (11fd4659-...), real m6_jia Logto session
+  - row "P2 验收：Board 与任务详情" shows 3 todos and 2/3 progress inline
+  - checkbox click stays on /board, flips to 3/3, survives reload
+  - acceptance toggle reverted to 2/3
+  - temporary fourth todo added via the detail form, collapsed to
+    "展开更多（+1）", expanded to 4 rows, then deleted again
+  - 390px mobile drawer: document/panel scrollWidth == clientWidth
+  - dark theme screenshot; no group message sent

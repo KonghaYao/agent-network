@@ -13,6 +13,7 @@ import {
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { TaskCardMenu } from '@/features/tasks/components/task-card';
+import { TaskRowTodos } from '@/features/tasks/components/task-row-todos';
 import type { TaskLanes } from '@/features/tasks/lib/board-filters';
 import {
   allowedTargetStatuses,
@@ -21,7 +22,7 @@ import {
   TASK_STATUSES,
   TASK_STATUS_META,
 } from '@/features/tasks/lib/task-rules';
-import type { TaskReceiptView, TaskStatus, TaskView } from '@/lib/api/types';
+import type { ProjectRole, TaskReceiptView, TaskStatus, TaskView } from '@/lib/api/types';
 import { cn } from '@/lib/utils/cn';
 import { formatRelativeTime } from '@/lib/utils/format';
 
@@ -46,6 +47,9 @@ interface TaskRowProps {
   readonly receipt: TaskReceiptView | undefined;
   readonly canWrite: boolean;
   readonly hideDisabled: boolean;
+  readonly projectRole: ProjectRole;
+  readonly currentUserId: string;
+  readonly scopes: readonly string[];
   readonly onMoveTask: (task: TaskView, status: TaskStatus) => void;
   readonly onHideTask?: (task: TaskView) => void;
 }
@@ -60,98 +64,117 @@ function reasonLabel(task: TaskView): string | null {
   return null;
 }
 
-function TaskRow({ task, receipt, canWrite, hideDisabled, onMoveTask, onHideTask }: TaskRowProps) {
+function TaskRow({
+  task,
+  receipt,
+  canWrite,
+  hideDisabled,
+  projectRole,
+  currentUserId,
+  scopes,
+  onMoveTask,
+  onHideTask,
+}: TaskRowProps) {
   const Icon = STATUS_ICONS[task.status];
   const reason = reasonLabel(task);
   const todoProgress = task.todoCount > 0 ? `${task.doneTodoCount}/${task.todoCount}` : null;
   const targets = canWrite ? allowedTargetStatuses(task.status) : [];
 
   return (
-    <li className="relative flex min-w-0 items-stretch">
-      <Link
-        to={`/tasks/${encodeURIComponent(task.id)}`}
-        className="flex min-h-12 min-w-0 flex-1 items-center gap-2 py-1.5 pr-1.5 pl-2.5 transition-colors outline-none hover:bg-accent/50 focus-visible:bg-accent/60 focus-visible:ring-1 focus-visible:ring-ring/40 focus-visible:ring-inset"
-      >
-        <Icon
-          className={cn('size-4 shrink-0', STATUS_ICON_TONES[task.status])}
-          aria-hidden="true"
-        />
-
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-[13px] leading-5 font-medium">{task.title}</span>
-            {task.personalHidden ? (
-              <Badge variant="outline" className="h-4 shrink-0 px-1 text-[9px] font-normal">
-                仅自己隐藏
-              </Badge>
-            ) : null}
-          </div>
-
-          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-[10px] leading-4 text-muted-foreground">
-            <span className="inline-flex min-w-0 items-center gap-1">
-              <UserRound className="size-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">{task.assigneeDisplayName ?? '未指派'}</span>
-            </span>
-
-            {task.sourceRoomTitle === null ? null : (
-              <span className="hidden min-w-0 items-center gap-1 @min-[400px]:inline-flex">
-                <span aria-hidden="true">·</span>
-                <Link2 className="size-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">{task.sourceRoomTitle}</span>
-              </span>
-            )}
-
-            {reason === null ? null : (
-              <span
-                title={reason}
-                className={cn(
-                  'inline-flex max-w-[45%] min-w-0 shrink items-center rounded border px-1 py-px text-[9px] leading-4',
-                  task.status === 'blocked'
-                    ? 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300'
-                    : 'border-border bg-muted/40 text-muted-foreground',
-                )}
-              >
-                <span className="truncate">{reason}</span>
-              </span>
-            )}
-
-            {receipt === undefined ? null : (
-              <span className="hidden shrink-0 items-center gap-1 @min-[430px]:inline-flex">
-                <span aria-hidden="true">·</span>
-                <span>回执：{DELIVERY_STATUS_LABELS[receipt.status]}</span>
-              </span>
-            )}
-
-            <time className="ml-auto shrink-0 tabular-nums" dateTime={task.updatedAt}>
-              {formatRelativeTime(task.updatedAt)}
-            </time>
-          </div>
-        </div>
-
-        {todoProgress === null ? null : (
-          <Badge
-            variant="outline"
-            className="h-5 shrink-0 px-1.5 text-[10px] font-normal tabular-nums"
-            title={progressLabel(task.progress)}
-            aria-label={`Todo 进度 ${todoProgress}`}
-          >
-            {todoProgress}
-          </Badge>
-        )}
-      </Link>
-
-      {canWrite ? (
-        <div className="flex shrink-0 items-center pr-1">
-          <TaskCardMenu
-            task={task}
-            targets={targets}
-            onMove={(target) => onMoveTask(task, target)}
-            onHide={onHideTask}
-            hideDisabled={hideDisabled}
-            triggerClassName="mt-0 mr-0"
+    <li className="relative flex min-w-0 flex-col">
+      <div className="flex min-w-0 items-stretch">
+        <Link
+          to={`/tasks/${encodeURIComponent(task.id)}`}
+          className="flex min-h-12 min-w-0 flex-1 items-center gap-2 py-1.5 pr-1.5 pl-2.5 transition-colors outline-none hover:bg-accent/50 focus-visible:bg-accent/60 focus-visible:ring-1 focus-visible:ring-ring/40 focus-visible:ring-inset"
+        >
+          <Icon
+            className={cn('size-4 shrink-0', STATUS_ICON_TONES[task.status])}
+            aria-hidden="true"
           />
-        </div>
-      ) : null}
+
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-[13px] leading-5 font-medium">{task.title}</span>
+              {task.personalHidden ? (
+                <Badge variant="outline" className="h-4 shrink-0 px-1 text-[9px] font-normal">
+                  仅自己隐藏
+                </Badge>
+              ) : null}
+            </div>
+
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-[10px] leading-4 text-muted-foreground">
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <UserRound className="size-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{task.assigneeDisplayName ?? '未指派'}</span>
+              </span>
+
+              {task.sourceRoomTitle === null ? null : (
+                <span className="hidden min-w-0 items-center gap-1 @min-[400px]:inline-flex">
+                  <span aria-hidden="true">·</span>
+                  <Link2 className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{task.sourceRoomTitle}</span>
+                </span>
+              )}
+
+              {reason === null ? null : (
+                <span
+                  title={reason}
+                  className={cn(
+                    'inline-flex max-w-[45%] min-w-0 shrink items-center rounded border px-1 py-px text-[9px] leading-4',
+                    task.status === 'blocked'
+                      ? 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300'
+                      : 'border-border bg-muted/40 text-muted-foreground',
+                  )}
+                >
+                  <span className="truncate">{reason}</span>
+                </span>
+              )}
+
+              {receipt === undefined ? null : (
+                <span className="hidden shrink-0 items-center gap-1 @min-[430px]:inline-flex">
+                  <span aria-hidden="true">·</span>
+                  <span>回执：{DELIVERY_STATUS_LABELS[receipt.status]}</span>
+                </span>
+              )}
+
+              <time className="ml-auto shrink-0 tabular-nums" dateTime={task.updatedAt}>
+                {formatRelativeTime(task.updatedAt)}
+              </time>
+            </div>
+          </div>
+
+          {todoProgress === null ? null : (
+            <Badge
+              variant="outline"
+              className="h-5 shrink-0 px-1.5 text-[10px] font-normal tabular-nums"
+              title={progressLabel(task.progress)}
+              aria-label={`Todo 进度 ${todoProgress}`}
+            >
+              {todoProgress}
+            </Badge>
+          )}
+        </Link>
+
+        {canWrite ? (
+          <div className="flex shrink-0 items-center pr-1">
+            <TaskCardMenu
+              task={task}
+              targets={targets}
+              onMove={(target) => onMoveTask(task, target)}
+              onHide={onHideTask}
+              hideDisabled={hideDisabled}
+              triggerClassName="mt-0 mr-0"
+            />
+          </div>
+        ) : null}
+      </div>
+
+      <TaskRowTodos
+        task={task}
+        projectRole={projectRole}
+        currentUserId={currentUserId}
+        scopes={scopes}
+      />
     </li>
   );
 }
@@ -162,6 +185,9 @@ function TaskGroup({
   receipts,
   canWrite,
   hidePendingId,
+  projectRole,
+  currentUserId,
+  scopes,
   onMoveTask,
   onHideTask,
 }: {
@@ -170,6 +196,9 @@ function TaskGroup({
   readonly receipts: ReadonlyMap<string, TaskReceiptView>;
   readonly canWrite: boolean;
   readonly hidePendingId: string | null;
+  readonly projectRole: ProjectRole;
+  readonly currentUserId: string;
+  readonly scopes: readonly string[];
   readonly onMoveTask: (task: TaskView, status: TaskStatus) => void;
   readonly onHideTask?: (task: TaskView) => void;
 }) {
@@ -214,6 +243,9 @@ function TaskGroup({
               receipt={receipts.get(task.id)}
               canWrite={canWrite}
               hideDisabled={hidePendingId === task.id}
+              projectRole={projectRole}
+              currentUserId={currentUserId}
+              scopes={scopes}
               onMoveTask={onMoveTask}
               onHideTask={onHideTask}
             />
@@ -229,6 +261,9 @@ interface TaskGroupListProps {
   readonly receipts: ReadonlyMap<string, TaskReceiptView>;
   readonly canWrite: boolean;
   readonly hidePendingId: string | null;
+  readonly projectRole: ProjectRole;
+  readonly currentUserId: string;
+  readonly scopes: readonly string[];
   readonly onMoveTask: (task: TaskView, status: TaskStatus) => void;
   readonly onHideTask?: (task: TaskView) => void;
 }
@@ -243,6 +278,9 @@ export function TaskGroupList({
   receipts,
   canWrite,
   hidePendingId,
+  projectRole,
+  currentUserId,
+  scopes,
   onMoveTask,
   onHideTask,
 }: TaskGroupListProps) {
@@ -257,6 +295,9 @@ export function TaskGroupList({
             receipts={receipts}
             canWrite={canWrite}
             hidePendingId={hidePendingId}
+            projectRole={projectRole}
+            currentUserId={currentUserId}
+            scopes={scopes}
             onMoveTask={onMoveTask}
             onHideTask={onHideTask}
           />

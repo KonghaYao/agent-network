@@ -1,0 +1,109 @@
+[
+  {
+    "id": "UI-验证 Todo 勾选",
+    "name": "列表行内显示 Todo：验证 Todo 勾选",
+    "ok": true,
+    "detail": {}
+  },
+  {
+    "id": "UI-验证新增 Todo",
+    "name": "列表行内显示 Todo：验证新增 Todo",
+    "ok": true,
+    "detail": {}
+  },
+  {
+    "id": "UI-验证依赖与回执",
+    "name": "列表行内显示 Todo：验证依赖与回执",
+    "ok": true,
+    "detail": {}
+  },
+  {
+    "id": "UI-01",
+    "name": "列表行直接显示 Todo 清单与 2/3 进度",
+    "ok": true,
+    "detail": {
+      "progress": "2/3"
+    }
+  },
+  {
+    "id": "UI-02",
+    "name": "勾选 Todo 不离开 Board",
+    "ok": true,
+    "detail": {
+      "url": "https://tmp-1.peri-code.dev/projects/11fd4659-323c-40c8-a630-e376f01dd62e/board"
+    }
+  },
+  {
+    "id": "UI-03",
+    "name": "勾选后复选框与进度即时变为 3/3",
+    "ok": true,
+    "detail": {
+      "checked": true,
+      "progress": "3/3"
+    }
+  },
+  {
+    "id": "UI-04",
+    "name": "刷新后勾选状态由服务端保持",
+    "ok": true,
+    "detail": {
+      "checked": true,
+      "progress": "3/3"
+    }
+  },
+  {
+    "id": "UI-05",
+    "name": "验收勾选已回退为 2/3",
+    "ok": true,
+    "detail": {
+      "progress": "2/3"
+    }
+  },
+  {
+    "id": "UI-06",
+    "name": "Todo 超过 3 条时默认折叠",
+    "ok": true,
+    "detail": {
+      "aria_expanded": "false"
+    }
+  },
+  {
+    "id": "UI-07",
+    "name": "展开更多显示第四条 Todo",
+    "ok": true,
+    "detail": {}
+  },
+  {
+    "id": "UI-08",
+    "name": "临时验收 Todo 已清理，列表恢复 3 条",
+    "ok": true,
+    "detail": {}
+  },
+  {
+    "id": "UI-09",
+    "name": "390px 移动端显示行内 Todo 且无横向溢出",
+    "ok": true,
+    "detail": {
+      "page": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "nodeClientWidth": 390,
+        "nodeScrollWidth": 390
+      },
+      "panel": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "nodeClientWidth": 358,
+        "nodeScrollWidth": 358
+      }
+    }
+  },
+  {
+    "id": "UI-10",
+    "name": "仅 UI 验收，未发送群消息",
+    "ok": true,
+    "detail": {
+      "messages_sent": 0
+    }
+  }
+]

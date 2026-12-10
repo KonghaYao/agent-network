@@ -14,6 +14,7 @@ import {
   canWriteTodo,
   describeTaskError,
   isTerminalStatus,
+  nextTodoStatus,
   progressLabel,
 } from '@/features/tasks/lib/task-rules';
 import type { ProjectMemberView, TaskDetailView, TodoStatus, TodoView } from '@/lib/api/types';
@@ -26,12 +27,6 @@ interface TodoListProps {
   readonly members: readonly ProjectMemberView[];
   readonly currentUserId: string;
   readonly scopes: readonly string[];
-}
-
-function nextToggleStatus(todo: TodoView): TodoStatus | null {
-  if (todo.status === 'done') return 'pending';
-  if (todo.status === 'closed') return null;
-  return 'done';
 }
 
 export function TodoList({ task, members, currentUserId, scopes }: TodoListProps) {
@@ -134,7 +129,7 @@ export function TodoList({ task, members, currentUserId, scopes }: TodoListProps
         <ul className="mt-2 flex flex-col divide-y">
           {task.todos.map((todo) => {
             const writable = !terminal && canWriteTodo(task, todo, currentUserId, scopes);
-            const next = nextToggleStatus(todo);
+            const next = nextTodoStatus(todo);
             const checked = todo.status === 'done';
             return (
               <li key={todo.id} className="flex items-start gap-2 py-2">

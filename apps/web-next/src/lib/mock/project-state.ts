@@ -139,6 +139,7 @@ function task(input: {
     closedAt:
       input.status === 'closed' || input.status === 'done' ? minutesAgo(input.minutes) : null,
     progress: null,
+    todos: [],
     todoCount: 0,
     doneTodoCount: 0,
   };
@@ -1240,6 +1241,7 @@ function toTaskView(task: TaskDetailView): TaskView {
     updatedAt: task.updatedAt,
     closedAt: task.closedAt,
     progress: task.progress,
+    todos: [...task.todos],
     todoCount: task.todoCount,
     doneTodoCount: task.doneTodoCount,
   };

@@ -44,6 +44,11 @@ export interface TaskView {
   readonly updatedAt: string;
   readonly closedAt: string | null;
   readonly progress: TaskProgress | null;
+  /**
+   * Loaded in one batch with the list so Board rows can render and toggle
+   * todos without opening the detail view or issuing an N+1 query.
+   */
+  readonly todos: readonly TodoView[];
   readonly todoCount: number;
   readonly doneTodoCount: number;
 }
@@ -74,7 +79,6 @@ export interface DependencyView {
 }
 
 export interface TaskDetailView extends TaskView {
-  readonly todos: readonly TodoView[];
   readonly dependsOn: readonly DependencyView[];
   readonly projectRole: string;
 }

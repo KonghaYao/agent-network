@@ -911,6 +911,100 @@ describeDb('project and board (real PostgreSQL)', () => {
     expect(createdMine.map((row) => row.id)).toEqual([createdByHuman2.task.id]);
   });
 
+  test('listTasks returns todos per task with assignees, permissions and the 200 cap', async () => {
+    const fixture = await seedFixture(services.db);
+    const project = await services.project.createProject(actor(fixture.human1), {
+      name: 'Board with todos',
+      memberUserIds: [fixture.human2],
+    });
+    const projectId = project.project.project.id;
+
+    const withTodos = await services.board.tasks.createTask(actor(fixture.human1), projectId, {
+      title: 'With todos',
+      assigneeUserId: fixture.human2,
+      todos: [
+        { title: 'First step', assigneeUserId: fixture.human2 },
+        { title: 'Second step' },
+      ],
+    });
+    const withoutTodos = await services.board.tasks.createTask(
+      actor(fixture.human1),
+      projectId,
+      { title: 'Without todos' },
+    );
+
+    const listed = await services.board.queries.listTasks(actor(fixture.human2), projectId, {
+      limit: 200,
+    });
+    const todoRow = listed.find((row) => row.id === withTodos.task.id);
+    expect(todoRow?.todos.map((todo) => todo.title)).toEqual(['First step', 'Second step']);
+    expect(todoRow?.todos[0]?.assigneeUserId).toBe(fixture.human2);
+    expect(todoRow?.todos[0]?.assigneeDisplayName).toBe('Human Two');
+    expect(todoRow?.todos[0]?.status).toBe('pending');
+    expect(todoRow?.todos[1]?.assigneeUserId).toBeNull();
+    expect(todoRow?.todoCount).toBe(2);
+    expect(todoRow?.doneTodoCount).toBe(0);
+    expect(listed.find((row) => row.id === withoutTodos.task.id)?.todos).toEqual([]);
+
+    // Detail keeps the same projection and can still be read on its own.
+    const detail = await services.board.queries.getTask(actor(fixture.human2), withTodos.task.id);
+    expect(detail.todos.map((todo) => todo.id)).toEqual(
+      todoRow?.todos.map((todo) => todo.id) ?? [],
+    );
+    expect(detail.projectRole).toBe('member');
+
+    // A non-member cannot list, and an empty project returns an empty array.
+    await expectAppError(
+      services.board.queries.listTasks(actor(fixture.outsider), projectId),
+      'NOT_FOUND',
+    );
+    const emptyProject = await services.project.createProject(actor(fixture.human1), {
+      name: 'Empty board',
+      memberUserIds: [fixture.human2],
+    });
+    expect(
+      await services.board.queries.listTasks(
+        actor(fixture.human2),
+        emptyProject.project.project.id,
+      ),
+    ).toEqual([]);
+
+    // The public list limit is still capped at 200.
+    await expectAppError(
+      services.board.queries.listTasks(actor(fixture.human2), projectId, { limit: 201 }),
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  test('listTasks caps at 200 rows while still returning todos for every row', async () => {
+    const fixture = await seedFixture(services.db);
+    const project = await services.project.createProject(actor(fixture.human1), {
+      name: 'Board cap',
+      memberUserIds: [fixture.human2],
+    });
+    const projectId = project.project.project.id;
+
+    await services.db`
+      insert into tasks (project_id, title, created_by, sort_key)
+      select ${projectId}, 'Task ' || lpad(i::text, 3, '0'), ${fixture.human1},
+        lpad(i::text, 20, '0')
+      from generate_series(1, 201) as i
+    `;
+    await services.db`
+      insert into todos (task_id, title, assignee_user_id, created_by, sort_key)
+      select id, 'Todo ' || title, ${fixture.human2}, ${fixture.human1}, lpad('1', 20, '0')
+      from tasks
+      where project_id = ${projectId}
+    `;
+
+    const listed = await services.board.queries.listTasks(actor(fixture.human2), projectId, {
+      limit: 200,
+    });
+    expect(listed).toHaveLength(200);
+    expect(listed.every((row) => row.todos.length === 1)).toBe(true);
+    expect(listed[0]?.todos[0]?.assigneeDisplayName).toBe('Human Two');
+  });
+
   test('personal task hide is per user and leaves the shared task untouched', async () => {
     const fixture = await seedFixture(services.db);
     const project = await services.project.createProject(actor(fixture.human1), {

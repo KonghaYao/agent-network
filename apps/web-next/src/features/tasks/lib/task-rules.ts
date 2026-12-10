@@ -5,6 +5,7 @@ import type {
   TaskProgress,
   TaskStatus,
   TaskView,
+  TodoStatus,
   TodoView,
 } from '@/lib/api/types';
 import { ApiError } from '@/lib/api/types';
@@ -102,6 +103,13 @@ export function canWriteTodo(
   return (
     task.createdBy === userId || task.assigneeUserId === userId || todo.assigneeUserId === userId
   );
+}
+
+/** Checkbox transition shared by the detail page and inline Board rows. */
+export function nextTodoStatus(todo: Pick<TodoView, 'status'>): TodoStatus | null {
+  if (todo.status === 'done') return 'pending';
+  if (todo.status === 'closed') return null;
+  return 'done';
 }
 
 export function progressLabel(progress: TaskProgress | null | undefined): string {
