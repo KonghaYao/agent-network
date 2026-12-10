@@ -1,0 +1,45 @@
+# m6-33 verification (2026-12-10, local shell)
+
+## web-next
+$ bun run typecheck
+PASS (exit 0)
+
+$ bun run lint
+PASS (eslint --max-warnings=0)
+
+$ bun run format:check
+PASS (prettier)
+
+$ bun run test
+65 files passed / 371 tests passed / 0 failed
+  - board-page.test.tsx (11): default grouped list, group counts, collapse,
+    row fields (assignee/source/todo/time/blocked+closed reason), row click,
+    keyboard open, assignee/source/search filters, hidden empty groups,
+    list↔kanban switch with shared filters, 200 cap, create flow,
+    row-menu move with revision, hide-only-for-me, project/filtered empty
+  - project-detail-page.test.tsx: default /projects/:id lands on the grouped
+    Board in the right pane
+  - board-dnd.test.ts: pointer/closestCenter/off-screen collision unchanged
+
+$ bun run build
+PASS (tsc + vite build)
+
+## docker image
+$ docker build -f apps/server/Dockerfile -t webots-next-app:m6-33-board-list .
+PASS
+image=sha256:0647446f6452b6856738efed733f25e18642ab291a45953c73ae9f8a62bb104e
+
+## live UI (tmp-1.peri-code.dev -> m6-33-board-list)
+$ python3 scripts/m6/accept-board-list-ui.py
+7/7 checks (ui-acceptance.json, ui/ui-01..06)
+  - App Shell 验收 (11fd4659…), m6_jia real Logto session
+  - default list with 4 non-empty groups (no closed task in this project)
+  - list toggle aria-pressed=true, 看板=false; kanban keeps the same data
+  - 1440 page and 519px pane: scrollWidth == clientWidth (no horizontal overflow)
+  - pending header collapse: aria-expanded=false, 0 rows, count still visible
+  - row menu: 打开详情 / 进行中 / 受阻 / 已完成 / 已关闭 / 仅自己隐藏
+  - 390px mobile drawer: document scrollWidth=390, innerWidth=390
+  - dark mode follows prefers-color-scheme; no writes, no messages
+
+## health
+healthz=200, readyz=200 (health.txt)

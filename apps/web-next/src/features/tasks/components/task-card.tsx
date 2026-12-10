@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CalendarClock, CircleDot, Link2, MoreHorizontal, UserRound } from 'lucide-react';
+import { CalendarClock, CircleDot, EyeOff, Link2, MoreHorizontal, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,16 +24,26 @@ interface TaskCardMenuProps {
   readonly task: TaskView;
   readonly targets: readonly TaskStatus[];
   readonly onMove: (status: TaskStatus) => void;
+  readonly onHide?: (task: TaskView) => void;
+  readonly hideDisabled?: boolean;
+  readonly triggerClassName?: string;
 }
 
-export function TaskCardMenu({ task, targets, onMove }: TaskCardMenuProps) {
+export function TaskCardMenu({
+  task,
+  targets,
+  onMove,
+  onHide,
+  hideDisabled = false,
+  triggerClassName,
+}: TaskCardMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="icon-sm"
-          className="-mt-1 -mr-1 size-7 shrink-0 text-muted-foreground"
+          className={cn('-mt-1 -mr-1 size-7 shrink-0 text-muted-foreground', triggerClassName)}
           aria-label={`任务操作：${task.title}`}
         >
           <MoreHorizontal aria-hidden="true" />
@@ -58,6 +68,19 @@ export function TaskCardMenu({ task, targets, onMove }: TaskCardMenuProps) {
             ))}
           </>
         ) : null}
+        {onHide === undefined ? null : (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => onHide(task)}
+              disabled={hideDisabled}
+              className="text-muted-foreground"
+            >
+              <EyeOff aria-hidden="true" />
+              仅自己隐藏
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -69,6 +92,8 @@ interface TaskCardContentProps {
   readonly canWrite: boolean;
   readonly targets: readonly TaskStatus[];
   readonly onMove: (status: TaskStatus) => void;
+  readonly onHide?: (task: TaskView) => void;
+  readonly hideDisabled?: boolean;
   readonly dragHandle?: ReactNode;
   readonly dragging?: boolean;
   readonly overlay?: boolean;
@@ -80,6 +105,8 @@ export function TaskCardContent({
   canWrite,
   targets,
   onMove,
+  onHide,
+  hideDisabled = false,
   dragHandle,
   dragging = false,
   overlay = false,
@@ -116,7 +143,15 @@ export function TaskCardContent({
             </span>
           </div>
         </div>
-        {canWrite ? <TaskCardMenu task={task} targets={targets} onMove={onMove} /> : null}
+        {canWrite ? (
+          <TaskCardMenu
+            task={task}
+            targets={targets}
+            onMove={onMove}
+            onHide={onHide}
+            hideDisabled={hideDisabled}
+          />
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">

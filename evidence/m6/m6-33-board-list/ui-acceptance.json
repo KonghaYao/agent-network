@@ -1,0 +1,89 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "id": "UI-01",
+      "name": "默认渲染分组列表并显示组头计数",
+      "ok": true,
+      "detail": {
+        "groups": [
+          "待处理分组",
+          "进行中分组",
+          "受阻分组",
+          "已完成分组"
+        ]
+      }
+    },
+    {
+      "id": "UI-02",
+      "name": "默认列表视图，看板为可选视图",
+      "ok": true,
+      "detail": {
+        "list": "true",
+        "board": "false"
+      }
+    },
+    {
+      "id": "UI-03",
+      "name": "桌面 1440 与 520px 右栏无横向溢出",
+      "ok": true,
+      "detail": {
+        "page": {
+          "innerWidth": 1440,
+          "docScrollWidth": 1440,
+          "nodeClientWidth": 1440,
+          "nodeScrollWidth": 1440
+        },
+        "panel": {
+          "innerWidth": 1440,
+          "docScrollWidth": 1440,
+          "nodeClientWidth": 519,
+          "nodeScrollWidth": 519
+        }
+      }
+    },
+    {
+      "id": "UI-04",
+      "name": "组头可折叠，折叠后行隐藏且计数保留",
+      "ok": true,
+      "detail": {
+        "aria_expanded": "false",
+        "rows": 0
+      }
+    },
+    {
+      "id": "UI-05",
+      "name": "行菜单包含打开详情、移动与仅自己隐藏",
+      "ok": true,
+      "detail": {
+        "items": [
+          "打开详情",
+          "进行中",
+          "受阻",
+          "已完成",
+          "已关闭",
+          "仅自己隐藏"
+        ]
+      }
+    },
+    {
+      "id": "UI-06",
+      "name": "390px 移动端抽屉无横向溢出",
+      "ok": true,
+      "detail": {
+        "innerWidth": 390,
+        "docScrollWidth": 390,
+        "nodeClientWidth": 390,
+        "nodeScrollWidth": 390
+      }
+    },
+    {
+      "id": "UI-07",
+      "name": "截图只读操作，未发送消息、未修改任务",
+      "ok": true,
+      "detail": {
+        "navigation_only": true
+      }
+    }
+  ]
+}

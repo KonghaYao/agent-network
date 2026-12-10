@@ -1,0 +1,9 @@
+# m6-33 read-only DB checks (target UTC)
+
+After deployment + screenshot run:
+
+- group messages created in the last 2 hours: 0
+- tasks updated in the last 2 hours: 0
+
+Conclusion: the UI acceptance only navigated, collapsed groups, opened a row
+menu and switched views. It did not send messages or mutate tasks.

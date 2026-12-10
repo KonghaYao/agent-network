@@ -30,7 +30,7 @@ describe('project detail layout', () => {
       expect(router.state.location.pathname).toBe(`/projects/${project.id}/board`);
     });
     expect(await screen.findByRole('heading', { level: 2, name: /Board/ })).toBeInTheDocument();
-    expect(screen.getByText(/5 个状态泳道/)).toBeInTheDocument();
+    expect(screen.getByText(/5 个状态分组/)).toBeInTheDocument();
   });
 
   it('shows the access card for a missing or unauthorized project', async () => {

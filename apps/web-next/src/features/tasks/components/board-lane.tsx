@@ -16,7 +16,9 @@ interface BoardLaneProps {
   readonly canWrite: boolean;
   readonly activeStatus: TaskStatus | null;
   readonly receipts: ReadonlyMap<string, TaskReceiptView>;
+  readonly hidePendingId: string | null;
   readonly onMoveTask: (task: TaskView, status: TaskStatus) => void;
+  readonly onHideTask?: (task: TaskView) => void;
 }
 
 function DraggableTaskCard({
@@ -24,13 +26,17 @@ function DraggableTaskCard({
   status,
   canWrite,
   receipts,
+  hidePendingId,
   onMoveTask,
+  onHideTask,
 }: {
   readonly task: TaskView;
   readonly status: TaskStatus;
   readonly canWrite: boolean;
   readonly receipts: ReadonlyMap<string, TaskReceiptView>;
+  readonly hidePendingId: string | null;
   readonly onMoveTask: (task: TaskView, status: TaskStatus) => void;
+  readonly onHideTask?: (task: TaskView) => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: task.id,
@@ -47,6 +53,8 @@ function DraggableTaskCard({
         canWrite={canWrite}
         targets={targets}
         onMove={(target) => onMoveTask(task, target)}
+        onHide={onHideTask}
+        hideDisabled={hidePendingId === task.id}
         dragging={isDragging}
         dragHandle={
           canWrite ? (
@@ -73,7 +81,9 @@ export function BoardLane({
   canWrite,
   activeStatus,
   receipts,
+  hidePendingId,
   onMoveTask,
+  onHideTask,
 }: BoardLaneProps) {
   const meta: TaskStatusMeta = TASK_STATUS_META[status];
   const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -115,7 +125,9 @@ export function BoardLane({
               status={status}
               canWrite={canWrite}
               receipts={receipts}
+              hidePendingId={hidePendingId}
               onMoveTask={onMoveTask}
+              onHideTask={onHideTask}
             />
           ))
         )}

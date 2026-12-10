@@ -22,7 +22,9 @@ interface BoardDndProps {
   readonly lanes: Readonly<Record<TaskStatus, readonly TaskView[]>>;
   readonly canWrite: boolean;
   readonly receipts: ReadonlyMap<string, TaskReceiptView>;
+  readonly hidePendingId: string | null;
   readonly onMoveTask: (task: TaskView, status: TaskStatus) => void;
+  readonly onHideTask?: (task: TaskView) => void;
 }
 
 function isTaskStatus(value: unknown): value is TaskStatus {
@@ -83,7 +85,14 @@ function DroppableRectSync({
   return null;
 }
 
-export function BoardDnd({ lanes, canWrite, receipts, onMoveTask }: BoardDndProps) {
+export function BoardDnd({
+  lanes,
+  canWrite,
+  receipts,
+  hidePendingId,
+  onMoveTask,
+  onHideTask,
+}: BoardDndProps) {
   const [activeTask, setActiveTask] = useState<TaskView | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const sensors = useSensors(
@@ -125,7 +134,9 @@ export function BoardDnd({ lanes, canWrite, receipts, onMoveTask }: BoardDndProp
             canWrite={canWrite}
             activeStatus={activeTask?.status ?? null}
             receipts={receipts}
+            hidePendingId={hidePendingId}
             onMoveTask={onMoveTask}
+            onHideTask={onHideTask}
           />
         ))}
       </div>

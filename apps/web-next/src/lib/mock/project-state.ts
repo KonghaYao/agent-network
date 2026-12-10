@@ -108,6 +108,7 @@ function task(input: {
   readonly status: TaskStatus;
   readonly assignee: { readonly userId: string; readonly displayName: string } | null;
   readonly minutes: number;
+  readonly sourceRoom?: { readonly roomId: string; readonly title: string };
   readonly blockedReason?: string;
   readonly closedReason?: string;
 }): TaskView {
@@ -121,8 +122,8 @@ function task(input: {
     createdBy: CURRENT.userId,
     assigneeUserId: input.assignee?.userId ?? null,
     assigneeDisplayName: input.assignee?.displayName ?? null,
-    sourceRoomId: null,
-    sourceRoomTitle: null,
+    sourceRoomId: input.sourceRoom?.roomId ?? null,
+    sourceRoomTitle: input.sourceRoom?.title ?? null,
     sourceMessageId: null,
     sourceHidden: false,
     personalHidden: false,
@@ -153,6 +154,7 @@ const TASKS_BY_PROJECT: Readonly<Record<string, readonly TaskView[]>> = {
       status: 'running',
       assignee: LIN_KE,
       minutes: 11,
+      sourceRoom: { roomId: 'room_peri_close', title: 'Peri 近端收口（非 V6）' },
     }),
     task({
       id: 'task_acceptance_shots',
