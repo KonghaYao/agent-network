@@ -15,6 +15,7 @@ import {
   assertRepresentativeProjectMembership,
   ensureActiveOrganizationUsers,
   loadRoomAccess,
+  loadMeetingWriteState,
   loadRoomMembers,
   requireRepresentativeWriter,
   requireRoomRole,
@@ -46,6 +47,7 @@ import {
   roomCapabilitiesFromRow,
   roomPoliciesFromRow,
   roomSummaryFromRow,
+  roomMeetingRef,
   type MemberRow,
   type MembershipRow,
   type RoomListRow,
@@ -268,6 +270,37 @@ export class RoomService {
     return roomId;
   }
 
+  async createMeetingRoomInTransaction(
+    tx: DbExecutor,
+    principal: NetworkPrincipal,
+    input: { readonly title: string; readonly participantUserIds: readonly string[] },
+  ): Promise<string> {
+    if (principal.kind !== 'human' || principal.representative !== undefined) {
+      throw new AppError('FORBIDDEN', '只有人类可以创建会议');
+    }
+    const normalized = normalizeGroupInput(principal.userId, {
+      title: input.title, memberUserIds: input.participantUserIds,
+    });
+    await ensureActiveOrganizationUsers(tx, principal.organizationId, normalized.sortedMembers, 'TARGET_INVALID');
+    const rows = (await tx`
+      insert into rooms (organization_id, kind, title, created_by, member_history_policy)
+      values (${principal.organizationId}, 'meeting', ${normalized.title}, ${principal.userId}, 'full')
+      returning id
+    `) as unknown as { id: string }[];
+    const roomId = rows[0]?.id;
+    if (!roomId) throw new Error('meeting room insert failed');
+    for (const userId of normalized.sortedMembers) {
+      await this.#insertMembership(tx, roomId, userId, 1, userId === principal.userId ? 'owner' : 'member', 0);
+    }
+    await appendEvent(tx, {
+      streamKey: roomStreamKey(roomId), type: 'room.created', actorUserId: principal.userId,
+      entityType: 'room', entityId: roomId,
+      payload: { roomId, kind: 'meeting', title: normalized.title,
+        memberUserIds: normalized.sortedMembers, membershipGeneration: '1' },
+    });
+    return roomId;
+  }
+
   async listRooms(
     principal: NetworkPrincipal,
     input: ListRoomsInput = {},
@@ -329,6 +362,7 @@ export class RoomService {
       ) last_msg on true
       where r.organization_id = ${principal.organizationId}
         and r.status = 'active'
+        and r.kind <> 'meeting'
         and (
           ${projectId}::uuid is null
           or (
@@ -427,6 +461,7 @@ export class RoomService {
         ) last_msg on true
         where r.organization_id = ${principal.organizationId}
           and r.status = 'active'
+          and r.kind <> 'meeting'
           and (
             ${projectId}::uuid is null
             or (
@@ -601,6 +636,10 @@ export class RoomService {
     await this.#db.begin(async (tx) => {
       const access = await loadRoomAccess(tx, principal, roomId, true);
       requireRepresentativeWriter(access);
+      if (access.room.kind === 'meeting') {
+        await loadMeetingWriteState(tx, roomId);
+        throw new AppError('INVALID_ARGUMENT', '请通过会议参与者接口管理成员');
+      }
       const rows = (await tx`
         select * from room_memberships
         where room_id = ${roomId} and user_id = ${userId} and left_at is null
@@ -781,7 +820,7 @@ export class RoomService {
     const eventHead = await currentStreamHead(tx, roomStreamKey(roomId));
     const policies = (await tx`
       select kind, member_history_policy from rooms where id = ${roomId} limit 1
-    `) as unknown as { kind: 'direct' | 'group'; member_history_policy: 'from_join' | 'full' }[];
+    `) as unknown as { kind: 'direct' | 'group' | 'meeting'; member_history_policy: 'from_join' | 'full' }[];
     const policy = policies[0];
     // V1 parity: the founder (joined_seq 0) keeps the whole room readable;
     // later joins start at the next sequence after their join point.
@@ -866,6 +905,7 @@ export class RoomService {
       readableFromSeq: seqString(access.membership.readable_from_seq),
       unreadFromSeq,
       projectId: projectRows[0]?.project_id ?? null,
+      meeting: access.room.kind === 'meeting' ? await roomMeetingRef(tx, access.room.id) : null,
       policies: roomPoliciesFromRow(access.room),
       policyRevision: seqString(access.room.policy_revision),
       myRoleRevision: seqString(access.membership.role_revision),

@@ -19,6 +19,37 @@ export interface RoomAccess {
   readonly representativeReadOnly: boolean;
 }
 
+export interface MeetingWriteState {
+  readonly meetingId: string;
+  readonly parentRoomId: string;
+  readonly status: 'active' | 'archived';
+}
+
+export async function loadMeetingWriteState(
+  tx: DbExecutor,
+  roomId: string,
+): Promise<MeetingWriteState | null> {
+  const rows = (await tx`
+    select id, parent_room_id, status from meetings where room_id = ${roomId}
+  `) as unknown as { id: string; parent_room_id: string; status: 'active' | 'archived' }[];
+  const row = rows[0];
+  if (!row) return null;
+  if (row.status !== 'active') {
+    throw new AppError('MEETING_ARCHIVED', '会议已结束，不能继续发送或修改内容。');
+  }
+  return { meetingId: row.id, parentRoomId: row.parent_room_id, status: row.status };
+}
+
+/** 会议投递先锁房间，避免归档与 final reply/retry 的逆序锁。 */
+export async function lockMeetingDeliveryRoom(tx: DbExecutor, deliveryId: string): Promise<void> {
+  await tx`
+    select r.id from rooms r
+    join deliveries d on d.room_id = r.id
+    where d.id = ${deliveryId} and r.kind = 'meeting'
+    for update of r
+  `;
+}
+
 type ProjectRole = 'owner' | 'admin' | 'member' | 'viewer';
 type RoomRole = 'owner' | 'admin' | 'member';
 

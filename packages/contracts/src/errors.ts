@@ -19,6 +19,7 @@ export const ERROR_CODES = [
   'RESET_REQUIRED',
   'STALE_REVISION',
   'AGENT_UNAVAILABLE',
+  'MEETING_ARCHIVED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -40,6 +41,7 @@ export const ERROR_HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   RESET_REQUIRED: 409,
   STALE_REVISION: 409,
   AGENT_UNAVAILABLE: 409,
+  MEETING_ARCHIVED: 409,
 };
 
 export interface ErrorDetail {

@@ -103,12 +103,17 @@ export async function appendDeliveryStateEvent(
   tx: DbExecutor,
   input: DeliveryStateEventInput,
 ): Promise<void> {
+  const meetingRows = input.roomId === null ? [] : (await tx`
+    select id, parent_room_id from meetings where room_id = ${input.roomId}
+  `) as unknown as { id: string; parent_room_id: string }[];
+  const meeting = meetingRows[0];
   const payload: Record<string, unknown> = {
     deliveryId: input.deliveryId,
     messageId: input.messageId,
     sourceMessageId: input.messageId,
     roomId: input.roomId,
     recipientUserId: input.recipientUserId,
+    ...(meeting === undefined ? {} : { meetingId: meeting.id, parentRoomId: meeting.parent_room_id }),
     status: input.status,
     ...(input.previousStatus === undefined || input.previousStatus === null
       ? {}

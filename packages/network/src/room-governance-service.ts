@@ -14,6 +14,7 @@ import type {
 } from './contracts.ts';
 import {
   loadRoomAccess,
+  loadMeetingWriteState,
   loadRoomMembers,
   requireRepresentativeWriter,
   requireRoomRole,
@@ -386,6 +387,13 @@ export class RoomGovernanceService {
     const transferredTo = await this.#db.begin(async (tx) => {
       const access = await loadRoomAccess(tx, principal, roomId, true);
       let successor: string | null = null;
+      if (access.room.kind === 'meeting') {
+        await loadMeetingWriteState(tx, roomId);
+        if (principal.kind !== 'human') throw new AppError('FORBIDDEN', 'Agent 不能主动退出会议');
+        if (access.membership.role === 'owner') {
+          throw new AppError('INVALID_ARGUMENT', '请结束会议而不是退出');
+        }
+      }
       if (access.room.kind === 'group' && access.membership.role === 'owner') {
         const others = (await tx`
           select id, user_id, role from room_memberships

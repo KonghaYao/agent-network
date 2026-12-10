@@ -1,4 +1,5 @@
 export * from './contracts.ts';
+export { loadRoomAccess, loadMeetingWriteState } from './access.ts';
 export {
   type MessageAttachmentPort,
   type PreparedMessageAttachment,

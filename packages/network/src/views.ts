@@ -18,6 +18,7 @@ import type {
   RoomAnnouncement,
   RoomCapabilities,
   RoomKind,
+  RoomMeetingRef,
   RoomMemberView,
   RoomPolicies,
   RoomStatus,
@@ -85,6 +86,8 @@ export interface MemberRow extends MembershipRow {
 }
 
 export interface MessageRow {
+  readonly system_kind?: 'meeting_summary' | null;
+  readonly meeting_id?: string | null;
   readonly id: string;
   readonly room_id: string;
   readonly sender_user_id: string;
@@ -358,6 +361,21 @@ export function roomAnnouncementFromRow(
   };
 }
 
+export async function roomMeetingRef(tx: DbExecutor, roomId: string): Promise<RoomMeetingRef | null> {
+  const rows = (await tx`
+    select id, parent_room_id, title, status, ended_at, summary_status
+    from meetings where room_id = ${roomId}
+  `) as unknown as {
+    id: string; parent_room_id: string; title: string; status: 'active' | 'archived';
+    ended_at: Date | string | null; summary_status: RoomMeetingRef['summaryStatus'];
+  }[];
+  const row = rows[0];
+  return row ? {
+    meetingId: row.id, parentRoomId: row.parent_room_id, title: row.title,
+    status: row.status, endedAt: dateString(row.ended_at), summaryStatus: row.summary_status,
+  } : null;
+}
+
 export function messageView(
   row: MessageRow,
   targets: readonly TargetRow[],
@@ -375,6 +393,8 @@ export function messageView(
     clientMessageId: row.client_message_id,
     body: row.body,
     bodyFormat: row.body_format,
+    systemKind: row.system_kind ?? null,
+    meetingId: row.meeting_id ?? null,
     replyToMessageId: row.reply_to_message_id,
     rootId: row.root_id,
     hop: row.hop,

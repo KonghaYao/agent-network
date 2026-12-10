@@ -28,6 +28,7 @@ import {
 } from './message-attachments.ts';
 import {
   loadRoomAccess,
+  loadMeetingWriteState,
   loadTargetMemberships,
   requireMembershipGeneration,
   requireRepresentativeWriter,
@@ -112,6 +113,13 @@ export class MessageService {  readonly #db: Db;
   ): Promise<SendMessageResult> {
     const roomId = parseUuid(roomIdInput, 'roomId');
     const normalized = normalizeSend(input);
+    if (normalized.attachments.length > 0) {
+      const access = await loadRoomAccess(this.#db, principal, roomId);
+      if (access.room.kind === 'meeting') {
+        await loadMeetingWriteState(this.#db, roomId);
+        throw new AppError('INVALID_ARGUMENT', '会议不支持附件');
+      }
+    }
     // ACD calls stay outside the transaction that allocates room_seq. The
     // immutable metadata is then inserted together with the message.
     const prepared =
@@ -130,6 +138,10 @@ export class MessageService {  readonly #db: Db;
       const access = await loadRoomAccess(tx, principal, roomId, true);
       requireRepresentativeWriter(access);
       requireMembershipGeneration(access.membership, normalized.senderGeneration ?? undefined);
+      const meeting = access.room.kind === 'meeting' ? await loadMeetingWriteState(tx, roomId) : null;
+      if (access.room.kind === 'meeting' && normalized.attachments.length > 0) {
+        throw new AppError('INVALID_ARGUMENT', '会议不支持附件');
+      }
       // Group policy: when members may not post, only owner/admin can send.
       if (
         access.room.kind === 'group' &&
@@ -226,7 +238,7 @@ export class MessageService {  readonly #db: Db;
       // an Agent's explicit empty list still suppresses parsing and prevents
       // receipt text from dispatching someone.
       const shouldResolveTextTargets =
-        access.room.kind === 'group' &&
+        (access.room.kind === 'group' || (access.room.kind === 'meeting' && principal.kind === 'human')) &&
         (normalized.targetsProvided === false ||
           (normalized.targets.length === 0 && principal.kind === 'human'));
       let targets: readonly NormalizedTarget[] = normalized.targets;
@@ -479,6 +491,7 @@ export class MessageService {  readonly #db: Db;
             .filter((target) => target.invoke)
             .map((target) => target.userId),
           attachmentFileRefIds: attachmentRefIds,
+          ...(meeting === null ? {} : { meetingId: meeting.meetingId }),
         },
       });
 
@@ -542,6 +555,7 @@ export class MessageService {  readonly #db: Db;
             senderUserId: principal.userId,
             recipientUserId: target.userId,
             status: 'pending',
+            ...(meeting === null ? {} : { meetingId: meeting.meetingId, parentRoomId: meeting.parentRoomId }),
           },
         });
       }
@@ -574,12 +588,52 @@ export class MessageService {  readonly #db: Db;
     return result;
   }
 
-  /**
-   * V1 `delivery_complete.final_body`: insert the final reply inside the
-   * caller's transaction so the message and the delivery's completed state
-   * commit or roll back together. The reply never dispatches new work; it
-   * only continues the source message's root/hop chain.
-   */
+  async sendMeetingSummaryMessage(
+    principal: NetworkPrincipal,
+    roomIdInput: string,
+    input: { readonly meetingId: string; readonly clientMessageId: string; readonly body: string },
+  ): Promise<SendMessageResult> {
+    const roomId = parseUuid(roomIdInput, 'roomId');
+    const meetingId = parseUuid(input.meetingId, 'meetingId');
+    const normalized = normalizeSend({ clientMessageId: input.clientMessageId, body: input.body, bodyFormat: 'text', targets: [] });
+    const result = await this.#db.begin(async (tx) => {
+      const access = await loadRoomAccess(tx, principal, roomId, true);
+      const meetings = (await tx`
+        select id from meetings where id = ${meetingId} and parent_room_id = ${roomId}
+          and created_by_user_id = ${principal.userId} and status = 'archived' and summary_status = 'ready'
+      `) as unknown as { id: string }[];
+      if (principal.kind !== 'human' || principal.representative !== undefined || access.room.kind !== 'group' || !meetings[0]) {
+        throw new AppError('FORBIDDEN', '只有会议创建者可以发送已就绪的会议纪要通知');
+      }
+      const existing = (await tx`select id from messages where meeting_id = ${meetingId}`) as unknown as { id: string }[];
+      if (existing[0]) return this.#replay(tx, existing[0].id, true, principal.userId, access.membership.readable_from_seq);
+      const messageId = crypto.randomUUID();
+      const sequences = (await tx`
+        update rooms set head_seq = head_seq + 1, last_message_seq = head_seq + 1,
+          last_message_at = clock_timestamp(), updated_at = clock_timestamp()
+        where id = ${roomId} returning head_seq
+      `) as unknown as { head_seq: string }[];
+      const roomSeq = sequences[0]?.head_seq;
+      if (roomSeq === undefined) throw new Error('room sequence allocation failed');
+      await tx`
+        insert into messages (id, room_id, sender_user_id, room_seq, client_message_id,
+          content_hash, body, body_format, system_kind, meeting_id)
+        values (${messageId}, ${roomId}, ${principal.userId}, ${String(roomSeq)},
+          ${normalized.clientMessageId}, ${normalized.contentHash}, ${normalized.body}, 'text', 'meeting_summary', ${meetingId})
+      `;
+      await appendEvent(tx, {
+        streamKey: roomStreamKey(roomId), type: 'room.message.created', actorUserId: principal.userId,
+        entityType: 'message', entityId: messageId,
+        payload: { messageId, roomId, roomSeq: String(roomSeq), senderUserId: principal.userId,
+          systemKind: 'meeting_summary', meetingId, mentionUserIds: [], invokeUserIds: [], attachmentFileRefIds: [] },
+      });
+      return this.#replay(tx, messageId, false, principal.userId, access.membership.readable_from_seq);
+    });
+    this.#notifyCommitted(result);
+    return result;
+  }
+
+  /** 最终回复与 delivery 终态共享事务，且绝不隐式派发新工作。 */
   async insertFinalReplyInTransaction(
     tx: DbExecutor,
     principal: NetworkPrincipal,
@@ -604,6 +658,7 @@ export class MessageService {  readonly #db: Db;
 
     const access = await loadRoomAccess(tx, principal, roomId, true);
     requireRepresentativeWriter(access);
+    const meeting = access.room.kind === 'meeting' ? await loadMeetingWriteState(tx, roomId) : null;
     const replies = (await tx`
       select id, room_seq, tombstone, root_id, hop
       from messages
@@ -696,6 +751,7 @@ export class MessageService {  readonly #db: Db;
         invokeUserIds: [],
         attachmentFileRefIds: [],
         finalDelivery: true,
+        ...(meeting === null ? {} : { meetingId: meeting.meetingId }),
       },
     });
 
@@ -1084,6 +1140,7 @@ export class MessageService {  readonly #db: Db;
       this.#requireReadableMessage(access, header);
       const message = await this.#lockMessage(tx, messageId);
       if (!message) throw new AppError('NOT_FOUND', 'Message not found');
+      if (access.room.kind === 'meeting') await loadMeetingWriteState(tx, header.room_id);
 
       if (message.tombstone) {
         return this.#messageViewById(

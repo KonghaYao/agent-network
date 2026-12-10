@@ -20,6 +20,7 @@ describe('error contract', () => {
       'RESET_REQUIRED',
       'STALE_REVISION',
       'AGENT_UNAVAILABLE',
+      'MEETING_ARCHIVED',
     ]);
   });
 
@@ -41,6 +42,7 @@ describe('error contract', () => {
       RESET_REQUIRED: 409,
       STALE_REVISION: 409,
       AGENT_UNAVAILABLE: 409,
+      MEETING_ARCHIVED: 409,
     });
   });
 

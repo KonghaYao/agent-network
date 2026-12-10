@@ -53,6 +53,7 @@ describeDb('coordinator bindings and tokens (real PostgreSQL)', () => {
       '0015_message_search.sql',
       '0016_room_policies.sql',
       '0017_attachment_cleanup.sql',
+      '0018_meetings.sql',
     ]);
     const second = await runMigrations(db);
     expect(second.applied).toEqual([]);

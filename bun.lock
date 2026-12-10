@@ -199,6 +199,15 @@
       "name": "@webots/kernel",
       "version": "0.1.0",
     },
+    "packages/meetings": {
+      "name": "@webots/meetings",
+      "version": "0.1.0",
+      "dependencies": {
+        "@webots/contracts": "workspace:*",
+        "@webots/db": "workspace:*",
+        "@webots/network": "workspace:*",
+      },
+    },
     "packages/network": {
       "name": "@webots/network",
       "version": "0.1.0",
@@ -713,6 +722,8 @@
     "@webots/identity": ["@webots/identity@workspace:packages/identity"],
 
     "@webots/kernel": ["@webots/kernel@workspace:packages/kernel"],
+
+    "@webots/meetings": ["@webots/meetings@workspace:packages/meetings"],
 
     "@webots/network": ["@webots/network@workspace:packages/network"],
 

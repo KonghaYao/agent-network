@@ -112,6 +112,7 @@ describe('loadMigrations', () => {
       '0015_message_search.sql',
       '0016_room_policies.sql',
       '0017_attachment_cleanup.sql',
+      '0018_meetings.sql',
     ]);
     expect(migrations[0]?.checksum).toMatch(/^[0-9a-f]{64}$/);
 
@@ -403,6 +404,16 @@ describe('loadMigrations', () => {
     expect(cleanup?.sql).toContain('UNIQUE (space_id, acd_file_id, acd_version_id)');
     expect(cleanup?.sql).toContain('CREATE INDEX attachment_uploads_cleanup_idx');
     expect(cleanup?.sql).toContain('CREATE INDEX file_refs_acd_file_idx');
+  });
+
+  test('loads 0018 with meetings and summary notification constraints', async () => {
+    const migration = (await loadMigrations()).find((item) => item.version === '0018_meetings.sql');
+    for (const table of ['meetings']) expect(migration?.sql).toContain(`CREATE TABLE ${table} `);
+    for (const name of ['messages_meeting_summary_key', 'messages_meeting_parent_fkey', 'messages_meeting_shape_check',
+      'meetings_parent_org_fkey', 'meetings_room_org_fkey', 'coordinator_runs_source_meeting_check']) {
+      expect(migration?.sql).toContain(name);
+    }
+    expect(migration?.sql).toContain('source_meeting_id uuid REFERENCES meetings(id)');
   });
 
   test('orders migrations by file name, not directory order', async () => {

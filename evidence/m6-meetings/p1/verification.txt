@@ -1,0 +1,41 @@
+WeBots V2 会议 P1 实现验证
+工作区：/Users/konghayao/code/ai/webots-next-worktrees/web-next
+分支/基线：v2 / 029281e
+隔离数据库：127.0.0.1:55432 / webots_meetings_test（不记录凭据）
+未访问 :55434；未部署、push 或 commit。
+
+1. 迁移
+命令：DATABASE_URL=<隔离库连接串> bun run db:migrate（连续两次）
+首次尝试因空库缺少 webots schema 失败；仅在该隔离库创建 schema 后重试。
+随后发现 0018 的 CHECK 自动命名与显式命名冲突，修改尚未应用的 0018 后重试成功。
+成功的第一次：{"ok":true,"applied":["0018_meetings.sql"],"skipped":["0001_identity_project.sql","0002_files.sql","0003_network_core.sql","0004_device_connections.sql","0005_project_board.sql","0006_file_refs_foreign_keys.sql","0007_coordinator.sql","0008_agent_management.sql","0009_social_governance.sql","0010_room_workspace.sql","0011_task_personal_hides.sql","0012_contact_annotations.sql","0013_coordinator_proactive.sql","0014_message_thread_quote.sql","0015_message_search.sql","0016_room_policies.sql","0017_attachment_cleanup.sql"]}
+成功的第二次：ok=true，applied=[]，skipped 为 0001–0018 全部迁移。
+额外回归：在同一测试库的新临时 schema 上执行 0001–0017，插入旧 group/direct/message 行，再执行 0018，验证旧行和正文未改变、新列均 null；完成后仅删除本测试临时 schema。测试通过。
+
+2. 最终验证命令（均在上述工作区执行）
+bun install：成功，更新 workspace lockfile，无新外部依赖。
+bun run typecheck：成功，exit 0。
+TEST_DATABASE_URL=<隔离库连接串> bun test packages/meetings packages/network packages/db：49 pass，138 skip，0 fail；187 tests / 14 files；exit 0。
+bun test packages/contracts/src/errors.test.ts apps/server/src/mcp/network-tools.test.ts：12 pass，0 fail；12 tests / 2 files；exit 0。
+git diff --check：无输出，exit 0。
+
+3. 覆盖
+新增 15 项：meetings 生命周期 5、本地纪要/通知 3、minutes 单元 3、network meeting room 4。
+包含创建幂等、主群 head/未读隔离、成员/策略/上限、Coordinator Agent 排除、invoke 2 Agent、claim/send/final reply、Agent @不级联、pending/claimed 取消和 attempt/计数、归档只读/仍可读、权限隔离、全局列表/搜索隐藏与 room exact/fuzzy 搜索、并发 send/end+finish/end+claim/end、inline 确定性纪要、并发通知唯一/无 targets/无 delivery、失败重试、创建者离群后的永久通知错误、0018 旧行升级兼容。
+138 个旧集成测试因各自硬编码数据库名保护而跳过；没有修改其保护或切换数据库，不将 skip 计为通过。
+
+4. 调试中发现并修正
+测试 fixture 补齐 organizations / organization_members 的 status、synced_at 等必填字段。
+Bun expect(...).rejects 与 postgres lazy query 的组合导致两个测试进程持续等待；两次运行被明确 TERM 并确认退出（143）。改为先 await SQL.catch，再断言错误码。
+重复运行遗留 pending 纪要超过 batch 上限；summary 测试前置用正式 worker 有界清空旧任务，避免把 batch 语义误判为错误。
+临时升级 schema 的 search_path 包含现有 webots，以复用已安装的 pg_trgm operator class。
+
+5. 验证界限
+P1 只做领域服务与 network 底座；没有 HTTP/BFF、MCP payload wiring、上传/workspace retry 路由守卫、前端、定时器、Coordinator、Library、TTL 或重启恢复。
+会议消息发送已拒绝附件；上传/workspace retry 的 HTTP 守卫按 P2 清单保留。
+未做浏览器/e2e、Logto/ACD/Swarm 实际调用、数据库故障注入、长时压力测试。
+end 仅提交归档及持久化 summary 待处理状态；调用者显式调用 summary.runOnce，P2 再接路由和定时器。
+本地 provider 不做外部 I/O，领取和 ready 在同一事务完成，不持久化中间 generating 状态；P3 再加入外部 provider lease。
+
+最终通过输出的工具原件（本机临时文件，不含数据库连接串）：
+/var/folders/d5/gpfmkm2s4sqgwz5wwnj44p500000gn/T/peri-tool-output-598c6800-de2d-4894-8e1c-d7d46caf0726/peri-tool-output-3131728b-c394-4905-9f9d-fd4c6d7f4c03.txt

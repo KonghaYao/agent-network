@@ -50,6 +50,8 @@ function message(body: string): MessageView {
     clientMessageId: 'client-1',
     body,
     bodyFormat: 'text',
+    systemKind: null,
+    meetingId: null,
     replyToMessageId: null,
     rootId: null,
     hop: 0,

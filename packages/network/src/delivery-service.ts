@@ -19,6 +19,8 @@ import type {
 import {
   ensureDeliveryMembership,
   loadRoomAccess,
+  loadMeetingWriteState,
+  lockMeetingDeliveryRoom,
   lockDelivery,
   requireDeviceBindingForClaim,
   requireDeviceConnection,
@@ -538,11 +540,37 @@ export class DeliveryService {
     );
   }
 
-  /**
-   * Cancel unfinished work. The recipient, the message sender and the room
-   * owner may cancel, matching V1. A terminal delivery is never touched:
-   * `cancelled` is idempotent, while completed/failed returns CONFLICT.
-   */
+  /** 调用方持有会议房间锁，取消投递与归档必须原子提交。 */
+  async cancelOpenForRoomInTransaction(
+    tx: DbExecutor,
+    input: { readonly roomId: string; readonly actorUserId: string; readonly reason: 'meeting_ended' },
+  ): Promise<void> {
+    const open = (await tx`
+      select * from deliveries where room_id = ${input.roomId} and status in ('pending', 'claimed')
+      order by recipient_user_id, id for update
+    `) as unknown as DeliveryRow[];
+    for (const delivery of open) {
+      await tx`
+        update deliveries set status = 'cancelled', claim_id = null,
+          claimed_by_user_id = null, claimed_by_device_id = null, claimed_by_connection_id = null,
+          claimed_at = null, lease_expires_at = null, next_attempt_at = null,
+          cancelled_at = clock_timestamp(), updated_at = clock_timestamp(), last_error = ${input.reason}
+        where id = ${delivery.id}
+      `;
+      if (delivery.status === 'pending') {
+        await adjustInboxPendingCount(tx, delivery.recipient_user_id, -1);
+      } else {
+        await tx`
+          update delivery_attempts set outcome = 'cancelled', finished_at = clock_timestamp(), report = ${input.reason}
+          where delivery_id = ${delivery.id} and attempt = ${delivery.attempt} and outcome is null
+        `;
+      }
+      await this.#appendDeliveryEvent(tx, input.actorUserId, 'cancelled', delivery, {
+        status: 'cancelled', previousStatus: delivery.status, reason: input.reason,
+      });
+    }
+  }
+
   async cancel(
     principal: NetworkPrincipal,
     deliveryIdInput: string,
@@ -630,7 +658,9 @@ export class DeliveryService {
         : parseUuid(input.claimId, 'claimId');
 
     return this.#db.begin(async (tx) => {
+      await lockMeetingDeliveryRoom(tx, deliveryId);
       const delivery = await this.#loadControllableDelivery(tx, principal, deliveryId);
+      if (delivery.room_id !== null) await loadMeetingWriteState(tx, delivery.room_id);
       if (delivery.attempt !== attempt) {
         throw new AppError('STALE_ATTEMPT', 'The claim was superseded by another attempt');
       }
@@ -931,7 +961,9 @@ export class DeliveryService {
     const report = optionalString(input.report, 'report', NETWORK_LIMITS.reportMax);
 
     return this.#db.begin(async (tx) => {
+      await lockMeetingDeliveryRoom(tx, deliveryId);
       const delivery = await lockDelivery(tx, principal, deliveryId);
+      if (delivery.room_id !== null) await loadMeetingWriteState(tx, delivery.room_id);
       requireCurrentAttempt(delivery, attempt, claimId);
 
       if (input.finalBody !== undefined && input.finalBody !== null) {

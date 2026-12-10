@@ -1,6 +1,15 @@
 import type { RepresentativeScope } from '@webots/contracts';
 
-export type RoomKind = 'direct' | 'group';
+export type RoomKind = 'direct' | 'group' | 'meeting';
+
+export interface RoomMeetingRef {
+  readonly meetingId: string;
+  readonly parentRoomId: string;
+  readonly title: string;
+  readonly status: 'active' | 'archived';
+  readonly endedAt: string | null;
+  readonly summaryStatus: 'pending' | 'generating' | 'ready' | 'failed';
+}
 export type RoomStatus = 'active' | 'dissolved';
 export type MessageBodyFormat = 'markdown' | 'text';
 export type DeliveryStatus = 'pending' | 'claimed' | 'completed' | 'failed' | 'cancelled';
@@ -81,6 +90,7 @@ export interface RoomSummary {
 }
 
 export interface RoomDetail extends RoomSummary {
+  readonly meeting: RoomMeetingRef | null;
   readonly members: readonly RoomMemberView[];
   /** First room sequence this member may read; earlier history is not visible. */
   readonly readableFromSeq: string;
@@ -239,6 +249,8 @@ export interface MessageQuoteView {
 }
 
 export interface MessageView {
+  readonly systemKind: 'meeting_summary' | null;
+  readonly meetingId: string | null;
   readonly id: string;
   readonly roomId: string;
   readonly senderUserId: string;

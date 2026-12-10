@@ -572,6 +572,7 @@ export class MessageSearchService {
         ) peer on r.kind = 'direct'
         where r.organization_id = ${run.principal.organizationId}
           and r.status = 'active'
+          and r.kind <> 'meeting'
           and m.room_seq >= greatest(rm.readable_from_seq, req.readable_from_seq)
           and m.created_at <= ${run.snapshotAt}::timestamptz
           and m.tombstone = false
@@ -635,6 +636,7 @@ export class MessageSearchService {
       ) peer on r.kind = 'direct'
       where r.organization_id = ${run.principal.organizationId}
         and r.status = 'active'
+        and r.kind <> 'meeting'
         and m.room_seq >= greatest(rm.readable_from_seq, req.readable_from_seq)
         and m.created_at <= ${run.snapshotAt}::timestamptz
         and m.tombstone = false

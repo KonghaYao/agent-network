@@ -154,6 +154,7 @@ export class SearchService {
       ) peer on r.kind = 'direct'
       where r.organization_id = ${principal.organizationId}
         and r.status = 'active'
+        and r.kind <> 'meeting'
         and (
           ${projectId}::uuid is null
           or (
@@ -209,6 +210,7 @@ export class SearchService {
       join users u on u.id = msg.sender_user_id
       where r.organization_id = ${principal.organizationId}
         and r.status = 'active'
+        and r.kind <> 'meeting'
         and msg.room_seq >= greatest(m.readable_from_seq, req.readable_from_seq)
         and msg.tombstone = false
         and (
