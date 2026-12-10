@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-10",
+  "app": "https://tmp-1.peri-code.dev",
+  "image": "webots-next-app:m6-40-meeting-mention",
+  "account": "m6_jia",
+  "room": "00b91a1c-8966-4701-b5f9-d984c304cec0 (user-test 项目群)",
+  "meeting_id": "97aea8f1-ca52-48c8-9b0c-4f28834d1dcd",
+  "results": [
+    {"name": "create_one_click", "ok": true},
+    {"name": "starts_solo", "ok": true, "detail": "1 位参与者 · 甲 发起"},
+    {"name": "mention_picked", "ok": true, "detail": "Coordinator · konghayao + 乙"},
+    {"name": "send_request", "ok": true, "detail": "POST messages 200"},
+    {"name": "message_visible", "ok": true},
+    {"name": "participants_grew", "ok": true, "detail": "3 位参与者"},
+    {"name": "archived", "ok": true},
+    {"name": "composer_hidden", "ok": true},
+    {"name": "mobile_no_overflow", "ok": true, "detail": "overflow=0"},
+    {"name": "console_clean", "ok": true, "detail": "仅有登录前 /api/me 401，属预期引导"}
+  ],
+  "db": {
+    "participants": ["甲(owner)", "乙(human)", "Coordinator · konghayao(agent)"],
+    "delivery": "Coordinator invoke delivery 创建后在结束时取消",
+    "summary_status": "ready"
+  }
+}
