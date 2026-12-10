@@ -66,6 +66,8 @@ describe('PWA static routes', () => {
       '/',
       '/messages',
       '/messages/room-1',
+      '/meetings',
+      '/meetings/meeting-1',
       '/contacts',
       '/projects',
       '/projects/project-1/board',

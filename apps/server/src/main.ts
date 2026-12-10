@@ -11,6 +11,7 @@ import { createDb } from '@webots/db';
 import { createFileService, taskFileRefPort } from '@webots/files';
 import { LogtoClient, LogtoResourceVerifier } from '@webots/identity';
 import { createLogger } from '@webots/kernel';
+import { createMeetingService } from '@webots/meetings';
 import { createNetworkService, createTaskAssignmentPort } from '@webots/network';
 import { createSwarmClient } from '@webots/peri-swarm';
 import { createProjectService } from '@webots/project';
@@ -292,6 +293,8 @@ if (config.dependencies.swarmUrl !== undefined) {
   probes.swarm = swarmProbe(config.dependencies.swarmUrl);
 }
 
+const meetings = db === undefined || network === null ? null : createMeetingService(db, network);
+
 const app = createApp({
   config,
   logger,
@@ -318,6 +321,7 @@ const app = createApp({
         coordinator: coordinator.controller,
       }),
   network,
+  meetings,
   project,
   board,
   files,
@@ -358,10 +362,25 @@ const PROACTIVE_TICK_INTERVAL_MS = 5_000;
 // Orphan cleanup never blocks a send: it runs after startup and on a slow
 // timer, claims a bounded batch, and retries failures with backoff.
 const ATTACHMENT_CLEANUP_TICK_INTERVAL_MS = 60_000;
+const MEETING_SUMMARY_TICK_INTERVAL_MS = 2_000;
 let watchTimer: ReturnType<typeof setInterval> | null = null;
 let invokeTimer: ReturnType<typeof setInterval> | null = null;
 let proactiveTimer: ReturnType<typeof setInterval> | null = null;
 let attachmentCleanupTimer: ReturnType<typeof setInterval> | null = null;
+let meetingSummaryTimer: ReturnType<typeof setInterval> | null = null;
+
+if (meetings !== null) {
+  const runMeetingSummary = (): void => {
+    void meetings.summary.runOnce().catch((error: unknown) => {
+      logger.warn('meeting_summary_tick_failed', {
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
+    });
+  };
+  runMeetingSummary();
+  meetingSummaryTimer = setInterval(runMeetingSummary, MEETING_SUMMARY_TICK_INTERVAL_MS);
+  meetingSummaryTimer.unref();
+}
 
 if (files !== null) {
   const sweepOrphans = (): void => {
@@ -428,6 +447,7 @@ async function shutdown(signal: string): Promise<void> {
     if (invokeTimer !== null) clearInterval(invokeTimer);
     if (proactiveTimer !== null) clearInterval(proactiveTimer);
     if (attachmentCleanupTimer !== null) clearInterval(attachmentCleanupTimer);
+    if (meetingSummaryTimer !== null) clearInterval(meetingSummaryTimer);
     notifyMessageCommitted = null;
     await coordinator?.controller.stop();
     await mcp?.service.close();

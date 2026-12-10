@@ -5,6 +5,7 @@ import type { CoordinatorController } from '@webots/coordinator';
 import type { FileService } from '@webots/files';
 import { createLogger, type Logger } from '@webots/kernel';
 import type { NetworkService } from '@webots/network';
+import type { MeetingService } from '@webots/meetings';
 import type { ProjectService } from '@webots/project';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -31,6 +32,7 @@ import {
 } from './http/routes/mcp.ts';
 import { registerCoordinatorRoutes } from './http/routes/coordinator.ts';
 import { registerNetworkRoutes } from './http/routes/network.ts';
+import { registerMeetingRoutes } from './http/routes/meetings.ts';
 import type { WebStreamTiming } from './http/routes/network.ts';
 import { registerProjectRoutes } from './http/routes/projects.ts';
 import { registerWebRoutes } from './http/routes/web.ts';
@@ -62,6 +64,8 @@ export interface CreateAppOptions {
   readonly coordinator?: CoordinatorController | null;
   /** Network use cases; omitted leaves `/api/network/*` unregistered. */
   readonly network?: NetworkService | null;
+  /** Meeting use cases; omitted leaves `/api/meetings/*` unregistered. */
+  readonly meetings?: MeetingService | null;
   /** Test-only SSE timing overrides; production uses NETWORK_LIMITS. */
   readonly webStreamTiming?: WebStreamTiming;
   /** Project and Board use cases; both are required for `/api/projects` and `/api/tasks`. */
@@ -159,6 +163,15 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
       auth: options.auth,
       projectRoutesRegistered: projectRoutes !== null,
     });
+    if (options.meetings) {
+      registerMeetingRoutes(app, {
+        config: config.auth,
+        auth: options.auth,
+        agentAuthenticator: options.mcp?.authenticator ?? null,
+        meetings: options.meetings,
+        logger,
+      });
+    }
     if (options.agents) {
       registerAgentRoutes(app, {
         config: config.auth,

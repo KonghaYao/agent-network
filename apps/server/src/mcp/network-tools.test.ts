@@ -77,6 +77,7 @@ interface Calls {
 }
 
 function fakeNetwork(calls: Calls, overrides: {
+  roomDetail?: () => Promise<import('@webots/network').RoomDetail>;
   roomPage?: () => Promise<RoomPage>;
   search?: () => Promise<SearchPage>;
   getMessage?: () => Promise<MessageView>;
@@ -95,6 +96,7 @@ function fakeNetwork(calls: Calls, overrides: {
         };
       },
       getRoom: async () => {
+        if (overrides.roomDetail !== undefined) return overrides.roomDetail();
         throw new AppError('NOT_FOUND', 'Room not found');
       },
     },
@@ -146,7 +148,7 @@ function fakeNetwork(calls: Calls, overrides: {
               type: 'delivery.created',
               entityType: 'delivery',
               entityId: '55555555-5555-4555-8555-555555555555',
-              payload: {},
+              payload: { meetingId: '66666666-6666-4666-8666-666666666666', parentRoomId: ROOM_ID },
               createdAt: '2026-12-05T00:00:00.000Z',
             },
           ],
@@ -240,6 +242,54 @@ describe('Network MCP tools', () => {
         limit: 1,
         cursor: { sortMicros: '1000', id: ROOM_ID },
       });
+    });
+  });
+
+  test('includes meeting context in room detail payload', async () => {
+    const calls: Calls = {};
+    await withClient(fakeNetwork(calls, {
+      roomDetail: async () => ({
+        id: ROOM_ID,
+        organizationId: 'org_demo',
+        kind: 'meeting',
+        title: 'Meeting',
+        status: 'active',
+        headSeq: '0',
+        lastMessageSeq: '0',
+        lastMessageAt: null,
+        membershipGeneration: '1',
+        unreadCount: 0,
+        unreadFromSeq: null,
+        memberCount: 1,
+        directPeer: null,
+        lastMessagePreview: null,
+        lastMessageSenderName: null,
+        createdAt: '2026-12-05T00:00:00.000Z',
+        meeting: { meetingId: MESSAGE_ID, parentRoomId: AGENT_A, title: 'Meeting', status: 'archived', endedAt: null, summaryStatus: 'ready' },
+        members: [],
+        readableFromSeq: '0',
+        projectId: null,
+        policyRevision: '1',
+        myRoleRevision: '1',
+        policies: { memberMessage: 'members', memberInvite: 'owner_admin', memberHistory: 'full', memberJoin: 'approval', memberProfile: 'members', memberMentionAll: 'owner_admin' },
+        announcement: { body: '', revision: '0', updatedAt: null, updatedByUserId: null },
+        capabilities: { managePolicy: false, manageAnnouncement: false, mentionAll: false },
+      }),
+    }), async (client) => {
+      const result = payload(await client.callTool({ name: 'network_rooms', arguments: { room_id: ROOM_ID } }));
+      expect(result.room).toMatchObject({ meeting: { meeting_id: MESSAGE_ID, parent_room_id: AGENT_A, status: 'archived' } });
+    });
+  });
+
+  test('maps message meeting fields to the read payload', async () => {
+    const calls: Calls = {};
+    await withClient(fakeNetwork(calls), async (client) => {
+      const page = payload(await client.callTool({
+        name: 'network_read',
+        arguments: { room_id: ROOM_ID, limit: 1 },
+      }));
+      const messages = page.messages as Record<string, unknown>[];
+      expect(messages[0]).toMatchObject({ system_kind: null, meeting_id: null });
     });
   });
 
@@ -357,6 +407,11 @@ describe('Network MCP tools', () => {
       );
       expect(first.category).toBe('pending');
       expect(first.next_cursor).not.toBeNull();
+      const events = first.events as { payload: Record<string, unknown> }[];
+      expect(events[0]?.payload).toEqual({
+        meeting_id: '66666666-6666-4666-8666-666666666666',
+        parent_room_id: ROOM_ID,
+      });
       expect(calls.inbox).toMatchObject({ category: 'pending', limit: 1 });
 
       await client.callTool({

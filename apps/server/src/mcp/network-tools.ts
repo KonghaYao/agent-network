@@ -76,7 +76,7 @@ function registerRooms(server: McpServer, options: NetworkToolOptions): void {
     {
       title: 'Network rooms',
       description:
-        'List rooms visible to the authenticated user with cursor pagination. Pass room_id to read one room, its active members, the linked project and the caller\'s readable-from history boundary. Message attachments are returned as immutable version metadata.',
+        'List rooms visible to the authenticated user with cursor pagination. Pass room_id to read one room, its active members, linked project, meeting context and readable-from history boundary. Message attachments are returned as immutable version metadata.',
       inputSchema: schema,
       annotations: {
         readOnlyHint: true,
@@ -216,7 +216,7 @@ function registerRead(server: McpServer, options: NetworkToolOptions): void {
     {
       title: 'Network read',
       description:
-        'Read room messages with cursor pagination, or locate one message_id. Room pages return a bounded body preview; reading by message_id returns the full body in chunks with next_cursor/eof. History before the caller\'s membership boundary is not available.',
+        'Read room messages with cursor pagination, or locate one message_id. Room pages return a bounded body preview; reading by message_id returns the full body in chunks with next_cursor/eof. History before the caller\'s membership boundary is not available. Meeting summary messages include system_kind and meeting_id.',
       inputSchema: schema,
       annotations: {
         readOnlyHint: true,
@@ -350,7 +350,7 @@ function registerSend(server: McpServer, options: NetworkToolOptions): void {
     {
       title: 'Network send',
       description:
-        'Send a message or reply. mentions only notify; each explicit invoke target creates exactly one Delivery. client_message_id is the idempotency key; request_id additionally isolates the whole request. An Agent may attach its active claim: when reply_to_message_id is omitted the claimed delivery source message becomes the parent, continuing root/hop without changing delivery state. Returns stable message and delivery IDs.',
+        'Send a message or reply. mentions only notify; each explicit invoke target creates exactly one Delivery. client_message_id is the idempotency key; request_id additionally isolates the whole request. An Agent may attach its active claim: when reply_to_message_id is omitted the claimed delivery source message becomes the parent, continuing root/hop without changing delivery state. Sending to an archived meeting room returns MEETING_ARCHIVED. Returns stable message and delivery IDs.',
       inputSchema: schema,
       annotations: {
         readOnlyHint: false,
@@ -467,7 +467,7 @@ function registerInbox(server: McpServer, options: NetworkToolOptions): void {
             type: event.type,
             entity_type: event.entityType,
             entity_id: event.entityId,
-            payload: event.payload,
+            payload: inboxPayload(event.payload),
             created_at: event.createdAt,
           })),
           pending_count: page.pendingCount,
@@ -575,6 +575,14 @@ function roomDetailPayload(room: RoomDetail): Record<string, unknown> {
     ...roomSummaryPayload(room),
     readable_from_seq: room.readableFromSeq,
     project_id: room.projectId,
+    meeting: room.meeting === null ? null : {
+      meeting_id: room.meeting.meetingId,
+      parent_room_id: room.meeting.parentRoomId,
+      title: room.meeting.title,
+      status: room.meeting.status,
+      ended_at: room.meeting.endedAt,
+      summary_status: room.meeting.summaryStatus,
+    },
     policy_revision: room.policyRevision,
     my_role_revision: room.myRoleRevision,
     policies: {
@@ -615,6 +623,8 @@ function messageMetaPayload(message: MessageView): Record<string, unknown> {
     sender_user_id: message.senderUserId,
     sender_display_name: message.senderDisplayName,
     sender_kind: message.senderKind,
+    system_kind: message.systemKind,
+    meeting_id: message.meetingId,
     room_seq: message.roomSeq,
     client_message_id: message.clientMessageId,
     reply_to_message_id: message.replyToMessageId,
@@ -677,6 +687,18 @@ function messageMetaPayload(message: MessageView): Record<string, unknown> {
             updated_at: recipient.updatedAt,
           })),
         }),
+  };
+}
+
+function inboxPayload(value: Record<string, unknown>): Record<string, unknown> {
+  const meetingId = value.meetingId;
+  const parentRoomId = value.parentRoomId;
+  if (meetingId === undefined && parentRoomId === undefined) return value;
+  const { meetingId: _meetingId, parentRoomId: _parentRoomId, ...rest } = value;
+  return {
+    ...rest,
+    ...(meetingId === undefined ? {} : { meeting_id: meetingId }),
+    ...(parentRoomId === undefined ? {} : { parent_room_id: parentRoomId }),
   };
 }
 

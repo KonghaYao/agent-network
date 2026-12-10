@@ -29,6 +29,9 @@ export function registerWebRoutes(app: Hono<AppEnv>, webDistDir: string): void {
   // `/api/network/*`, so the HTML never discloses room existence.
   shellRoute(app, webDistDir, '/messages');
   shellRoute(app, webDistDir, '/messages/*');
+  // Meeting pages are a static shell; all metadata and transcript access stay in the API layer.
+  shellRoute(app, webDistDir, '/meetings');
+  shellRoute(app, webDistDir, '/meetings/*');
   // Contacts is a static shell too; the social graph and blocks stay behind
   // `/api/network/*` authorization.
   shellRoute(app, webDistDir, '/contacts');

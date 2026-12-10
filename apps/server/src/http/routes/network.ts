@@ -461,6 +461,8 @@ export function registerNetworkRoutes(
   });
 
   app.post('/api/network/rooms/:roomId/attachments', async (c) => {
+    const room = await network.rooms.getRoom(principalOf(c), c.req.param('roomId'));
+    if (room.kind === 'meeting') throw new AppError('INVALID_ARGUMENT', '会议不支持附件');
     const service = requireFiles(files);
     const contentLength = c.req.header('content-length');
     if (contentLength !== undefined && Number(contentLength) > 18 * 1024 * 1024) {
@@ -537,6 +539,8 @@ export function registerNetworkRoutes(
   });
 
   app.post('/api/network/rooms/:roomId/workspace/retry', async (c) => {
+    const room = await network.rooms.getRoom(principalOf(c), c.req.param('roomId'));
+    if (room.kind === 'meeting') throw new AppError('INVALID_ARGUMENT', '会议不支持附件');
     const service = requireFiles(files);
     const space = await service.roomWorkspaces.retry(
       principalOf(c),
