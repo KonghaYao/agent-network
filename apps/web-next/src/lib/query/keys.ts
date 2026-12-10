@@ -41,6 +41,14 @@ export const queryKeys = {
     all: ['coordinator'] as const,
     snapshot: (projectId: string) => [...queryKeys.coordinator.all, 'snapshot', projectId] as const,
   },
+  meetings: {
+    all: ['meetings'] as const,
+    list: (parentRoomId: string, status: string) =>
+      [...queryKeys.meetings.all, 'list', parentRoomId, status] as const,
+    detail: (meetingId: string) => [...queryKeys.meetings.all, 'detail', meetingId] as const,
+    eligibleAgents: (parentRoomId: string) =>
+      [...queryKeys.meetings.all, 'eligible-agents', parentRoomId] as const,
+  },
   rooms: {
     all: ['rooms'] as const,
     list: (limit: number) => [...queryKeys.rooms.all, 'list', limit] as const,

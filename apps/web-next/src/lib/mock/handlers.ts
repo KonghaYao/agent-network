@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import type { SendMessageInput } from '@/features/messages/api/types';
+import type { CreateMeetingInput } from '@/features/meetings/api/types';
 import type { TaskStatus } from '@/lib/api/types';
 import { mockMe } from './fixtures';
 import {
@@ -19,6 +20,14 @@ import {
   updateMockAnnotation,
 } from './contact-state';
 import {
+  addMockMeetingParticipant,
+  createMockMeeting,
+  endMockMeeting,
+  getMockMeeting,
+  listMockMeetingEligibleAgents,
+  listMockMeetings,
+  removeMockMeetingParticipant,
+  retryMockMeetingSummary,
   acceptMockInvitation as acceptMockRoomInvitation,
   approveMockJoinRequest,
   cancelMockInvitation,
@@ -112,6 +121,25 @@ function contactErrorResponse(error: unknown) {
 
 function roomIdOf(params: unknown): string {
   return String((params as { roomId?: string | string[] }).roomId ?? '');
+}
+
+function meetingIdOf(params: unknown): string {
+  return String((params as { meetingId?: string | string[] }).meetingId ?? '');
+}
+
+function meetingErrorResponse(kind: string) {
+  switch (kind) {
+    case 'not-found':
+      return errorResponse(404, 'NOT_FOUND', 'Meeting not found');
+    case 'forbidden':
+      return errorResponse(403, 'FORBIDDEN', 'Only the meeting creator can do this');
+    case 'limit':
+      return errorResponse(409, 'LIMIT', 'A group can have at most 5 active meetings');
+    case 'archived':
+      return errorResponse(409, 'MEETING_ARCHIVED', 'The meeting is archived');
+    default:
+      return errorResponse(400, 'INVALID_ARGUMENT', 'Invalid meeting request');
+  }
 }
 
 function messageIdOf(params: unknown): string {
@@ -959,10 +987,99 @@ export const handlers = [
     }
     return HttpResponse.json({ removed: unblockMockContact(userIdOf(params)) });
   }),
+  http.get('*/api/meetings/eligible-agents', ({ request }) => {
+    const parentRoomId = new URL(request.url).searchParams.get('parentRoomId') ?? '';
+    const agents = listMockMeetingEligibleAgents(parentRoomId);
+    if (agents === null) return errorResponse(404, 'NOT_FOUND', 'Parent room not found');
+    return HttpResponse.json({ agents });
+  }),
+  http.get('*/api/meetings', ({ request }) => {
+    const url = new URL(request.url);
+    const parentRoomId = url.searchParams.get('parentRoomId') ?? '';
+    const rawStatus = url.searchParams.get('status') ?? 'active';
+    if (rawStatus !== 'active' && rawStatus !== 'archived' && rawStatus !== 'all') {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'status is invalid');
+    }
+    const limit = Math.min(Number(url.searchParams.get('limit') ?? '20') || 20, 50);
+    const page = listMockMeetings(parentRoomId, rawStatus, limit, url.searchParams.get('cursor'));
+    if (page === null) return errorResponse(404, 'NOT_FOUND', 'Parent room not found');
+    return HttpResponse.json(page);
+  }),
+  http.post('*/api/meetings', async ({ request }) => {
+    if (request.headers.get('x-csrf-token') === null) {
+      return errorResponse(403, 'FORBIDDEN', 'CSRF token missing');
+    }
+    const body = (await request.json().catch(() => null)) as Partial<CreateMeetingInput> | null;
+    if (
+      body === null ||
+      typeof body.parentRoomId !== 'string' ||
+      typeof body.requestId !== 'string' ||
+      !Array.isArray(body.participantUserIds) ||
+      body.participantUserIds.some((userId) => typeof userId !== 'string')
+    ) {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'Invalid create meeting payload');
+    }
+    if (body.title !== undefined && typeof body.title !== 'string') {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'title must be a string');
+    }
+    const result = createMockMeeting({
+      parentRoomId: body.parentRoomId,
+      requestId: body.requestId,
+      participantUserIds: body.participantUserIds,
+      ...(body.title === undefined ? {} : { title: body.title }),
+    });
+    if (result.kind !== 'ok') return meetingErrorResponse(result.kind);
+    return HttpResponse.json({ meeting: result.meeting, replayed: false }, { status: 201 });
+  }),
+  http.get('*/api/meetings/:meetingId', ({ params }) => {
+    const meeting = getMockMeeting(meetingIdOf(params));
+    if (meeting === null) return errorResponse(404, 'NOT_FOUND', 'Meeting not found');
+    return HttpResponse.json({ meeting });
+  }),
+  http.post('*/api/meetings/:meetingId/end', ({ params, request }) => {
+    if (request.headers.get('x-csrf-token') === null) {
+      return errorResponse(403, 'FORBIDDEN', 'CSRF token missing');
+    }
+    const result = endMockMeeting(meetingIdOf(params));
+    if (result.kind !== 'ok') return meetingErrorResponse(result.kind);
+    return HttpResponse.json({ meeting: result.meeting, replayed: false });
+  }),
+  http.post('*/api/meetings/:meetingId/participants', async ({ params, request }) => {
+    if (request.headers.get('x-csrf-token') === null) {
+      return errorResponse(403, 'FORBIDDEN', 'CSRF token missing');
+    }
+    const body = (await request.json().catch(() => null)) as { userId?: unknown } | null;
+    if (body === null || typeof body.userId !== 'string') {
+      return errorResponse(400, 'INVALID_ARGUMENT', 'userId is required');
+    }
+    const result = addMockMeetingParticipant(meetingIdOf(params), body.userId);
+    if (result.kind !== 'ok') return meetingErrorResponse(result.kind);
+    return HttpResponse.json({ meeting: result.meeting });
+  }),
+  http.delete('*/api/meetings/:meetingId/participants/:userId', ({ params, request }) => {
+    if (request.headers.get('x-csrf-token') === null) {
+      return errorResponse(403, 'FORBIDDEN', 'CSRF token missing');
+    }
+    const result = removeMockMeetingParticipant(meetingIdOf(params), userIdOf(params));
+    if (result.kind !== 'ok') return meetingErrorResponse(result.kind);
+    return HttpResponse.json({ meeting: result.meeting });
+  }),
+  http.post('*/api/meetings/:meetingId/summary/retry', ({ params, request }) => {
+    if (request.headers.get('x-csrf-token') === null) {
+      return errorResponse(403, 'FORBIDDEN', 'CSRF token missing');
+    }
+    const result = retryMockMeetingSummary(meetingIdOf(params));
+    if (result.kind !== 'ok') return meetingErrorResponse(result.kind);
+    return HttpResponse.json({ meeting: result.meeting });
+  }),
   http.get('*/api/network/rooms', ({ request }) => {
     const url = new URL(request.url);
     const limit = Math.min(Number(url.searchParams.get('limit') ?? '50') || 50, 100);
-    return HttpResponse.json({ rooms: getNetworkState().rooms.slice(0, limit) });
+    return HttpResponse.json({
+      rooms: getNetworkState()
+        .rooms.filter((room) => room.kind !== 'meeting')
+        .slice(0, limit),
+    });
   }),
   http.post('*/api/network/rooms/direct', async ({ request }) => {
     if (request.headers.get('x-csrf-token') === null) {
@@ -1248,6 +1365,8 @@ export const handlers = [
         return errorResponse(400, 'TARGET_INVALID', 'Some targets are not active room members');
       case 'limit':
         return errorResponse(409, 'LIMIT', 'Too many targets');
+      case 'meeting-archived':
+        return errorResponse(409, 'MEETING_ARCHIVED', '会议已结束，不能继续发送消息');
       case 'conflict':
         return errorResponse(409, 'CONFLICT', 'clientMessageId was reused with different content');
       case 'invalid':

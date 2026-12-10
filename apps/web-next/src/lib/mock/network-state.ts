@@ -29,7 +29,15 @@ import type {
   SendMessageResult,
   TransferRoomOwnershipResult,
 } from '@/features/messages/api/types';
-import { mockContacts, mockRooms } from './fixtures';
+import { mockContacts, mockMeetingEligibleAgents, mockMeetingSeeds, mockRooms } from './fixtures';
+import type {
+  EligibleAgent,
+  MeetingDetailView,
+  MeetingParticipant,
+  MeetingSummary,
+  MeetingView,
+} from '@/features/meetings/api/types';
+import type { CreateMeetingInput } from '@/features/meetings/api/types';
 import {
   buildMessageSearchSnippet,
   findMessageSearchRanges,
@@ -138,10 +146,32 @@ const ROOM_LAST_BODY: Record<string, string> = {
   room_lin_ke: '下午三点方便一起过一下消息时间线的验收吗？',
 };
 
+interface MockMeetingRecord {
+  readonly id: string;
+  readonly parentRoomId: string;
+  readonly roomId: string;
+  readonly projectId: string | null;
+  title: string;
+  status: 'active' | 'archived';
+  readonly createdByUserId: string;
+  readonly createdByName: string;
+  readonly startedAt: string;
+  endedAt: string | null;
+  endedByUserId: string | null;
+  endedByName: string | null;
+  endReason: string | null;
+  participants: MeetingParticipant[];
+  summary: MeetingSummary;
+  summaryMarkdown: string | null;
+  notificationMessageId: string | null;
+}
+
 interface MockNetworkState {
   rooms: NetworkRoomSummary[];
   messages: Map<string, ChatMessage[]>;
   members: Map<string, RoomMember[]>;
+  meetings: MockMeetingRecord[];
+  meetingRequests: Map<string, string>;
   policies: Map<string, RoomPolicies>;
   announcements: Map<string, RoomAnnouncement>;
   readPositions: Map<string, string>;
@@ -218,6 +248,8 @@ function buildMessages(
       createdAt: new Date(base - (count - seq) * interval).toISOString(),
       targets: [],
       attachments: [],
+      systemKind: null,
+      meetingId: null,
     });
   }
 
@@ -227,6 +259,144 @@ function buildMessages(
 function preview(body: string): string {
   const oneLine = body.replace(/\s+/g, ' ').trim();
   return oneLine.length > 60 ? `${oneLine.slice(0, 60)}…` : oneLine;
+}
+
+function personName(userId: string): string | null {
+  for (const people of Object.values(ROOM_PEOPLE)) {
+    const person = people.find((item) => item.userId === userId);
+    if (person !== undefined) return person.displayName;
+  }
+  return null;
+}
+
+function emptyMeetingSummary(): MeetingSummary {
+  return {
+    status: 'pending',
+    storage: null,
+    fileRefId: null,
+    fileId: null,
+    libraryPath: null,
+    versionId: null,
+    readyAt: null,
+    errorCode: null,
+    errorMessage: null,
+    attempts: 0,
+  };
+}
+
+function seedMeeting(seed: (typeof mockMeetingSeeds)[number]): MockMeetingRecord {
+  const participants: MeetingParticipant[] = seed.participantUserIds.map((userId) => {
+    const person = Object.values(ROOM_PEOPLE)
+      .flat()
+      .find((item) => item.userId === userId);
+    return {
+      userId,
+      displayName: person?.displayName ?? personName(userId) ?? userId,
+      kind: person?.kind ?? (userId.startsWith('agent_') ? 'agent' : 'human'),
+      role: userId === seed.createdByUserId ? 'creator' : 'participant',
+      joinedAt: seed.startedAt,
+      leftAt: null,
+    };
+  });
+  return {
+    ...seed,
+    participants,
+    summary: {
+      ...emptyMeetingSummary(),
+      status: seed.summaryStatus,
+      storage: seed.summaryStorage,
+      readyAt: seed.summaryStatus === 'ready' ? (seed.endedAt ?? seed.startedAt) : null,
+      attempts: seed.summaryStatus === 'ready' ? 1 : 0,
+    },
+    summaryMarkdown: seed.summaryMarkdown,
+    notificationMessageId: null,
+  };
+}
+
+function meetingMembers(record: MockMeetingRecord): RoomMember[] {
+  return record.participants
+    .filter((participant) => participant.leftAt === null)
+    .map((participant) => ({
+      userId: participant.userId,
+      displayName: participant.displayName,
+      kind: participant.kind,
+      role: participant.userId === record.createdByUserId ? 'owner' : 'member',
+      generation: '1',
+      roleRevision: '1',
+      joinedAt: participant.joinedAt,
+    }));
+}
+
+function meetingMessages(record: MockMeetingRecord): ChatMessage[] {
+  const agents = record.participants.filter(
+    (participant) => participant.leftAt === null && participant.kind === 'agent',
+  );
+  if (agents.length === 0) return [];
+  const bodies =
+    record.status === 'archived'
+      ? ['回归结论已经整理完，纪要稍后同步。', '移动端路径也复测过了。']
+      : ['先确认今天要收口的两个验收点。', '我先把时间线和回执再看一遍。'];
+  return bodies.map((body, index) => {
+    const sender = agents[index % agents.length] ?? agents[0]!;
+    const seq = index + 1;
+    return {
+      id: `msg_${record.roomId}_${String(seq)}`,
+      roomId: record.roomId,
+      senderUserId: sender.userId,
+      senderDisplayName: sender.displayName,
+      senderKind: 'agent',
+      roomSeq: String(seq),
+      clientMessageId: `client_${record.roomId}_${String(seq)}`,
+      body,
+      bodyFormat: 'markdown',
+      replyToMessageId: null,
+      tombstone: false,
+      pinned: false,
+      recalledAt: null,
+      recalledByUserId: null,
+      createdAt: new Date(Date.parse(record.startedAt) + seq * 60_000).toISOString(),
+      targets: [],
+      attachments: [],
+      systemKind: null,
+      meetingId: record.id,
+    };
+  });
+}
+
+function meetingRoomSummary(record: MockMeetingRecord): NetworkRoomSummary {
+  const messages = meetingMessages(record);
+  const last = messages[messages.length - 1];
+  return {
+    id: record.roomId,
+    organizationId: 'org_peri',
+    kind: 'meeting',
+    meeting: {
+      meetingId: record.id,
+      parentRoomId: record.parentRoomId,
+      title: record.title,
+      status: record.status,
+      endedAt: record.endedAt,
+      summaryStatus: record.summary.status,
+    },
+    title: record.title,
+    status: 'active',
+    headSeq: String(messages.length),
+    lastMessageSeq: String(messages.length),
+    lastMessageAt: last?.createdAt ?? null,
+    membershipGeneration: '1',
+    unreadCount: 0,
+    memberCount: meetingMembers(record).length,
+    directPeer: null,
+    lastMessagePreview: last === undefined ? null : preview(last.body),
+    lastMessageSenderName: last?.senderDisplayName ?? null,
+    createdAt: record.startedAt,
+  };
+}
+
+function defaultMeetingTitle(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `会议 ${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
 function createNetworkState(): MockNetworkState {
@@ -253,6 +423,14 @@ function createNetworkState(): MockNetworkState {
       memberCount: roomMembers.length,
       unreadCount: Math.min(baseRoom.unreadCount, count),
     });
+  }
+
+  const meetings = mockMeetingSeeds.map(seedMeeting);
+  for (const meeting of meetings) {
+    const room = meetingRoomSummary(meeting);
+    rooms.push(room);
+    members.set(meeting.roomId, meetingMembers(meeting));
+    messages.set(meeting.roomId, meetingMessages(meeting));
   }
 
   const inboxEvents: InboxEvent[] = [
@@ -305,6 +483,8 @@ function createNetworkState(): MockNetworkState {
     rooms,
     messages,
     members,
+    meetings,
+    meetingRequests: new Map<string, string>(),
     policies: new Map(),
     announcements: new Map(),
     readPositions: new Map(),
@@ -389,6 +569,318 @@ export function resetNetworkState(): void {
   state = createNetworkState();
 }
 
+function meetingView(record: MockMeetingRecord): MeetingView {
+  const parent = state.rooms.find((room) => room.id === record.parentRoomId);
+  const activeParticipants = record.participants.filter(
+    (participant) => participant.leftAt === null,
+  );
+  const isParticipant = activeParticipants.some(
+    (participant) => participant.userId === CURRENT_USER.userId,
+  );
+  const isCreator = record.createdByUserId === CURRENT_USER.userId;
+  return {
+    id: record.id,
+    organizationId: 'org_peri',
+    parentRoomId: record.parentRoomId,
+    parentRoomTitle: parent?.title ?? null,
+    roomId: record.roomId,
+    projectId: record.projectId,
+    title: record.title,
+    status: record.status,
+    createdByUserId: record.createdByUserId,
+    createdByName: record.createdByName,
+    startedAt: record.startedAt,
+    endedAt: record.endedAt,
+    endedByUserId: record.endedByUserId,
+    endedByName: record.endedByName,
+    endReason: record.endReason,
+    participantCount: activeParticipants.length,
+    agentCount: activeParticipants.filter((participant) => participant.kind === 'agent').length,
+    unreadCount: state.rooms.find((room) => room.id === record.roomId)?.unreadCount ?? 0,
+    lastMessageAt: state.rooms.find((room) => room.id === record.roomId)?.lastMessageAt ?? null,
+    summary: record.summary,
+    capabilities: {
+      canReadTranscript: isParticipant,
+      canSend: isParticipant && record.status === 'active',
+      canEnd: isCreator && record.status === 'active',
+      canManageParticipants: isCreator && record.status === 'active',
+      canRetrySummary:
+        isCreator &&
+        record.status === 'archived' &&
+        (record.summary.status === 'failed' || record.summary.storage === 'inline'),
+    },
+  };
+}
+
+function meetingDetail(record: MockMeetingRecord): MeetingDetailView {
+  const view = meetingView(record);
+  return {
+    ...view,
+    participants: record.participants,
+    summaryMarkdown: record.summaryMarkdown,
+    notificationMessageId: record.notificationMessageId,
+  };
+}
+
+export function listMockMeetings(
+  parentRoomId: string,
+  status: 'active' | 'archived' | 'all',
+  limit: number,
+  cursor?: string | null,
+): { meetings: MeetingView[]; nextCursor: string | null; hasMore: boolean } | null {
+  if (!state.rooms.some((room) => room.id === parentRoomId)) return null;
+  const matching = state.meetings
+    .filter(
+      (meeting) =>
+        meeting.parentRoomId === parentRoomId && (status === 'all' || meeting.status === status),
+    )
+    .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
+  const offset = cursor === null || cursor === undefined ? 0 : Number(cursor);
+  const start = Number.isFinite(offset) && offset > 0 ? offset : 0;
+  const page = matching.slice(start, start + limit);
+  const next = start + page.length;
+  return {
+    meetings: page.map(meetingView),
+    nextCursor: next < matching.length ? String(next) : null,
+    hasMore: next < matching.length,
+  };
+}
+
+export function getMockMeeting(meetingId: string): MeetingDetailView | null {
+  const meeting = state.meetings.find((item) => item.id === meetingId);
+  return meeting === undefined ? null : meetingDetail(meeting);
+}
+
+export function listMockMeetingEligibleAgents(parentRoomId: string): EligibleAgent[] | null {
+  const members = state.members.get(parentRoomId);
+  if (members === undefined) return null;
+  const configured = mockMeetingEligibleAgents[parentRoomId];
+  if (configured !== undefined) return [...configured];
+  return members
+    .filter((member) => member.kind === 'agent')
+    .map((member) => ({ userId: member.userId, displayName: member.displayName }));
+}
+
+export type MockMeetingMutationResult =
+  | { readonly kind: 'ok'; readonly meeting: MeetingDetailView }
+  | { readonly kind: 'not-found' }
+  | { readonly kind: 'invalid' }
+  | { readonly kind: 'forbidden' }
+  | { readonly kind: 'limit' }
+  | { readonly kind: 'archived' };
+
+function syncMeetingRoom(record: MockMeetingRecord): void {
+  const room = meetingRoomSummary(record);
+  state.rooms = state.rooms.map((item) => (item.id === record.roomId ? room : item));
+  state.members.set(record.roomId, meetingMembers(record));
+}
+
+export function createMockMeeting(input: CreateMeetingInput): MockMeetingMutationResult {
+  const existingId = state.meetingRequests.get(input.requestId);
+  if (existingId !== undefined) {
+    const existing = getMockMeeting(existingId);
+    if (existing !== null) return { kind: 'ok', meeting: existing };
+  }
+  const parent = state.rooms.find((room) => room.id === input.parentRoomId);
+  if (parent === undefined) return { kind: 'not-found' };
+  if (parent.kind !== 'group' || parent.status !== 'active') return { kind: 'invalid' };
+  const eligible = listMockMeetingEligibleAgents(input.parentRoomId) ?? [];
+  const participantIds = [...new Set(input.participantUserIds)];
+  if (participantIds.length < 1 || participantIds.length > 8) return { kind: 'invalid' };
+  if (participantIds.some((userId) => !eligible.some((agent) => agent.userId === userId))) {
+    return { kind: 'invalid' };
+  }
+  const activeCount = state.meetings.filter(
+    (meeting) => meeting.parentRoomId === input.parentRoomId && meeting.status === 'active',
+  ).length;
+  if (activeCount >= 5) return { kind: 'limit' };
+
+  const id = `meeting_mock_${crypto.randomUUID()}`;
+  const startedAt = new Date().toISOString();
+  const participants: MeetingParticipant[] = [
+    {
+      userId: CURRENT_USER.userId,
+      displayName: CURRENT_USER.displayName,
+      kind: 'human',
+      role: 'creator',
+      joinedAt: startedAt,
+      leftAt: null,
+    },
+    ...participantIds.map((userId) => {
+      const agent = eligible.find((item) => item.userId === userId)!;
+      return {
+        userId,
+        displayName: agent.displayName,
+        kind: 'agent' as const,
+        role: 'participant',
+        joinedAt: startedAt,
+        leftAt: null,
+      };
+    }),
+  ];
+  const record: MockMeetingRecord = {
+    id,
+    parentRoomId: input.parentRoomId,
+    roomId: `room_${id}`,
+    projectId: null,
+    title: input.title?.trim() || defaultMeetingTitle(),
+    status: 'active',
+    createdByUserId: CURRENT_USER.userId,
+    createdByName: CURRENT_USER.displayName,
+    startedAt,
+    endedAt: null,
+    endedByUserId: null,
+    endedByName: null,
+    endReason: null,
+    participants,
+    summary: emptyMeetingSummary(),
+    summaryMarkdown: null,
+    notificationMessageId: null,
+  };
+  state.meetings = [record, ...state.meetings];
+  state.meetingRequests.set(input.requestId, id);
+  const room = meetingRoomSummary(record);
+  state.rooms.push(room);
+  state.members.set(record.roomId, meetingMembers(record));
+  state.messages.set(record.roomId, []);
+  return { kind: 'ok', meeting: meetingDetail(record) };
+}
+
+export function endMockMeeting(meetingId: string): MockMeetingMutationResult {
+  const record = state.meetings.find((meeting) => meeting.id === meetingId);
+  if (record === undefined) return { kind: 'not-found' };
+  if (record.createdByUserId !== CURRENT_USER.userId) return { kind: 'forbidden' };
+  if (record.status === 'archived') return { kind: 'ok', meeting: meetingDetail(record) };
+
+  const endedAt = new Date().toISOString();
+  record.status = 'archived';
+  record.endedAt = endedAt;
+  record.endedByUserId = CURRENT_USER.userId;
+  record.endedByName = CURRENT_USER.displayName;
+  record.endReason = 'manual';
+  record.summary = {
+    ...emptyMeetingSummary(),
+    status: 'ready',
+    storage: 'inline',
+    readyAt: endedAt,
+    attempts: 1,
+  };
+  record.summaryMarkdown = record.summaryMarkdown ?? '本次会议没有发言记录';
+  syncMeetingRoom(record);
+
+  const parent = state.rooms.find((room) => room.id === record.parentRoomId);
+  const parentMessages = state.messages.get(record.parentRoomId);
+  if (parent !== undefined && parentMessages !== undefined) {
+    const seq = String((parseSeq(parent.headSeq) ?? 0n) + 1n);
+    const notification: ChatMessage = {
+      id: `msg_${record.parentRoomId}_meeting_${record.id}`,
+      roomId: record.parentRoomId,
+      senderUserId: CURRENT_USER.userId,
+      senderDisplayName: CURRENT_USER.displayName,
+      senderKind: 'human',
+      roomSeq: seq,
+      clientMessageId: `client_meeting_${record.id}`,
+      body: `会议「${record.title}」已结束。\n\n${record.summaryMarkdown}`,
+      bodyFormat: 'markdown',
+      replyToMessageId: null,
+      tombstone: false,
+      pinned: false,
+      recalledAt: null,
+      recalledByUserId: null,
+      createdAt: endedAt,
+      targets: [],
+      attachments: [],
+      systemKind: 'meeting_summary',
+      meetingId: record.id,
+    };
+    parentMessages.push(notification);
+    state.rooms = state.rooms.map((room) =>
+      room.id === record.parentRoomId
+        ? {
+            ...room,
+            headSeq: seq,
+            lastMessageSeq: seq,
+            lastMessageAt: endedAt,
+            lastMessagePreview: preview(notification.body),
+            lastMessageSenderName: CURRENT_USER.displayName,
+            unreadCount: 0,
+          }
+        : room,
+    );
+    record.notificationMessageId = notification.id;
+    state.messages.set(record.parentRoomId, parentMessages);
+  }
+  return { kind: 'ok', meeting: meetingDetail(record) };
+}
+
+export function addMockMeetingParticipant(
+  meetingId: string,
+  userId: string,
+): MockMeetingMutationResult {
+  const record = state.meetings.find((meeting) => meeting.id === meetingId);
+  if (record === undefined) return { kind: 'not-found' };
+  if (record.createdByUserId !== CURRENT_USER.userId) return { kind: 'forbidden' };
+  if (record.status !== 'active') return { kind: 'archived' };
+  const eligible = listMockMeetingEligibleAgents(record.parentRoomId) ?? [];
+  const agent = eligible.find((item) => item.userId === userId);
+  if (agent === undefined) return { kind: 'invalid' };
+  if (record.participants.some((person) => person.userId === userId && person.leftAt === null)) {
+    return { kind: 'ok', meeting: meetingDetail(record) };
+  }
+  const agentCount = record.participants.filter(
+    (person) => person.leftAt === null && person.kind === 'agent',
+  ).length;
+  if (agentCount >= 8) return { kind: 'limit' };
+  record.participants = [
+    ...record.participants,
+    {
+      userId,
+      displayName: agent.displayName,
+      kind: 'agent',
+      role: 'participant',
+      joinedAt: new Date().toISOString(),
+      leftAt: null,
+    },
+  ];
+  syncMeetingRoom(record);
+  return { kind: 'ok', meeting: meetingDetail(record) };
+}
+
+export function removeMockMeetingParticipant(
+  meetingId: string,
+  userId: string,
+): MockMeetingMutationResult {
+  const record = state.meetings.find((meeting) => meeting.id === meetingId);
+  if (record === undefined) return { kind: 'not-found' };
+  if (record.createdByUserId !== CURRENT_USER.userId) return { kind: 'forbidden' };
+  if (record.status !== 'active') return { kind: 'archived' };
+  if (userId === record.createdByUserId) return { kind: 'invalid' };
+  record.participants = record.participants.map((person) =>
+    person.userId === userId && person.leftAt === null
+      ? { ...person, leftAt: new Date().toISOString() }
+      : person,
+  );
+  syncMeetingRoom(record);
+  return { kind: 'ok', meeting: meetingDetail(record) };
+}
+
+export function retryMockMeetingSummary(meetingId: string): MockMeetingMutationResult {
+  const record = state.meetings.find((meeting) => meeting.id === meetingId);
+  if (record === undefined) return { kind: 'not-found' };
+  if (record.createdByUserId !== CURRENT_USER.userId) return { kind: 'forbidden' };
+  if (record.status !== 'archived') return { kind: 'invalid' };
+  record.summary = {
+    ...record.summary,
+    status: 'generating',
+    storage: null,
+    errorCode: null,
+    errorMessage: null,
+    attempts: record.summary.attempts + 1,
+  };
+  syncMeetingRoom(record);
+  return { kind: 'ok', meeting: meetingDetail(record) };
+}
+
 export function getRoomDetail(roomId: string): RoomDetail | null {
   const room = state.rooms.find((item) => item.id === roomId);
   if (room === undefined) return null;
@@ -400,6 +892,7 @@ export function getRoomDetail(roomId: string): RoomDetail | null {
   const manager = role === 'owner' || role === 'admin';
   return {
     ...room,
+    meeting: room.meeting ?? null,
     members,
     readableFromSeq: '1',
     unreadFromSeq: room.unreadCount > 0 ? (boundary > 1n ? boundary : 1n).toString() : null,
@@ -609,7 +1102,8 @@ export function searchMockMessages(
 
   const snapshotAt = cursor?.snapshotAt ?? new Date().toISOString();
   const headSeq = cursor?.headSeq ?? anchor.headSeq;
-  const rooms = input.scope === 'all' ? state.rooms : [anchor];
+  const rooms =
+    input.scope === 'all' ? state.rooms.filter((room) => room.kind !== 'meeting') : [anchor];
   const candidates: { message: ChatMessage; room: NetworkRoomSummary }[] = [];
   for (const room of rooms) {
     for (const message of state.messages.get(room.id) ?? []) {
@@ -749,6 +1243,7 @@ export function createMockDirectRoom(peerUserId: string): RoomDetail | null {
     id: roomId,
     organizationId: 'org_peri',
     kind: 'direct',
+    meeting: null,
     title: null,
     status: 'active',
     headSeq: '0',
@@ -1200,7 +1695,8 @@ export type SendMockResult =
   | { readonly kind: 'invalid' }
   | { readonly kind: 'conflict' }
   | { readonly kind: 'limit' }
-  | { readonly kind: 'target-invalid' };
+  | { readonly kind: 'target-invalid' }
+  | { readonly kind: 'meeting-archived' };
 
 function targetSignature(input: SendMessageInput): string {
   const targets = [...(input.targets ?? [])]
@@ -1230,6 +1726,9 @@ export function sendMockMessage(roomId: string, input: SendMessageInput): SendMo
   if (room === undefined || messages === undefined || members === undefined) {
     return { kind: 'not-found' };
   }
+  const meeting = state.meetings.find((item) => item.roomId === roomId);
+  if (meeting?.status === 'archived') return { kind: 'meeting-archived' };
+  if (meeting !== undefined && (input.attachments?.length ?? 0) > 0) return { kind: 'invalid' };
 
   const signature = targetSignature(input);
   const existing = messages.find((message) => message.clientMessageId === input.clientMessageId);
@@ -1300,6 +1799,8 @@ export function sendMockMessage(roomId: string, input: SendMessageInput): SendMo
     createdAt: new Date().toISOString(),
     targets: targetViews,
     attachments,
+    systemKind: null,
+    meetingId: meeting?.id ?? null,
   };
 
   messages.push(message);

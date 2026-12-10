@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowDown } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -37,6 +37,11 @@ import {
 } from './chat-states';
 import { Composer } from './composer/composer';
 import type { ComposerReedit } from '../hooks/use-composer';
+import { MeetingSummaryCard } from '@/features/meetings/components/meeting-summary-card';
+import { ArchivedBanner } from '@/features/meetings/components/archived-banner';
+import { meetingDetailQueryOptions } from '@/features/meetings/api/query-options';
+import type { MeetingDetailView } from '@/features/meetings/api/types';
+import { toast } from 'sonner';
 import { ForwardDialog } from './forward-dialog';
 import { InboxPanel } from './inbox-panel';
 import { MessageSearchPanel } from './message-search-panel';
@@ -56,6 +61,7 @@ interface ChatPaneProps {
    * the standalone room header (including its /messages back link) is hidden.
    */
   readonly embedded?: boolean;
+  readonly meeting?: MeetingDetailView;
 }
 
 export function ChatPane({
@@ -63,9 +69,17 @@ export function ChatPane({
   currentUserId,
   currentUserName,
   embedded = false,
+  meeting,
 }: ChatPaneProps) {
   const queryClient = useQueryClient();
   const room = useRoomDetail(roomId);
+  const meetingId = room.data?.meeting?.meetingId ?? null;
+  const linkedMeeting = useQuery({
+    ...meetingDetailQueryOptions(meetingId ?? ''),
+    enabled: meetingId !== null,
+    initialData: meeting,
+  });
+  const activeMeeting = meeting ?? linkedMeeting.data;
   const chatReference = useChatReference();
   const pendingReference = chatReference?.pendingTaskReference;
   const taskReference = pendingReference?.roomId === roomId ? pendingReference.task : null;
@@ -456,11 +470,27 @@ export function ChatPane({
 
   const handleSend = useCallback(
     async (outgoing: Parameters<typeof send>[0]) => {
-      await send(outgoing);
-      clearComposerDraft(currentUserId, roomId);
-      setReplyTo(null);
+      try {
+        await send(outgoing);
+        clearComposerDraft(currentUserId, roomId);
+        setReplyTo(null);
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'MEETING_ARCHIVED') {
+          toast.error(error.message);
+          const archivedMeetingId = activeMeeting?.id ?? meetingId;
+          if (archivedMeetingId !== null) {
+            await queryClient.invalidateQueries({
+              queryKey: queryKeys.meetings.detail(archivedMeetingId),
+            });
+          }
+          await queryClient.invalidateQueries({ queryKey: queryKeys.rooms.detail(roomId) });
+          await queryClient.invalidateQueries({ queryKey: queryKeys.meetings.all });
+          throw error;
+        }
+        throw error;
+      }
     },
-    [currentUserId, roomId, send],
+    [activeMeeting?.id, currentUserId, meetingId, queryClient, roomId, send],
   );
 
   if (accessLost) {
@@ -498,6 +528,12 @@ export function ChatPane({
     detail.kind === 'direct' && detail.directPeer !== null && detail.directPeer.kind === 'agent'
       ? detail.directPeer
       : null;
+  const meetingMode =
+    detail.kind === 'meeting' || (detail.meeting !== null && detail.meeting !== undefined);
+  const meetingAgents = detail.members.filter((member) => member.kind === 'agent');
+  const renderComposer = meetingMode
+    ? activeMeeting?.capabilities.canReadTranscript === true && activeMeeting.status === 'active'
+    : true;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-muted/20">
@@ -505,6 +541,7 @@ export function ChatPane({
         <ChatHeader
           room={detail}
           currentUserId={currentUserId}
+          meeting={activeMeeting}
           onSync={() => {
             sync.syncNow();
             void room.refetch();
@@ -523,6 +560,13 @@ export function ChatPane({
         />
       )}
 
+      {activeMeeting?.status === 'archived' ? <ArchivedBanner meeting={activeMeeting} /> : null}
+      {activeMeeting?.status === 'archived' ? <MeetingSummaryCard meeting={activeMeeting} /> : null}
+      {activeMeeting && !activeMeeting.capabilities.canReadTranscript ? (
+        <p className="p-6 text-sm text-muted-foreground">
+          你不是本场会议的参与者，只能查看会议纪要
+        </p>
+      ) : null}
       {search.open ? (
         <MessageSearchPanel
           open
@@ -602,6 +646,10 @@ export function ChatPane({
           <TimelineLoading />
         ) : timeline.isError ? (
           <TimelineErrorState onRetry={() => void timeline.refetch()} />
+        ) : activeMeeting && !activeMeeting.capabilities.canReadTranscript ? (
+          <div className="p-6 text-center text-sm text-muted-foreground">
+            你不是本场会议的参与者，只能查看会议纪要
+          </div>
         ) : timeline.messages.length === 0 ? (
           <EmptyTimeline />
         ) : (
@@ -626,6 +674,7 @@ export function ChatPane({
             canPin={canPin}
             canRecall={canRecall}
             canReply={canReply}
+            canForward={activeMeeting?.status !== 'archived'}
             recipientNames={recipientNames}
             onJumpToMessage={jump.jumpToMessage}
             onPin={pinMutations.pin}
@@ -662,29 +711,33 @@ export function ChatPane({
         onDismiss={dismissOutbox}
       />
 
-      <Composer
-        roomId={roomId}
-        roomKind={detail.kind}
-        roomMembers={detail.members}
-        loadedMessages={timeline.messages}
-        currentUserKind={detail.members.find((member) => member.userId === currentUserId)?.kind}
-        members={detail.members}
-        currentUserId={currentUserId}
-        mentionSuggestions={mentionSuggestions.data ?? []}
-        mentionSuggestionsLoading={mentionSuggestions.isPending}
-        autoInvokeAgent={directAgentPeer}
-        replyTo={replyTo}
-        reedit={reedit}
-        taskReference={taskReference}
-        onConsumeTaskReference={() => {
-          if (pendingReference !== null && pendingReference !== undefined) {
-            chatReference?.consumeTaskReference(pendingReference);
-          }
-        }}
-        sending={sending}
-        onCancelReply={handleCancelReply}
-        onSend={handleSend}
-      />
+      {renderComposer ? (
+        <Composer
+          roomId={roomId}
+          roomKind={detail.kind}
+          initialInvokeAgents={meetingMode ? meetingAgents : []}
+          allowAttachments={!meetingMode}
+          roomMembers={detail.members}
+          loadedMessages={timeline.messages}
+          currentUserKind={detail.members.find((member) => member.userId === currentUserId)?.kind}
+          members={detail.members}
+          currentUserId={currentUserId}
+          mentionSuggestions={mentionSuggestions.data ?? []}
+          mentionSuggestionsLoading={mentionSuggestions.isPending}
+          autoInvokeAgent={directAgentPeer}
+          replyTo={replyTo}
+          reedit={reedit}
+          taskReference={taskReference}
+          onConsumeTaskReference={() => {
+            if (pendingReference !== null && pendingReference !== undefined) {
+              chatReference?.consumeTaskReference(pendingReference);
+            }
+          }}
+          sending={sending}
+          onCancelReply={handleCancelReply}
+          onSend={handleSend}
+        />
+      ) : null}
 
       <PinnedDialog
         open={pinnedOpen}

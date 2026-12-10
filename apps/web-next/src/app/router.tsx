@@ -9,6 +9,7 @@ import { ProjectsPage } from '@/features/projects/pages/projects-page';
 import { SettingsPage } from '@/features/settings/pages/settings-page';
 import { AppShell } from '@/features/shell/components/app-shell';
 import { NotFoundPage } from '@/features/shell/pages/not-found-page';
+import { MeetingPage } from '@/features/meetings/pages/meeting-page';
 
 export const router = createBrowserRouter([
   {
@@ -36,6 +37,10 @@ export const router = createBrowserRouter([
       {
         path: 'messages/:roomId',
         element: <RoomRoute />,
+      },
+      {
+        path: 'meetings/:meetingId',
+        element: <MeetingPage />,
       },
       {
         path: 'tasks',

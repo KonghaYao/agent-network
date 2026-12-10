@@ -46,6 +46,7 @@ export interface RoomDetail extends NetworkRoomSummary {
   readonly myRoleRevision: string;
   readonly announcement: RoomAnnouncement;
   readonly capabilities: RoomCapabilities;
+  readonly meeting?: import('@/lib/api/types').RoomMeetingRef | null;
 }
 
 /** Aggregated @ history for the current viewer in one room. */
@@ -131,6 +132,8 @@ export interface ChatMessage {
   readonly createdAt: string;
   readonly targets: readonly MessageTargetView[];
   readonly attachments: readonly MessageAttachment[];
+  readonly systemKind?: 'meeting_summary' | null;
+  readonly meetingId?: string | null;
 }
 
 export interface MessagePage {

@@ -27,6 +27,8 @@ interface ComposerProps {
   readonly mentionSuggestionsLoading?: boolean;
   /** Direct-chat Agent peer: every message dispatches work to it. */
   readonly autoInvokeAgent?: PickableMember | null;
+  readonly initialInvokeAgents?: readonly PickableMember[];
+  readonly allowAttachments?: boolean;
   readonly replyTo: ReplyTarget | null;
   readonly reedit?: ComposerReedit | null;
   readonly taskReference?: TaskReference | null;
@@ -52,6 +54,8 @@ export function Composer({
   mentionSuggestions = [],
   mentionSuggestionsLoading = false,
   autoInvokeAgent = null,
+  initialInvokeAgents = [],
+  allowAttachments = true,
   replyTo,
   reedit = null,
   taskReference = null,
@@ -70,6 +74,7 @@ export function Composer({
     currentUserId,
     mentionSuggestions,
     autoInvokeAgent,
+    initialInvokeAgents,
     replyTo,
     reedit,
     taskReference,
@@ -107,23 +112,25 @@ export function Composer({
       className="relative min-w-0 shrink-0 border-t bg-background"
       data-testid="composer"
       onDragEnter={(event) => {
-        if (!event.dataTransfer.types.includes('Files')) return;
+        if (!allowAttachments || !event.dataTransfer.types.includes('Files')) return;
         event.preventDefault();
         setDragging(true);
       }}
       onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes('Files')) return;
+        if (!allowAttachments || !event.dataTransfer.types.includes('Files')) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = 'copy';
         setDragging(true);
       }}
       onDragLeave={(event) => {
+        if (!allowAttachments) return;
         if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
         setDragging(false);
       }}
       onDrop={(event) => {
         event.preventDefault();
         setDragging(false);
+        if (!allowAttachments) return;
         const files = Array.from(event.dataTransfer.files);
         if (files.length > 0) attachments.addFiles(files);
       }}
@@ -137,19 +144,21 @@ export function Composer({
         </div>
       ) : null}
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        className="hidden"
-        data-testid="attachment-input"
-        aria-label="添加附件"
-        onChange={(event) => {
-          const files = Array.from(event.target.files ?? []);
-          event.target.value = '';
-          attachments.addFiles(files);
-        }}
-      />
+      {allowAttachments ? (
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          data-testid="attachment-input"
+          aria-label="添加附件"
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            event.target.value = '';
+            attachments.addFiles(files);
+          }}
+        />
+      ) : null}
       {composer.error === null ? null : (
         <div
           className="flex items-start gap-2 border-b border-destructive/20 bg-destructive/5 px-3 py-2 text-[11px] text-destructive"
@@ -196,8 +205,8 @@ export function Composer({
       )}
 
       <AttachmentTray
-        attachments={attachments.attachments}
-        disabled={sending}
+        attachments={allowAttachments ? attachments.attachments : []}
+        disabled={sending || !allowAttachments}
         onRemove={attachments.remove}
         onRetry={attachments.retry}
       />
@@ -256,6 +265,7 @@ export function Composer({
             onCompositionStart={composer.handleCompositionStart}
             onCompositionEnd={composer.handleCompositionEnd}
             onPaste={(event) => {
+              if (!allowAttachments) return;
               const files = Array.from(event.clipboardData.files);
               if (files.length === 0) return;
               event.preventDefault();
@@ -265,22 +275,24 @@ export function Composer({
           />
 
           <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 gap-1 px-2 text-[11px] text-muted-foreground"
-              onClick={() => {
-                fileInputRef.current?.click();
-              }}
-              disabled={sending || !attachments.canAddMore}
-              aria-label="添加附件"
-              title={`最多 ${String(ATTACHMENT_MAX_COUNT)} 个附件，单个不超过 ${ATTACHMENT_MAX_MIB_LABEL}`}
-              data-testid="attachment-pick"
-            >
-              <Paperclip className="size-3.5" aria-hidden="true" />
-              附件
-            </Button>
+            {allowAttachments ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1 px-2 text-[11px] text-muted-foreground"
+                onClick={() => {
+                  fileInputRef.current?.click();
+                }}
+                disabled={sending || !attachments.canAddMore}
+                aria-label="添加附件"
+                title={`最多 ${String(ATTACHMENT_MAX_COUNT)} 个附件，单个不超过 ${ATTACHMENT_MAX_MIB_LABEL}`}
+                data-testid="attachment-pick"
+              >
+                <Paperclip className="size-3.5" aria-hidden="true" />
+                附件
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="ghost"

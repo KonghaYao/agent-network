@@ -27,10 +27,10 @@ export function canPinMessages(
  * unless the membership is gone; blocks are enforced by the server.
  */
 export function canSendInRoom(
-  room: Pick<RoomDetail, 'kind' | 'members' | 'policies' | 'status'>,
+  room: Pick<RoomDetail, 'kind' | 'members' | 'policies' | 'status' | 'meeting'>,
   currentUserId: string,
 ): boolean {
-  if (room.status === 'dissolved') return false;
+  if (room.status === 'dissolved' || room.meeting?.status === 'archived') return false;
   const member = currentMember(room, currentUserId);
   if (member === null) return false;
   if (room.kind === 'direct') return true;
@@ -43,11 +43,11 @@ export function canSendInRoom(
  */
 export function canRecallMessage(
   message: Pick<ChatMessage, 'senderUserId' | 'tombstone' | 'createdAt'>,
-  room: Pick<RoomDetail, 'kind' | 'members'>,
+  room: Pick<RoomDetail, 'kind' | 'members' | 'meeting'>,
   currentUserId: string,
   now = Date.now(),
 ): boolean {
-  if (message.tombstone) return false;
+  if (message.tombstone || room.meeting?.status === 'archived') return false;
   if (room.kind === 'group') {
     const member = currentMember(room, currentUserId);
     if (member?.role === 'owner') return true;

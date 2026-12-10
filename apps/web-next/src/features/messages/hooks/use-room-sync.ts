@@ -52,6 +52,11 @@ const ROOM_EVENTS = [
   'room.owner.transferred',
   'room.policy.updated',
   'room.announcement.updated',
+  'meeting.created',
+  'meeting.ended',
+  'meeting.archived',
+  'meeting.summary.ready',
+  'meeting.summary.failed',
   'membership',
   'reset',
 ] as const;
@@ -545,6 +550,17 @@ export function useRoomSync({
       },
       onEvent: (type, data) => {
         if (cancelled) return;
+        if (
+          type === 'meeting.created' ||
+          type === 'meeting.ended' ||
+          type === 'meeting.archived' ||
+          type === 'meeting.summary.ready' ||
+          type === 'meeting.summary.failed'
+        ) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.meetings.all });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.rooms.detail(roomId) });
+          return;
+        }
         if (type === 'membership') {
           const reason = asEventPayload(data)?.reason === 'access_lost' ? 'access_lost' : 'self';
           if (reason === 'access_lost') {

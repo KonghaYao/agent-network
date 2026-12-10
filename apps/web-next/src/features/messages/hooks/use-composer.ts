@@ -80,6 +80,7 @@ interface UseComposerOptions {
   readonly mentionSuggestions?: readonly MentionSuggestion[];
   /** Peer Agent of a direct room; messages to it always dispatch work. */
   readonly autoInvokeAgent?: PickableMember | null;
+  readonly initialInvokeAgents?: readonly PickableMember[];
   readonly replyTo: ReplyTarget | null;
   /** Restore a locally cached sent body into the composer (recall re-edit). */
   readonly reedit?: ComposerReedit | null;
@@ -170,6 +171,7 @@ export function useComposer({
   currentUserId,
   mentionSuggestions = [],
   autoInvokeAgent = null,
+  initialInvokeAgents = [],
   replyTo,
   reedit = null,
   taskReference = null,
@@ -178,10 +180,20 @@ export function useComposer({
   onCancelReply,
   onSend,
 }: UseComposerOptions) {
-  const initial = useMemo(
-    () => readComposerDraft(currentUserId, roomId) ?? emptyComposerDraft(),
-    [currentUserId, roomId],
-  );
+  const initial = useMemo(() => {
+    const draft = readComposerDraft(currentUserId, roomId) ?? emptyComposerDraft();
+    if (draft.targets.length > 0 || initialInvokeAgents.length === 0) return draft;
+    return {
+      ...draft,
+      targets: initialInvokeAgents.map((agent) => ({
+        userId: agent.userId,
+        displayName: agent.displayName,
+        kind: 'agent' as const,
+        mention: false,
+        invoke: true,
+      })),
+    };
+  }, [currentUserId, initialInvokeAgents, roomId]);
   const initialTargets = useMemo(
     () => reconcileDraftTargets(initial.targets, members, currentUserId),
     [currentUserId, initial.targets, members],
@@ -202,7 +214,9 @@ export function useComposer({
   const composingRef = useRef(false);
   const compositionEndedAtRef = useRef<number | null>(null);
   const submittingRef = useRef(false);
-  const legacyAutoMentionRef = useRef<{ readonly body: string; readonly sendBody: string } | null>(null);
+  const legacyAutoMentionRef = useRef<{ readonly body: string; readonly sendBody: string } | null>(
+    null,
+  );
   const handledReplyRef = useRef<ReplyTarget | null>(null);
   const handledReeditRef = useRef<number | null>(null);
 

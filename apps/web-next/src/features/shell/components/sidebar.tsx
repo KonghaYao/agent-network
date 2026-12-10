@@ -67,7 +67,7 @@ export function SidebarContent({
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const projects = data.projects.data?.projects ?? [];
-  const rooms = data.rooms.data?.rooms ?? [];
+  const rooms = (data.rooms.data?.rooms ?? []).filter((room) => room.kind !== 'meeting');
   const unreadTotal = rooms.reduce((total, room) => total + room.unreadCount, 0);
   const visibleProjects =
     deferredSearch.length === 0

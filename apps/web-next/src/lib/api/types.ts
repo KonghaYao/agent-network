@@ -406,7 +406,22 @@ export interface UpdateContactAnnotationInput {
   readonly tagIds?: readonly string[];
 }
 
-export type RoomKind = 'direct' | 'group';
+export type RoomKind = 'direct' | 'group' | 'meeting';
+
+export interface RoomMeetingRef {
+  readonly meetingId: string;
+  readonly parentRoomId: string;
+  readonly title: string;
+  readonly status: 'active' | 'archived';
+  readonly endedAt: string | null;
+  readonly summaryStatus: 'pending' | 'generating' | 'ready' | 'failed';
+}
+
+export interface MeetingsResponse {
+  readonly meetings: readonly import('@/features/meetings/api/types').MeetingView[];
+  readonly nextCursor: string | null;
+  readonly hasMore: boolean;
+}
 export type PersonKind = 'human' | 'agent';
 
 export interface NetworkPeer {
@@ -419,6 +434,7 @@ export interface NetworkRoomSummary {
   readonly id: string;
   readonly organizationId: string;
   readonly kind: RoomKind;
+  readonly meeting?: RoomMeetingRef | null;
   readonly title: string | null;
   readonly status: 'active' | 'dissolved';
   readonly headSeq: string;

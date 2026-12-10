@@ -45,6 +45,7 @@ interface MessageTimelineProps {
   readonly canPin: boolean;
   readonly canRecall: (message: ChatMessage) => boolean;
   readonly canReply: boolean;
+  readonly canForward: boolean;
   readonly recipientNames: ReadonlyMap<string, string>;
   readonly onJumpToMessage: (messageId: string) => void;
   readonly onPin: (messageId: string) => void;
@@ -81,6 +82,7 @@ export function MessageTimeline({
   canPin,
   canRecall,
   canReply,
+  canForward,
   recipientNames,
   onJumpToMessage,
   onPin,
@@ -323,6 +325,7 @@ export function MessageTimeline({
                     canPin={canPin}
                     canRecall={canRecall}
                     canReply={canReply}
+                    canForward={canForward}
                     recipientNames={recipientNames}
                     onReply={onReply}
                     onJumpToMessage={onJumpToMessage}

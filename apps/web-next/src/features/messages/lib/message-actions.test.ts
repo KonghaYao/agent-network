@@ -90,4 +90,28 @@ describe('read-only room (memberMessage owner_admin)', () => {
     );
     expect(canSendInRoom(policyRoom('group', 'member', 'members'), 'user_other')).toBe(false);
   });
+
+  it('treats archived meeting rooms as read-only', () => {
+    const archivedMeeting = {
+      ...policyRoom('group', 'owner', 'members'),
+      kind: 'meeting' as const,
+      meeting: {
+        meetingId: 'meeting_1',
+        parentRoomId: 'room_parent',
+        title: '已结束的会议',
+        status: 'archived' as const,
+        endedAt: '2026-11-04T12:00:00.000Z',
+        summaryStatus: 'ready' as const,
+      },
+    };
+    expect(canSendInRoom(archivedMeeting, 'user_me')).toBe(false);
+    expect(
+      canRecallMessage(
+        ownMessage,
+        archivedMeeting,
+        'user_me',
+        Date.parse('2026-11-04T12:00:10.000Z'),
+      ),
+    ).toBe(false);
+  });
 });

@@ -33,6 +33,7 @@ import { formatMessageTime, type TimelineMessageRow } from '../lib/timeline-rows
 import { MessageAttachments } from './message-attachments';
 import { MessageBody } from './message-body';
 import { MessageDeliveries } from './message-deliveries';
+import { MeetingSummaryMessage } from '@/features/meetings/components/meeting-summary-message';
 
 interface MessageRowProps {
   readonly row: TimelineMessageRow;
@@ -43,6 +44,7 @@ interface MessageRowProps {
   readonly canRecall: (message: ChatMessage) => boolean;
   /** False for rooms where the viewer cannot post (V1 `read_only`). */
   readonly canReply: boolean;
+  readonly canForward: boolean;
   readonly recipientNames: ReadonlyMap<string, string>;
   readonly onReply: (message: ChatMessage) => void;
   readonly onJumpToMessage: (messageId: string) => void;
@@ -88,6 +90,7 @@ export const MessageRow = memo(function MessageRow({
   canPin,
   canRecall,
   canReply,
+  canForward,
   recipientNames,
   onReply,
   onJumpToMessage,
@@ -106,7 +109,9 @@ export const MessageRow = memo(function MessageRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const showPinAction = canPin && !message.tombstone;
   const showRecallAction = canRecall(message);
-  const showReplyAction = canReply && !message.tombstone && optimistic === null;
+  const isMeetingSummary = message.systemKind === 'meeting_summary';
+  const showReplyAction =
+    canReply && !message.tombstone && optimistic === null && !isMeetingSummary;
   const reeditBody =
     message.tombstone && isOwn && canReply ? readRecalledDraft(currentUserId, message.id) : null;
   const hasMenu = optimistic === null && (!message.tombstone || reeditBody !== null);
@@ -206,6 +211,8 @@ export const MessageRow = memo(function MessageRow({
               <Undo2 className="size-3" aria-hidden="true" />
               消息已撤回
             </p>
+          ) : message.systemKind === 'meeting_summary' ? (
+            <MeetingSummaryMessage message={message} />
           ) : (
             <>
               <MessageBody message={message} />
@@ -333,7 +340,7 @@ export const MessageRow = memo(function MessageRow({
                     复制
                   </DropdownMenuItem>
                 )}
-                {message.tombstone ? null : (
+                {message.tombstone || isMeetingSummary || !canForward ? null : (
                   <DropdownMenuItem
                     data-testid="message-action-forward"
                     onSelect={() => {

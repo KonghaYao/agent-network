@@ -23,6 +23,8 @@ export function makeMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
     createdAt: '2026-11-04T10:00:00.000Z',
     targets: [],
     attachments: [],
+    systemKind: null,
+    meetingId: null,
     ...overrides,
   };
 }

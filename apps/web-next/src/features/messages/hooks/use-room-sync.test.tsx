@@ -759,4 +759,26 @@ describe('useRoomSync over SSE', () => {
     });
     expect(listMessages).toHaveBeenCalledTimes(0);
   });
+
+  it('invalidates meeting and room detail caches when a meeting ends', async () => {
+    const client = createQueryClient();
+    client.setQueryData(queryKeys.meetings.detail('meeting_1'), { id: 'meeting_1' });
+    renderSync(client);
+    const source = FakeEventSource.instances[0]!;
+
+    act(() => {
+      source.emit('meeting.ended', {
+        payload: { meetingId: 'meeting_1', roomId: ROOM_ID },
+      });
+    });
+
+    await waitFor(() => {
+      expect(
+        client.getQueryState(queryKeys.meetings.detail('meeting_1'))?.isInvalidated,
+      ).toBe(true);
+      expect(
+        client.getQueryState(queryKeys.rooms.detail(ROOM_ID))?.isInvalidated,
+      ).toBe(true);
+    });
+  });
 });

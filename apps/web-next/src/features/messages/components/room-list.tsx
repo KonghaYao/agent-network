@@ -15,7 +15,7 @@ export function RoomList() {
   const rooms = useQuery(roomsQueryOptions);
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search.trim().toLocaleLowerCase('zh-CN'));
-  const list = rooms.data?.rooms ?? [];
+  const list = (rooms.data?.rooms ?? []).filter((room) => room.kind !== 'meeting');
   const visible =
     deferredSearch.length === 0
       ? list

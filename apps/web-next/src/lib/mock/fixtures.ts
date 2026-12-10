@@ -6,6 +6,12 @@ import type {
   ProjectsResponse,
   RoomsResponse,
 } from '@/lib/api/types';
+import type {
+  EligibleAgent,
+  MeetingStatus,
+  MeetingSummaryStatus,
+  MeetingSummaryStorage,
+} from '@/features/meetings/api/types';
 
 const minutesAgo = (minutes: number): string =>
   new Date(Date.now() - minutes * 60_000).toISOString();
@@ -131,6 +137,7 @@ export const mockRooms: readonly NetworkRoomSummary[] = [
     id: 'room_peri_close',
     organizationId: 'org_peri',
     kind: 'group',
+    meeting: null,
     title: 'Peri 近端收口（非 V6）',
     status: 'active',
     headSeq: '128',
@@ -148,6 +155,7 @@ export const mockRooms: readonly NetworkRoomSummary[] = [
     id: 'room_peri_agent',
     organizationId: 'org_peri',
     kind: 'direct',
+    meeting: null,
     title: null,
     status: 'active',
     headSeq: '54',
@@ -169,6 +177,7 @@ export const mockRooms: readonly NetworkRoomSummary[] = [
     id: 'room_web_next',
     organizationId: 'org_peri',
     kind: 'group',
+    meeting: null,
     title: 'WebNext 前端重写',
     status: 'active',
     headSeq: '31',
@@ -186,6 +195,7 @@ export const mockRooms: readonly NetworkRoomSummary[] = [
     id: 'room_lin_ke',
     organizationId: 'org_peri',
     kind: 'direct',
+    meeting: null,
     title: null,
     status: 'active',
     headSeq: '18',
@@ -207,6 +217,7 @@ export const mockRooms: readonly NetworkRoomSummary[] = [
     id: 'room_design_system',
     organizationId: 'org_peri',
     kind: 'group',
+    meeting: null,
     title: '设计系统重写',
     status: 'active',
     headSeq: '76',
@@ -224,6 +235,7 @@ export const mockRooms: readonly NetworkRoomSummary[] = [
     id: 'room_ops_agent',
     organizationId: 'org_peri',
     kind: 'direct',
+    meeting: null,
     title: null,
     status: 'active',
     headSeq: '9',
@@ -245,6 +257,7 @@ export const mockRooms: readonly NetworkRoomSummary[] = [
     id: 'room_library',
     organizationId: 'org_peri',
     kind: 'group',
+    meeting: null,
     title: '资料库整理',
     status: 'active',
     headSeq: '0',
@@ -263,3 +276,94 @@ export const mockRooms: readonly NetworkRoomSummary[] = [
 export const mockRoomsResponse: RoomsResponse = {
   rooms: mockRooms,
 };
+
+/** Agent candidates grouped by their parent room. Coordinator Agents are excluded. */
+export const mockMeetingEligibleAgents: Readonly<Record<string, readonly EligibleAgent[]>> = {
+  room_peri_close: [
+    { userId: 'agent_peri', displayName: 'Peri' },
+    { userId: 'agent_orion', displayName: 'Orion' },
+  ],
+  room_web_next: [],
+  room_design_system: [],
+  room_library: [],
+};
+
+export interface MockMeetingSeed {
+  readonly id: string;
+  readonly parentRoomId: string;
+  readonly roomId: string;
+  readonly projectId: string | null;
+  readonly title: string;
+  readonly status: MeetingStatus;
+  readonly createdByUserId: string;
+  readonly createdByName: string;
+  readonly startedAt: string;
+  readonly endedAt: string | null;
+  readonly endedByUserId: string | null;
+  readonly endedByName: string | null;
+  readonly endReason: string | null;
+  readonly participantUserIds: readonly string[];
+  readonly summaryStatus: MeetingSummaryStatus;
+  readonly summaryStorage: MeetingSummaryStorage | null;
+  readonly summaryMarkdown: string | null;
+}
+
+export const mockMeetingSeeds: readonly MockMeetingSeed[] = [
+  {
+    id: 'meeting_active_peri',
+    parentRoomId: 'room_peri_close',
+    roomId: 'room_meeting_active_peri',
+    projectId: 'prj_peri_close',
+    title: 'Peri 近端收口 · 验收会议',
+    status: 'active',
+    createdByUserId: 'user_grok_build',
+    createdByName: 'Grok Build',
+    startedAt: minutesAgo(35),
+    endedAt: null,
+    endedByUserId: null,
+    endedByName: null,
+    endReason: null,
+    participantUserIds: ['user_grok_build', 'agent_peri', 'agent_orion'],
+    summaryStatus: 'pending',
+    summaryStorage: null,
+    summaryMarkdown: null,
+  },
+  {
+    id: 'meeting_archived_peri',
+    parentRoomId: 'room_peri_close',
+    roomId: 'room_meeting_archived_peri',
+    projectId: 'prj_peri_close',
+    title: '发布前回归检查',
+    status: 'archived',
+    createdByUserId: 'user_grok_build',
+    createdByName: 'Grok Build',
+    startedAt: minutesAgo(180),
+    endedAt: minutesAgo(120),
+    endedByUserId: 'user_grok_build',
+    endedByName: 'Grok Build',
+    endReason: 'manual',
+    participantUserIds: ['user_grok_build', 'agent_peri'],
+    summaryStatus: 'ready',
+    summaryStorage: 'inline',
+    summaryMarkdown: '## 结论\n\n- 回归通过\n- 继续观察移动端返回路径',
+  },
+  {
+    id: 'meeting_archived_observer',
+    parentRoomId: 'room_peri_close',
+    roomId: 'room_meeting_archived_observer',
+    projectId: null,
+    title: 'Agent 投递复盘',
+    status: 'archived',
+    createdByUserId: 'user_lin_ke',
+    createdByName: '林可',
+    startedAt: minutesAgo(300),
+    endedAt: minutesAgo(260),
+    endedByUserId: 'user_lin_ke',
+    endedByName: '林可',
+    endReason: 'manual',
+    participantUserIds: ['agent_peri', 'agent_orion'],
+    summaryStatus: 'ready',
+    summaryStorage: 'inline',
+    summaryMarkdown: '## 复盘\n\n参与者完成了投递链路检查。',
+  },
+];

@@ -16,6 +16,9 @@ import type { RoomDetail } from '../api/types';
 import { getRoomTitle } from '../api/rooms';
 import { InboxButton } from './inbox-button';
 import { RoomGovernanceDialog } from './room-governance-dialog';
+import { MeetingsButton } from '@/features/meetings/components/meetings-panel';
+import type { MeetingDetailView } from '@/features/meetings/api/types';
+import { MeetingHeaderActions } from '@/features/meetings/components/meeting-header-actions';
 
 interface ChatHeaderProps {
   readonly room: RoomDetail;
@@ -25,6 +28,7 @@ interface ChatHeaderProps {
   readonly onToggleSearch: () => void;
   readonly onOpenInbox: () => void;
   readonly onExitedRoom?: () => void;
+  readonly meeting?: MeetingDetailView;
 }
 
 export function ChatHeader({
@@ -35,6 +39,7 @@ export function ChatHeader({
   onToggleSearch,
   onOpenInbox,
   onExitedRoom,
+  meeting,
 }: ChatHeaderProps) {
   const peer = room.directPeer;
   const peerIds = useMemo(() => (peer === null ? [] : [peer.userId]), [peer]);
@@ -45,9 +50,10 @@ export function ChatHeader({
 
   const fallbackTitle = getRoomTitle(room);
   const title =
-    peer === null
+    meeting?.title ??
+    (peer === null
       ? fallbackTitle
-      : primaryDisplayName(peer.displayName, annotation?.remark ?? null);
+      : primaryDisplayName(peer.displayName, annotation?.remark ?? null));
   const peerTags = annotation?.tags ?? [];
   const tagUsageById = useMemo(() => countTagUsage(annotations.byUserId), [annotations.byUserId]);
   const editTarget: AnnotationTarget | null =
@@ -56,11 +62,13 @@ export function ChatHeader({
   return (
     <>
       <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b bg-background/95 px-2 py-1.5 backdrop-blur-sm sm:px-3">
-        <Button asChild variant="ghost" size="icon-sm" className="min-[900px]:hidden">
-          <Link to="/messages" aria-label="返回会话列表">
-            <ArrowLeft />
-          </Link>
-        </Button>
+        {meeting ? null : (
+          <Button asChild variant="ghost" size="icon-sm" className="min-[900px]:hidden">
+            <Link to="/messages" aria-label="返回会话列表">
+              <ArrowLeft />
+            </Link>
+          </Button>
+        )}
 
         {room.kind === 'group' ? (
           <span className="grid size-9 shrink-0 place-items-center rounded-full border bg-muted text-muted-foreground">
@@ -75,6 +83,9 @@ export function ChatHeader({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <h1 className="truncate text-sm leading-5 font-semibold">{title}</h1>
+            {meeting ? (
+              <Badge variant="muted">{meeting.status === 'active' ? '进行中' : '已归档'}</Badge>
+            ) : null}
             {room.kind === 'direct' && peer?.kind === 'agent' ? (
               <Badge variant="muted" className="h-4 px-1.5 text-[9px]">
                 Agent
@@ -85,28 +96,43 @@ export function ChatHeader({
             ) : null}
           </div>
           <p className="truncate text-[11px] text-muted-foreground">
-            {room.kind === 'group'
-              ? `${String(room.memberCount)} 位成员${room.projectId === null ? '' : ' · 项目群'}`
-              : annotation?.remark === null || annotation?.remark === undefined
-                ? '直接消息'
-                : `原名：${peer?.displayName ?? fallbackTitle} · 直接消息`}
+            {meeting
+              ? `${meeting.participantCount} 位参与者 · ${meeting.createdByName} 发起`
+              : room.kind === 'group'
+                ? `${String(room.memberCount)} 位成员${room.projectId === null ? '' : ' · 项目群'}`
+                : annotation?.remark === null || annotation?.remark === undefined
+                  ? '直接消息'
+                  : `原名：${peer?.displayName ?? fallbackTitle} · 直接消息`}
           </p>
         </div>
 
-        {room.kind === 'group' ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 px-2 text-[11px]"
-            onClick={() => {
-              setMembersOpen(true);
-            }}
-            aria-label="群成员与治理"
-            title="群成员与治理"
-          >
-            <UsersRound aria-hidden="true" />
-            成员
-          </Button>
+        {meeting ? (
+          <>
+            <Button asChild variant="ghost" size="sm">
+              <Link to={`/messages/${meeting.parentRoomId}`}>
+                <ArrowLeft />
+                主群
+              </Link>
+            </Button>
+            <MeetingHeaderActions meeting={meeting} />
+          </>
+        ) : room.kind === 'group' ? (
+          <>
+            <MeetingsButton parentRoomId={room.id} parentRoomTitle={fallbackTitle} />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 px-2 text-[11px]"
+              onClick={() => {
+                setMembersOpen(true);
+              }}
+              aria-label="群成员与治理"
+              title="群成员与治理"
+            >
+              <UsersRound aria-hidden="true" />
+              成员
+            </Button>
+          </>
         ) : (
           <Button
             variant="ghost"
