@@ -1,0 +1,214 @@
+{
+  "app": "https://tmp-1.peri-code.dev",
+  "roomId": "124366c4-9fa4-4747-acb4-bf0f466f39f5",
+  "day": "2026-12-07",
+  "emptyDay": "2026-12-08",
+  "sender": "乙",
+  "checks": [
+    {
+      "id": "room",
+      "name": "using the m6_jia / m6_yi direct room",
+      "ok": true,
+      "detail": {
+        "roomId": "124366c4-9fa4-4747-acb4-bf0f466f39f5",
+        "members": [
+          "甲",
+          "乙"
+        ],
+        "headSeq": "1028",
+        "unreadCount": 0
+      }
+    },
+    {
+      "id": "api-baseline",
+      "name": "the unfiltered keyword fits in one page, so counts are exact",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "hits": 15,
+        "hasMore": false
+      }
+    },
+    {
+      "id": "api-baseline-days",
+      "name": "keyword hits span identifiable local days and senders",
+      "ok": true,
+      "detail": {
+        "day": "2026-12-07",
+        "dayHits": 15,
+        "emptyDay": "2026-12-08",
+        "senders": {
+          "乙": 13,
+          "甲": 2
+        }
+      }
+    },
+    {
+      "id": "api-date-range",
+      "name": "a local day returns exactly that day's hits",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "hits": 15,
+        "inRange": true
+      }
+    },
+    {
+      "id": "api-date-empty",
+      "name": "the neighbour day returns no hit",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "hits": 0
+      }
+    },
+    {
+      "id": "api-sender",
+      "name": "sender filter only returns that member's hits",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "hits": 13,
+        "sender": "乙"
+      }
+    },
+    {
+      "id": "api-combined",
+      "name": "date + sender combination returns the intersection",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "hits": 13
+      }
+    },
+    {
+      "id": "api-cursor-stable",
+      "name": "the snapshot cursor resumes without repeating hits",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "firstPage": 5,
+        "secondPage": 5
+      }
+    },
+    {
+      "id": "api-cursor-binding",
+      "name": "a cursor from another sender filter is rejected",
+      "ok": true,
+      "detail": {
+        "status": 400
+      }
+    },
+    {
+      "id": "api-date-invalid",
+      "name": "an impossible date is rejected with 400",
+      "ok": true,
+      "detail": {
+        "status": 400
+      }
+    },
+    {
+      "id": "ui-date",
+      "name": "the date picker narrows the panel to the chosen day",
+      "ok": true,
+      "detail": {
+        "text": "找到 15 条（已扫描 15 条）"
+      }
+    },
+    {
+      "id": "ui-date-summary",
+      "name": "the applied filters line shows the picked local day",
+      "ok": true,
+      "detail": {
+        "summary": "筛选：2026-12-07"
+      }
+    },
+    {
+      "id": "ui-sender",
+      "name": "the sender filter and result rows agree",
+      "ok": true,
+      "detail": {
+        "text": "找到 13 条（已扫描 13 条）",
+        "rows": 13
+      }
+    },
+    {
+      "id": "ui-sender-summary",
+      "name": "the applied filters line shows the sender",
+      "ok": true,
+      "detail": {
+        "summary": "筛选：2026-12-07 · 发言人：乙"
+      }
+    },
+    {
+      "id": "ui-empty",
+      "name": "a day without matches shows the empty state",
+      "ok": true,
+      "detail": {
+        "text": "没有匹配消息（已扫描 0 条）"
+      }
+    },
+    {
+      "id": "ui-clear",
+      "name": "clearing filters re-runs the query without conditions",
+      "ok": true,
+      "detail": {
+        "text": "找到 15 条（已扫描 15 条）",
+        "summary": 0
+      }
+    },
+    {
+      "id": "ui-no-read-advance",
+      "name": "searching never advances the read watermark",
+      "ok": true,
+      "detail": {
+        "unreadBefore": 0,
+        "unreadAfter": 0
+      }
+    },
+    {
+      "id": "ui-pagination-first",
+      "name": "the filtered result set paginates instead of truncating",
+      "ok": true,
+      "detail": {
+        "rows": 20,
+        "hasMore": 1
+      }
+    },
+    {
+      "id": "ui-pagination-more",
+      "name": "load more keeps the date and sender filters",
+      "ok": true,
+      "detail": {
+        "rows": 40
+      }
+    },
+    {
+      "id": "ui-jump",
+      "name": "clicking a filtered hit jumps to that message",
+      "ok": true,
+      "detail": {
+        "messageId": "697b8a86-fabe-4b01-bb1f-1dab0c4f3bd7"
+      }
+    },
+    {
+      "id": "ui-mobile",
+      "name": "the filter row works at 390px without horizontal overflow",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "text": "找到 13 条（已扫描 13 条）"
+      }
+    },
+    {
+      "id": "ui-yi",
+      "name": "m6_yi gets the same filtered slice",
+      "ok": true,
+      "detail": {
+        "text": "找到 13 条（已扫描 13 条）"
+      }
+    }
+  ],
+  "passed": 22,
+  "failed": []
+}

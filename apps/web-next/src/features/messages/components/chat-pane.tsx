@@ -525,6 +525,7 @@ export function ChatPane({
           state={search.state}
           loadingMore={search.loadingMore}
           moreError={search.moreError}
+          members={room.data?.members ?? []}
           onSearch={(query, options) => void search.submit(query, options)}
           onLoadMore={() => void search.loadMore()}
           onJump={search.jump}

@@ -48,6 +48,11 @@ export function searchRoomMessages(
   const params = new URLSearchParams({ q: input.query });
   if (input.mode !== undefined) params.set('mode', input.mode);
   if (input.scope !== undefined) params.set('scope', input.scope);
+  if (input.from !== undefined && input.from !== null) params.set('from', input.from);
+  if (input.to !== undefined && input.to !== null) params.set('to', input.to);
+  for (const senderUserId of input.senderUserIds ?? []) {
+    params.append('senderUserIds', senderUserId);
+  }
   if (input.cursor !== undefined && input.cursor !== null) {
     params.set('cursor', input.cursor);
   }

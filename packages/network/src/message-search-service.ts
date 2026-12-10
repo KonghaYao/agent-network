@@ -51,6 +51,12 @@ interface SearchRun {
   readonly query: string;
   readonly mode: MessageSearchMode;
   readonly scope: MessageSearchScope;
+  /** Canonical UTC instant or null; inclusive lower bound on `created_at`. */
+  readonly from: string | null;
+  /** Canonical UTC instant or null; exclusive upper bound on `created_at`. */
+  readonly to: string | null;
+  /** Sorted unique sender ids; empty means every sender. */
+  readonly senderUserIds: readonly string[];
   readonly limit: number;
   readonly snapshotAt: string;
   readonly headSeq: bigint;
@@ -61,6 +67,56 @@ interface Boundary {
   readonly beforeSeq: string | null;
   readonly beforeCreatedAt: string | null;
   readonly beforeMessageId: string | null;
+}
+
+/** Date-only and offset-less values are anchored to UTC instead of host time. */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_TIME =
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+
+function parseInstant(value: string, field: 'from' | 'to'): string {
+  const raw = value.trim();
+  const utc = DATE_ONLY.test(raw)
+    ? `${raw}T00:00:00Z`
+    : DATE_TIME.test(raw) && !/(?:Z|[+-]\d{2}:?\d{2})$/.test(raw)
+      ? `${raw.replace(' ', 'T')}Z`
+      : raw;
+  const parsed = Date.parse(utc);
+  if (Number.isNaN(parsed)) {
+    throw new AppError('INVALID_ARGUMENT', `${field} must be an ISO 8601 timestamp`);
+  }
+  // Date keeps millisecond precision; sub-millisecond input is truncated.
+  return new Date(parsed).toISOString();
+}
+
+function normalizeBound(value: unknown, field: 'from' | 'to'): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string') {
+    throw new AppError('INVALID_ARGUMENT', `${field} must be an ISO 8601 timestamp`);
+  }
+  return parseInstant(value, field);
+}
+
+function normalizeSenders(value: unknown): readonly string[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    throw new AppError('INVALID_ARGUMENT', 'senderUserIds must be a list of user ids');
+  }
+  const ids = new Set<string>();
+  for (const entry of value) {
+    if (typeof entry !== 'string') {
+      throw new AppError('INVALID_ARGUMENT', 'senderUserIds must be a list of user ids');
+    }
+    if (entry.trim().length === 0) continue;
+    ids.add(parseUuid(entry, 'senderUserIds'));
+  }
+  if (ids.size > NETWORK_LIMITS.messageSearchSenderMax) {
+    throw new AppError(
+      'INVALID_ARGUMENT',
+      `senderUserIds must contain at most ${String(NETWORK_LIMITS.messageSearchSenderMax)} users`,
+    );
+  }
+  return [...ids].sort();
 }
 
 function normalizeMode(value: unknown): MessageSearchMode {
@@ -153,12 +209,18 @@ export class MessageSearchService {
     }
     const mode = normalizeMode(input.mode);
     const scope = normalizeScope(input.scope);
+    const from = normalizeBound(input.from, 'from');
+    const to = normalizeBound(input.to, 'to');
+    if (from !== null && to !== null && Date.parse(from) >= Date.parse(to)) {
+      throw new AppError('INVALID_ARGUMENT', 'from must be earlier than to');
+    }
+    const senderUserIds = normalizeSenders(input.senderUserIds);
     const limit = normalizePageLimit(
       input.limit,
       NETWORK_LIMITS.messageSearchPageDefault,
       NETWORK_LIMITS.messageSearchPageMax,
     );
-    const binding = { query, mode, scope, roomId };
+    const binding = { query, mode, scope, roomId, from, to, senderUserIds };
     const cursor =
       input.cursor === undefined || input.cursor === null || input.cursor === ''
         ? null
@@ -168,6 +230,9 @@ export class MessageSearchService {
       // Even `scope=all` is anchored by the path room so a caller cannot use an
       // arbitrary room id as an oracle for rooms they cannot open.
       const access = await loadRoomAccess(tx, principal, roomId);
+      if (senderUserIds.length > 0) {
+        await this.#assertReadableSenders(tx, principal, scope, roomId, senderUserIds);
+      }
       const snapshotAt = cursor === null ? await this.#now(tx) : cursor.snapshotAt;
       const headSeq = cursor === null ? BigInt(access.room.head_seq) : BigInt(cursor.headSeq);
       const run: SearchRun = {
@@ -176,6 +241,9 @@ export class MessageSearchService {
         query,
         mode,
         scope,
+        from,
+        to,
+        senderUserIds,
         limit,
         snapshotAt,
         headSeq,
@@ -208,6 +276,53 @@ export class MessageSearchService {
       ) as now
     `) as unknown as { now: string }[];
     return rows[0]?.now ?? new Date().toISOString();
+  }
+
+  /**
+   * Sender filters may only name people the viewer can actually read in the
+   * selected scope. Unknown or out-of-scope ids are rejected instead of
+   * silently returning nothing, so the UI cannot imply access it does not have.
+   */
+  async #assertReadableSenders(
+    tx: DbExecutor,
+    principal: NetworkPrincipal,
+    scope: MessageSearchScope,
+    roomId: string,
+    senderUserIds: readonly string[],
+  ): Promise<void> {
+    const ids = [...senderUserIds];
+    const rows =
+      scope === 'room'
+        ? ((await tx`
+            select distinct rm.user_id
+            from room_memberships rm
+            where rm.room_id = ${roomId}
+              and rm.left_at is null
+              and rm.user_id = any(${ids}::uuid[])
+          `) as unknown as { user_id: string }[])
+        : ((await tx`
+            select distinct rm.user_id
+            from room_memberships rm
+            join room_memberships mine
+              on mine.room_id = rm.room_id
+             and mine.user_id = ${principal.representative?.requestingUserId ?? principal.userId}
+             and mine.left_at is null
+            join room_memberships own
+              on own.room_id = rm.room_id
+             and own.user_id = ${principal.userId}
+             and own.left_at is null
+            join rooms r on r.id = rm.room_id and r.organization_id = ${principal.organizationId}
+            where rm.left_at is null
+              and rm.user_id = any(${ids}::uuid[])
+          `) as unknown as { user_id: string }[]);
+    if (rows.length !== ids.length) {
+      throw new AppError(
+        'INVALID_ARGUMENT',
+        scope === 'room'
+          ? 'senderUserIds must be active members of this room'
+          : 'senderUserIds must be active members of a readable room',
+      );
+    }
   }
 
   async #run(
@@ -305,7 +420,15 @@ export class MessageSearchService {
     const nextCursor =
       hasMore && nextBoundary !== null
         ? encodeSearchCursor(
-            { query: run.query, mode: run.mode, scope: run.scope, roomId: run.roomId },
+            {
+              query: run.query,
+              mode: run.mode,
+              scope: run.scope,
+              roomId: run.roomId,
+              from: run.from,
+              to: run.to,
+              senderUserIds: run.senderUserIds,
+            },
             {
               snapshotAt: run.snapshotAt,
               headSeq: run.headSeq.toString(),
@@ -325,6 +448,15 @@ export class MessageSearchService {
     };
   }
 
+  /**
+   * Date and sender predicates are ordinary residual filters:
+   * `scope=all` keeps paging on the existing `messages_search_created_idx`
+   * (created_at DESC, id DESC), `scope=room` keeps paging on the unique
+   * `messages_room_seq_key` (room_id, room_seq), and a single-sender
+   * `scope=all` query can fall back to `messages_sender_created_idx`
+   * (sender_user_id, created_at DESC). No new migration is needed at the
+   * current dataset size; revisit only if sender-filtered scans dominate.
+   */
   async #fetch(
     tx: DbExecutor,
     run: SearchRun,
@@ -360,6 +492,12 @@ export class MessageSearchService {
           and m.room_seq >= ${run.readableFrom.toString()}
           and m.tombstone = false
           and m.body <> ''
+          and (${run.from}::timestamptz is null or m.created_at >= ${run.from}::timestamptz)
+          and (${run.to}::timestamptz is null or m.created_at < ${run.to}::timestamptz)
+          and (
+            cardinality(${[...run.senderUserIds]}::uuid[]) = 0
+            or m.sender_user_id = any(${[...run.senderUserIds]}::uuid[])
+          )
           and m.body ilike ${pattern} escape '\\'
           and (${boundary.beforeSeq}::bigint is null or m.room_seq < ${boundary.beforeSeq}::bigint)
         order by m.room_seq desc
@@ -380,6 +518,12 @@ export class MessageSearchService {
         and m.room_seq >= ${run.readableFrom.toString()}
         and m.tombstone = false
         and m.body <> ''
+        and (${run.from}::timestamptz is null or m.created_at >= ${run.from}::timestamptz)
+        and (${run.to}::timestamptz is null or m.created_at < ${run.to}::timestamptz)
+        and (
+          cardinality(${[...run.senderUserIds]}::uuid[]) = 0
+          or m.sender_user_id = any(${[...run.senderUserIds]}::uuid[])
+        )
         and (${boundary.beforeSeq}::bigint is null or m.room_seq < ${boundary.beforeSeq}::bigint)
       order by m.room_seq desc
       limit ${limit}
@@ -432,6 +576,12 @@ export class MessageSearchService {
           and m.created_at <= ${run.snapshotAt}::timestamptz
           and m.tombstone = false
           and m.body <> ''
+          and (${run.from}::timestamptz is null or m.created_at >= ${run.from}::timestamptz)
+          and (${run.to}::timestamptz is null or m.created_at < ${run.to}::timestamptz)
+          and (
+            cardinality(${[...run.senderUserIds]}::uuid[]) = 0
+            or m.sender_user_id = any(${[...run.senderUserIds]}::uuid[])
+          )
           and (
             ${projectId}::uuid is null
             or (
@@ -489,6 +639,12 @@ export class MessageSearchService {
         and m.created_at <= ${run.snapshotAt}::timestamptz
         and m.tombstone = false
         and m.body <> ''
+        and (${run.from}::timestamptz is null or m.created_at >= ${run.from}::timestamptz)
+        and (${run.to}::timestamptz is null or m.created_at < ${run.to}::timestamptz)
+        and (
+          cardinality(${[...run.senderUserIds]}::uuid[]) = 0
+          or m.sender_user_id = any(${[...run.senderUserIds]}::uuid[])
+        )
         and (
           ${projectId}::uuid is null
           or (

@@ -23,6 +23,8 @@ export const NETWORK_LIMITS = {
   messageSearchPageMax: 50,
   messageSearchSnippetMax: 160,
   messageSearchCursorMax: 4_096,
+  /** Sender filter: a room rarely has more members than this. */
+  messageSearchSenderMax: 50,
   /** exact uses the trigram index, so it may inspect more candidates. */
   messageSearchScanMax: 10_000,
   /** @ picker "frequent mentions": top N, bounded per request. */

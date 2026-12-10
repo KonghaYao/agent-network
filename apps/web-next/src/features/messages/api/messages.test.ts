@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { server } from '@/lib/mock/server';
-import { listMessages, markRoomRead, sendMessage } from './messages';
+import { listMessages, markRoomRead, searchRoomMessages, sendMessage } from './messages';
 import { makeMessage, makePage } from '@/test/message-fixtures';
 
 describe('messages API', () => {
@@ -49,6 +49,50 @@ describe('messages API', () => {
       code: 'NOT_FOUND',
     });
     expect(path).toContain('/api/network/rooms/room%20with%20space/messages');
+  });
+
+  it('serializes search filters and omits empty ones', async () => {
+    const urls: string[] = [];
+    server.use(
+      http.get('*/api/network/rooms/:roomId/messages/search', ({ request }) => {
+        urls.push(request.url);
+        return HttpResponse.json({
+          hits: [],
+          nextCursor: null,
+          hasMore: false,
+          scanned: 0,
+          scanLimited: false,
+          mode: 'exact',
+          scope: 'room',
+          snapshot: { headSeq: '1', snapshotAt: '2026-01-01T00:00:00.000Z' },
+        });
+      }),
+    );
+
+    await searchRoomMessages('room_test', {
+      query: '筛选',
+      mode: 'fuzzy',
+      scope: 'all',
+      from: '2026-03-01T00:00:00.000Z',
+      to: '2026-03-04T00:00:00.000Z',
+      senderUserIds: ['user_a', 'agent_b'],
+      limit: 20,
+    });
+    const filtered = new URL(urls[0] ?? '');
+    expect(filtered.searchParams.get('from')).toBe('2026-03-01T00:00:00.000Z');
+    expect(filtered.searchParams.get('to')).toBe('2026-03-04T00:00:00.000Z');
+    expect(filtered.searchParams.getAll('senderUserIds')).toEqual(['user_a', 'agent_b']);
+
+    await searchRoomMessages('room_test', {
+      query: '无筛选',
+      from: null,
+      to: null,
+      senderUserIds: [],
+    });
+    const plain = new URL(urls[1] ?? '');
+    expect(plain.searchParams.get('from')).toBeNull();
+    expect(plain.searchParams.get('to')).toBeNull();
+    expect(plain.searchParams.getAll('senderUserIds')).toEqual([]);
   });
 
   it('marks a room read with a CSRF header and JSON body', async () => {

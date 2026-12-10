@@ -2595,15 +2595,350 @@ describeDb('network core (real PostgreSQL)', () => {
     );
   });
 
+  test('server message search filters on inclusive/exclusive date bounds', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const stamps = [
+      ['a', '2026-03-01T23:59:59Z'],
+      ['b', '2026-03-02T00:00:00Z'],
+      ['c', '2026-03-02T12:00:00Z'],
+      ['d', '2026-03-03T00:00:00Z'],
+    ] as const;
+    const ids = new Map<string, string>();
+    for (const [label, stamp] of stamps) {
+      const sent = await network.messages.sendMessage(principal(fixture.human1), group.id, {
+        clientMessageId: `date-${label}`,
+        body: `日期过滤 ${label}`,
+      });
+      ids.set(label, sent.message.id);
+      await db`
+        update messages set created_at = ${stamp}::timestamptz
+        where id = ${sent.message.id}
+      `;
+    }
+    const search = (input: { from?: string; to?: string }) =>
+      network.messageSearch.search(principal(fixture.human1), group.id, {
+        query: '日期过滤',
+        mode: 'exact',
+        scope: 'room',
+        ...input,
+      });
+    const order = (hits: readonly { messageId: string }[]) => hits.map((hit) => hit.messageId);
+    const id = (label: string): string => {
+      const value = ids.get(label);
+      if (value === undefined) throw new Error(`missing message ${label}`);
+      return value;
+    };
+
+    // `from` is inclusive: a message at exactly 00:00 is part of the day.
+    expect(order((await search({ from: '2026-03-02' })).hits)).toEqual([
+      id('d'),
+      id('c'),
+      id('b'),
+    ]);
+    // `to` is exclusive: the 00:00 boundary belongs to the next day.
+    expect(order((await search({ to: '2026-03-02' })).hits)).toEqual([id('a')]);
+    expect(order((await search({ from: '2026-03-02', to: '2026-03-03' })).hits)).toEqual([
+      id('c'),
+      id('b'),
+    ]);
+    // Half-open window: b (00:00) is in, c (12:00) is out.
+    expect(
+      order(
+        (await search({ from: '2026-03-02T00:00:00Z', to: '2026-03-02T12:00:00Z' })).hits,
+      ),
+    ).toEqual([id('b')]);
+
+    // Offsets and offset-less times resolve to the same instant, not host time.
+    const plusEight = await search({
+      from: '2026-03-02T08:00:00+08:00',
+      to: '2026-03-03T08:00:00+08:00',
+    });
+    expect(order(plusEight.hits)).toEqual([id('c'), id('b')]);
+    const noOffset = await search({ from: '2026-03-02T00:00:00', to: '2026-03-03' });
+    expect(order(noOffset.hits)).toEqual([id('c'), id('b')]);
+    // A UTC day equals that date everywhere in the filter, including date-only.
+    expect(order((await search({ from: '2026-03-02T00:00:00Z' })).hits)).toEqual(
+      order((await search({ from: '2026-03-02' })).hits),
+    );
+
+    await expectAppError(search({ from: 'not-a-date' }), 'INVALID_ARGUMENT');
+    await expectAppError(search({ to: '2026-13-01' }), 'INVALID_ARGUMENT');
+    await expectAppError(
+      search({ from: '2026-03-03', to: '2026-03-03' }),
+      'INVALID_ARGUMENT',
+    );
+    await expectAppError(
+      search({ from: '2026-03-04', to: '2026-03-02' }),
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  test('server message search filters by one or many senders in both scopes', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const group = await createGroup(requireHandle(), fixture.human1, [
+      fixture.agentA,
+      fixture.human2,
+    ]);
+    const fromHuman1 = await network.messages.sendMessage(principal(fixture.human1), group.id, {
+      clientMessageId: 'sender-h1-1',
+      body: '发言人 一',
+    });
+    const fromAgent = await network.messages.sendMessage(
+      principal(fixture.agentA, 'agent'),
+      group.id,
+      { clientMessageId: 'sender-a-1', body: '发言人 二' },
+    );
+    const fromHuman2 = await network.messages.sendMessage(principal(fixture.human2), group.id, {
+      clientMessageId: 'sender-h2-1',
+      body: '发言人 三',
+    });
+    const last = await network.messages.sendMessage(principal(fixture.human1), group.id, {
+      clientMessageId: 'sender-h1-2',
+      body: '发言人 四',
+    });
+
+    const search = (input: {
+      scope?: 'room' | 'all';
+      senderUserIds?: readonly string[];
+    }) =>
+      network.messageSearch.search(principal(fixture.human1), group.id, {
+        query: '发言人',
+        mode: 'exact',
+        ...input,
+      });
+
+    expect((await search({ senderUserIds: [fixture.agentA] })).hits.map((h) => h.messageId)).toEqual(
+      [fromAgent.message.id],
+    );
+    expect(
+      (await search({ senderUserIds: [fixture.human1, fixture.human2] })).hits.map(
+        (h) => h.messageId,
+      ),
+    ).toEqual([last.message.id, fromHuman2.message.id, fromHuman1.message.id]);
+    // A repeated id is de-duplicated, and an empty list means "every sender".
+    expect(
+      (await search({ senderUserIds: [fixture.agentA, fixture.agentA] })).hits,
+    ).toHaveLength(1);
+    expect((await search({ senderUserIds: [] })).hits).toHaveLength(4);
+    expect(
+      (await network.messageSearch.search(principal(fixture.human1), group.id, {
+        query: '发言人',
+        scope: 'all',
+        senderUserIds: [fixture.agentA],
+      })).hits.map((h) => h.messageId),
+    ).toEqual([fromAgent.message.id]);
+
+    // Senders outside the readable room set are rejected instead of returning [].
+    await expectAppError(
+      search({ senderUserIds: [fixture.outsider] }),
+      'INVALID_ARGUMENT',
+    );
+    await expectAppError(
+      search({ scope: 'all', senderUserIds: [fixture.outsider] }),
+      'INVALID_ARGUMENT',
+    );
+    await expectAppError(
+      search({ senderUserIds: ['not-a-uuid'] }),
+      'INVALID_ARGUMENT',
+    );
+    await expectAppError(
+      search({
+        senderUserIds: Array.from({ length: 51 }, () => crypto.randomUUID()),
+      }),
+      'INVALID_ARGUMENT',
+    );
+
+    // `scope=all` validates against every readable room, not only the path room.
+    // human2 owns `otherRoom`; agentB belongs to no room human2 can read.
+    const otherRoom = await network.rooms.createGroup(principal(fixture.human2), {
+      title: '发言人另群',
+      memberUserIds: [fixture.human1],
+    });
+    await network.messages.sendMessage(principal(fixture.human1), otherRoom.id, {
+      clientMessageId: 'sender-other-room',
+      body: '发言人 跨房',
+    });
+    const crossRoom = await network.messageSearch.search(
+      principal(fixture.human2),
+      otherRoom.id,
+      { query: '发言人', scope: 'all', senderUserIds: [fixture.human1] },
+    );
+    expect(crossRoom.hits.length).toBeGreaterThan(0);
+    expect(crossRoom.hits.every((hit) => hit.senderUserId === fixture.human1)).toBe(true);
+    await expectAppError(
+      network.messageSearch.search(principal(fixture.human2), otherRoom.id, {
+        query: '发言人',
+        scope: 'all',
+        senderUserIds: [fixture.agentB],
+      }),
+      'INVALID_ARGUMENT',
+    );
+  });
+
+  test('server message search cursor is bound to date and sender filters', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
+    const senderIds: string[] = [];
+    for (let index = 1; index <= 25; index += 1) {
+      const sender = index % 2 === 0 ? fixture.human1 : fixture.agentA;
+      const sent = await network.messages.sendMessage(
+        principal(sender, sender === fixture.human1 ? 'human' : 'agent'),
+        group.id,
+        {
+          clientMessageId: `cursor-filter-${index}`,
+          body: `过滤游标 ${index}`,
+        },
+      );
+      await db`
+        update messages set created_at = ${`2026-04-01T00:${String(index).padStart(2, '0')}:00Z`}::timestamptz
+        where id = ${sent.message.id}
+      `;
+      senderIds.push(sender);
+    }
+    const filters = {
+      query: '过滤游标',
+      mode: 'exact' as const,
+      scope: 'room' as const,
+      from: '2026-04-01',
+      to: '2026-04-02',
+      senderUserIds: [fixture.human1],
+      limit: 5,
+    };
+
+    const seen = new Set<string>();
+    let page = await network.messageSearch.search(principal(fixture.human1), group.id, filters);
+    for (;;) {
+      for (const hit of page.hits) {
+        expect(seen.has(hit.messageId)).toBe(false);
+        seen.add(hit.messageId);
+        expect(hit.senderUserId).toBe(fixture.human1);
+        expect(new Date(hit.createdAt).toISOString() >= '2026-04-01T00:00:00.000Z').toBe(true);
+        expect(new Date(hit.createdAt).toISOString() < '2026-04-02T00:00:00.000Z').toBe(true);
+      }
+      if (page.nextCursor === null) break;
+      page = await network.messageSearch.search(principal(fixture.human1), group.id, {
+        ...filters,
+        cursor: page.nextCursor,
+      });
+    }
+    expect(seen.size).toBe(senderIds.filter((id) => id === fixture.human1).length);
+
+    // Any filter change invalidates the snapshot cursor.
+    const first = await network.messageSearch.search(principal(fixture.human1), group.id, filters);
+    if (first.nextCursor === null) throw new Error('cursor missing');
+    const stale = first.nextCursor;
+    await expectAppError(
+      network.messageSearch.search(principal(fixture.human1), group.id, {
+        ...filters,
+        cursor: stale,
+        from: '2026-03-31',
+      }),
+      'INVALID_ARGUMENT',
+    );
+    await expectAppError(
+      network.messageSearch.search(principal(fixture.human1), group.id, {
+        ...filters,
+        cursor: stale,
+        to: '2026-04-03',
+      }),
+      'INVALID_ARGUMENT',
+    );
+    await expectAppError(
+      network.messageSearch.search(principal(fixture.human1), group.id, {
+        ...filters,
+        cursor: stale,
+        senderUserIds: [fixture.agentA],
+      }),
+      'INVALID_ARGUMENT',
+    );
+    await expectAppError(
+      network.messageSearch.search(principal(fixture.human1), group.id, {
+        ...filters,
+        cursor: stale,
+        senderUserIds: [],
+      }),
+      'INVALID_ARGUMENT',
+    );
+    // Same filters resume cleanly and never repeat the first page.
+    const resumed = await network.messageSearch.search(principal(fixture.human1), group.id, {
+      ...filters,
+      cursor: stale,
+    });
+    const firstPage = new Set(first.hits.map((hit) => hit.messageId));
+    expect(resumed.hits.some((hit) => firstPage.has(hit.messageId))).toBe(false);
+    expect(resumed.hits.length).toBeGreaterThan(0);
+  });
+
+  test('server message search combines query, date, sender and scope', async () => {
+    const { db, network } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const roomA = await network.rooms.createGroup(principal(fixture.human1), {
+      title: '组合 A',
+      memberUserIds: [fixture.agentA],
+    });
+    const roomB = await network.rooms.createGroup(principal(fixture.human1), {
+      title: '组合 B',
+      memberUserIds: [fixture.agentA],
+    });
+    const sendAt = async (
+      roomId: string,
+      sender: string,
+      label: string,
+      stamp: string,
+    ): Promise<string> => {
+      const sent = await network.messages.sendMessage(
+        principal(sender, sender === fixture.human1 ? 'human' : 'agent'),
+        roomId,
+        {
+          clientMessageId: `combo-${label}`,
+          body: `组合关键词 ${label}`,
+        },
+      );
+      await db`update messages set created_at = ${stamp}::timestamptz where id = ${sent.message.id}`;
+      return sent.message.id;
+    };
+    const inA = await sendAt(roomA.id, fixture.human1, 'a-in', '2026-05-01T10:00:00Z');
+    await sendAt(roomA.id, fixture.agentA, 'a-agent', '2026-05-01T11:00:00Z');
+    await sendAt(roomA.id, fixture.human1, 'a-late', '2026-05-02T10:00:00Z');
+    const inB = await sendAt(roomB.id, fixture.human1, 'b-in', '2026-05-01T12:00:00Z');
+
+    const all = await network.messageSearch.search(principal(fixture.human1), roomA.id, {
+      query: '组合关键词',
+      mode: 'exact',
+      scope: 'all',
+      from: '2026-05-01',
+      to: '2026-05-02',
+      senderUserIds: [fixture.human1],
+    });
+    expect(new Set(all.hits.map((hit) => hit.messageId))).toEqual(new Set([inA, inB]));
+    const roomOnly = await network.messageSearch.search(principal(fixture.human1), roomA.id, {
+      query: '组合关键词',
+      mode: 'exact',
+      scope: 'room',
+      from: '2026-05-01',
+      to: '2026-05-02',
+      senderUserIds: [fixture.human1],
+    });
+    expect(roomOnly.hits.map((hit) => hit.messageId)).toEqual([inA]);
+  });
+
   test('HTTP message search route parses mode/scope and keeps auth boundaries', async () => {
     const { db, network } = requireHandle();
     const fixture = await seedFixture(db, true);
     const app = buildTestApp(db, network);
     const group = await createGroup(requireHandle(), fixture.human1, [fixture.agentA]);
-    await network.messages.sendMessage(principal(fixture.human1), group.id, {
+    const sent = await network.messages.sendMessage(principal(fixture.human1), group.id, {
       clientMessageId: 'http-search',
       body: 'HTTP 搜索命中',
     });
+    await db`
+      update messages set created_at = '2026-06-01T09:00:00Z'::timestamptz
+      where id = ${sent.message.id}
+    `;
     const query = new URLSearchParams({
       q: 'HTTP 搜索',
       mode: 'exact',
@@ -2624,6 +2959,56 @@ describeDb('network core (real PostgreSQL)', () => {
     expect(body.scope).toBe('room');
     expect(body.hits).toHaveLength(1);
     expect(body.hits[0]?.matchRanges.length).toBeGreaterThan(0);
+
+    // `from`/`to` and both sender spellings parse from the query string.
+    const filtered = new URLSearchParams({
+      q: 'HTTP 搜索',
+      from: '2026-06-01',
+      to: '2026-06-02',
+      senderUserIds: fixture.human1,
+    });
+    const filteredResponse = await app.request(
+      `/api/network/rooms/${group.id}/messages/search?${filtered.toString()}`,
+      { headers: { cookie: `webots_session=${fixture.sessionId}; webots_csrf=test` } },
+    );
+    expect(filteredResponse.status).toBe(200);
+    expect(((await filteredResponse.json()) as { hits: unknown[] }).hits).toHaveLength(1);
+    const alias = await app.request(
+      `/api/network/rooms/${group.id}/messages/search?${new URLSearchParams({
+        q: 'HTTP 搜索',
+        from: '2026-06-02',
+        sender: `${fixture.human1},${fixture.human1}`,
+      }).toString()}`,
+      { headers: { cookie: `webots_session=${fixture.sessionId}; webots_csrf=test` } },
+    );
+    expect(alias.status).toBe(200);
+    expect(((await alias.json()) as { hits: unknown[] }).hits).toHaveLength(0);
+
+    const badDate = await app.request(
+      `/api/network/rooms/${group.id}/messages/search?${new URLSearchParams({
+        q: 'HTTP 搜索',
+        from: '2026-13-40',
+      }).toString()}`,
+      { headers: { cookie: `webots_session=${fixture.sessionId}; webots_csrf=test` } },
+    );
+    expect(badDate.status).toBe(400);
+    const badSender = await app.request(
+      `/api/network/rooms/${group.id}/messages/search?${new URLSearchParams({
+        q: 'HTTP 搜索',
+        senderUserIds: fixture.outsider,
+      }).toString()}`,
+      { headers: { cookie: `webots_session=${fixture.sessionId}; webots_csrf=test` } },
+    );
+    expect(badSender.status).toBe(400);
+    const inverted = await app.request(
+      `/api/network/rooms/${group.id}/messages/search?${new URLSearchParams({
+        q: 'HTTP 搜索',
+        from: '2026-06-02',
+        to: '2026-06-01',
+      }).toString()}`,
+      { headers: { cookie: `webots_session=${fixture.sessionId}; webots_csrf=test` } },
+    );
+    expect(inverted.status).toBe(400);
 
     const anonymous = await app.request(`/api/network/rooms/${group.id}/messages/search?q=HTTP`);
     expect(anonymous.status).toBe(401);

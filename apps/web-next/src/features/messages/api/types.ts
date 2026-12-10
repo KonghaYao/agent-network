@@ -433,6 +433,12 @@ export interface SearchRoomMessagesInput {
   readonly query: string;
   readonly mode?: MessageSearchMode;
   readonly scope?: MessageSearchScope;
+  /** Inclusive `created_at` lower bound; date-only means UTC midnight. */
+  readonly from?: string | null;
+  /** Exclusive `created_at` upper bound. */
+  readonly to?: string | null;
+  /** Empty or absent means every sender. */
+  readonly senderUserIds?: readonly string[];
   readonly cursor?: string | null;
   readonly limit?: number;
   readonly signal?: AbortSignal;

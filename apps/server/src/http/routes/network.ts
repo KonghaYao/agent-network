@@ -924,6 +924,7 @@ export function registerNetworkRoutes(
     }
     const mode = enumQuery(c, 'mode', MESSAGE_SEARCH_MODES);
     const scope = enumQuery(c, 'scope', MESSAGE_SEARCH_SCOPES);
+    const senderUserIds = senderQuery(c);
     const page = await network.messageSearch.search(
       principalOf(c),
       c.req.param('roomId'),
@@ -931,6 +932,9 @@ export function registerNetworkRoutes(
         query,
         ...(mode === undefined ? {} : { mode }),
         ...(scope === undefined ? {} : { scope }),
+        ...(c.req.query('from') === undefined ? {} : { from: c.req.query('from') }),
+        ...(c.req.query('to') === undefined ? {} : { to: c.req.query('to') }),
+        ...(senderUserIds.length === 0 ? {} : { senderUserIds }),
         ...(c.req.query('cursor') === undefined
           ? {}
           : { cursor: c.req.query('cursor') }),
@@ -1179,6 +1183,22 @@ function enumQuery<T extends string>(
     throw new AppError('INVALID_ARGUMENT', `${name} is invalid`);
   }
   return value as T;
+}
+
+/**
+ * Sender filters accept `senderUserIds` and the shorter `sender` alias, both
+ * repeated and/or comma separated: `senderUserIds=a,b&senderUserIds=c`.
+ * Blank values are ignored so an empty selection means "every sender".
+ */
+function senderQuery(c: Context<AppEnv>): string[] {
+  const raw = [
+    ...(c.req.queries('senderUserIds') ?? []),
+    ...(c.req.queries('sender') ?? []),
+  ];
+  return raw
+    .flatMap((value) => value.split(','))
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
 }
 
 async function readBody(c: Context<AppEnv>): Promise<Record<string, unknown>> {

@@ -1,0 +1,46 @@
+# m6-36 search filters — local verification
+# date: 2026-12-10T03:10:48Z (UTC)
+
+$ bun run typecheck
+$ tsc -p tsconfig.json --noEmit
+
+$ bun run lint
+$ eslint . --max-warnings=0
+
+$ bun run format:check
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+
+$ bun run test
+[2m Test Files [22m [1m[32m66 passed[39m[22m[90m (66)[39m
+[2m      Tests [22m [1m[32m388 passed[39m[22m[90m (388)[39m
+[2m   Duration [22m 13.22s[2m (transform 9.34s, setup 21.06s, import 107.81s, tests 43.55s, environment 28.43s)[22m
+
+$ bun run build
+dist/assets/query-vendor-B1GwycGd.js            80.45 kB │ gzip:  23.14 kB
+dist/assets/forms-vendor-BTTuG8ov.js           122.36 kB │ gzip:  38.09 kB
+dist/assets/index-BnrF8KbV.js                  141.46 kB │ gzip:  38.10 kB
+dist/assets/chat-pane-BwkKR8PX.js              149.31 kB │ gzip:  45.14 kB
+dist/assets/index-B6frfxCx.js                  167.85 kB │ gzip:  50.96 kB
+dist/assets/ui-vendor-BfzAh0C-.js              194.58 kB │ gzip:  60.44 kB
+dist/assets/react-vendor-Ctxx1cMu.js           339.18 kB │ gzip: 109.38 kB
+✓ built in 2.02s
+
+$ bun run typecheck   # root
+$ tsc --noEmit -p tsconfig.json
+
+$ bun run test   # root, DB integration skipped without TEST_DATABASE_URL
+ 194 pass
+ 306 skip
+ 0 fail
+Ran 500 tests across 47 files. [1189.00ms]
+
+$ TEST_DATABASE_URL=postgres://postgres:test@127.0.0.1:55434/webots_network_test bun test packages/network/src
+ 85 pass
+ 43 skip
+ 0 fail
+Ran 128 tests across 8 files. [11.72s]
+
+$ git diff --check
+no whitespace errors

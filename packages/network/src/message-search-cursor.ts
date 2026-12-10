@@ -3,7 +3,7 @@ import { AppError } from '@webots/contracts';
 import type { MessageSearchMode, MessageSearchScope } from './contracts.ts';
 import { NETWORK_LIMITS } from './limits.ts';
 
-const CURSOR_VERSION = 1;
+const CURSOR_VERSION = 2;
 
 export interface MessageSearchSnapshotCursor {
   readonly snapshotAt: string;
@@ -15,6 +15,7 @@ export interface MessageSearchSnapshotCursor {
 
 interface CursorPayload extends MessageSearchSnapshotCursor {
   readonly v: typeof CURSOR_VERSION;
+  /** Fingerprint of every filter, not only the query text. */
   readonly q: string;
   readonly mode: MessageSearchMode;
   readonly scope: MessageSearchScope;
@@ -26,10 +27,26 @@ export interface CursorBinding {
   readonly mode: MessageSearchMode;
   readonly scope: MessageSearchScope;
   readonly roomId: string;
+  /** Canonical UTC instant, null when unbounded. */
+  readonly from: string | null;
+  /** Canonical UTC instant, null when unbounded. */
+  readonly to: string | null;
+  /** Sorted, de-duplicated sender ids; empty means every sender. */
+  readonly senderUserIds: readonly string[];
 }
 
-export function queryFingerprint(query: string): string {
-  return createHash('sha256').update(query, 'utf8').digest('hex');
+/**
+ * The fingerprint covers date bounds and sender ids as well, so a cursor from
+ * a different filter set is rejected instead of silently resuming another
+ * result list.
+ */
+export function filterFingerprint(binding: CursorBinding): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([binding.query, binding.from, binding.to, binding.senderUserIds]),
+      'utf8',
+    )
+    .digest('hex');
 }
 
 function invalidCursor(): AppError {
@@ -57,7 +74,7 @@ export function encodeSearchCursor(
 ): string {
   const payload: CursorPayload = {
     v: CURSOR_VERSION,
-    q: queryFingerprint(binding.query),
+    q: filterFingerprint(binding),
     mode: binding.mode,
     scope: binding.scope,
     roomId: binding.roomId,
@@ -83,7 +100,7 @@ export function decodeSearchCursor(
   const payload = parsed as Record<string, unknown>;
   if (
     payload.v !== CURSOR_VERSION ||
-    payload.q !== queryFingerprint(binding.query) ||
+    payload.q !== filterFingerprint(binding) ||
     payload.mode !== binding.mode ||
     payload.scope !== binding.scope ||
     payload.roomId !== binding.roomId ||

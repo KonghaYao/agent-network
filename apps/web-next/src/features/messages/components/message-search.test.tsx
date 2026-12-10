@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -356,6 +356,224 @@ describe('message search', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/messages/room_peri_agent');
     });
+  });
+
+  it('sends the picked date range and sender list with the query', async () => {
+    const requests: URLSearchParams[] = [];
+    server.use(
+      http.get('*/api/network/rooms/:roomId/messages/search', ({ request }) => {
+        requests.push(new URL(request.url).searchParams);
+        return HttpResponse.json(
+          searchPage([searchHit({ messageId: 'msg_filtered', snippet: '筛选命中' })]),
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderRoom();
+    await waitFor(() => {
+      expect(messageRowCount()).toBe(30);
+    });
+
+    await user.click(screen.getByTestId('open-message-search'));
+    await user.type(screen.getByLabelText('搜索消息正文'), '筛选命中');
+    fireEvent.change(screen.getByLabelText('开始日期'), { target: { value: '2026-03-01' } });
+    fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-03-03' } });
+    await user.click(screen.getByTestId('message-search-senders-toggle'));
+    await user.click(screen.getByRole('checkbox', { name: '只看 林可 的发言' }));
+    await user.click(screen.getByRole('checkbox', { name: '只看 Peri 的发言' }));
+    await user.click(screen.getByRole('button', { name: '搜索' }));
+
+    await screen.findByTestId('message-search-hit-msg_filtered');
+    const params = requests[0];
+    if (params === undefined) throw new Error('search request missing');
+    // Local days are sent as instants: `to` is exclusive, i.e. the next day.
+    expect(params.get('from')).toBe(new Date(2026, 2, 1).toISOString());
+    expect(params.get('to')).toBe(new Date(2026, 2, 4).toISOString());
+    expect(params.getAll('senderUserIds')).toEqual(['user_lin_ke', 'agent_peri']);
+    expect(params.get('q')).toBe('筛选命中');
+
+    expect(screen.getByTestId('message-search-applied-filters')).toHaveTextContent(
+      '筛选：2026-03-01 ~ 2026-03-03 · 发言人：林可、Peri',
+    );
+  });
+
+  it('clears the applied filters and re-runs the same query without them', async () => {
+    const requests: URLSearchParams[] = [];
+    server.use(
+      http.get('*/api/network/rooms/:roomId/messages/search', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        requests.push(params);
+        return HttpResponse.json(
+          searchPage(
+            params.get('from') === null
+              ? [searchHit({ messageId: 'msg_clear_2', snippet: '清空后再搜' })]
+              : [searchHit({ messageId: 'msg_clear_1', snippet: '清空之前' })],
+          ),
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderRoom();
+    await waitFor(() => {
+      expect(messageRowCount()).toBe(30);
+    });
+
+    await user.click(screen.getByTestId('open-message-search'));
+    await user.type(screen.getByLabelText('搜索消息正文'), '清空');
+    fireEvent.change(screen.getByLabelText('开始日期'), { target: { value: '2026-03-01' } });
+    await user.click(screen.getByRole('button', { name: '搜索' }));
+    await screen.findByTestId('message-search-hit-msg_clear_1');
+    expect(screen.getByTestId('message-search-applied-filters')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('message-search-clear-filters'));
+    await screen.findByTestId('message-search-hit-msg_clear_2');
+    expect(requests).toHaveLength(2);
+    expect(requests[1]?.get('from')).toBeNull();
+    expect(requests[1]?.get('to')).toBeNull();
+    expect(requests[1]?.getAll('senderUserIds')).toEqual([]);
+    expect(requests[1]?.get('q')).toBe('清空');
+    expect(screen.queryByTestId('message-search-applied-filters')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('开始日期')).toHaveValue('');
+    expect(screen.getByTestId('message-search-clear-filters')).toBeDisabled();
+  });
+
+  it('blocks an inverted date range before searching', async () => {
+    let calls = 0;
+    server.use(
+      http.get('*/api/network/rooms/:roomId/messages/search', () => {
+        calls += 1;
+        return HttpResponse.json(searchPage([searchHit()]));
+      }),
+    );
+    const user = userEvent.setup();
+    renderRoom();
+    await waitFor(() => {
+      expect(messageRowCount()).toBe(30);
+    });
+
+    await user.click(screen.getByTestId('open-message-search'));
+    await user.type(screen.getByLabelText('搜索消息正文'), '倒序');
+    fireEvent.change(screen.getByLabelText('开始日期'), { target: { value: '2026-03-05' } });
+    fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-03-01' } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('开始日期不能晚于结束日期。');
+    expect(screen.getByRole('button', { name: '搜索' })).toBeDisabled();
+    expect(calls).toBe(0);
+  });
+
+  it('keeps date and sender filters while loading more', async () => {
+    const requests: URLSearchParams[] = [];
+    server.use(
+      http.get('*/api/network/rooms/:roomId/messages/search', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        requests.push(params);
+        if (params.get('cursor') === null) {
+          return HttpResponse.json(
+            searchPage([searchHit({ messageId: 'msg_filter_page_1', snippet: '第一页筛选' })], {
+              hasMore: true,
+              nextCursor: 'filter-page-2',
+            }),
+          );
+        }
+        return HttpResponse.json(
+          searchPage([searchHit({ messageId: 'msg_filter_page_2', snippet: '第二页筛选' })]),
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderRoom();
+    await waitFor(() => {
+      expect(messageRowCount()).toBe(30);
+    });
+
+    await user.click(screen.getByTestId('open-message-search'));
+    await user.type(screen.getByLabelText('搜索消息正文'), '筛选');
+    await user.click(screen.getByTestId('message-search-senders-toggle'));
+    await user.click(screen.getByRole('checkbox', { name: '只看 陈默 的发言' }));
+    await user.click(screen.getByRole('button', { name: '搜索' }));
+    await screen.findByTestId('message-search-hit-msg_filter_page_1');
+
+    await user.click(screen.getByTestId('message-search-more'));
+    await screen.findByTestId('message-search-hit-msg_filter_page_2');
+    expect(requests).toHaveLength(2);
+    expect(requests[1]?.get('cursor')).toBe('filter-page-2');
+    expect(requests[1]?.getAll('senderUserIds')).toEqual(['user_chen_mo']);
+  });
+
+  it('applies sender and date filters to the offline fallback scan', async () => {
+    mockLegacySearch();
+    const user = userEvent.setup();
+    renderRoom();
+    await waitFor(() => {
+      expect(messageRowCount()).toBe(30);
+    });
+
+    await user.click(screen.getByTestId('open-message-search'));
+    await user.type(screen.getByLabelText('搜索消息正文'), '验收');
+    await user.click(screen.getByTestId('message-search-senders-toggle'));
+    await user.click(screen.getByRole('checkbox', { name: '只看 林可 的发言' }));
+    await user.click(screen.getByRole('button', { name: '搜索' }));
+
+    const hits = await screen.findAllByTestId(/^message-search-hit-/);
+    expect(hits.length).toBeGreaterThan(0);
+    for (const hit of hits) expect(hit).toHaveTextContent('林可');
+    expect(screen.getByTestId('message-search-applied-filters')).toHaveTextContent('发言人：林可');
+  });
+
+  it('excludes every message when the end date is before the loaded history', async () => {
+    mockLegacySearch();
+    const user = userEvent.setup();
+    renderRoom();
+    await waitFor(() => {
+      expect(messageRowCount()).toBe(30);
+    });
+
+    await user.click(screen.getByTestId('open-message-search'));
+    await user.type(screen.getByLabelText('搜索消息正文'), '验收');
+    const past = new Date();
+    past.setDate(past.getDate() - 3);
+    const pastDay = `${String(past.getFullYear())}-${String(past.getMonth() + 1).padStart(2, '0')}-${String(past.getDate()).padStart(2, '0')}`;
+    fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: pastDay } });
+    await user.click(screen.getByRole('button', { name: '搜索' }));
+
+    expect(await screen.findByText(/没有匹配消息/)).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: '消息搜索结果' })).not.toBeInTheDocument();
+  });
+
+  it('renders the filter row without horizontal overflow at 390px', async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    try {
+      const user = userEvent.setup();
+      renderRoom();
+      await waitFor(() => {
+        expect(messageRowCount()).toBe(30);
+      });
+
+      await user.click(screen.getByTestId('open-message-search'));
+      const filters = screen.getByTestId('message-search-filters');
+      expect(filters).toHaveClass('flex-wrap');
+      expect(screen.getByLabelText('开始日期')).toHaveClass('min-w-0');
+      expect(screen.getByLabelText('结束日期')).toHaveClass('min-w-0');
+      expect(screen.getByTestId('message-search-senders-toggle')).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+
+      await user.click(screen.getByTestId('message-search-senders-toggle'));
+      const list = screen.getByTestId('message-search-sender-list');
+      // The list expands inline; the chat pane clips overflow, so a floating
+      // popover would be painted under the timeline.
+      expect(list).not.toHaveClass('absolute');
+      expect(list).toHaveClass('w-full');
+      expect(within(list).getAllByRole('checkbox').length).toBeGreaterThan(0);
+      expect(within(list).getByRole('button', { name: '全部发言人' })).toBeEnabled();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: originalWidth,
+      });
+    }
   });
 
   it('shows permission errors instead of falling back', async () => {

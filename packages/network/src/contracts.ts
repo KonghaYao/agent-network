@@ -872,7 +872,20 @@ export interface RoomMessageSearchInput {
   readonly mode?: MessageSearchMode;
   /** `room` only searches the path room; `all` searches every readable room. */
   readonly scope?: MessageSearchScope;
-  /** Opaque snapshot cursor returned as `nextCursor`. */
+  /**
+   * Inclusive lower bound on `messages.created_at` (ISO 8601). A date-only
+   * value means 00:00:00 UTC; a time without an offset also means UTC.
+   */
+  readonly from?: string | null;
+  /** Exclusive upper bound on `messages.created_at`; same parsing as `from`. */
+  readonly to?: string | null;
+  /**
+   * Restrict hits to these senders. Empty or absent means every sender.
+   * Every id must be an active member of the path room (`scope=room`) or of a
+   * room the viewer can read (`scope=all`).
+   */
+  readonly senderUserIds?: readonly string[] | null;
+  /** Opaque snapshot cursor returned as `nextCursor`; bound to all filters. */
   readonly cursor?: string | null;
   readonly limit?: number;
 }

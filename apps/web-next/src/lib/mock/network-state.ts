@@ -526,6 +526,11 @@ export interface MockMessageSearchInput {
   readonly query: string;
   readonly mode: MessageSearchMode;
   readonly scope: MessageSearchScope;
+  /** Inclusive ISO instant; absent or null means unbounded. */
+  readonly from?: string | null;
+  /** Exclusive ISO instant; absent or null means unbounded. */
+  readonly to?: string | null;
+  readonly senderUserIds?: readonly string[];
   readonly cursor?: string | null;
   readonly limit: number;
 }
@@ -540,6 +545,9 @@ interface MockSearchCursor {
   readonly mode: MessageSearchMode;
   readonly scope: MessageSearchScope;
   readonly roomId: string;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly senderUserIds?: readonly string[];
   readonly snapshotAt: string;
   readonly headSeq: string;
   readonly beforeSeq?: string;
@@ -583,12 +591,18 @@ export function searchMockMessages(
   if (input.cursor !== undefined && input.cursor !== null && cursor === null) {
     return { kind: 'invalid' };
   }
+  const from = input.from ?? null;
+  const to = input.to ?? null;
+  const senderUserIds = input.senderUserIds ?? [];
   if (
     cursor !== null &&
     (cursor.q !== input.query ||
       cursor.mode !== input.mode ||
       cursor.scope !== input.scope ||
-      cursor.roomId !== roomId)
+      cursor.roomId !== roomId ||
+      (cursor.from ?? null) !== from ||
+      (cursor.to ?? null) !== to ||
+      (cursor.senderUserIds ?? []).join(',') !== senderUserIds.join(','))
   ) {
     return { kind: 'invalid' };
   }
@@ -632,6 +646,14 @@ export function searchMockMessages(
 
   const matches: { hit: MessageSearchHit; message: ChatMessage }[] = [];
   for (const candidate of candidates) {
+    if (senderUserIds.length > 0 && !senderUserIds.includes(candidate.message.senderUserId)) {
+      continue;
+    }
+    const createdMs = Date.parse(candidate.message.createdAt);
+    if (!Number.isNaN(createdMs)) {
+      if (from !== null && createdMs < Date.parse(from)) continue;
+      if (to !== null && createdMs >= Date.parse(to)) continue;
+    }
     const ranges = findMessageSearchRanges(candidate.message.body, input.query, input.mode);
     if (ranges.length === 0) continue;
     const snippet = buildMessageSearchSnippet(candidate.message.body, ranges);
@@ -663,6 +685,9 @@ export function searchMockMessages(
           mode: input.mode,
           scope: input.scope,
           roomId,
+          from,
+          to,
+          senderUserIds,
           snapshotAt,
           headSeq,
           ...(input.scope === 'room'

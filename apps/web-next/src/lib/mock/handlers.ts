@@ -1174,6 +1174,15 @@ export const handlers = [
       query,
       mode,
       scope,
+      from: url.searchParams.get('from'),
+      to: url.searchParams.get('to'),
+      senderUserIds: [
+        ...url.searchParams.getAll('senderUserIds'),
+        ...url.searchParams.getAll('sender'),
+      ]
+        .flatMap((value) => value.split(','))
+        .map((value) => value.trim())
+        .filter((value) => value.length > 0),
       cursor: url.searchParams.get('cursor'),
       limit,
     });

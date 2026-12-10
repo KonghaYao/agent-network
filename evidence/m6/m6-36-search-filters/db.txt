@@ -1,0 +1,97 @@
+# m6-36 index evaluation (remote m6 database, webots schema)
+# dataset: direct room 124366c4-… has 1028 live messages (2026-12-07..09 UTC)
+
+# no new migration: 0017_attachment_cleanup.sql is still the latest applied version
+0017_attachment_cleanup.sql
+0016_room_policies.sql
+0015_message_search.sql
+
+# indexes used by search
+messages_client_message_key
+messages_pkey
+messages_room_id_id_key
+messages_room_seq_key
+messages_root_room_seq_idx
+messages_search_body_trgm_idx
+messages_search_created_idx
+messages_sender_created_idx
+
+## scope=room + date + sender + ILIKE
+                                                                                                                                                                    QUERY PLAN
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=27.94..27.95 rows=1 width=24) (actual time=0.231..0.234 rows=13 loops=1)
+   Buffers: shared hit=72
+   ->  Sort  (cost=27.94..27.95 rows=1 width=24) (actual time=0.230..0.231 rows=13 loops=1)
+         Sort Key: m.room_seq DESC
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=72
+         ->  Nested Loop  (cost=14.36..27.93 rows=1 width=24) (actual time=0.150..0.202 rows=13 loops=1)
+               Buffers: shared hit=69
+               ->  Nested Loop  (cost=14.22..19.76 rows=1 width=40) (actual time=0.117..0.159 rows=13 loops=1)
+                     Join Filter: (u.id = m.sender_user_id)
+                     Rows Removed by Join Filter: 13
+                     Buffers: shared hit=42
+                     ->  Bitmap Heap Scan on messages m  (cost=14.22..18.24 rows=1 width=56) (actual time=0.108..0.138 rows=13 loops=1)
+                           Recheck Cond: ((created_at >= '2026-12-06 16:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-07 16:00:00+00'::timestamp with time zone) AND (NOT tombstone) AND (room_id = '124366c4-9fa4-4747-acb4-bf0f466f39f5'::uuid) AND (sender_user_id = ANY ('{84e7febb-b88f-4b0d-8b52-a135abd70dee}'::uuid[])))
+                           Filter: ((room_seq <= 1028) AND (room_seq >= 1) AND (body <> ''::text) AND (body ~~* '%验收%'::text))
+                           Rows Removed by Filter: 28
+                           Heap Blocks: exact=4
+                           Buffers: shared hit=29
+                           ->  BitmapAnd  (cost=14.22..14.22 rows=1 width=0) (actual time=0.092..0.093 rows=0 loops=1)
+                                 Buffers: shared hit=25
+                                 ->  Bitmap Index Scan on messages_search_created_idx  (cost=0.00..4.75 rows=46 width=0) (actual time=0.020..0.020 rows=49 loops=1)
+                                       Index Cond: ((created_at >= '2026-12-06 16:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-07 16:00:00+00'::timestamp with time zone))
+                                       Buffers: shared hit=2
+                                 ->  Bitmap Index Scan on messages_client_message_key  (cost=0.00..9.22 rows=81 width=0) (actual time=0.069..0.069 rows=929 loops=1)
+                                       Index Cond: ((room_id = '124366c4-9fa4-4747-acb4-bf0f466f39f5'::uuid) AND (sender_user_id = ANY ('{84e7febb-b88f-4b0d-8b52-a135abd70dee}'::uuid[])))
+                                       Buffers: shared hit=23
+                     ->  Seq Scan on users u  (cost=0.00..1.23 rows=23 width=16) (actual time=0.001..0.001 rows=2 loops=13)
+                           Buffers: shared hit=13
+               ->  Index Only Scan using rooms_id_organization_key on rooms r  (cost=0.14..8.16 rows=1 width=16) (actual time=0.003..0.003 rows=1 loops=13)
+                     Index Cond: (id = '124366c4-9fa4-4747-acb4-bf0f466f39f5'::uuid)
+                     Heap Fetches: 13
+                     Buffers: shared hit=27
+ Planning:
+   Buffers: shared hit=574
+ Planning Time: 2.428 ms
+ Execution Time: 0.319 ms
+(36 rows)
+
+
+## scope=all + date + sender
+                                                                                                                                           QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=29.80..29.80 rows=1 width=24) (actual time=0.379..0.393 rows=20 loops=1)
+   Buffers: shared hit=433
+   ->  Sort  (cost=29.80..29.80 rows=1 width=24) (actual time=0.378..0.391 rows=20 loops=1)
+         Sort Key: m.created_at DESC, m.id DESC
+         Sort Method: top-N heapsort  Memory: 26kB
+         Buffers: shared hit=433
+         ->  Nested Loop  (cost=0.57..29.79 rows=1 width=24) (actual time=0.054..0.346 rows=70 loops=1)
+               Join Filter: (m.room_seq >= rm.readable_from_seq)
+               Buffers: shared hit=427
+               ->  Nested Loop  (cost=0.43..28.75 rows=1 width=64) (actual time=0.045..0.278 rows=70 loops=1)
+                     Join Filter: (u.id = m.sender_user_id)
+                     Buffers: shared hit=287
+                     ->  Nested Loop  (cost=0.43..27.24 rows=1 width=80) (actual time=0.039..0.218 rows=70 loops=1)
+                           Buffers: shared hit=217
+                           ->  Index Scan using messages_sender_created_idx on messages m  (cost=0.29..18.70 rows=1 width=64) (actual time=0.032..0.133 rows=100 loops=1)
+                                 Index Cond: ((sender_user_id = ANY ('{2bf9fcd6-1fa0-493d-a37a-f482bf9ea112}'::uuid[])) AND (created_at <= now()) AND (created_at >= '2026-12-07 16:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-08 16:00:00+00'::timestamp with time zone))
+                                 Filter: ((NOT tombstone) AND (body <> ''::text) AND (body ~~* '%m6%'::text))
+                                 Rows Removed by Filter: 40
+                                 Buffers: shared hit=17
+                           ->  Index Scan using rooms_id_organization_key on rooms r  (cost=0.14..8.16 rows=1 width=16) (actual time=0.001..0.001 rows=1 loops=100)
+                                 Index Cond: (id = m.room_id)
+                                 Filter: (status = 'active'::text)
+                                 Rows Removed by Filter: 0
+                                 Buffers: shared hit=200
+                     ->  Seq Scan on users u  (cost=0.00..1.23 rows=23 width=16) (actual time=0.000..0.000 rows=1 loops=70)
+                           Buffers: shared hit=70
+               ->  Index Scan using room_memberships_active_member_key on room_memberships rm  (cost=0.14..1.02 rows=1 width=24) (actual time=0.001..0.001 rows=1 loops=70)
+                     Index Cond: ((room_id = r.id) AND (user_id = '2bf9fcd6-1fa0-493d-a37a-f482bf9ea112'::uuid))
+                     Buffers: shared hit=140
+ Planning:
+   Buffers: shared hit=696
+ Planning Time: 3.045 ms
+ Execution Time: 0.474 ms
+(33 rows)

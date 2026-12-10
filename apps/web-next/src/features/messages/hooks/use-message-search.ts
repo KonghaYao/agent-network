@@ -25,6 +25,28 @@ export interface MessageSearchHitView {
   readonly matchRanges: readonly MessageSearchRange[];
 }
 
+/**
+ * Filters travel with the query and are echoed back with each cursor, so a
+ * "load more" call can never silently widen the result set.
+ */
+export interface MessageSearchFilters {
+  /** Inclusive ISO instant, already converted from the picked local day. */
+  readonly from: string | null;
+  /** Exclusive ISO instant: the start of the day after the picked end date. */
+  readonly to: string | null;
+  readonly senderUserIds: readonly string[];
+}
+
+export const EMPTY_SEARCH_FILTERS: MessageSearchFilters = {
+  from: null,
+  to: null,
+  senderUserIds: [],
+};
+
+export function hasSearchFilters(filters: MessageSearchFilters): boolean {
+  return filters.from !== null || filters.to !== null || filters.senderUserIds.length > 0;
+}
+
 export type MessageSearchState =
   | { readonly kind: 'idle' }
   | {
@@ -32,6 +54,7 @@ export type MessageSearchState =
       readonly query: string;
       readonly mode: MessageSearchMode;
       readonly scope: MessageSearchScope;
+      readonly filters: MessageSearchFilters;
       readonly scanned: number;
     }
   | {
@@ -39,6 +62,7 @@ export type MessageSearchState =
       readonly query: string;
       readonly mode: MessageSearchMode;
       readonly scope: MessageSearchScope;
+      readonly filters: MessageSearchFilters;
       readonly hits: readonly MessageSearchHitView[];
       readonly scanned: number;
       readonly hasMore: boolean;
@@ -136,6 +160,7 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
     async (
       query: string,
       mode: MessageSearchMode,
+      filters: MessageSearchFilters,
       request: number,
       controller: AbortController,
     ): Promise<FallbackResult | null> => {
@@ -143,6 +168,9 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
       const hits: MessageSearchHitView[] = [];
       let scanned = 0;
       let reachedStart = false;
+      const fromMs = filters.from === null ? null : Date.parse(filters.from);
+      const toMs = filters.to === null ? null : Date.parse(filters.to);
+      const senders = filters.senderUserIds.length === 0 ? null : new Set(filters.senderUserIds);
 
       const collect = (messages: readonly ChatMessage[]): void => {
         for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -151,6 +179,13 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
           seen.add(message.id);
           scanned += 1;
           if (message.tombstone) continue;
+          if (senders !== null && !senders.has(message.senderUserId)) continue;
+          if (fromMs !== null || toMs !== null) {
+            const createdMs = Date.parse(message.createdAt);
+            if (Number.isNaN(createdMs)) continue;
+            if (fromMs !== null && createdMs < fromMs) continue;
+            if (toMs !== null && createdMs >= toMs) continue;
+          }
           const ranges = findMessageSearchRanges(message.body, query, mode);
           if (ranges.length === 0) continue;
           const snippet = buildMessageSearchSnippet(message.body, ranges);
@@ -173,7 +208,7 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
       let cursor = current.oldestSeq;
       let hasOlder = current.hasOlder && cursor !== null;
       let pages = 0;
-      setState({ kind: 'busy', query, mode, scope: 'room', scanned });
+      setState({ kind: 'busy', query, mode, scope: 'room', filters, scanned });
 
       while (
         hits.length < SEARCH_RESULT_LIMIT &&
@@ -193,7 +228,7 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
           collect(page.messages);
           cursor = page.nextCursor;
           hasOlder = page.hasMore && page.nextCursor !== null;
-          setState({ kind: 'busy', query, mode, scope: 'room', scanned });
+          setState({ kind: 'busy', query, mode, scope: 'room', filters, scanned });
         } catch (error) {
           if (request !== requestRef.current || controller.signal.aborted) return null;
           throw error;
@@ -218,7 +253,11 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
   const submit = useCallback(
     async (
       raw: string,
-      options: { readonly mode?: MessageSearchMode; readonly scope?: MessageSearchScope } = {},
+      options: {
+        readonly mode?: MessageSearchMode;
+        readonly scope?: MessageSearchScope;
+        readonly filters?: MessageSearchFilters;
+      } = {},
     ) => {
       const query = raw.trim();
       if (query.length === 0) {
@@ -227,6 +266,7 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
       }
       const mode = options.mode ?? 'exact';
       const scope = options.scope ?? 'room';
+      const filters = options.filters ?? EMPTY_SEARCH_FILTERS;
 
       cancel();
       const request = requestRef.current + 1;
@@ -234,13 +274,16 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
       const controller = new AbortController();
       controllerRef.current = controller;
       setMoreError(null);
-      setState({ kind: 'busy', query, mode, scope, scanned: 0 });
+      setState({ kind: 'busy', query, mode, scope, filters, scanned: 0 });
 
       try {
         const page = await searchRoomMessages(roomId, {
           query,
           mode,
           scope,
+          from: filters.from,
+          to: filters.to,
+          senderUserIds: filters.senderUserIds,
           limit: SEARCH_RESULT_LIMIT,
           signal: controller.signal,
         });
@@ -251,6 +294,7 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
           query,
           mode,
           scope,
+          filters,
           hits: page.hits.map((hit) => ({
             messageId: hit.messageId,
             roomId: hit.roomId,
@@ -276,7 +320,7 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
           return;
         }
         try {
-          const fallback = await runFallback(query, mode, request, controller);
+          const fallback = await runFallback(query, mode, filters, request, controller);
           if (fallback === null) return;
           controllerRef.current = null;
           setState({
@@ -284,6 +328,7 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
             query,
             mode,
             scope: 'room',
+            filters,
             hits: fallback.hits,
             scanned: fallback.scanned,
             hasMore: false,
@@ -320,6 +365,9 @@ export function useMessageSearch({ roomId, source, onJump }: UseMessageSearchOpt
         query: state.query,
         mode: state.mode,
         scope: state.scope,
+        from: state.filters.from,
+        to: state.filters.to,
+        senderUserIds: state.filters.senderUserIds,
         cursor: state.nextCursor,
         limit: SEARCH_RESULT_LIMIT,
         signal: controller.signal,
