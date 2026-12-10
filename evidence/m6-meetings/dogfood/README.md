@@ -9,3 +9,5 @@
 
 截图：`01-active-desktop.png`、`02-archived-desktop.png`、`03-archived-mobile.png`。
 登录前 `/api/me` 401 属预期引导请求，控制台无业务错误。
+
+> 后续独立验收（m6-41）修正：本轮只验证到发送与入会，未验证 Agent 回复；Agent 回复由 `verification/` 中的新会议 `51786356…` 验证（3.4 秒，run 成功）。
