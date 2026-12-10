@@ -14,6 +14,7 @@ import {
 import { meQueryOptions } from '@/features/auth/api';
 import { coordinatorSnapshotQueryOptions } from '@/features/coordinator/api/query-options';
 import { ChatPane } from '@/features/messages/components/chat-pane';
+import { MeetingsButton } from '@/features/meetings/components/meetings-panel';
 import { projectPanePath } from '@/features/projects/lib/project-rules';
 import { useChatReference } from '@/features/projects/lib/chat-reference-context';
 import type { ProjectDetailView } from '@/lib/api/types';
@@ -229,6 +230,12 @@ export function ProjectWorkspace({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+
+        {/* The embedded ChatPane hides the shared chat header, so the meeting
+            entry has to live in the project tab bar to stay reachable. */}
+        {selectedTab?.kind === 'room' ? (
+          <MeetingsButton parentRoomId={selectedTab.id} parentRoomTitle={selectedTab.label} />
+        ) : null}
 
         <Button
           variant="ghost"

@@ -65,6 +65,12 @@ describe('project chat workspace', () => {
     );
   });
 
+  it('keeps the meeting entry reachable in the embedded group chat', async () => {
+    renderProjectAt(`/projects/${PROJECT_ID}/board`);
+
+    expect(await screen.findByRole('button', { name: '会议' })).toBeInTheDocument();
+  });
+
   it('switches, closes and reopens group tabs', async () => {
     const user = userEvent.setup();
     withSecondRoom();
