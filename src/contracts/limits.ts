@@ -63,6 +63,8 @@ export const LIMITS = {
   messageSearchSynonymMinCodePoints: 2,
   /** 搜索游标字符串长度上限。 */
   messageSearchCursorMax: 2048,
+  /** 发言人过滤最多接受的 actor 数。 */
+  messageSearchSenderMax: 50,
   /** 网页搜索输入防抖（毫秒）。 */
   webMessageSearchDebounceMs: 300,
   /** 网页定位目标消息的闪烁时长（毫秒）。 */

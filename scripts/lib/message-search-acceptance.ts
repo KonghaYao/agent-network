@@ -72,13 +72,30 @@ async function search(
   actor: ActorPair,
   roomId: string,
   query: string,
-  extra: { limit?: number; cursor?: string; mode?: 'exact' | 'fuzzy' } = {},
+  extra: {
+    limit?: number;
+    cursor?: string;
+    mode?: 'exact' | 'fuzzy';
+    from?: string;
+    to?: string;
+    sender_ids?: string[];
+  } = {},
 ): Promise<SearchPageView> {
   return callTool<SearchPageView>(actor.connection.client, 'network_message_search', {
     room_id: roomId,
     query,
     ...extra,
   });
+}
+
+/** 以 +08:00 书写某个绝对时刻；用于验证带偏移与省略偏移的解析差异。 */
+function isoWithOffset(ms: number, offsetMinutes: number): string {
+  const shifted = new Date(ms + offsetMinutes * 60_000);
+  const sign = offsetMinutes < 0 ? '-' : '+';
+  const absolute = Math.abs(offsetMinutes);
+  const hours = String(Math.floor(absolute / 60)).padStart(2, '0');
+  const minutes = String(absolute % 60).padStart(2, '0');
+  return `${shifted.toISOString().slice(0, 19)}${sign}${hours}:${minutes}`;
 }
 
 export async function runMessageSearchAcceptance(): Promise<void> {
@@ -212,6 +229,7 @@ export async function runMessageSearchAcceptance(): Promise<void> {
     checkEqual('无结果 has_more', empty.has_more, false);
 
     await runFuzzyAcceptance(owner, outsider, roomId);
+    await runFilterAcceptance(owner, peer, outsider, roomId);
     await runBudgetAnchorAcceptance(owner, peer, outsider);
   } finally {
     await Promise.all([owner.connection.close(), peer.connection.close(), outsider.connection.close()]);
@@ -342,6 +360,204 @@ async function runFuzzyAcceptance(
     '显式 exact 与缺省 mode 结果一致',
     omitted.items.map((item) => item.message_id).join(','),
     explicit.items.map((item) => item.message_id).join(','),
+  );
+}
+
+async function runFilterAcceptance(
+  owner: ActorPair,
+  peer: ActorPair,
+  outsider: ActorPair,
+  roomId: string,
+): Promise<void> {
+  const token = `筛选${RUN}`;
+  const ownerMessage = await sendMessage(owner.connection, roomId, `${token} owner 正文`);
+  const peerMessage = await sendMessage(peer.connection, roomId, `${token} peer 正文`);
+  const ownerId = owner.actor.actor_id;
+  const peerId = peer.actor.actor_id;
+
+  const all = await search(owner, roomId, token);
+  checkEqual(
+    '筛选基线命中双方消息',
+    all.items.map((item) => item.message_id).sort().join(','),
+    [ownerMessage.message.message_id, peerMessage.message.message_id].sort().join(','),
+  );
+
+  const onlyOwner = await search(owner, roomId, token, { sender_ids: [ownerId] });
+  checkEqual(
+    'sender_ids 单选只返回指定发言人',
+    onlyOwner.items.map((item) => item.message_id).join(','),
+    ownerMessage.message.message_id,
+  );
+  const onlyPeer = await search(owner, roomId, token, { sender_ids: [peerId] });
+  checkEqual(
+    'sender_ids 单选返回对端消息',
+    onlyPeer.items.map((item) => item.message_id).join(','),
+    peerMessage.message.message_id,
+  );
+  const both = await search(owner, roomId, token, { sender_ids: [ownerId, peerId] });
+  checkEqual('sender_ids 多选返回并集', both.items.length, 2);
+  const repeated = await search(owner, roomId, token, {
+    sender_ids: [ownerId, ownerId],
+  });
+  checkEqual('sender_ids 重复 id 去重', repeated.items.length, 1);
+  const emptySenders = await search(owner, roomId, token, { sender_ids: [] });
+  checkEqual('sender_ids 空数组表示全部', emptySenders.items.length, 2);
+
+  const ownerHit = onlyOwner.items[0]!;
+  const at = ownerHit.created_at;
+  const tight = await search(owner, roomId, token, {
+    sender_ids: [ownerId],
+    from: new Date(at).toISOString(),
+    to: new Date(at + 1).toISOString(),
+  });
+  checkEqual('from 包含命中时刻', tight.items.length, 1);
+  const before = await search(owner, roomId, token, {
+    sender_ids: [ownerId],
+    to: new Date(at).toISOString(),
+  });
+  checkEqual('to 排他：等于上界不命中', before.items.length, 0);
+  const after = await search(owner, roomId, token, {
+    sender_ids: [ownerId],
+    from: new Date(at + 1).toISOString(),
+  });
+  checkEqual('from 之后不命中', after.items.length, 0);
+
+  const day = new Date(at).toISOString().slice(0, 10);
+  const nextDay = new Date(at + 86_400_000).toISOString().slice(0, 10);
+  const previousDay = new Date(at - 86_400_000).toISOString().slice(0, 10);
+  const utcDay = await search(owner, roomId, token, {
+    sender_ids: [ownerId],
+    from: day,
+    to: nextDay,
+  });
+  checkEqual('仅日期按 UTC 零点解析并包含当天', utcDay.items.length, 1);
+  const utcBefore = await search(owner, roomId, token, {
+    sender_ids: [ownerId],
+    from: previousDay,
+    to: day,
+  });
+  checkEqual('仅日期排他上界排除当天', utcBefore.items.length, 0);
+
+  const offsetFrom = isoWithOffset(at - 1_000, 480);
+  const offsetTo = isoWithOffset(at + 1_000, 480);
+  const offset = await search(owner, roomId, token, {
+    sender_ids: [ownerId],
+    from: offsetFrom,
+    to: offsetTo,
+  });
+  checkEqual('带 +08:00 偏移按偏移解析', offset.items.length, 1);
+  const naive = await search(owner, roomId, token, {
+    sender_ids: [ownerId],
+    from: offsetFrom.slice(0, 19),
+  });
+  checkEqual('省略偏移按 UTC 解析，与 +08:00 不等价', naive.items.length, 0);
+  const noOffset = await search(owner, roomId, token, {
+    sender_ids: [ownerId],
+    from: new Date(at - 1_000).toISOString().slice(0, 19),
+    to: new Date(at + 1_000).toISOString().slice(0, 19),
+  });
+  checkEqual('省略偏移的日期时间按 UTC 解析', noOffset.items.length, 1);
+
+  const fuzzyCombined = await search(owner, roomId, token, {
+    mode: 'fuzzy',
+    sender_ids: [peerId],
+    from: day,
+    to: nextDay,
+  });
+  checkEqual(
+    'q/mode/scope/from/to/sender 组合',
+    fuzzyCombined.items.map((item) => item.message_id).join(','),
+    peerMessage.message.message_id,
+  );
+  const globalSender = await callTool<SearchPageView>(
+    owner.connection.client,
+    'network_message_search',
+    {
+      scope: 'all',
+      query: token,
+      sender_ids: [peerId],
+      from: day,
+      to: nextDay,
+    },
+  );
+  checkEqual(
+    'scope=all 也应用日期与发言人过滤',
+    globalSender.items.map((item) => item.message_id).join(','),
+    peerMessage.message.message_id,
+  );
+
+  await expectToolError(
+    'scope=room 越界发言人返回 INVALID_ARGUMENT',
+    search(owner, roomId, token, { sender_ids: [outsider.actor.actor_id] }),
+    'INVALID_ARGUMENT',
+  );
+  await expectToolError(
+    'scope=all 越界发言人返回 INVALID_ARGUMENT',
+    callTool(owner.connection.client, 'network_message_search', {
+      scope: 'all',
+      query: token,
+      sender_ids: [outsider.actor.actor_id],
+    }),
+    'INVALID_ARGUMENT',
+  );
+  await expectToolError(
+    '未知发言人返回 INVALID_ARGUMENT',
+    search(owner, roomId, token, { sender_ids: ['actor_unknown'] }),
+    'INVALID_ARGUMENT',
+  );
+  await expectToolError(
+    '非法 from 返回 INVALID_ARGUMENT',
+    search(owner, roomId, token, { from: 'not-a-date' }),
+    'INVALID_ARGUMENT',
+  );
+  await expectToolError(
+    'from 等于 to 返回 INVALID_ARGUMENT',
+    search(owner, roomId, token, { from: day, to: day }),
+    'INVALID_ARGUMENT',
+  );
+  const cursorMessages: SendResult[] = [];
+  for (let index = 1; index <= 2; index += 1) {
+    cursorMessages.push(
+      await sendMessage(owner.connection, roomId, `筛选游标${RUN} 第 ${index} 条`),
+    );
+  }
+  const cursorFrom = new Date(at - 60_000).toISOString();
+  const filteredPage = await search(owner, roomId, `筛选游标${RUN}`, {
+    limit: 1,
+    sender_ids: [ownerId],
+    from: cursorFrom,
+  });
+  checkEqual('过滤分页首屏一条', filteredPage.items.length, 1);
+  check('过滤分页返回游标', filteredPage.next_cursor !== null, filteredPage);
+  await expectToolError(
+    '游标不能跨发言人过滤重用',
+    search(owner, roomId, `筛选游标${RUN}`, {
+      limit: 1,
+      sender_ids: [peerId],
+      from: cursorFrom,
+      cursor: filteredPage.next_cursor!,
+    }),
+    'CURSOR_EXPIRED',
+  );
+  await expectToolError(
+    '游标不能跨日期过滤重用',
+    search(owner, roomId, `筛选游标${RUN}`, {
+      limit: 1,
+      sender_ids: [ownerId],
+      cursor: filteredPage.next_cursor!,
+    }),
+    'CURSOR_EXPIRED',
+  );
+  const resumed = await search(owner, roomId, `筛选游标${RUN}`, {
+    limit: 1,
+    sender_ids: [ownerId],
+    from: cursorFrom,
+    cursor: filteredPage.next_cursor!,
+  });
+  checkEqual(
+    '相同过滤器游标继续分页',
+    resumed.items.map((item) => item.message_id).join(','),
+    cursorMessages[0]!.message.message_id,
   );
 }
 

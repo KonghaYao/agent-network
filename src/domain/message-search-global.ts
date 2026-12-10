@@ -21,12 +21,17 @@ import {
   findFuzzyMatchWithSynonyms,
 } from '../contracts/message-search-synonyms';
 import { sha256Hex } from '../storage/db';
+import {
+  messageSearchFilterFingerprintInput,
+  type MessageSearchFilters,
+} from '../contracts/message-search-filters';
 import { listActiveRoomPeers } from '../storage/queries';
 import type { RoomMemberRow, RoomRow } from '../storage/rows';
 import { avatarUrl } from './avatar';
 import { actorId, type Principal } from './principal';
 import { historyBoundary, type HistoryBoundary } from './room-history';
 import { messageSearchFtsPhrase } from './message-search-fts';
+import { messageSearchFilterSql } from './message-search-sql';
 
 export type GlobalSearchScope = 'room' | 'all';
 export type GlobalSearchMode = 'exact' | 'fuzzy';
@@ -99,6 +104,8 @@ interface GlobalCursorState extends CursorPayload {
   mode: GlobalSearchMode;
   matcher_version: string;
   query_hash: string;
+  /** 日期与发言人过滤的指纹；过滤条件变化后旧游标失效。 */
+  filter_hash: string;
   authorization_digest: string;
   room_set_digest: string;
   snapshot_key: string;
@@ -209,6 +216,7 @@ function decodeGlobalCursor(
     mode: GlobalSearchMode;
     matcherVersion: string;
     queryHash: string;
+    filterHash: string;
     authorization: GlobalAuthorization;
   },
 ): GlobalCursorState {
@@ -231,6 +239,7 @@ function decodeGlobalCursor(
     record.mode !== expected.mode ||
     record.matcher_version !== expected.matcherVersion ||
     record.query_hash !== expected.queryHash ||
+    record.filter_hash !== expected.filterHash ||
     record.authorization_digest !== expected.authorization.authorizationDigest ||
     record.room_set_digest !== expected.authorization.roomSetDigest ||
     typeof record.key !== 'string' ||
@@ -394,20 +403,24 @@ async function exactGlobalSearch(
   db: D1Database,
   principal: Principal,
   input: GlobalSearchInput,
+  filters: MessageSearchFilters,
   options: GlobalSearchOptions,
 ): Promise<GlobalSearchPage> {
   const actor = actorId(principal);
   const authorization = await loadGlobalAuthorization(db, actor);
   const queryHash = await sha256Hex(input.query.toLowerCase());
+  const filterHash = await sha256Hex(messageSearchFilterFingerprintInput(filters));
   const cursor = input.cursor
     ? decodeGlobalCursor(input.cursor, {
         mode: 'exact',
         matcherVersion: EXACT_MATCHER_VERSION,
         queryHash,
+        filterHash,
         authorization,
       })
     : null;
   const limit = input.limit ?? LIMITS.messageSearchPageDefault;
+  const filter = messageSearchFilterSql('m', filters);
   const ftsPhrase = messageSearchFtsPhrase(input.query, options.ftsEnabled ?? true);
   const snapshotRowid = cursor ? cursor.snapshot_rowid : await messageRowidWatermark(db);
   const cursorSql = cursor
@@ -425,6 +438,7 @@ async function exactGlobalSearch(
   const binds: unknown[] = [actor, snapshotRowid];
   if (cursor) binds.push(cursor.seq, cursor.seq, cursor.key, cursor.snapshot, cursor.snapshot, cursor.snapshot_key);
   if (ftsPhrase !== null) binds.push(ftsPhrase);
+  binds.push(...filter.binds);
   binds.push(
     input.query,
     snippetLeft,
@@ -447,6 +461,7 @@ async function exactGlobalSearch(
             AND m.rowid <= ?
             ${cursorSql}
             ${ftsSql}
+            ${filter.sql}
        )
        SELECT vm.message_id, vm.room_id, vm.sender_id, a.name AS sender_name,
               a.kind AS sender_kind, a.avatar_file_id,
@@ -493,6 +508,7 @@ async function exactGlobalSearch(
             mode: 'exact',
             matcher_version: EXACT_MATCHER_VERSION,
             query_hash: queryHash,
+            filter_hash: filterHash,
             authorization_digest: authorization.authorizationDigest,
             room_set_digest: authorization.roomSetDigest,
           })
@@ -530,6 +546,7 @@ async function fuzzyGlobalSearch(
   db: D1Database,
   principal: Principal,
   input: GlobalSearchInput,
+  filters: MessageSearchFilters,
 ): Promise<GlobalSearchPage> {
   const actor = actorId(principal);
   const normalizedQuery = normalizeFuzzyQuery(input.query);
@@ -538,11 +555,14 @@ async function fuzzyGlobalSearch(
   }
   const authorization = await loadGlobalAuthorization(db, actor);
   const queryHash = await sha256Hex(normalizedQuery);
+  const filterHash = await sha256Hex(messageSearchFilterFingerprintInput(filters));
+  const filter = messageSearchFilterSql('m', filters);
   const cursor = input.cursor
     ? decodeGlobalCursor(input.cursor, {
         mode: 'fuzzy',
         matcherVersion: FUZZY_CURSOR_VERSION,
         queryHash,
+        filterHash,
         authorization,
       })
     : null;
@@ -571,7 +591,7 @@ async function fuzzyGlobalSearch(
       : '';
     const binds: unknown[] = [actor, snapshotRowid, ...snapshotBinds()];
     if (upper) binds.push(upper.at, upper.at, upper.id);
-    binds.push(LIMITS.messageSearchFuzzyBatchMax);
+    binds.push(...filter.binds, LIMITS.messageSearchFuzzyBatchMax);
     const rows = await db
       .prepare(
         `WITH ${ACCESSIBLE_ROOMS_CTE}
@@ -585,6 +605,7 @@ async function fuzzyGlobalSearch(
             AND m.rowid <= ?
             ${snapshotBound()}
             ${keyset}
+            ${filter.sql}
           ORDER BY m.created_at DESC, m.message_id DESC
           LIMIT ?`,
       )
@@ -606,9 +627,9 @@ async function fuzzyGlobalSearch(
            FROM wanted w
            JOIN messages m ON m.message_id = w.message_id
            JOIN accessible_rooms ar ON ar.room_id = m.room_id
-          WHERE ${FUZZY_VISIBILITY}`,
+          WHERE ${FUZZY_VISIBILITY}${filter.sql}`,
       )
-      .bind(actor, ...ids)
+      .bind(actor, ...ids, ...filter.binds)
       .all<{ message_id: string; body: string }>();
     return new Map(rows.results.map((row) => [row.message_id, row.body]));
   };
@@ -624,9 +645,10 @@ async function fuzzyGlobalSearch(
             AND m.rowid <= ?
             ${snapshotBound()}
             AND (m.created_at < ? OR (m.created_at = ? AND m.message_id < ?))
+            ${filter.sql}
           LIMIT 1`,
       )
-      .bind(actor, snapshotRowid, ...snapshotBinds(), key.at, key.at, key.id)
+      .bind(actor, snapshotRowid, ...snapshotBinds(), key.at, key.at, key.id, ...filter.binds)
       .first<{ found: number }>();
     return row !== null;
   };
@@ -710,6 +732,7 @@ async function fuzzyGlobalSearch(
             mode: 'fuzzy',
             matcher_version: FUZZY_CURSOR_VERSION,
             query_hash: queryHash,
+            filter_hash: filterHash,
             authorization_digest: authorization.authorizationDigest,
             room_set_digest: authorization.roomSetDigest,
           })
@@ -729,10 +752,11 @@ export async function globalMessageSearch(
   db: D1Database,
   principal: Principal,
   input: GlobalSearchInput,
+  filters: MessageSearchFilters,
   options: GlobalSearchOptions = {},
 ): Promise<GlobalSearchPage> {
   const mode = input.mode ?? 'exact';
   return mode === 'fuzzy'
-    ? fuzzyGlobalSearch(db, principal, input)
-    : exactGlobalSearch(db, principal, input, options);
+    ? fuzzyGlobalSearch(db, principal, input, filters)
+    : exactGlobalSearch(db, principal, input, filters, options);
 }

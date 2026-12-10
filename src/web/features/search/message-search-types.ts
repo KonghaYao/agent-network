@@ -42,4 +42,32 @@ export interface SearchNavigationTarget {
   scope: MessageSearchScope;
 }
 
+/** 日期按本地自然日选择，发送前转成绝对 ISO 时刻；发言人空数组表示全部。 */
+export interface MessageSearchFilters {
+  /** 包含下界。 */
+  from: string | null;
+  /** 排他上界。 */
+  to: string | null;
+  sender_ids: readonly string[];
+}
+
+export const EMPTY_MESSAGE_SEARCH_FILTERS: MessageSearchFilters = {
+  from: null,
+  to: null,
+  sender_ids: [],
+};
+
+export function hasMessageSearchFilters(filters: MessageSearchFilters): boolean {
+  return filters.from !== null || filters.to !== null || filters.sender_ids.length > 0;
+}
+
+export function sameMessageSearchFilters(
+  left: MessageSearchFilters,
+  right: MessageSearchFilters,
+): boolean {
+  if (left.from !== right.from || left.to !== right.to) return false;
+  if (left.sender_ids.length !== right.sender_ids.length) return false;
+  return left.sender_ids.every((id, index) => id === right.sender_ids[index]);
+}
+
 export type LocateResult = { ok: true } | { ok: false; error: string };

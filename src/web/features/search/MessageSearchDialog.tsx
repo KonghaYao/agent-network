@@ -3,6 +3,7 @@ import { Button, Label, SearchInput } from '../../app/lenso-controls';
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -12,18 +13,29 @@ import {
 } from 'react';
 
 import { LIMITS } from '../../../contracts/limits';
+import type { RoomMember } from '../../lib/chat';
 import type { McpError } from '../../lib/mcp-client';
 import { callTool } from '../../lib/mcp-client';
 import { Modal } from '../overlays/Modal';
 import { MessageSearchControls } from './MessageSearchControls';
 import { MessageSearchSnippet } from './MessageSearchSnippet';
-import type {
-  LocateResult,
-  MessageSearchHit,
-  MessageSearchMode,
-  MessageSearchScope,
-  SearchNavigationTarget,
+import {
+  EMPTY_MESSAGE_SEARCH_FILTERS,
+  hasMessageSearchFilters,
+  sameMessageSearchFilters,
+  type LocateResult,
+  type MessageSearchFilters,
+  type MessageSearchHit,
+  type MessageSearchMode,
+  type MessageSearchScope,
+  type SearchNavigationTarget,
 } from './message-search-types';
+import {
+  describeSearchRange,
+  isInvertedSearchRange,
+  searchDayEndExclusive,
+  searchDayStart,
+} from './search-date-range';
 import { useMessageSearchQuery } from './useMessageSearchQuery';
 
 interface ContextPage {
@@ -42,6 +54,12 @@ function failureText(error: unknown): string {
 
 function timeLabel(value: number): string {
   return new Date(Number(value)).toLocaleString();
+}
+
+/** 名称摘要保持在一行内，超出部分用 +N 表示。 */
+function summarizeNames(names: readonly string[]): string {
+  if (names.length <= 2) return names.join('、');
+  return `${names.slice(0, 2).join('、')} +${String(names.length - 2)}`;
 }
 
 /**
@@ -75,6 +93,7 @@ export function MessageSearchDialog({
   onOpenChange,
   roomId,
   token,
+  members,
   onLocate,
   returnFocusRef,
 }: {
@@ -82,6 +101,7 @@ export function MessageSearchDialog({
   onOpenChange: (open: boolean) => void;
   roomId: string;
   token: string;
+  members: Map<string, RoomMember>;
   onLocate: (target: SearchNavigationTarget) => Promise<LocateResult>;
   returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
@@ -89,6 +109,14 @@ export function MessageSearchDialog({
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<MessageSearchMode>('exact');
   const [scope, setScope] = useState<MessageSearchScope>('room');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [senderIds, setSenderIds] = useState<string[]>([]);
+  const [sendersOpen, setSendersOpen] = useState(false);
+  const [appliedFilters, setAppliedFilters] = useState<MessageSearchFilters>(
+    EMPTY_MESSAGE_SEARCH_FILTERS,
+  );
+  const [submitToken, setSubmitToken] = useState(0);
   const [composing, setComposing] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [locating, setLocating] = useState(false);
@@ -112,7 +140,9 @@ export function MessageSearchDialog({
     query,
     mode,
     scope,
+    filters: appliedFilters,
     composing,
+    submitToken,
   });
   const resultCount = search.hits.length;
 
@@ -121,6 +151,12 @@ export function MessageSearchDialog({
     setQuery('');
     setMode('exact');
     setScope('room');
+    setFromDate('');
+    setToDate('');
+    setSenderIds([]);
+    setSendersOpen(false);
+    setAppliedFilters(EMPTY_MESSAGE_SEARCH_FILTERS);
+    setSubmitToken(0);
     setComposing(false);
     composingRef.current = false;
     setSelectedIndex(-1);
@@ -129,7 +165,7 @@ export function MessageSearchDialog({
     setContextTarget(null);
     setContextItems([]);
     setContextStatus('');
-  }, [open]);
+  }, [open, roomId]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -207,6 +243,51 @@ export function MessageSearchDialog({
     };
   }, [contextTarget, token]);
 
+  const memberNames = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const member of members.values()) names.set(member.actor_id, member.name);
+    return names;
+  }, [members]);
+  const senderOptions = useMemo(
+    () =>
+      [...members.values()]
+        .map((member) => ({
+          actor_id: member.actor_id,
+          name: member.name,
+          kind: member.kind,
+        }))
+        .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN')),
+    [members],
+  );
+  const sortedSenderIds = useMemo(() => [...senderIds].sort(), [senderIds]);
+  const draftFilters: MessageSearchFilters = {
+    from: searchDayStart(fromDate),
+    to: searchDayEndExclusive(toDate),
+    sender_ids: sortedSenderIds,
+  };
+  const rangeInvalid = isInvertedSearchRange(fromDate, toDate);
+  const filtersDirty = !sameMessageSearchFilters(appliedFilters, draftFilters);
+  const hasDraftFilters = hasMessageSearchFilters(draftFilters);
+  const hasAppliedFilters = hasMessageSearchFilters(appliedFilters);
+  const appliedRange = describeSearchRange(appliedFilters.from, appliedFilters.to);
+  const appliedSenders =
+    appliedFilters.sender_ids.length === 0
+      ? null
+      : summarizeNames(
+          appliedFilters.sender_ids.map(
+            (id) => memberNames.get(id) ?? '已离开的成员',
+          ),
+        );
+  const appliedSummary =
+    appliedRange === null && appliedSenders === null
+      ? null
+      : [appliedRange, appliedSenders === null ? null : `发言人：${appliedSenders}`]
+          .filter((part): part is string => part !== null)
+          .join(' · ');
+  const selectedNames = senderIds
+    .map((id) => memberNames.get(id) ?? '已离开的成员')
+    .slice(0, 2);
+
   const revealSelected = useCallback((index: number) => {
     requestAnimationFrame(() => {
       resultsRef.current
@@ -269,12 +350,42 @@ export function MessageSearchDialog({
     [locateHit, resultCount, search.hits],
   );
 
+  const submitSearch = () => {
+    if (rangeInvalid) return;
+    setAppliedFilters(draftFilters);
+    setSubmitToken((current) => current + 1);
+    setSendersOpen(false);
+    setLocateError('');
+    setSelectedIndex(-1);
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    search.runNow();
+    submitSearch();
   };
 
   const resetSelection = () => setSelectedIndex(-1);
+
+  const clearFilters = () => {
+    setFromDate('');
+    setToDate('');
+    setSenderIds([]);
+    setSendersOpen(false);
+    setLocateError('');
+    setSelectedIndex(-1);
+    if (hasAppliedFilters) {
+      setAppliedFilters(EMPTY_MESSAGE_SEARCH_FILTERS);
+      setSubmitToken((current) => current + 1);
+    }
+  };
+
+  const toggleSender = (actorId: string, checked: boolean) => {
+    setSenderIds((current) =>
+      checked
+        ? [...current.filter((id) => id !== actorId), actorId]
+        : current.filter((id) => id !== actorId),
+    );
+  };
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const native = event.nativeEvent;
@@ -310,8 +421,8 @@ export function MessageSearchDialog({
         }
         activateResult(next);
       } else {
-        // 输入后结果尚未返回、或选中项已被重置：Enter 先提交当前查询。
-        search.runNow();
+        // 输入后结果尚未返回、或选中项已被重置：Enter 先提交当前查询与筛选。
+        if (!search.busy) submitSearch();
       }
       return;
     }
@@ -418,8 +529,125 @@ export function MessageSearchDialog({
               ? '连续原文匹配，忽略英文字母大小写'
               : '字符按顺序出现即可命中；稀疏时继续搜索更早记录'}
           </p>
+          <div id="message-search-filters" className="message-search-filters">
+            <div className="message-search-date-row">
+              <label className="message-search-date-field" htmlFor="message-search-from">
+                <span className="message-search-date-label">开始日期</span>
+                <input
+                  id="message-search-from"
+                  className="message-search-date"
+                  type="date"
+                  value={fromDate}
+                  max={toDate === '' ? undefined : toDate}
+                  aria-invalid={rangeInvalid}
+                  onChange={(event) => {
+                    setFromDate(event.target.value);
+                    setLocateError('');
+                  }}
+                />
+              </label>
+              <span className="message-search-date-separator" aria-hidden="true">
+                至
+              </span>
+              <label className="message-search-date-field" htmlFor="message-search-to">
+                <span className="message-search-date-label">结束日期</span>
+                <input
+                  id="message-search-to"
+                  className="message-search-date"
+                  type="date"
+                  value={toDate}
+                  min={fromDate === '' ? undefined : fromDate}
+                  aria-invalid={rangeInvalid}
+                  onChange={(event) => {
+                    setToDate(event.target.value);
+                    setLocateError('');
+                  }}
+                />
+              </label>
+            </div>
+            <div className="message-search-sender-row">
+              <Button
+                id="message-search-senders-toggle"
+                type="button"
+                variant="bordered"
+                size="sm"
+                aria-expanded={sendersOpen}
+                aria-controls="message-search-sender-list"
+                onClick={() => setSendersOpen((current) => !current)}
+              >
+                <span className="message-search-senders-label">
+                  {senderIds.length === 0
+                    ? '发言人：全部'
+                    : `发言人：${selectedNames.join('、')}${
+                        senderIds.length > selectedNames.length
+                          ? ` +${String(senderIds.length - selectedNames.length)}`
+                          : ''
+                      }`}
+                </span>
+              </Button>
+              <Button
+                id="message-search-clear-filters"
+                type="button"
+                variant="borderless"
+                size="sm"
+                disabled={!hasDraftFilters && !hasAppliedFilters}
+                onClick={clearFilters}
+              >
+                清除筛选
+              </Button>
+            </div>
+            {sendersOpen ? (
+              <div
+                id="message-search-sender-list"
+                className="message-search-sender-list"
+                role="group"
+                aria-label="按发言人筛选"
+              >
+                <button
+                  type="button"
+                  className="message-search-sender-all"
+                  onClick={() => setSenderIds([])}
+                >
+                  全部发言人
+                </button>
+                {senderOptions.length === 0 ? (
+                  <p className="message-search-sender-empty">成员加载中…</p>
+                ) : (
+                  senderOptions.map((member) => (
+                    <label key={member.actor_id} className="message-search-sender-option">
+                      <input
+                        type="checkbox"
+                        checked={senderIds.includes(member.actor_id)}
+                        aria-label={`只看 ${member.name} 的发言`}
+                        onChange={(event) => toggleSender(member.actor_id, event.target.checked)}
+                      />
+                      <span className="message-search-sender-name">{member.name}</span>
+                      <span className="message-search-sender-kind">
+                        {member.kind === 'agent' ? 'Agent' : '成员'}
+                      </span>
+                    </label>
+                  ))
+                )}
+              </div>
+            ) : null}
+            {rangeInvalid ? (
+              <p id="message-search-range-error" className="message-search-filter-error" role="alert">
+                开始日期不能晚于结束日期。
+              </p>
+            ) : null}
+            {filtersDirty && !rangeInvalid ? (
+              <p id="message-search-filters-dirty" className="message-search-filter-hint">
+                筛选已修改，点击“搜索”后生效。
+              </p>
+            ) : null}
+            {appliedSummary === null ? null : (
+              <p id="message-search-applied-filters" className="message-search-filter-summary">
+                筛选：{appliedSummary}
+              </p>
+            )}
+          </div>
           <div className="message-search-actions">
-            <Button className="primary" type="submit" disabled={search.busy}>
+            <Button className="primary" type="submit" disabled={search.busy || rangeInvalid}>
               {search.busy ? '搜索中…' : '搜索'}
             </Button>
           </div>

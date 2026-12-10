@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LIMITS } from '../../../contracts/limits';
 import { callTool, type McpError } from '../../lib/mcp-client';
 import type {
+  MessageSearchFilters,
   MessageSearchHit,
   MessageSearchMode,
   MessageSearchPage,
@@ -24,11 +25,14 @@ interface SearchArguments {
   query: string;
   mode: MessageSearchMode;
   scope: MessageSearchScope;
+  filters: MessageSearchFilters;
 }
 
 interface UseMessageSearchQueryOptions extends SearchArguments {
   open: boolean;
   composing: boolean;
+  /** 每次显式提交递增；用于让新筛选立即生效并跳过防抖。 */
+  submitToken: number;
 }
 
 export interface MessageSearchQueryController {
@@ -41,7 +45,6 @@ export interface MessageSearchQueryController {
   error: string;
   /** 每次非“加载更多”的响应递增，用来重置键盘选中项。 */
   session: number;
-  runNow: () => void;
   loadMore: () => void;
 }
 
@@ -72,7 +75,9 @@ export function useMessageSearchQuery({
   query,
   mode,
   scope,
+  filters,
   composing,
+  submitToken,
 }: UseMessageSearchQueryOptions): MessageSearchQueryController {
   const [hits, setHits] = useState<MessageSearchHit[]>([]);
   const [phase, setPhase] = useState<MessageSearchPhase>('idle');
@@ -83,8 +88,8 @@ export function useMessageSearchQuery({
   const [error, setError] = useState('');
   const [session, setSession] = useState(0);
 
-  const argsRef = useRef<SearchArguments>({ roomId, token, query, mode, scope });
-  argsRef.current = { roomId, token, query, mode, scope };
+  const argsRef = useRef<SearchArguments>({ roomId, token, query, mode, scope, filters });
+  argsRef.current = { roomId, token, query, mode, scope, filters };
   const openRef = useRef(open);
   openRef.current = open;
   const hitsRef = useRef<MessageSearchHit[]>([]);
@@ -94,6 +99,7 @@ export function useMessageSearchQuery({
   const controllerRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
   const timerRef = useRef<number | null>(null);
+  const lastSubmitRef = useRef(submitToken);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current === null) return;
@@ -129,7 +135,10 @@ export function useMessageSearchQuery({
       current.scope,
       current.mode,
       value,
-    ].join('\u0000');
+      current.filters.from ?? '',
+      current.filters.to ?? '',
+      current.filters.sender_ids.join('\u0000'),
+    ].join('\u0001');
     const generation = generationRef.current + 1;
     generationRef.current = generation;
     keyRef.current = key;
@@ -161,6 +170,11 @@ export function useMessageSearchQuery({
           mode: current.mode,
           query: value,
           limit: LIMITS.messageSearchPageDefault,
+          ...(current.filters.from === null ? {} : { from: current.filters.from }),
+          ...(current.filters.to === null ? {} : { to: current.filters.to }),
+          ...(current.filters.sender_ids.length === 0
+            ? {}
+            : { sender_ids: [...current.filters.sender_ids] }),
           ...(more && cursorRef.current ? { cursor: cursorRef.current } : {}),
         },
         { token: current.token, signal: controller.signal },
@@ -204,15 +218,32 @@ export function useMessageSearchQuery({
     }
   }, []);
 
+  const filterKey = [
+    filters.from ?? '',
+    filters.to ?? '',
+    filters.sender_ids.join('\u0000'),
+  ].join('\u0001');
+
   // 输入/模式/范围/房间/身份变化：先终止旧请求，再按 300ms 防抖启动新请求。
+  // 显式提交（含应用新筛选）跳过防抖，立即按最新参数重新搜索。
   useEffect(() => {
     if (!open) {
       reset();
+      lastSubmitRef.current = submitToken;
       return undefined;
     }
     reset();
     const value = query.trim();
-    if (!value || composing) return undefined;
+    if (!value || composing) {
+      // 没有可执行查询时同步提交代次，避免下一次输入把普通防抖误判成显式提交。
+      lastSubmitRef.current = submitToken;
+      return undefined;
+    }
+    if (submitToken !== lastSubmitRef.current) {
+      lastSubmitRef.current = submitToken;
+      void run(false);
+      return undefined;
+    }
     const timer = window.setTimeout(() => {
       timerRef.current = null;
       void run(false);
@@ -223,7 +254,7 @@ export function useMessageSearchQuery({
       window.clearTimeout(timer);
     };
     // token 变化（重新登录/身份切换）也必须丢弃旧结果。
-  }, [open, roomId, token, query, mode, scope, composing, reset, run]);
+  }, [open, roomId, token, query, mode, scope, composing, filterKey, submitToken, reset, run]);
 
   useEffect(
     () => () => {
@@ -233,11 +264,6 @@ export function useMessageSearchQuery({
     },
     [clearTimer],
   );
-
-  const runNow = useCallback(() => {
-    clearTimer();
-    void run(false);
-  }, [clearTimer, run]);
 
   const loadMore = useCallback(() => {
     clearTimer();
@@ -253,7 +279,6 @@ export function useMessageSearchQuery({
     scannedCount,
     error,
     session,
-    runNow,
     loadMore,
   };
 }

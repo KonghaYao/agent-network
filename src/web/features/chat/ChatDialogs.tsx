@@ -155,6 +155,7 @@ export function ChatDialogs({
         onOpenChange={onSearchOpenChange}
         roomId={room.room_id}
         token={token}
+        members={members}
         returnFocusRef={searchReturnFocusRef}
         onLocate={onLocateSearchResult}
       />

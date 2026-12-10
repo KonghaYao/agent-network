@@ -34,6 +34,8 @@ let actorB = '';
 let directRoomId = '';
 let groupRoomId = '';
 let groupTitle = '';
+let nameA = '';
+let nameB = '';
 let suffix = '';
 
 const token = (name: string) => `${name}${suffix}`;
@@ -88,6 +90,17 @@ async function searchNow(page: Page, query: string) {
   await page.locator('#message-search-form button[type=submit]').click();
 }
 
+/** 浏览器本地自然日；与服务端 UTC 解析配合，覆盖本地日边界。 */
+async function localDay(page: Page, offsetDays = 0): Promise<string> {
+  return page.evaluate((offset) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${String(date.getFullYear())}-${month}-${day}`;
+  }, offsetDays);
+}
+
 async function selectMode(page: Page, label: '精确' | '模糊') {
   await page.locator('#message-search-dialog').getByRole('radio', { name: label }).click();
 }
@@ -104,8 +117,8 @@ test.describe('会话历史搜索 UI', () => {
     suffix = crypto.randomUUID().replaceAll('-', '').slice(0, 8);
     tokenA = crypto.randomUUID();
     tokenB = crypto.randomUUID();
-    const nameA = `搜索 A ${suffix}`;
-    const nameB = `搜索 B ${suffix}`;
+    nameA = `搜索 A ${suffix}`;
+    nameB = `搜索 B ${suffix}`;
     groupTitle = `搜索群 ${suffix}`;
     await register(nameA, tokenA, `e2e-search-ui-${suffix}-a`);
     const peer = await register(nameB, tokenB, `e2e-search-ui-${suffix}-b`);
@@ -219,6 +232,75 @@ test.describe('会话历史搜索 UI', () => {
     expect(desktop.resultsOverflow).toBeLessThanOrEqual(1);
   });
 
+  test('日期与发言人筛选：修改后生效、摘要、清除与跳转', async ({ page }) => {
+    await openRoom(page, directRoomId);
+    await openSearch(page);
+    await searchNow(page, token('multi'));
+    await expect(page.locator('#message-search-results .message-search-result')).toHaveCount(3, {
+      timeout: 10_000,
+    });
+
+    const fromDay = await localDay(page, -1);
+    await page.locator('#message-search-from').fill(fromDay);
+    await expect(page.locator('#message-search-filters-dirty')).toHaveText(
+      '筛选已修改，点击“搜索”后生效。',
+    );
+    await page.locator('#message-search-senders-toggle').click();
+    await expect(page.locator('#message-search-sender-list')).toBeVisible();
+    await page.getByLabel(`只看 ${nameB} 的发言`).check();
+    await page.locator('#message-search-form button[type=submit]').click();
+    await expect(page.locator('#message-search-results .message-search-result')).toHaveCount(1, {
+      timeout: 10_000,
+    });
+    await expect(page.locator('#message-search-status')).toContainText('已找到 1 条消息');
+    await expect(page.locator('#message-search-applied-filters')).toContainText(fromDay);
+    await expect(page.locator('#message-search-applied-filters')).toContainText(
+      `发言人：${nameB}`,
+    );
+    await expect(page.locator('#message-search-filters-dirty')).toHaveCount(0);
+
+    await page.locator('#message-search-clear-filters').click();
+    await expect(page.locator('#message-search-results .message-search-result')).toHaveCount(3, {
+      timeout: 10_000,
+    });
+    await expect(page.locator('#message-search-applied-filters')).toHaveCount(0);
+    await expect(page.locator('#message-search-senders-toggle')).toContainText('发言人：全部');
+
+    await page.locator('#message-search-results [data-search-locate]').first().click();
+    await expect(page.locator('#message-search-dialog')).toHaveCount(0);
+    await expect(
+      page
+        .locator('#messages [data-search-active="true"]')
+        .filter({ hasText: token('multi') }),
+    ).toHaveCount(1, { timeout: 10_000 });
+  });
+
+  test('倒置日期阻止搜索并提示', async ({ page }) => {
+    await openRoom(page, directRoomId);
+    await openSearch(page);
+    await searchNow(page, token('multi'));
+    await expect(page.locator('#message-search-results .message-search-result')).toHaveCount(3, {
+      timeout: 10_000,
+    });
+
+    const yesterday = await localDay(page, -1);
+    const tomorrow = await localDay(page, 1);
+    await page.locator('#message-search-from').fill(tomorrow);
+    await page.locator('#message-search-to').fill(yesterday);
+    await expect(page.locator('#message-search-range-error')).toHaveText(
+      '开始日期不能晚于结束日期。',
+    );
+    await expect(
+      page.locator('#message-search-form button[type=submit]'),
+    ).toBeDisabled();
+
+    await page.locator('#message-search-clear-filters').click();
+    await expect(page.locator('#message-search-range-error')).toHaveCount(0);
+    await expect(
+      page.locator('#message-search-form button[type=submit]'),
+    ).toBeEnabled();
+  });
+
   test('防抖自动搜索、命中高亮与空态', async ({ page }) => {
     await openRoom(page, directRoomId);
     await openSearch(page);
@@ -295,9 +377,13 @@ test.describe('会话历史搜索 UI', () => {
     await expect(page.locator('#message-context-dialog')).toHaveCount(0);
   });
 
-  test('加载更多：首屏 25 条后可继续加载', async ({ page }) => {
+  test('加载更多：首屏 25 条后可继续加载且保留筛选', async ({ page }) => {
     await openRoom(page, directRoomId);
     await openSearch(page);
+    const fromDay = await localDay(page, -1);
+    await page.locator('#message-search-from').fill(fromDay);
+    await page.locator('#message-search-senders-toggle').click();
+    await page.getByLabel(`只看 ${nameA} 的发言`).check();
     await searchNow(page, token('loadmore'));
     await expect(page.locator('#message-search-results .message-search-result')).toHaveCount(25, {
       timeout: 10_000,
@@ -650,11 +736,13 @@ test.describe('会话历史搜索 UI', () => {
     expect(calls).toBe(2);
   });
 
-  test('390 暗色：控件换行、结果不横向溢出', async ({ page }) => {
+  test('390 暗色：控件换行、日期/发言人筛选与结果不横向溢出', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'dark' });
     await openRoom(page, directRoomId);
     await openSearch(page);
+    await page.locator('#message-search-senders-toggle').click();
+    await expect(page.locator('#message-search-sender-list')).toBeVisible();
     await searchNow(page, token('case'));
     await expect(page.locator('#message-search-results .message-search-result')).toHaveCount(1, {
       timeout: 10_000,
@@ -662,16 +750,31 @@ test.describe('会话历史搜索 UI', () => {
     const geometry = await page.locator('#message-search-dialog').evaluate((dialog) => {
       const controls = document.getElementById('message-search-controls')!;
       const results = document.getElementById('message-search-results')!;
+      const filters = document.getElementById('message-search-filters')!;
+      const dialogRect = dialog.getBoundingClientRect();
+      const dates = Array.from(
+        filters.querySelectorAll<HTMLInputElement>('input[type=date]'),
+      );
+      const senderToggle = document.getElementById('message-search-senders-toggle')!;
+      const senderRect = senderToggle.getBoundingClientRect();
       const rows = Array.from(
         controls.querySelectorAll<HTMLElement>('.message-search-control-row'),
       ).map((row) => row.getBoundingClientRect());
       return {
-        dialogWidth: dialog.getBoundingClientRect().width,
+        dialogWidth: dialogRect.width,
         dialogOverflow: dialog.scrollWidth - dialog.clientWidth,
         controlsHeight: controls.getBoundingClientRect().height,
         controlsStacked: rows.length === 2 && rows[1]!.top >= rows[0]!.bottom - 1,
         resultsOverflow: results.scrollWidth - results.clientWidth,
         viewport: window.innerWidth,
+        filtersOverflow: filters.scrollWidth - filters.clientWidth,
+        dateInputs: dates.length,
+        datesWithinDialog: dates.every((input) => {
+          const rect = input.getBoundingClientRect();
+          return rect.left >= dialogRect.left - 1 && rect.right <= dialogRect.right + 1;
+        }),
+        senderWithinDialog:
+          senderRect.left >= dialogRect.left - 1 && senderRect.right <= dialogRect.right + 1,
       };
     });
     expect(geometry.dialogWidth).toBeGreaterThanOrEqual(389);
@@ -680,6 +783,10 @@ test.describe('会话历史搜索 UI', () => {
     expect(geometry.controlsStacked).toBe(true);
     expect(geometry.dialogOverflow).toBeLessThanOrEqual(1);
     expect(geometry.resultsOverflow).toBeLessThanOrEqual(1);
+    expect(geometry.filtersOverflow).toBeLessThanOrEqual(1);
+    expect(geometry.dateInputs).toBe(2);
+    expect(geometry.datesWithinDialog).toBe(true);
+    expect(geometry.senderWithinDialog).toBe(true);
     const markBackground = await page
       .locator('#message-search-results .message-search-mark')
       .first()

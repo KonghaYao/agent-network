@@ -1025,6 +1025,13 @@ async function main(): Promise<void> {
     messageSearchTool?.inputSchema,
   );
   check(
+    'message_search 输入包含日期与发言人过滤',
+    ['"from"', '"to"', '"sender_ids"'].every((marker) =>
+      messageSearchInput.includes(marker),
+    ),
+    messageSearchTool?.inputSchema,
+  );
+  check(
     'message_search 输出包含高亮区间、模糊预算与房间展示字段',
     [
       '"match_ranges"',

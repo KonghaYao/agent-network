@@ -46,6 +46,9 @@ async function search(
     mode?: 'exact' | 'fuzzy';
     limit?: number;
     cursor?: string;
+    from?: string;
+    to?: string;
+    sender_ids?: string[];
   },
 ): Promise<SearchPageView> {
   return callTool<SearchPageView>(actor.connection.client, 'network_message_search', input);
@@ -236,6 +239,7 @@ export async function runMessageSearchGlobalAcceptance(): Promise<void> {
       'CURSOR_EXPIRED',
     );
 
+    await runGlobalFilterAcceptance(owner, peer, outsider, directRoom, groupRoom);
     await runFromJoinAcceptance(owner, peer, outsider);
     await runSynonymAcceptance(owner, directRoom);
   } finally {
@@ -316,5 +320,150 @@ async function runSynonymAcceptance(owner: ActorPair, directRoom: string): Promi
       .map((range) => item!.snippet.slice(range.start, range.end))
       .join('') === '拖拽失效',
     item,
+  );
+}
+
+
+async function runGlobalFilterAcceptance(
+  owner: ActorPair,
+  peer: ActorPair,
+  _outsider: ActorPair,
+  directRoom: string,
+  groupRoom: string,
+): Promise<void> {
+  const stranger = await createActor(`全局筛选陌生人 ${RUN}`, 'human');
+  try {
+    await runGlobalFilterAcceptanceBody(owner, peer, stranger, directRoom, groupRoom);
+  } finally {
+    await stranger.connection.close();
+  }
+}
+
+async function runGlobalFilterAcceptanceBody(
+  owner: ActorPair,
+  peer: ActorPair,
+  stranger: ActorPair,
+  directRoom: string,
+  groupRoom: string,
+): Promise<void> {
+  const token = `全局筛选${RUN}`;
+  const directMessage = await sendMessage(owner.connection, directRoom, `${token} direct`);
+  const groupMessage = await sendMessage(owner.connection, groupRoom, `${token} group`);
+  const peerMessage = await sendMessage(peer.connection, groupRoom, `${token} peer`);
+  const ownerId = owner.actor.actor_id;
+  const peerId = peer.actor.actor_id;
+
+  const all = await search(owner, { scope: 'all', query: token });
+  checkEqual('全局筛选基线命中三条', all.items.length, 3);
+
+  const onlyPeer = await search(owner, {
+    scope: 'all',
+    query: token,
+    sender_ids: [peerId],
+  });
+  checkEqual(
+    '全局 sender_ids 只返回指定发言人',
+    onlyPeer.items.map((item) => item.message_id).join(','),
+    peerMessage.message.message_id,
+  );
+  const onlyOwner = await search(owner, {
+    scope: 'all',
+    query: token,
+    sender_ids: [ownerId],
+  });
+  checkEqual(
+    '全局 sender_ids 跨房间并集',
+    onlyOwner.items.map((item) => item.message_id).sort().join(','),
+    [directMessage.message.message_id, groupMessage.message.message_id].sort().join(','),
+  );
+
+  const peerAt = onlyPeer.items[0]!.created_at;
+  const day = new Date(peerAt).toISOString().slice(0, 10);
+  const nextDay = new Date(peerAt + 86_400_000).toISOString().slice(0, 10);
+  const dayAndSender = await search(owner, {
+    scope: 'all',
+    query: token,
+    sender_ids: [peerId],
+    from: day,
+    to: nextDay,
+  });
+  checkEqual(
+    '全局日期与发言人组合过滤',
+    dayAndSender.items.map((item) => item.message_id).join(','),
+    peerMessage.message.message_id,
+  );
+  const fuzzyFiltered = await search(owner, {
+    scope: 'all',
+    query: token,
+    mode: 'fuzzy',
+    sender_ids: [peerId],
+    from: day,
+    to: nextDay,
+  });
+  checkEqual(
+    '全局 fuzzy 也应用日期与发言人过滤',
+    fuzzyFiltered.items.map((item) => item.message_id).join(','),
+    peerMessage.message.message_id,
+  );
+  const wrongDay = await search(owner, {
+    scope: 'all',
+    query: token,
+    from: new Date(peerAt + 86_400_000).toISOString(),
+  });
+  checkEqual('全局日期下界排除更早消息', wrongDay.items.length, 0);
+
+  const cursorToken = `全局筛选游标${RUN}`;
+  await sendMessage(owner.connection, directRoom, `${cursorToken} 1`);
+  await sendMessage(owner.connection, groupRoom, `${cursorToken} 2`);
+  const cursorFrom = new Date(Date.now() - 60_000).toISOString();
+  const page = await search(owner, {
+    scope: 'all',
+    query: cursorToken,
+    limit: 1,
+    sender_ids: [ownerId],
+    from: cursorFrom,
+  });
+  checkEqual('全局过滤分页首屏一条', page.items.length, 1);
+  check('全局过滤分页返回游标', page.next_cursor !== null, page);
+  await expectToolError(
+    '全局游标不能跨发言人过滤重用',
+    search(owner, {
+      scope: 'all',
+      query: cursorToken,
+      limit: 1,
+      cursor: page.next_cursor!,
+    }),
+    'CURSOR_EXPIRED',
+  );
+  await expectToolError(
+    '全局游标不能跨日期过滤重用',
+    search(owner, {
+      scope: 'all',
+      query: cursorToken,
+      limit: 1,
+      sender_ids: [ownerId],
+      to: new Date().toISOString(),
+      cursor: page.next_cursor!,
+    }),
+    'CURSOR_EXPIRED',
+  );
+  const resumed = await search(owner, {
+    scope: 'all',
+    query: cursorToken,
+    limit: 1,
+    sender_ids: [ownerId],
+    from: cursorFrom,
+    cursor: page.next_cursor!,
+  });
+  checkEqual('全局相同过滤器游标继续分页', resumed.items.length, 1);
+
+  await expectToolError(
+    '全局越界发言人返回 INVALID_ARGUMENT',
+    search(owner, {
+      scope: 'all',
+      query: token,
+      sender_ids: [stranger.actor.actor_id],
+    }),
+    'INVALID_ARGUMENT',
   );
 }

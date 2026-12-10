@@ -20,6 +20,10 @@ import {
   findFuzzyMatch,
   normalizeFuzzyQuery,
 } from '../../src/contracts/message-search-match';
+import {
+  messageSearchFilterFingerprintInput,
+  normalizeMessageSearchFilters,
+} from '../../src/contracts/message-search-filters';
 import { FUZZY_CURSOR_VERSION } from '../../src/contracts/message-search-synonyms';
 import { messageSearch } from '../../src/domain/message-search';
 import { messageSearchFtsPhrase } from '../../src/domain/message-search-fts';
@@ -633,13 +637,16 @@ async function fuzzyChecks(): Promise<void> {
       'msg_fuzzy_release',
     );
 
-    // exact cursor 的 scope 保持旧格式（哈希与 lower 语义不变）。
+    // exact cursor 的 scope 在 query hash 后追加过滤器指纹（无过滤时也固定）。
     const query = '分页关键词';
     const exactFirst = await exact(query, { limit: 1 });
     check('exact 返回游标', exactFirst.next_cursor !== null, exactFirst);
-    const exactScope = `room:${directRoom}:search:g${exactFirst.authorization.member_generation}:p${exactFirst.authorization.policy_revision}:q${await sha256Hex(query.toLowerCase())}`;
+    const emptyFilterHash = await sha256Hex(
+      messageSearchFilterFingerprintInput(normalizeMessageSearchFilters({})),
+    );
+    const exactScope = `room:${directRoom}:search:g${exactFirst.authorization.member_generation}:p${exactFirst.authorization.policy_revision}:q${await sha256Hex(query.toLowerCase())}:f${emptyFilterHash}`;
     checkEqual(
-      'exact cursor scope 保持旧格式',
+      'exact cursor scope 包含空过滤器指纹',
       decodeCursor(exactFirst.next_cursor!, exactScope).scope,
       exactScope,
     );
@@ -660,7 +667,7 @@ async function fuzzyChecks(): Promise<void> {
     const fuzzyCursor = (await search('发版', { limit: 1 })).next_cursor;
     check('fuzzy 首页返回继续游标', fuzzyCursor !== null, fuzzyCursor);
     if (fuzzyCursor) {
-      const fuzzyScope = `room:${directRoom}:search:g${exactFirst.authorization.member_generation}:p${exactFirst.authorization.policy_revision}:${FUZZY_CURSOR_VERSION}:q${await sha256Hex(normalizeFuzzyQuery('发版'))}`;
+      const fuzzyScope = `room:${directRoom}:search:g${exactFirst.authorization.member_generation}:p${exactFirst.authorization.policy_revision}:${FUZZY_CURSOR_VERSION}:q${await sha256Hex(normalizeFuzzyQuery('发版'))}:f${emptyFilterHash}`;
       checkEqual(
         'fuzzy cursor scope 带算法版本与归一 query hash',
         decodeCursor(fuzzyCursor, fuzzyScope).scope,

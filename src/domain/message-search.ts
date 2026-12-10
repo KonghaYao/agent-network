@@ -14,11 +14,17 @@ import {
 } from '../contracts/message-search-synonyms';
 import { sha256Hex } from '../storage/db';
 import { getMessageContextAnchor, listMessageContextWindow } from '../storage/queries';
+import {
+  messageSearchFilterFingerprintInput,
+  normalizeMessageSearchFilters,
+  type MessageSearchFilters,
+} from '../contracts/message-search-filters';
 import { avatarUrl } from './avatar';
 import { decodeHistoryCursor, historyBoundary, historyCursorScope } from './room-history';
 import { actorId, type Principal } from './principal';
 import { loadRoomAccess } from './room-access';
 import { messageSearchFtsPhrase } from './message-search-fts';
+import { messageSearchFilterSql } from './message-search-sql';
 import {
   globalMessageSearch,
   roomDisplayNameFor,
@@ -33,6 +39,12 @@ export const messageSearchSchema = z.object({
   scope: messageSearchScopeSchema.optional(),
   query: z.string().trim().min(1).max(LIMITS.messageSearchQueryMax),
   mode: messageSearchModeSchema.optional(),
+  /** 包含下界；YYYY-MM-DD 或省略偏移的时间按 UTC 解析。 */
+  from: z.string().max(64).optional(),
+  /** 排他上界；与 from 使用相同的解析规则。 */
+  to: z.string().max(64).optional(),
+  /** 只返回这些 actor 的消息；去重后空数组表示全部。 */
+  sender_ids: z.array(z.string().max(128)).max(LIMITS.messageSearchSenderMax).optional(),
   limit: z.number().int().min(1).max(LIMITS.messageSearchPageMax).optional(),
   cursor: z.string().max(LIMITS.messageSearchCursorMax).optional(),
 }).strict();
@@ -91,6 +103,50 @@ async function authorized(db: D1Database, principal: Principal, roomId: string) 
   return { room, boundary: historyBoundary(room, member) };
 }
 
+/**
+ * 发言人过滤只能指定当前范围内可读的活跃成员；未知或越界 actor 直接拒绝，
+ * 而不是悄悄返回空结果，避免 UI 暗示不存在的读取权限。
+ */
+async function assertReadableSenders(
+  db: D1Database,
+  actor: string,
+  scope: 'room' | 'all',
+  roomId: string | null,
+  senderIds: string[],
+): Promise<void> {
+  if (senderIds.length === 0) return;
+  const placeholders = senderIds.map(() => '?').join(',');
+  const rows =
+    scope === 'room'
+      ? await db
+          .prepare(
+            `SELECT actor_id FROM room_members
+              WHERE room_id=? AND status='active' AND actor_id IN (${placeholders})`,
+          )
+          .bind(roomId, ...senderIds)
+          .all<{ actor_id: string }>()
+      : await db
+          .prepare(
+            `SELECT DISTINCT rm.actor_id
+               FROM room_members rm
+               JOIN room_members mine
+                 ON mine.room_id=rm.room_id
+                AND mine.actor_id=?
+                AND mine.status='active'
+              WHERE rm.status='active' AND rm.actor_id IN (${placeholders})`,
+          )
+          .bind(actor, ...senderIds)
+          .all<{ actor_id: string }>();
+  if (rows.results.length !== senderIds.length) {
+    throw new BusinessError(
+      'INVALID_ARGUMENT',
+      scope === 'room'
+        ? 'sender_ids 必须是当前房间的活跃成员'
+        : 'sender_ids 必须至少属于一个可读房间的活跃成员',
+    );
+  }
+}
+
 /** 搜索游标只允许向前，且序号必须落在固定快照内。 */
 function decodeSearchCursor(value: string, scope: string, roomId: string, snapshot: number) {
   const cursor = decodeHistoryCursor(value, scope, roomId);
@@ -141,21 +197,26 @@ export async function messageSearch(
   if (scope === 'all' && input.room_id !== undefined) {
     throw new BusinessError('INVALID_ARGUMENT', 'scope=all 不得提供 room_id');
   }
+  const filters = normalizeMessageSearchFilters(input);
+  const actor = actorId(principal);
   if (scope === 'all') {
+    await assertReadableSenders(db, actor, 'all', null, filters.senderIds);
     return globalMessageSearch(
       db,
       principal,
       input as GlobalSearchInput,
+      filters,
       { ftsEnabled: options.ftsEnabled },
     );
   }
   const roomInput = input as RoomSearchInput;
   const { room, boundary } = await authorized(db, principal, roomInput.room_id);
+  await assertReadableSenders(db, actor, 'room', room.room_id, filters.senderIds);
   const mode: SearchMode = input.mode ?? 'exact';
-  const displayName = await roomDisplayNameFor(db, room, actorId(principal));
+  const displayName = await roomDisplayNameFor(db, room, actor);
   return mode === 'fuzzy'
-    ? fuzzyMessageSearch(db, room, boundary, roomInput, displayName)
-    : exactMessageSearch(db, room, boundary, roomInput, options, displayName);
+    ? fuzzyMessageSearch(db, room, boundary, roomInput, filters, displayName)
+    : exactMessageSearch(db, room, boundary, roomInput, filters, options, displayName);
 }
 
 async function exactMessageSearch(
@@ -163,17 +224,20 @@ async function exactMessageSearch(
   room: Awaited<ReturnType<typeof authorized>>['room'],
   boundary: Awaited<ReturnType<typeof authorized>>['boundary'],
   input: RoomSearchInput,
+  filters: MessageSearchFilters,
   options: MessageSearchOptions,
   displayName: string,
 ) {
   const queryHash = await sha256Hex(input.query.toLowerCase());
-  const scope = `${historyCursorScope('search', room.room_id, boundary.memberGeneration)}:p${boundary.policyRevision}:q${queryHash}`;
+  const filterHash = await sha256Hex(messageSearchFilterFingerprintInput(filters));
+  const scope = `${historyCursorScope('search', room.room_id, boundary.memberGeneration)}:p${boundary.policyRevision}:q${queryHash}:f${filterHash}`;
   const limit = input.limit ?? LIMITS.messageSearchPageDefault;
   const readHead = Math.min(room.head_seq, boundary.toSeq ?? room.head_seq);
   const cursor = input.cursor ? decodeSearchCursor(input.cursor, scope, room.room_id, readHead) : null;
   const snapshot = cursor ? Math.min(cursor.snapshot, readHead) : readHead;
   const start = cursor?.seq ?? snapshot + 1;
   const lowerSql = boundary.full ? '1=1' : 'm.created_seq>=?';
+  const filter = messageSearchFilterSql('m', filters);
   const ftsPhrase = messageSearchFtsPhrase(input.query, options.ftsEnabled ?? true);
   const matchSql = ftsPhrase === null
     ? 'instr(lower(m.body), lower(?))>0'
@@ -192,6 +256,7 @@ async function exactMessageSearch(
     ...(ftsPhrase === null ? [] : [ftsPhrase]),
     input.query,
     ...(boundary.full ? [] : [boundary.fromSeq]),
+    ...filter.binds,
     start,
     limit + 1,
   ];
@@ -199,7 +264,7 @@ async function exactMessageSearch(
     a.avatar_file_id, substr(m.body, max(1, instr(lower(m.body), lower(?))-?), ?) AS snippet,
     m.body_bytes, m.preview, m.created_at, m.created_seq, m.reply_to`;
   const rows = await db.prepare(`SELECT ${columns} FROM messages m JOIN actors a ON a.actor_id=m.sender_id
-    WHERE m.room_id=? AND m.body_bytes>0 AND m.created_seq<=? AND ${matchSql} AND ${lowerSql} AND m.created_seq<?
+    WHERE m.room_id=? AND m.body_bytes>0 AND m.created_seq<=? AND ${matchSql} AND ${lowerSql}${filter.sql} AND m.created_seq<?
     ORDER BY m.created_seq DESC LIMIT ?`).bind(...binds).all<SearchRow>();
   const page = rows.results.slice(0, limit);
   const items: SearchItem[] = page.map((row) => {
@@ -252,6 +317,7 @@ async function fuzzyMessageSearch(
   room: Awaited<ReturnType<typeof authorized>>['room'],
   boundary: Awaited<ReturnType<typeof authorized>>['boundary'],
   input: RoomSearchInput,
+  filters: MessageSearchFilters,
   displayName: string,
 ) {
   const normalizedQuery = normalizeFuzzyQuery(input.query);
@@ -259,13 +325,15 @@ async function fuzzyMessageSearch(
     throw new BusinessError('INVALID_ARGUMENT', '模糊搜索至少需要一个非空白、非标点字符');
   }
   const queryHash = await sha256Hex(normalizedQuery);
-  const scope = `${historyCursorScope('search', room.room_id, boundary.memberGeneration)}:p${boundary.policyRevision}:${FUZZY_CURSOR_VERSION}:q${queryHash}`;
+  const filterHash = await sha256Hex(messageSearchFilterFingerprintInput(filters));
+  const scope = `${historyCursorScope('search', room.room_id, boundary.memberGeneration)}:p${boundary.policyRevision}:${FUZZY_CURSOR_VERSION}:q${queryHash}:f${filterHash}`;
   const limit = input.limit ?? LIMITS.messageSearchPageDefault;
   const readHead = Math.min(room.head_seq, boundary.toSeq ?? room.head_seq);
   const cursor = input.cursor ? decodeSearchCursor(input.cursor, scope, room.room_id, readHead) : null;
   const snapshot = cursor ? Math.min(cursor.snapshot, readHead) : readHead;
   const lowerPredicate = boundary.full ? '' : ' AND m.created_seq>=?';
   const boundaryBinds = boundary.full ? [] : [boundary.fromSeq];
+  const filter = messageSearchFilterSql('m', filters);
   const scanMax = LIMITS.messageSearchFuzzyScanMax;
   const scanBytes = LIMITS.messageSearchFuzzyScanBytes;
   const batchMax = LIMITS.messageSearchFuzzyBatchMax;
@@ -283,12 +351,12 @@ async function fuzzyMessageSearch(
         `SELECT m.message_id, m.room_id, m.sender_id, a.name AS sender_name, a.kind AS sender_kind,
                 a.avatar_file_id, m.body_bytes, m.preview, m.created_at, m.created_seq, m.reply_to
            FROM messages m JOIN actors a ON a.actor_id=m.sender_id
-          WHERE m.room_id=? AND m.body_bytes>0 AND m.created_seq<=?${lowerPredicate}
+          WHERE m.room_id=? AND m.body_bytes>0 AND m.created_seq<=?${lowerPredicate}${filter.sql}
             AND m.created_seq<?
           ORDER BY m.created_seq DESC
           LIMIT ?`,
       )
-      .bind(room.room_id, snapshot, ...boundaryBinds, upperExclusive, batchMax)
+      .bind(room.room_id, snapshot, ...boundaryBinds, ...filter.binds, upperExclusive, batchMax)
       .all<FuzzyCandidateRow>();
     return rows.results;
   };
@@ -299,10 +367,10 @@ async function fuzzyMessageSearch(
     const rows = await db
       .prepare(
         `SELECT m.message_id, m.body FROM messages m
-          WHERE m.room_id=? AND m.body_bytes>0 AND m.created_seq<=?${lowerPredicate}
+          WHERE m.room_id=? AND m.body_bytes>0 AND m.created_seq<=?${lowerPredicate}${filter.sql}
             AND m.created_seq<? AND m.message_id IN (${placeholders})`,
       )
-      .bind(room.room_id, snapshot, ...boundaryBinds, upperExclusive, ...candidateIds)
+      .bind(room.room_id, snapshot, ...boundaryBinds, ...filter.binds, upperExclusive, ...candidateIds)
       .all<{ message_id: string; body: string }>();
     return new Map(rows.results.map((row) => [row.message_id, row.body]));
   };
@@ -311,11 +379,11 @@ async function fuzzyMessageSearch(
     const row = await db
       .prepare(
         `SELECT 1 AS found FROM messages m
-          WHERE m.room_id=? AND m.body_bytes>0 AND m.created_seq<=?${lowerPredicate}
+          WHERE m.room_id=? AND m.body_bytes>0 AND m.created_seq<=?${lowerPredicate}${filter.sql}
             AND m.created_seq<?
           LIMIT 1`,
       )
-      .bind(room.room_id, snapshot, ...boundaryBinds, seq)
+      .bind(room.room_id, snapshot, ...boundaryBinds, ...filter.binds, seq)
       .first<{ found: number }>();
     return row !== null;
   };
