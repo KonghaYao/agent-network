@@ -7,8 +7,9 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
 } from 'react';
-import type { PersonKind } from '@/lib/api/types';
-import type { MentionSuggestion, MessageBodyFormat } from '../api/types';
+import type { PersonKind, RoomKind } from '@/lib/api/types';
+import type { ChatMessage, MentionSuggestion, MessageBodyFormat, RoomMember } from '../api/types';
+import { appendLegacyGroupAutoMention } from '../lib/auto-mention';
 import {
   canonicalSendKey,
   clearComposerDraft,
@@ -69,6 +70,10 @@ interface PickerState {
 
 interface UseComposerOptions {
   readonly roomId: string;
+  readonly roomKind?: RoomKind;
+  readonly roomMembers?: readonly RoomMember[];
+  readonly loadedMessages?: readonly ChatMessage[];
+  readonly currentUserKind?: PersonKind;
   readonly members: readonly PickableMember[];
   readonly currentUserId: string;
   /** Current viewer's @ frequency in this room; empty hides the section. */
@@ -157,6 +162,10 @@ function buildPickerOptions(
 
 export function useComposer({
   roomId,
+  roomKind,
+  roomMembers = [],
+  loadedMessages = [],
+  currentUserKind,
   members,
   currentUserId,
   mentionSuggestions = [],
@@ -193,6 +202,7 @@ export function useComposer({
   const composingRef = useRef(false);
   const compositionEndedAtRef = useRef<number | null>(null);
   const submittingRef = useRef(false);
+  const legacyAutoMentionRef = useRef<{ readonly body: string; readonly sendBody: string } | null>(null);
   const handledReplyRef = useRef<ReplyTarget | null>(null);
   const handledReeditRef = useRef<number | null>(null);
 
@@ -523,11 +533,46 @@ export function useComposer({
     }
     if (body.trim().length === 0 && attachments.readyPayload.length === 0) return;
 
+    const shouldAutoMention =
+      roomKind === 'group' &&
+      currentUserKind === 'human' &&
+      replyTo === null &&
+      payloadTargets.length === 0 &&
+      taskReference === null;
+    const cachedAutoMention = legacyAutoMentionRef.current;
+    const sendBody = shouldAutoMention
+      ? cachedAutoMention?.body === body
+        ? cachedAutoMention.sendBody
+        : appendLegacyGroupAutoMention({
+            body,
+            members: roomMembers,
+            messages: loadedMessages,
+            currentUserId,
+            hasAttachments: attachments.readyPayload.length > 0,
+          })
+      : body;
+    if (shouldAutoMention && cachedAutoMention?.body !== body) {
+      legacyAutoMentionRef.current = { body, sendBody };
+    }
+    const addedName =
+      sendBody === body ? null : sendBody.slice(body.length).replace(/^\n@/u, '').trim();
+    const addedMember =
+      addedName === null
+        ? undefined
+        : roomMembers.find(
+            (member) =>
+              member.displayName === addedName &&
+              roomMembers.filter((candidate) => candidate.displayName === addedName).length === 1,
+          );
+    const sendTargets =
+      addedMember === undefined
+        ? payloadTargets
+        : [...payloadTargets, { ...addedMember, mention: true, invoke: false }];
     const key = canonicalSendKey({
-      body,
+      body: sendBody,
       bodyFormat,
       replyToMessageId: replyTo?.id ?? null,
-      targets: payloadTargets,
+      targets: sendTargets,
       attachments: attachments.readyPayload,
     });
     const nextIdentity = ensureSendIdentity(identity, key);
@@ -538,13 +583,14 @@ export function useComposer({
     try {
       await onSend({
         identity: nextIdentity,
-        body,
+        body: sendBody,
         bodyFormat,
         replyToMessageId: replyTo?.id ?? null,
-        targets: payloadTargets,
+        targets: sendTargets,
         attachments: attachments.readyPayload,
       });
       setBody('');
+      legacyAutoMentionRef.current = null;
       setReference(null);
       referenceRef.current = null;
       setTargets([]);
@@ -573,6 +619,11 @@ export function useComposer({
     payloadTargets,
     replyTo,
     roomId,
+    roomKind,
+    roomMembers,
+    loadedMessages,
+    currentUserKind,
+    taskReference,
     sending,
   ]);
 

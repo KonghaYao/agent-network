@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { AtSign, Paperclip, Send, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
-import type { MentionSuggestion } from '../../api/types';
+import type { RoomKind } from '@/lib/api/types';
+import type { MentionSuggestion, ChatMessage, RoomMember } from '../../api/types';
 import type { PickableMember } from '../../hooks/use-composer';
 import { useComposer, type ComposerReedit } from '../../hooks/use-composer';
 import { ATTACHMENT_MAX_COUNT, ATTACHMENT_MAX_MIB_LABEL } from '../../lib/attachment';
@@ -16,6 +17,10 @@ import { TargetChips } from './target-chips';
 
 interface ComposerProps {
   readonly roomId: string;
+  readonly roomKind?: RoomKind;
+  readonly roomMembers?: readonly RoomMember[];
+  readonly loadedMessages?: readonly ChatMessage[];
+  readonly currentUserKind?: 'human' | 'agent';
   readonly members: readonly PickableMember[];
   readonly currentUserId: string;
   readonly mentionSuggestions?: readonly MentionSuggestion[];
@@ -38,6 +43,10 @@ const CHARS_COUNTER_THRESHOLD = MESSAGE_BODY_MAX - 2_000;
 
 export function Composer({
   roomId,
+  roomKind,
+  roomMembers,
+  loadedMessages,
+  currentUserKind,
   members,
   currentUserId,
   mentionSuggestions = [],
@@ -53,6 +62,10 @@ export function Composer({
 }: ComposerProps) {
   const composer = useComposer({
     roomId,
+    roomKind,
+    roomMembers,
+    loadedMessages,
+    currentUserKind,
     members,
     currentUserId,
     mentionSuggestions,

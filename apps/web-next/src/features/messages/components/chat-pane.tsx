@@ -664,6 +664,10 @@ export function ChatPane({
 
       <Composer
         roomId={roomId}
+        roomKind={detail.kind}
+        roomMembers={detail.members}
+        loadedMessages={timeline.messages}
+        currentUserKind={detail.members.find((member) => member.userId === currentUserId)?.kind}
         members={detail.members}
         currentUserId={currentUserId}
         mentionSuggestions={mentionSuggestions.data ?? []}

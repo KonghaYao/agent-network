@@ -42,7 +42,7 @@ import {
   roomStreamKey,
 } from './events.ts';
 import { NETWORK_LIMITS } from './limits.ts';
-import { resolveGroupTextTargets, type MentionMember } from './mentions.ts';
+import { resolveGroupTextTargets, mentionStartsAt, mentionEndsAt, type MentionMember } from './mentions.ts';
 import { assertNotBlocked, directPeerUserId } from './social.ts';
 import {
   normalizePageLimit,
@@ -232,16 +232,49 @@ export class MessageService {  readonly #db: Db;
         }
       }
 
+      const existingForAuto =
+        access.room.kind === 'group' &&
+        principal.kind === 'agent' &&
+        normalized.targetsProvided === false
+          ? ((await tx`
+              select room_seq from messages
+              where room_id = ${roomId}
+                and sender_user_id = ${principal.userId}
+                and client_message_id = ${normalized.clientMessageId}
+              limit 1
+            `) as unknown as { room_seq: string | number | bigint }[])[0]
+          : undefined;
+      const autoMention =
+        access.room.kind === 'group' &&
+        principal.kind === 'agent' &&
+        normalized.targetsProvided === false &&
+        normalized.targets.length === 0 &&
+        normalized.body.trim().length > 0
+          ? await planAgentAutoMention(
+              tx,
+              roomId,
+              principal.userId,
+              String(access.membership.readable_from_seq),
+              normalized.body,
+              existingForAuto === undefined ? undefined : String(existingForAuto.room_seq),
+            )
+          : null;
+      const sendBody = autoMention?.body ?? normalized.body;
+      const autoTargets: readonly NormalizedTarget[] = autoMention === null ? [] : [
+        { userId: autoMention.userId, mention: true, invoke: false },
+      ];
+
       // V1 parity: a group message without explicit targets resolves `@Name`
       // in the body. The web composer sends an empty array when the human did
       // not pick anyone, so an empty human target list is treated as absent;
       // an Agent's explicit empty list still suppresses parsing and prevents
       // receipt text from dispatching someone.
       const shouldResolveTextTargets =
+        autoMention === null &&
         (access.room.kind === 'group' || (access.room.kind === 'meeting' && principal.kind === 'human')) &&
         (normalized.targetsProvided === false ||
           (normalized.targets.length === 0 && principal.kind === 'human'));
-      let targets: readonly NormalizedTarget[] = normalized.targets;
+      let targets: readonly NormalizedTarget[] = autoMention === null ? normalized.targets : autoTargets;
       let mentionAllExpanded = false;
       if (shouldResolveTextTargets) {
         const members = await loadMentionMembers(tx, roomId);
@@ -309,6 +342,13 @@ export class MessageService {  readonly #db: Db;
         );
       }
 
+      contentHash = hashSendContent({
+        body: sendBody,
+        bodyFormat: normalized.bodyFormat,
+        replyToMessageId,
+        targets,
+        attachments: normalized.attachments,
+      });
       const existing = (await tx`
         select id, room_seq, content_hash, reply_to_message_id from messages
         where room_id = ${roomId}
@@ -328,10 +368,10 @@ export class MessageService {  readonly #db: Db;
         const replayHash =
           replyToMessageId === null && existing[0].reply_to_message_id !== null
             ? hashSendContent({
-                body: normalized.body,
+                body: sendBody,
                 bodyFormat: normalized.bodyFormat,
                 replyToMessageId: existing[0].reply_to_message_id,
-                targets: normalized.targets,
+                targets: autoMention === null ? normalized.targets : autoTargets,
                 attachments: normalized.attachments,
               })
             : contentHash;
@@ -447,7 +487,7 @@ export class MessageService {  readonly #db: Db;
           content_hash, body, body_format, reply_to_message_id, root_id, hop
         ) values (
           ${messageId}, ${roomId}, ${principal.userId}, ${String(roomSeq)},
-          ${normalized.clientMessageId}, ${contentHash}, ${normalized.body},
+          ${normalized.clientMessageId}, ${contentHash}, ${sendBody},
           ${normalized.bodyFormat}, ${replyToMessageId}, ${rootId}, ${hop}
         )
       `;
@@ -1428,6 +1468,55 @@ export class MessageService {  readonly #db: Db;
       replayed,
     };
   }
+}
+
+async function planAgentAutoMention(
+  tx: DbExecutor,
+  roomId: string,
+  senderUserId: string,
+  readableFromSeq: string,
+  body: string,
+  beforeSeq?: string,
+): Promise<{ readonly userId: string; readonly body: string } | null> {
+  const rows = (await tx`
+    select m.sender_user_id, m.room_seq
+    from messages m
+    where m.room_id = ${roomId}
+      and m.room_seq >= ${readableFromSeq}
+      and (${beforeSeq ?? null}::bigint is null or m.room_seq < ${beforeSeq ?? null}::bigint)
+      and m.tombstone = false
+    order by m.room_seq desc
+    limit 20
+  `) as unknown as { sender_user_id: string; room_seq: string | number | bigint }[];
+  const members = await loadMentionMembers(tx, roomId);
+  let candidate: MentionMember | undefined;
+  for (const row of rows) {
+    if (row.sender_user_id === senderUserId) continue;
+    const activeMember = members.find((member) => member.userId === row.sender_user_id);
+    if (activeMember === undefined) continue;
+    candidate = activeMember;
+    break;
+  }
+  if (candidate === undefined || members.filter((member) => member.displayName === candidate.displayName).length !== 1) {
+    return null;
+  }
+  const tokenExists = hasIndependentMention(body, candidate.displayName);
+  const nextBody = tokenExists ? body : `${body}\n@${candidate.displayName}`;
+  if (Buffer.byteLength(nextBody, 'utf8') > NETWORK_LIMITS.messageBodyMax) return null;
+  return { userId: candidate.userId, body: nextBody };
+}
+
+function hasIndependentMention(body: string, name: string): boolean {
+  const token = `@${name}`;
+  let from = 0;
+  while (from <= body.length - token.length) {
+    const at = body.indexOf(token, from);
+    if (at < 0) return false;
+    const end = at + token.length;
+    if (mentionStartsAt(body, at) && mentionEndsAt(body, end)) return true;
+    from = at + 1;
+  }
+  return false;
 }
 
 async function loadMentionMembers(

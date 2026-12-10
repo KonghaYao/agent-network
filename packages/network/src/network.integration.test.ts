@@ -220,6 +220,67 @@ describeDb('network core (real PostgreSQL)', () => {
     );
   });
 
+  test('Agent messages without targets auto-mention the latest active sender without dispatch', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.human2, fixture.agentA, fixture.agentB]);
+    await network.messages.sendMessage(principal(fixture.human1), room.id, {
+      clientMessageId: 'auto-mention-seed', body: '先说一句',
+    });
+
+    const before = await network.deliveries.listInbox(principal(fixture.human1), {});
+    const sent = await network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+      clientMessageId: 'auto-mention-agent', body: '收到',
+    });
+    expect(sent.message.body).toBe('收到\n@Human One');
+    expect(sent.message.targets).toEqual([
+      { userId: fixture.human1, displayName: 'Human One', kind: 'human', mention: true, invoke: false },
+    ]);
+    expect(sent.deliveries).toHaveLength(0);
+    const after = await network.deliveries.listInbox(principal(fixture.human1), {});
+    expect(after.pendingCount).toBe(before.pendingCount);
+
+    const explicitEmpty = await network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+      clientMessageId: 'auto-mention-explicit-empty', body: '不追加', targets: [],
+    });
+    expect(explicitEmpty.message.body).toBe('不追加');
+    expect(explicitEmpty.message.targets).toHaveLength(0);
+    const explicitMention = await network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+      clientMessageId: 'auto-mention-explicit-mention', body: '不追加', targets: [{ userId: fixture.human2, mention: true }],
+    });
+    expect(explicitMention.message.body).toBe('不追加');
+    expect(explicitMention.message.targets).toHaveLength(1);
+
+    const alreadyMentioned = await network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+      clientMessageId: 'auto-mention-present', body: '回复 @Human One',
+    });
+    expect(alreadyMentioned.message.body).toBe('回复 @Human One');
+    expect(alreadyMentioned.message.targets).toHaveLength(1);
+  });
+
+  test('Agent auto-mention ignores own latest messages and ambiguous sender names', async () => {
+    const { network, db } = requireHandle();
+    const fixture = await seedFixture(db, false);
+    const room = await createGroup(requireHandle(), fixture.human1, [fixture.agentA, fixture.agentB]);
+    await network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+      clientMessageId: 'auto-last-self', body: 'last from self', targets: [],
+    });
+    const ownLatest = await network.messages.sendMessage(principal(fixture.agentA, 'agent'), room.id, {
+      clientMessageId: 'auto-no-own', body: 'plain',
+    });
+    expect(ownLatest.message.targets).toHaveLength(0);
+
+    const duplicateRoom = await createGroup(requireHandle(), fixture.human1, [fixture.human2, fixture.agentA]);
+    await network.messages.sendMessage(principal(fixture.human1), duplicateRoom.id, {
+      clientMessageId: 'auto-duplicate-seed', body: 'seed',
+    });
+    await db`update users set display_name = 'Human One' where id = ${fixture.human2}`;
+    const ambiguous = await network.messages.sendMessage(principal(fixture.agentA, 'agent'), duplicateRoom.id, {
+      clientMessageId: 'auto-duplicate', body: 'plain',
+    });
+    expect(ambiguous.message.targets).toHaveLength(0);
+  });
+
   test('mentions remind without creating deliveries; only invoke dispatches', async () => {
     const { network, db } = requireHandle();
     const fixture = await seedFixture(db, false);
@@ -1229,7 +1290,7 @@ describeDb('network core (real PostgreSQL)', () => {
       messageId: reply1.message.id,
       senderUserId: fixture.agentA,
       senderKind: 'agent',
-      preview: 'Agent 回复根消息',
+      preview: 'Agent 回复根消息 @Human One',
     });
 
     const humanReply = await network.messages.sendMessage(human, room.id, {

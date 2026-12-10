@@ -111,7 +111,7 @@ describe('RoomPage sending', () => {
       expect(screen.getByText('乐观插入测试')).toBeInTheDocument();
     });
     expect(bodies).toHaveLength(1);
-    expect(bodies[0]?.body).toBe('乐观插入测试');
+    expect(bodies[0]?.body).toBe('乐观插入测试\n@Peri ');
     expect(bodies[0]?.bodyFormat).toBe('markdown');
     expect(bodies[0]?.replyToMessageId).toBeNull();
     // room_peri_close has room-level membershipGeneration '7'; every member
@@ -265,7 +265,7 @@ describe('RoomPage sending', () => {
     expect(
       getNetworkState()
         .messages.get('room_peri_close')
-        ?.filter((message) => message.body === '刷新后重试'),
+        ?.filter((message) => message.body.startsWith('刷新后重试')),
     ).toHaveLength(1);
     expect(
       Array.from(document.querySelectorAll('[data-message-id]')).filter((row) =>
@@ -341,7 +341,7 @@ describe('RoomPage sending', () => {
     expect(
       getNetworkState()
         .messages.get('room_peri_close')
-        ?.filter((message) => message.body === '响应丢失也不重复'),
+        ?.filter((message) => message.body.startsWith('响应丢失也不重复')),
     ).toHaveLength(1);
     expect(
       Array.from(document.querySelectorAll('[data-message-id]')).filter((row) =>

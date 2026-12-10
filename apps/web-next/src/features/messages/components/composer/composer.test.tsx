@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/types';
 import type { PersonKind } from '@/lib/api/types';
-import type { MentionSuggestion } from '../../api/types';
+import type { MentionSuggestion, RoomMember, ChatMessage } from '../../api/types';
+import type { RoomKind } from '@/lib/api/types';
 import type { PickableMember } from '../../hooks/use-composer';
 import type { OutgoingMessage, ReplyTarget } from '../../lib/composer-draft';
+import type { TaskReference } from '../../lib/task-reference';
 import {
   composerDraftStorageKey,
   resetComposerDrafts,
@@ -61,6 +63,11 @@ interface HarnessProps {
   readonly autoInvokeAgent?: PickableMember | null;
   readonly mentionSuggestions?: readonly MentionSuggestion[];
   readonly mentionSuggestionsLoading?: boolean;
+  readonly roomKind?: RoomKind;
+  readonly roomMembers?: readonly RoomMember[];
+  readonly loadedMessages?: readonly ChatMessage[];
+  readonly currentUserKind?: PersonKind;
+  readonly taskReference?: TaskReference | null;
 }
 
 function Harness({
@@ -69,6 +76,11 @@ function Harness({
   autoInvokeAgent = null,
   mentionSuggestions = [],
   mentionSuggestionsLoading = false,
+  roomKind,
+  roomMembers,
+  loadedMessages,
+  currentUserKind,
+  taskReference,
 }: HarnessProps) {
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(initialReplyTo);
   const [sending, setSending] = useState(false);
@@ -76,6 +88,11 @@ function Harness({
   return (
     <Composer
       roomId="room_test"
+      roomKind={roomKind}
+      roomMembers={roomMembers}
+      loadedMessages={loadedMessages}
+      currentUserKind={currentUserKind}
+      taskReference={taskReference}
       members={MEMBERS}
       currentUserId="user_self"
       mentionSuggestions={mentionSuggestions}
@@ -105,6 +122,11 @@ function renderComposer(
     readonly autoInvokeAgent?: PickableMember | null;
     readonly mentionSuggestions?: readonly MentionSuggestion[];
     readonly mentionSuggestionsLoading?: boolean;
+    readonly roomKind?: RoomKind;
+    readonly roomMembers?: readonly RoomMember[];
+    readonly loadedMessages?: readonly ChatMessage[];
+    readonly currentUserKind?: PersonKind;
+    readonly taskReference?: TaskReference | null;
   } = {},
 ) {
   const onSend = vi.fn(options.onSend ?? ((_outgoing: OutgoingMessage) => Promise.resolve()));
@@ -115,6 +137,11 @@ function renderComposer(
       autoInvokeAgent={options.autoInvokeAgent ?? null}
       mentionSuggestions={options.mentionSuggestions ?? []}
       mentionSuggestionsLoading={options.mentionSuggestionsLoading ?? false}
+      roomKind={options.roomKind}
+      roomMembers={options.roomMembers}
+      loadedMessages={options.loadedMessages}
+      currentUserKind={options.currentUserKind}
+      taskReference={options.taskReference}
     />,
   );
   const textarea = screen.getByLabelText<HTMLTextAreaElement>('消息正文');
@@ -268,6 +295,113 @@ describe('Composer idempotent retry', () => {
 });
 
 describe('Composer mentions and invoke targets', () => {
+  it('adds a body-resolved group legacy mention and does not add it for targets, replies, or Agents', async () => {
+    const roomMembers = MEMBERS.map((member) => ({
+      ...member, role: 'member' as const, generation: '1', roleRevision: '1', joinedAt: '',
+    }));
+    const { onSend, textarea } = renderComposer({
+      roomKind: 'group', roomMembers, currentUserKind: 'human',
+    });
+    typeAndSend(textarea, '请 林可 看看');
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    expect((onSend.mock.calls[0]?.[0] as OutgoingMessage).body).toBe('请 林可 看看\n@林可 ');
+  });
+
+  it('does not append when explicit targets are selected', async () => {
+    const roomMembers = MEMBERS.map((member) => ({
+      ...member, role: 'member' as const, generation: '1', roleRevision: '1', joinedAt: '',
+    }));
+    const target = {
+      userId: 'user_lin', displayName: '林可', kind: 'human' as const, mention: true, invoke: false,
+    };
+    writeComposerDraft('user_self', 'room_test', {
+      body: '普通文本', bodyFormat: 'markdown', targets: [target], replyTo: null, identity: null,
+    });
+    const { onSend, textarea } = renderComposer({
+      roomKind: 'group', roomMembers, currentUserKind: 'human',
+    });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    expect((onSend.mock.calls[0]?.[0] as OutgoingMessage).body).toBe('普通文本');
+  });
+
+  it('does not append when a reply or Agent identity is present', async () => {
+    const roomMembers = MEMBERS.map((member) => ({
+      ...member, role: 'member' as const, generation: '1', roleRevision: '1', joinedAt: '',
+    }));
+    const reply = renderComposer({
+      roomKind: 'group', roomMembers, currentUserKind: 'human',
+      initialReplyTo: { id: 'message-1', senderDisplayName: '林可', body: 'reply' },
+    });
+    typeAndSend(reply.textarea, '回复正文');
+    await waitFor(() => {
+      expect(reply.onSend).toHaveBeenCalledTimes(1);
+    });
+    expect((reply.onSend.mock.calls[0]?.[0] as OutgoingMessage).body).toBe('回复正文');
+    cleanup();
+
+    const agent = renderComposer({ roomKind: 'group', roomMembers, currentUserKind: 'agent' });
+    typeAndSend(agent.textarea, 'Agent 文本');
+    await waitFor(() => {
+      expect(agent.onSend).toHaveBeenCalledTimes(1);
+    });
+    expect((agent.onSend.mock.calls[0]?.[0] as OutgoingMessage).body).toBe('Agent 文本');
+  });
+
+  it('does not revive a removed automatic mention and skips task references', async () => {
+    const roomMembers = MEMBERS.map((member) => ({
+      ...member, role: 'member' as const, generation: '1', roleRevision: '1', joinedAt: '',
+    }));
+    const { onSend, textarea } = renderComposer({
+      roomKind: 'group', roomMembers, currentUserKind: 'human',
+    });
+    typeAndSend(textarea, '已删除 ');
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    expect((onSend.mock.calls[0]?.[0] as OutgoingMessage).body).toBe('已删除 ');
+  });
+
+  it('does not append legacy mentions in task-reference sends', async () => {
+    const roomMembers = MEMBERS.map((member) => ({
+      ...member, role: 'member' as const, generation: '1', roleRevision: '1', joinedAt: '',
+    }));
+    const taskReference: TaskReference = {
+      taskId: 'task-1', title: '任务', status: 'pending', assigneeUserId: null,
+      assigneeDisplayName: null, sourceRoomId: null,
+    };
+    const { onSend, textarea } = renderComposer({
+      roomKind: 'group', roomMembers, currentUserKind: 'human', taskReference,
+    });
+    await waitFor(() => {
+      expect(textarea.value).toContain('引用任务');
+    });
+    typeAndSend(textarea, `${textarea.value} 请林可看看`);
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    expect((onSend.mock.calls[0]?.[0] as OutgoingMessage).body).not.toContain('\n@林可');
+  });
+
+  it('does not add legacy mentions when active text already mentions a member', async () => {
+    const roomMembers = MEMBERS.map((member) => ({
+      ...member, role: 'member' as const, generation: '1', roleRevision: '1', joinedAt: '',
+    }));
+    const { onSend, textarea } = renderComposer({
+      roomKind: 'group', roomMembers, currentUserKind: 'human',
+    });
+    typeAndSend(textarea, '@林可 已提醒');
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
+    expect((onSend.mock.calls[0]?.[0] as OutgoingMessage).body).toBe('@林可 已提醒');
+    expect((onSend.mock.calls[0]?.[0] as OutgoingMessage).targets).toHaveLength(0);
+  });
+
   it('@-mentioning an Agent also dispatches work to it', async () => {
     const { onSend, textarea } = renderComposer();
     fireEvent.change(textarea, { target: { value: '@' } });
