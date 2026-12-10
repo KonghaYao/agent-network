@@ -29,7 +29,13 @@ import {
   type SendIdentity,
 } from '../lib/composer-draft';
 import { describeMessageError } from '../lib/message-errors';
-import { appendMention } from '../lib/reply-target';
+import { appendMention, bodyHasMention } from '../lib/reply-target';
+import {
+  removeTaskReference,
+  taskReferenceText,
+  type AppliedTaskReference,
+  type TaskReference,
+} from '../lib/task-reference';
 import { useAttachmentUpload } from './use-attachment-upload';
 
 export type PickerMode = 'mention' | 'invoke';
@@ -72,6 +78,8 @@ interface UseComposerOptions {
   readonly replyTo: ReplyTarget | null;
   /** Restore a locally cached sent body into the composer (recall re-edit). */
   readonly reedit?: ComposerReedit | null;
+  readonly taskReference?: TaskReference | null;
+  readonly onConsumeTaskReference?: () => void;
   readonly sending: boolean;
   readonly onCancelReply: () => void;
   readonly onSend: (outgoing: OutgoingMessage) => Promise<void>;
@@ -155,6 +163,8 @@ export function useComposer({
   autoInvokeAgent = null,
   replyTo,
   reedit = null,
+  taskReference = null,
+  onConsumeTaskReference,
   sending,
   onCancelReply,
   onSend,
@@ -174,6 +184,9 @@ export function useComposer({
   const [picker, setPicker] = useState<PickerState | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [reference, setReference] = useState<AppliedTaskReference | null>(null);
+  const referenceRef = useRef<AppliedTaskReference | null>(null);
+  const handledReferenceRef = useRef<TaskReference | null>(null);
   const attachments = useAttachmentUpload({ roomId });
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -192,6 +205,8 @@ export function useComposer({
     handledReeditRef.current = reedit.nonce;
     // One local UI event, bounded by the nonce check above.
     setBody(reedit.body);
+    setReference(null);
+    referenceRef.current = null;
     setTargets((current) => pruneBodyTargets(current, reedit.body));
     setPicker(null);
     setError(null);
@@ -226,8 +241,64 @@ export function useComposer({
   }, [currentUserId, replyTo]);
 
   useEffect(() => {
-    writeComposerDraft(currentUserId, roomId, { body, bodyFormat, targets, replyTo, identity });
-  }, [body, bodyFormat, currentUserId, identity, replyTo, roomId, targets]);
+    if (taskReference === null || handledReferenceRef.current === taskReference) return;
+    handledReferenceRef.current = taskReference;
+    if (referenceRef.current?.task.taskId !== taskReference.taskId) {
+      const previous = removeTaskReference(body, targets, referenceRef.current);
+      const text = taskReferenceText(taskReference);
+      const member = members.find((item) => item.userId === taskReference.assigneeUserId);
+      const insertion = `${previous.body.length === 0 || previous.body.endsWith('\n') ? '' : '\n'}${text}`;
+      let nextBody = previous.body + insertion;
+      let insertedMention: string | null = null;
+      let addedMentionUserId: string | null = null;
+      let nextTargets = previous.targets;
+      if (member !== undefined) {
+        if (!bodyHasMention(nextBody, member.displayName)) {
+          insertedMention = `\n@${member.displayName} `;
+          nextBody += insertedMention;
+        }
+        const existing = nextTargets.find((target) => target.userId === member.userId);
+        addedMentionUserId = existing?.mention === true ? null : member.userId;
+        // 任务引用只增加提醒；保留用户在引用前已明确选择的派活。
+        nextTargets =
+          existing === undefined
+            ? [...nextTargets, { ...member, mention: true, invoke: false }]
+            : nextTargets.map((target) =>
+                target.userId === member.userId ? { ...target, mention: true } : target,
+              );
+      }
+      const applied = {
+        task: taskReference,
+        text,
+        insertion,
+        insertedMention,
+        addedMentionUserId,
+        assigneeMissing: taskReference.assigneeUserId !== null && member === undefined,
+      };
+      referenceRef.current = applied;
+      setReference(applied);
+      setBody(nextBody);
+      setTargets(nextTargets);
+      setPicker(null);
+      setError(null);
+    }
+    onConsumeTaskReference?.();
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, [body, members, onConsumeTaskReference, targets, taskReference]);
+
+  const cancelReference = useCallback(() => {
+    const cleaned = removeTaskReference(body, targets, referenceRef.current);
+    referenceRef.current = null;
+    setReference(null);
+    setBody(cleaned.body);
+    setTargets(cleaned.targets);
+  }, [body, targets]);
+
+  useEffect(() => {
+    // 临时引用不写入草稿；切换会话后仍保留原有正文、回复和手动目标。
+    const draft = removeTaskReference(body, targets, reference);
+    writeComposerDraft(currentUserId, roomId, { ...draft, bodyFormat, replyTo, identity });
+  }, [body, bodyFormat, currentUserId, identity, reference, replyTo, roomId, targets]);
 
   const options = useMemo(
     () =>
@@ -247,8 +318,12 @@ export function useComposer({
   // A mention target whose `@name` token was deleted is dropped here too, so a
   // restored draft cannot dispatch work the body no longer asks for.
   const payloadTargets = useMemo(
-    () => mergeAutoInvokeTarget(pruneBodyTargets(targets, body), autoInvokeAgent),
-    [autoInvokeAgent, body, targets],
+    () =>
+      mergeAutoInvokeTarget(
+        pruneBodyTargets(targets, body),
+        reference === null ? autoInvokeAgent : null,
+      ),
+    [autoInvokeAgent, body, reference, targets],
   );
   const invokeCount = countInvokeTargets(payloadTargets);
   const canSend =
@@ -470,6 +545,8 @@ export function useComposer({
         attachments: attachments.readyPayload,
       });
       setBody('');
+      setReference(null);
+      referenceRef.current = null;
       setTargets([]);
       setPicker(null);
       setIdentity(null);
@@ -555,6 +632,8 @@ export function useComposer({
   }, []);
 
   return {
+    reference,
+    cancelReference,
     body,
     bodyFormat,
     targets,

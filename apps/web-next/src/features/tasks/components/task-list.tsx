@@ -7,11 +7,14 @@ import {
   CircleDot,
   CircleX,
   Link2,
+  Quote,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useChatReference } from '@/features/projects/lib/chat-reference-context';
 import { TaskCardMenu } from '@/features/tasks/components/task-card';
 import { TaskRowTodos } from '@/features/tasks/components/task-row-todos';
 import type { TaskLanes } from '@/features/tasks/lib/task-groups';
@@ -75,6 +78,7 @@ function TaskRow({
   onMoveTask,
   onHideTask,
 }: TaskRowProps) {
+  const chatReference = useChatReference();
   const Icon = STATUS_ICONS[task.status];
   const reason = reasonLabel(task);
   const todoProgress = task.todoCount > 0 ? `${task.doneTodoCount}/${task.todoCount}` : null;
@@ -155,6 +159,19 @@ function TaskRow({
           )}
         </Link>
 
+        <div className="flex shrink-0 items-center pr-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1 px-2 text-[11px]"
+            aria-label={`引用任务：${task.title}`}
+            onClick={() => chatReference?.referenceTask(task)}
+          >
+            <Quote className="size-3.5" aria-hidden="true" />
+            引用
+          </Button>
+        </div>
         {canWrite ? (
           <div className="flex shrink-0 items-center pr-1">
             <TaskCardMenu

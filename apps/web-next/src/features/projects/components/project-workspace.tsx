@@ -15,6 +15,7 @@ import { meQueryOptions } from '@/features/auth/api';
 import { coordinatorSnapshotQueryOptions } from '@/features/coordinator/api/query-options';
 import { ChatPane } from '@/features/messages/components/chat-pane';
 import { projectPanePath } from '@/features/projects/lib/project-rules';
+import { useChatReference } from '@/features/projects/lib/chat-reference-context';
 import type { ProjectDetailView } from '@/lib/api/types';
 import { cn } from '@/lib/utils/cn';
 
@@ -48,7 +49,8 @@ export function ProjectWorkspace({
 }: ProjectWorkspaceProps) {
   const me = useQuery(meQueryOptions);
   const coordinator = useQuery(coordinatorSnapshotQueryOptions(projectId));
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const chatReference = useChatReference();
   const [closedIds, setClosedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [coordinatorRequested, setCoordinatorRequested] = useState(false);
   const roomParam = searchParams.get('room');
@@ -65,9 +67,16 @@ export function ProjectWorkspace({
   const bindingExists = coordinator.data !== undefined && coordinator.data.binding !== null;
   const coordinatorVisible = bindingExists || coordinatorRequested || roomParam === 'coordinator';
   const allTabs = useMemo<readonly WorkspaceTab[]>(() => {
-    if (!coordinatorVisible) return roomTabs;
-    return [...roomTabs, { id: 'coordinator', label: 'Coordinator', kind: 'coordinator' }];
-  }, [coordinatorVisible, roomTabs]);
+    const referenceRoomId = chatReference?.referenceRoomId;
+    const rooms: readonly WorkspaceTab[] =
+      referenceRoomId !== null &&
+      referenceRoomId !== undefined &&
+      !roomTabs.some((tab) => tab.id === referenceRoomId)
+        ? [...roomTabs, { id: referenceRoomId, label: '任务来源会话', kind: 'room' }]
+        : roomTabs;
+    if (!coordinatorVisible) return rooms;
+    return [...rooms, { id: 'coordinator', label: 'Coordinator', kind: 'coordinator' }];
+  }, [chatReference?.referenceRoomId, coordinatorVisible, roomTabs]);
   const tabs = useMemo(
     () => allTabs.filter((tab) => !closedIds.has(tab.id) || tab.id === roomParam),
     [allTabs, closedIds, roomParam],
@@ -76,16 +85,7 @@ export function ProjectWorkspace({
   const hiddenTabs = allTabs.filter((tab) => !tabs.some((visible) => visible.id === tab.id));
 
   function applyRoom(roomId: string | null): void {
-    setSearchParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        if (roomId === null || roomId.length === 0) next.delete('room');
-        else next.set('room', roomId);
-        next.delete('message');
-        return next;
-      },
-      { replace: true },
-    );
+    chatReference?.selectRoom(roomId);
   }
 
   function openTab(tab: WorkspaceTab): void {

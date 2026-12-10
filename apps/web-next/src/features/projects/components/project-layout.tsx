@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { projectDetailQueryOptions } from '@/features/projects/api';
 import { ProjectContextProvider } from '@/features/projects/lib/context-provider';
+import { ChatReferenceProvider } from '@/features/projects/lib/chat-reference-provider';
 import type { ProjectOutletContext } from '@/features/projects/lib/context';
 import { isProjectPaneKey, projectPanePath } from '@/features/projects/lib/project-rules';
 import type { ShellOutletContext } from '@/features/shell/lib/shell-context';
@@ -105,24 +106,26 @@ export function ProjectDetailPage() {
 
   return (
     <ProjectContextProvider value={outletContext}>
-      <div className="flex h-full min-h-0 w-full overflow-hidden">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <ProjectWorkspace
-            detail={detail}
-            projectId={projectId}
-            onOpenNav={openNav}
-            onOpenPane={() => {
-              setPaneOpen(true);
+      <ChatReferenceProvider key={projectId} onReference={() => setPaneOpen(false)}>
+        <div className="flex h-full min-h-0 w-full overflow-hidden">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <ProjectWorkspace
+              detail={detail}
+              projectId={projectId}
+              onOpenNav={openNav}
+              onOpenPane={() => {
+                setPaneOpen(true);
+              }}
+            />
+          </div>
+          <ProjectContextPanel
+            mobileOpen={paneOpen}
+            onClose={() => {
+              setPaneOpen(false);
             }}
           />
         </div>
-        <ProjectContextPanel
-          mobileOpen={paneOpen}
-          onClose={() => {
-            setPaneOpen(false);
-          }}
-        />
-      </div>
+      </ChatReferenceProvider>
     </ProjectContextProvider>
   );
 }

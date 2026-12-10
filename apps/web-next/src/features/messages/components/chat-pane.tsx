@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api/types';
 import { queryKeys } from '@/lib/query/keys';
+import { useChatReference } from '@/features/projects/lib/chat-reference-context';
 import type { ChatMessage } from '../api/types';
 import { clearComposerDraft, readComposerDraft, type ReplyTarget } from '../lib/composer-draft';
 import { forwardSenderLabel } from '../lib/forward';
@@ -65,6 +66,9 @@ export function ChatPane({
 }: ChatPaneProps) {
   const queryClient = useQueryClient();
   const room = useRoomDetail(roomId);
+  const chatReference = useChatReference();
+  const pendingReference = chatReference?.pendingTaskReference;
+  const taskReference = pendingReference?.roomId === roomId ? pendingReference.task : null;
   const mentionSuggestions = useMentionSuggestions(roomId);
   // Both the send contract and the room stream compare the current user's own
   // membership row. The room-level counter advances on every member change and
@@ -667,6 +671,12 @@ export function ChatPane({
         autoInvokeAgent={directAgentPeer}
         replyTo={replyTo}
         reedit={reedit}
+        taskReference={taskReference}
+        onConsumeTaskReference={() => {
+          if (pendingReference !== null && pendingReference !== undefined) {
+            chatReference?.consumeTaskReference(pendingReference);
+          }
+        }}
         sending={sending}
         onCancelReply={handleCancelReply}
         onSend={handleSend}

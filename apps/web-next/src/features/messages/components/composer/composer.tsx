@@ -10,6 +10,8 @@ import { MESSAGE_BODY_MAX, type OutgoingMessage, type ReplyTarget } from '../../
 import { AttachmentTray } from './attachment-tray';
 import { MentionPicker } from './mention-picker';
 import { ReplyBar } from './reply-bar';
+import { ReferenceBar } from './reference-bar';
+import type { TaskReference } from '../../lib/task-reference';
 import { TargetChips } from './target-chips';
 
 interface ComposerProps {
@@ -22,6 +24,8 @@ interface ComposerProps {
   readonly autoInvokeAgent?: PickableMember | null;
   readonly replyTo: ReplyTarget | null;
   readonly reedit?: ComposerReedit | null;
+  readonly taskReference?: TaskReference | null;
+  readonly onConsumeTaskReference?: () => void;
   readonly sending: boolean;
   readonly onCancelReply: () => void;
   readonly onSend: (outgoing: OutgoingMessage) => Promise<void>;
@@ -41,6 +45,8 @@ export function Composer({
   autoInvokeAgent = null,
   replyTo,
   reedit = null,
+  taskReference = null,
+  onConsumeTaskReference,
   sending,
   onCancelReply,
   onSend,
@@ -53,6 +59,8 @@ export function Composer({
     autoInvokeAgent,
     replyTo,
     reedit,
+    taskReference,
+    onConsumeTaskReference,
     sending,
     onCancelReply,
     onSend,
@@ -83,7 +91,7 @@ export function Composer({
 
   return (
     <div
-      className="relative shrink-0 border-t bg-background"
+      className="relative min-w-0 shrink-0 border-t bg-background"
       data-testid="composer"
       onDragEnter={(event) => {
         if (!event.dataTransfer.types.includes('Files')) return;
@@ -151,6 +159,9 @@ export function Composer({
       )}
 
       {replyTo === null ? null : <ReplyBar replyTo={replyTo} onCancel={onCancelReply} />}
+      {composer.reference === null ? null : (
+        <ReferenceBar reference={composer.reference} onCancel={composer.cancelReference} />
+      )}
 
       {attachments.attachmentError === null ? null : (
         <div
