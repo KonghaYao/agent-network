@@ -18,10 +18,6 @@ function group(name: string) {
   return screen.getByRole('region', { name: `${name}分组` });
 }
 
-function lane(name: string) {
-  return screen.getByRole('region', { name });
-}
-
 function taskRow(name: string): HTMLElement {
   const row = screen.getByRole('link', { name: new RegExp(name) }).closest('li');
   if (row === null) throw new Error(`Task row missing: ${name}`);
@@ -63,13 +59,21 @@ function taskWithTodos(base: TaskView, todos: readonly TodoView[]): TaskView {
 }
 
 describe('project board', () => {
-  it('renders a grouped list by default with counts, row fields and collapsible groups', async () => {
+  it('renders a grouped list with counts, row fields and collapsible groups', async () => {
     const user = userEvent.setup();
     renderProjectAt(`/projects/${PROJECT_ID}/board`);
 
     expect(await screen.findByRole('heading', { level: 2, name: /Board/ })).toBeInTheDocument();
     expect(await screen.findByText('共 5 条任务')).toBeInTheDocument();
     expect(screen.getByText(/5 个状态分组/)).toBeInTheDocument();
+
+    expect(screen.queryByRole('group', { name: '视图切换' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '看板' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('搜索任务')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('按负责人筛选')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('按来源筛选')).not.toBeInTheDocument();
+    expect(screen.queryByText('筛选')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /泳道/ })).not.toBeInTheDocument();
 
     for (const status of ['待处理', '进行中', '受阻', '已完成', '已关闭']) {
       expect(group(status)).toBeInTheDocument();
@@ -378,61 +382,6 @@ describe('project board', () => {
     }
   });
 
-  it('filters loaded tasks by assignee, source and search and hides empty groups', async () => {
-    const user = userEvent.setup();
-    renderProjectAt(`/projects/${PROJECT_ID}/board`);
-
-    await screen.findByText('共 5 条任务');
-
-    await user.selectOptions(screen.getByLabelText('按负责人筛选'), 'user_lin_ke');
-    expect(await screen.findByText('显示 1 / 共 5')).toBeInTheDocument();
-    expect(screen.getByText('整理迁移清单')).toBeInTheDocument();
-    expect(screen.queryByText('补齐验收截图')).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: '待处理分组' })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: '清除' }));
-    await user.selectOptions(screen.getByLabelText('按来源筛选'), 'room_peri_close');
-    expect(await screen.findByText('显示 1 / 共 5')).toBeInTheDocument();
-    expect(screen.getByText('整理迁移清单')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: '受阻分组' })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: '清除' }));
-    await user.type(screen.getByLabelText('搜索任务'), '数据保留');
-    expect(await screen.findByText('显示 1 / 共 5')).toBeInTheDocument();
-    expect(screen.getByText('数据保留条款复核')).toBeInTheDocument();
-    expect(screen.queryByText('整理迁移清单')).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: '清除' }));
-    expect(await screen.findByText('共 5 条任务')).toBeInTheDocument();
-  });
-
-  it('switches between the default list and the legacy kanban with the same filters', async () => {
-    const user = userEvent.setup();
-    renderProjectAt(`/projects/${PROJECT_ID}/board`);
-
-    await screen.findByText('共 5 条任务');
-    const listButton = screen.getByRole('button', { name: '列表' });
-    const boardButton = screen.getByRole('button', { name: '看板' });
-    expect(listButton).toHaveAttribute('aria-pressed', 'true');
-    expect(boardButton).toHaveAttribute('aria-pressed', 'false');
-
-    await user.type(screen.getByLabelText('搜索任务'), '数据保留');
-    expect(await screen.findByText('显示 1 / 共 5')).toBeInTheDocument();
-
-    await user.click(boardButton);
-    expect(await screen.findByRole('region', { name: '受阻泳道' })).toBeInTheDocument();
-    expect(within(lane('受阻泳道')).getByText('数据保留条款复核')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: '受阻分组' })).not.toBeInTheDocument();
-    expect(boardButton).toHaveAttribute('aria-pressed', 'true');
-    expect(listButton).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText(/5 个状态泳道/)).toBeInTheDocument();
-
-    await user.click(listButton);
-    expect(await screen.findByRole('region', { name: '受阻分组' })).toBeInTheDocument();
-    expect(screen.getByText('数据保留条款复核')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: '受阻泳道' })).not.toBeInTheDocument();
-  });
-
   it('shows the 200-row cap warning', async () => {
     const base = listMockTasks(PROJECT_ID)[0];
     if (base === undefined) throw new Error('Mock task missing');
@@ -565,18 +514,6 @@ describe('project board', () => {
 
     expect(await screen.findByText('这个项目还没有任务')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: '新建任务' }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('region', { name: '待处理分组' })).not.toBeInTheDocument();
-  });
-
-  it('shows the filtered empty state when no task matches', async () => {
-    const user = userEvent.setup();
-    renderProjectAt(`/projects/${PROJECT_ID}/board`);
-    await screen.findByText('共 5 条任务');
-
-    await user.type(screen.getByLabelText('搜索任务'), '不存在的任务');
-
-    expect(await screen.findByText('没有匹配的任务')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '清除筛选' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '待处理分组' })).not.toBeInTheDocument();
   });
 });

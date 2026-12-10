@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { TaskCardMenu } from '@/features/tasks/components/task-card';
 import { TaskRowTodos } from '@/features/tasks/components/task-row-todos';
-import type { TaskLanes } from '@/features/tasks/lib/board-filters';
+import type { TaskLanes } from '@/features/tasks/lib/task-groups';
 import {
   allowedTargetStatuses,
   DELIVERY_STATUS_LABELS,

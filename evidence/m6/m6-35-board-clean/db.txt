@@ -1,0 +1,12 @@
+# m6-35 read-only DB checks (target UTC)
+
+Acceptance window: 2026-12-10 02:38:00+00 onward (m6-35 UI script).
+
+- group messages created during acceptance: 0
+- acceptance task `eeea0580-e51b-4ba0-a155-4e1e81b0aaec`: status pending
+- todos unchanged: 3 total (2 done, 1 pending)
+- no board/task activity from the read-only script
+
+Conclusion: the UI script only logged in, opened Board, collapsed/expanded a
+group and opened the row menu. It did not send any room message and did not
+modify tasks or todos.

@@ -1,0 +1,52 @@
+# m6-35 verification (2026-12-10, local shell)
+
+## web-next
+
+$ cd apps/web-next && bun run typecheck
+PASS (exit 0)
+
+$ bun run lint
+PASS (eslint . --max-warnings=0)
+
+$ bun run format:check
+PASS (prettier)
+
+$ bun run test
+65 files passed / 375 tests passed / 0 failed
+  - board-page.test.tsx (15): grouped list with counts and collapse,
+    no view toggle / no 看板 button / no 泳道,
+    no search / assignee / source filter or 筛选 label,
+    inline todo render and optimistic toggle, failure rollback,
+    closed and non-writer read-only reasons, >3 collapse/expand,
+    no empty todo block, 390px viewport, 200 cap,
+    create/move/hide, project empty state
+  - deleted the 3 obsolete cases: filter combinations, list/kanban switch,
+    filtered empty state
+  - kanban collision test kept and passing; kanban page branch no longer tested
+
+$ bun run build
+PASS (tsc -p tsconfig.json --noEmit && vite build)
+
+## root
+
+$ bun run typecheck
+PASS (exit 0)
+
+## docker
+
+$ ssh webots 'cd /opt/webots-next-m6/repo-m6-35-board-clean &&
+    docker build -f apps/server/Dockerfile -t webots-next-app:m6-35-board-clean .'
+PASS
+image=sha256:c42ceb1d9fbf45d436f2acf4a1fd773a6c1b18f1b01c7df45affbfcfe9f1df47
+
+## live UI (tmp-1.peri-code.dev -> m6-35-board-clean)
+
+$ python3 scripts/m6/accept-board-clean-ui.py
+9/9 checks (ui-acceptance.json, ui/ui-01..05)
+  - real m6_jia Logto session, App Shell 验收 project
+  - groups: 待处理/进行中/受阻/已完成 with counts
+  - view toggle, 列表/看板 buttons, 筛选, search, assignee, source: 0 each
+  - group collapse keeps count; inline todo 2/3; row menu items intact
+  - refresh/new-task buttons present
+  - 1440 page + 519px panel and 390 page + 358px drawer: no overflow
+  - dark screenshot; read-only, no group message sent

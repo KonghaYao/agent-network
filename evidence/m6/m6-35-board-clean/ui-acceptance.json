@@ -1,0 +1,126 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "id": "UI-01",
+      "name": "Board 始终渲染分组列表且保留组头计数",
+      "ok": true,
+      "detail": {
+        "groups": [
+          "待处理分组",
+          "进行中分组",
+          "受阻分组",
+          "已完成分组"
+        ]
+      }
+    },
+    {
+      "id": "UI-02",
+      "name": "不再渲染列表/看板切换与筛选区域",
+      "ok": true,
+      "detail": {
+        "view_toggle": 0,
+        "list_button": 0,
+        "board_button": 0,
+        "filter_label": 0,
+        "search": 0,
+        "assignee_filter": 0,
+        "source_filter": 0
+      }
+    },
+    {
+      "id": "UI-03",
+      "name": "分组可折叠且计数保留",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "collapsed_rows": 0,
+        "collapsed_header": "待处理\n1"
+      }
+    },
+    {
+      "id": "UI-04",
+      "name": "行内 Todo 与进度徽标保留",
+      "ok": true,
+      "detail": {
+        "progress": "2/3"
+      }
+    },
+    {
+      "id": "UI-05",
+      "name": "行操作菜单保留打开详情、移动与仅自己隐藏",
+      "ok": true,
+      "detail": {
+        "items": [
+          "打开详情",
+          "进行中",
+          "受阻",
+          "已完成",
+          "已关闭",
+          "仅自己隐藏"
+        ]
+      }
+    },
+    {
+      "id": "UI-06",
+      "name": "刷新与新建任务入口保留",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "UI-07",
+      "name": "桌面 1440 与 520px 右栏无横向溢出",
+      "ok": true,
+      "detail": {
+        "page": {
+          "innerWidth": 1440,
+          "docScrollWidth": 1440,
+          "nodeClientWidth": 1440,
+          "nodeScrollWidth": 1440
+        },
+        "panel": {
+          "innerWidth": 1440,
+          "docScrollWidth": 1440,
+          "nodeClientWidth": 519,
+          "nodeScrollWidth": 519
+        }
+      }
+    },
+    {
+      "id": "UI-08",
+      "name": "390px 移动端仍为纯分组列表且无横向溢出",
+      "ok": true,
+      "detail": {
+        "legacy": {
+          "view_toggle": 0,
+          "list_button": 0,
+          "board_button": 0,
+          "filter_label": 0,
+          "search": 0,
+          "assignee_filter": 0,
+          "source_filter": 0
+        },
+        "page": {
+          "innerWidth": 390,
+          "docScrollWidth": 390,
+          "nodeClientWidth": 390,
+          "nodeScrollWidth": 390
+        },
+        "panel": {
+          "innerWidth": 390,
+          "docScrollWidth": 390,
+          "nodeClientWidth": 358,
+          "nodeScrollWidth": 358
+        }
+      }
+    },
+    {
+      "id": "UI-09",
+      "name": "仅只读验收，未发送群消息、未修改任务",
+      "ok": true,
+      "detail": {
+        "messages_sent": 0
+      }
+    }
+  ]
+}

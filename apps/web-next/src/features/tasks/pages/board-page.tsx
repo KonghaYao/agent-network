@@ -1,14 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LayoutDashboard, ListChecks, LoaderCircle, Plus, RefreshCw } from 'lucide-react';
+import { ListChecks, LoaderCircle, Plus, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { meQueryOptions } from '@/features/auth/api';
-import { BoardDnd } from '@/features/tasks/components/board-dnd';
-import { BoardFiltersBar } from '@/features/tasks/components/board-filters';
 import { CreateTaskDialog } from '@/features/tasks/components/create-task-dialog';
 import { StatusReasonDialog } from '@/features/tasks/components/status-reason-dialog';
 import { TaskGroupList } from '@/features/tasks/components/task-list';
@@ -20,13 +18,7 @@ import {
 } from '@/features/tasks/api';
 import { useBoardStatusMutation } from '@/features/tasks/hooks/use-board-status-mutation';
 import { useReceiptMap } from '@/features/tasks/hooks/use-my-deliveries';
-import {
-  EMPTY_BOARD_FILTERS,
-  filterBoardTasks,
-  groupTasksByStatus,
-  hasBoardFilters,
-  type BoardFilters,
-} from '@/features/tasks/lib/board-filters';
+import { groupTasksByStatus } from '@/features/tasks/lib/task-groups';
 import { invalidateTaskLists } from '@/features/tasks/lib/invalidation';
 import {
   allowedTargetStatuses,
@@ -38,9 +30,6 @@ import {
 import { useProjectContext } from '@/features/projects/lib/context';
 import type { TaskStatus, TaskView } from '@/lib/api/types';
 import { roleLabel } from '@/features/members/lib/member-rules';
-import { cn } from '@/lib/utils/cn';
-
-type BoardView = 'list' | 'board';
 
 interface PendingReason {
   readonly task: TaskView;
@@ -52,8 +41,6 @@ export function BoardPage() {
   const queryClient = useQueryClient();
   const me = useQuery(meQueryOptions);
   const tasks = useQuery(projectTasksQueryOptions(projectId));
-  const [filters, setFilters] = useState<BoardFilters>(EMPTY_BOARD_FILTERS);
-  const [view, setView] = useState<BoardView>('list');
   const [createOpen, setCreateOpen] = useState(false);
   const [pendingReason, setPendingReason] = useState<PendingReason | null>(null);
   const [reasonError, setReasonError] = useState<string | null>(null);
@@ -92,14 +79,9 @@ export function BoardPage() {
     },
   });
 
-  const filtered = useMemo(
-    () => filterBoardTasks(tasks.data ?? [], filters),
-    [tasks.data, filters],
-  );
-  const lanes = useMemo(() => groupTasksByStatus(filtered), [filtered]);
+  const lanes = useMemo(() => groupTasksByStatus(tasks.data ?? []), [tasks.data]);
   const total = tasks.data?.length ?? 0;
   const hitLimit = total >= PROJECT_TASKS_LIMIT;
-  const filtering = hasBoardFilters(filters);
 
   const moveTask = (task: TaskView, target: TaskStatus) => {
     if (task.status === target) return;
@@ -154,24 +136,25 @@ export function BoardPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold">
-            {view === 'list' ? (
-              <ListChecks className="size-4" aria-hidden="true" />
-            ) : (
-              <LayoutDashboard className="size-4" aria-hidden="true" />
-            )}
+            <ListChecks className="size-4" aria-hidden="true" />
             Board
             <span className="text-sm font-normal text-muted-foreground tabular-nums">
               {tasks.isSuccess ? total : '·'}
             </span>
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            {view === 'list' ? '5 个状态分组' : '5 个状态泳道'} · 你的角色：
+            {tasks.isSuccess ? (
+              <>
+                <span className="tabular-nums">共 {total} 条任务</span>
+                {' · '}
+              </>
+            ) : null}
+            5 个状态分组 · 你的角色：
             {roleLabel(detail.project.role)}
             {canWrite ? '' : ' · 只读'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <BoardViewToggle view={view} onChange={setView} />
           <Button
             variant="outline"
             size="sm"
@@ -199,19 +182,11 @@ export function BoardPage() {
       </div>
 
       {tasks.isPending ? (
-        view === 'list' ? (
-          <div className="flex flex-col gap-2" aria-busy="true">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={index} className="h-24 rounded-lg" />
-            ))}
-          </div>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5" aria-busy="true">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <Skeleton key={index} className="h-72 rounded-xl" />
-            ))}
-          </div>
-        )
+        <div className="flex flex-col gap-2" aria-busy="true">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Skeleton key={index} className="h-24 rounded-lg" />
+          ))}
+        </div>
       ) : null}
 
       {tasks.isError ? (
@@ -230,30 +205,21 @@ export function BoardPage() {
 
       {tasks.isSuccess ? (
         <>
-          <BoardFiltersBar
-            filters={filters}
-            members={detail.members}
-            rooms={detail.rooms}
-            visibleCount={filtered.length}
-            totalCount={total}
-            onChange={setFilters}
-          />
-
           {hitLimit ? (
             <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
-              当前最多加载 {PROJECT_TASKS_LIMIT}{' '}
-              条任务，可能还有更多未显示。服务端暂未提供游标分页， 请用负责人或来源筛选缩小范围。
+              当前最多加载 {PROJECT_TASKS_LIMIT} 条任务，可能还有更多未显示。
+              服务端暂未提供游标分页。
             </div>
           ) : null}
 
           {total === 0 ? (
             <Card className="shadow-none">
               <CardContent className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-                <LayoutDashboard className="size-5 text-muted-foreground" aria-hidden="true" />
+                <ListChecks className="size-5 text-muted-foreground" aria-hidden="true" />
                 <p className="text-sm font-medium">这个项目还没有任务</p>
                 <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
                   {canWrite
-                    ? `创建第一条任务后，它会出现在「待处理」${view === 'list' ? '分组' : '泳道'}。`
+                    ? '创建第一条任务后，它会出现在「待处理」分组。'
                     : '只读成员可以查看任务，但不能创建或修改。'}
                 </p>
                 {canWrite ? (
@@ -264,24 +230,7 @@ export function BoardPage() {
                 ) : null}
               </CardContent>
             </Card>
-          ) : filtered.length === 0 ? (
-            <Card className="shadow-none">
-              <CardContent className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-                <p className="text-sm font-medium">没有匹配的任务</p>
-                <p className="text-xs text-muted-foreground">
-                  调整负责人、来源或搜索关键字后再试。
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-1"
-                  onClick={() => setFilters(EMPTY_BOARD_FILTERS)}
-                >
-                  清除筛选
-                </Button>
-              </CardContent>
-            </Card>
-          ) : view === 'list' ? (
+          ) : (
             <TaskGroupList
               lanes={lanes}
               receipts={receipts}
@@ -299,29 +248,7 @@ export function BoardPage() {
                   : undefined
               }
             />
-          ) : (
-            <BoardDnd
-              lanes={lanes}
-              canWrite={canWrite}
-              receipts={receipts}
-              hidePendingId={hideMutation.isPending ? (hideMutation.variables?.id ?? null) : null}
-              onMoveTask={moveTask}
-              onHideTask={
-                canWrite
-                  ? (task) => {
-                      hideMutation.mutate(task);
-                    }
-                  : undefined
-              }
-            />
           )}
-
-          {filtering && total > 0 && filtered.length > 0 ? (
-            <p className="text-[11px] text-muted-foreground">
-              筛选只作用于已加载的 {total} 条任务；
-              {view === 'board' ? '拖拽与菜单移动不受筛选影响。' : '菜单移动不受筛选影响。'}
-            </p>
-          ) : null}
         </>
       ) : null}
 
@@ -359,54 +286,6 @@ export function BoardPage() {
         }}
         onConfirm={confirmReason}
       />
-    </div>
-  );
-}
-
-const BOARD_VIEW_OPTIONS: readonly {
-  readonly view: BoardView;
-  readonly label: string;
-  readonly icon: typeof ListChecks;
-}[] = [
-  { view: 'list', label: '列表', icon: ListChecks },
-  { view: 'board', label: '看板', icon: LayoutDashboard },
-];
-
-function BoardViewToggle({
-  view,
-  onChange,
-}: {
-  readonly view: BoardView;
-  readonly onChange: (next: BoardView) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label="视图切换"
-      className="inline-flex h-8 shrink-0 items-center rounded-md border bg-muted/40 p-0.5"
-    >
-      {BOARD_VIEW_OPTIONS.map((option) => {
-        const Icon = option.icon;
-        const active = option.view === view;
-        return (
-          <button
-            key={option.view}
-            type="button"
-            aria-pressed={active}
-            title={`切换到${option.label}视图`}
-            onClick={() => onChange(option.view)}
-            className={cn(
-              'inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors focus-visible:ring-1 focus-visible:ring-ring/40 focus-visible:outline-none',
-              active
-                ? 'bg-background text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <Icon className="size-3.5" aria-hidden="true" />
-            {option.label}
-          </button>
-        );
-      })}
     </div>
   );
 }

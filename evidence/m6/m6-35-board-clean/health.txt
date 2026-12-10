@@ -1,0 +1,6 @@
+image=sha256:c42ceb1d9fbf45d436f2acf4a1fd773a6c1b18f1b01c7df45affbfcfe9f1df47
+tag=webots-next-app:m6-35-board-clean
+container=wbnext-m6-app-1 webots-next-app:m6-35-board-clean Up (healthy)
+healthz=200
+readyz=200
+{"status":"ready","service":"webots-server","version":"0.1.0","checked_at":"2026-12-10T02:37:06.150Z","checks":[{"name":"postgres","status":"ready"},{"name":"logto","status":"ready"},{"name":"acd","status":"ready"},{"name":"swarm","status":"ready"}]}
