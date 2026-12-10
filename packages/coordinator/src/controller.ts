@@ -475,7 +475,7 @@ export class CoordinatorController {
           requestingUserId: invoke.requestingUserId,
           bindingId: invoke.bindingId,
           requestKey: `invoke:${invoke.deliveryId}`,
-          sourceKind: invoke.roomKind === 'group' ? 'group_invoke' : 'direct',
+          sourceKind: invoke.roomKind === 'group' || invoke.roomKind === 'meeting' ? 'group_invoke' : 'direct',
           sourceRoomId: invoke.roomId,
           sourceMessageId: invoke.sourceMessageId,
           sourceDeliveryId: invoke.deliveryId,

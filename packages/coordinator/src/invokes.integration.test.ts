@@ -10,6 +10,7 @@ import type {
   SwarmTurn,
 } from '@webots/peri-swarm';
 import { createCoordinatorController, type CoordinatorController } from './controller.ts';
+import { MeetingService } from '@webots/meetings';
 import { actor, createProject, createServices, openTestDatabase, seedFixture } from './coordinator.integration.support.ts';
 import type { Services } from './coordinator.integration.support.ts';
 
@@ -557,5 +558,32 @@ describeDb('coordinator message invoke bridge (real PostgreSQL)', () => {
       order by stream_seq
     `) as unknown as { type: string }[];
     expect(events.map((event) => event.type)).toEqual(['delivery.completed']);
+  });
+
+  test('meeting invoke runs when the meeting belongs to the bound project group', async () => {
+    const harness = await makeHarness();
+    const meetings = new MeetingService(harness.db, harness.services.network);
+    const meeting = (await meetings.create(actor(harness.fixture.human1), {
+      parentRoomId: harness.groupId,
+      requestId: crypto.randomUUID(),
+    })).meeting;
+
+    const messageId = await sendInvoke(
+      harness,
+      meeting.roomId,
+      harness.fixture.human1,
+      harness.coordinatorUserId,
+      '@Coordinator 会议里请回复',
+    );
+
+    expect((await harness.controller.tickInvokes()).submitted).toBe(1);
+    await waitForTerminalRuns(harness.db, 1);
+    const runs = await runsOf(harness.db);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.source_kind).toBe('group_invoke');
+    expect(runs[0]?.source_room_id).toBe(meeting.roomId);
+    expect(runs[0]?.source_message_id).toBe(messageId);
+    expect(runs[0]?.status).toBe('succeeded');
+    expect((await deliveryOf(harness.db, runs[0]?.source_delivery_id ?? '')).status).toBe('completed');
   });
 });

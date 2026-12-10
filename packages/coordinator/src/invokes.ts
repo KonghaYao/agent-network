@@ -9,7 +9,7 @@ export interface PendingCoordinatorInvoke {
   readonly requestingUserId: string;
   readonly coordinatorUserId: string;
   readonly roomId: string;
-  readonly roomKind: 'direct' | 'group';
+  readonly roomKind: 'direct' | 'group' | 'meeting';
   readonly sourceMessageId: string;
 }
 
@@ -20,7 +20,7 @@ interface PendingInvokeRow {
   readonly requesting_user_id: string;
   readonly coordinator_user_id: string;
   readonly room_id: string;
-  readonly room_kind: 'direct' | 'group';
+  readonly room_kind: 'direct' | 'group' | 'meeting';
   readonly source_message_id: string;
 }
 
@@ -103,6 +103,29 @@ export class InvokeRepository {
             and exists (
               select 1 from project_rooms pr
               where pr.room_id = r.id and pr.project_id = b.project_id
+            )
+            and exists (
+              select 1 from room_memberships rm
+              where rm.room_id = r.id
+                and rm.user_id = b.coordinator_user_id
+                and rm.left_at is null
+            )
+            and exists (
+              select 1 from room_memberships rm
+              where rm.room_id = r.id
+                and rm.user_id = b.requesting_user_id
+                and rm.left_at is null
+            )
+          )
+          or (
+            r.kind = 'meeting'
+            and exists (
+              select 1
+              from meetings mt
+              join project_rooms pr on pr.room_id = mt.parent_room_id
+              where mt.room_id = r.id
+                and mt.status = 'active'
+                and pr.project_id = b.project_id
             )
             and exists (
               select 1 from room_memberships rm

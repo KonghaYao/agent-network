@@ -145,7 +145,24 @@ export async function loadRoomAccess(
         and pr.project_id = ${representative.projectId}
       limit 1
     `) as unknown as { '?column?': number }[];
-    if (scoped.length === 0) throw roomNotFound();
+    if (scoped.length === 0) {
+      if (room.kind !== 'meeting') throw roomNotFound();
+      // 会议挂在主群下；主群属于绑定项目时，代表身份可读写会议房间。
+      const meetingScope = (await tx`
+        select 1
+        from meetings mt
+        join project_rooms pr on pr.room_id = mt.parent_room_id
+        join projects p
+          on p.id = pr.project_id
+         and p.organization_id = ${principal.organizationId}
+         and p.status = 'active'
+        where mt.room_id = ${roomId}
+          and mt.status = 'active'
+          and pr.project_id = ${representative.projectId}
+        limit 1
+      `) as unknown as { '?column?': number }[];
+      if (meetingScope.length === 0) throw roomNotFound();
+    }
   }
 
   const roleRows = (await tx`
