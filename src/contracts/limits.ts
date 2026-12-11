@@ -832,6 +832,10 @@ export const LIMITS = {
   focusJobAttemptMax: 3,
   /** 秘书作业租约；每次工具调用续租，过期后可被恢复任务重派。 */
   focusJobLeaseMs: 10 * 60_000,
+  /** 群秘书单步 Swarm 调用上限；挂起时按未知结果延后，不能占住租约和派发集合。 */
+  focusSwarmEnsureSessionTimeoutMs: 240_000,
+  focusSwarmObserveTimeoutMs: 15_000,
+  focusSwarmSubmitTimeoutMs: 60_000,
   /** 群秘书批处理：固定窗口合并，独立 tick，失败指数退避。 */
   roomBoardDebounceMs: 5_000,
   roomBoardTickMs: 5_000,

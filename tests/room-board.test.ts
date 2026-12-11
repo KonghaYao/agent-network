@@ -13,7 +13,7 @@ import { roomBoardCommitSchema, type RoomBoardCommitInput } from '../src/contrac
 import { FOCUS_SERVICE_ACTOR_ID } from '../src/focus/service';
 import { dispatchRoomBoardJob, tickRoomBoardJobs, stopRoomBoardJobs } from '../src/focus/room-board-jobs';
 import { roomBoardEnqueueStatements, type RoomBoardJob } from '../src/focus/room-board-queue';
-import { createFocusSwarmClient, type FocusSwarmClient } from '../src/focus/swarm-client';
+import { createFocusSwarmClient, type FocusObservation, type FocusSwarmClient } from '../src/focus/swarm-client';
 import type { Env } from '../src/env';
 import { startFocusFakeSwarm } from '../scripts/lib/focus-fake-swarm';
 import { LIMITS } from '../src/contracts/limits';
@@ -313,6 +313,109 @@ describe('群看板', () => {
     await expect(roomBoardCommit(d1, service, { ...input(), attempt_ref: waiting.attempt_ref })).rejects.toMatchObject({ code: 'STALE_ATTEMPT' });
     expect(db.query('SELECT COUNT(*) n FROM room_board_items').get()).toEqual({ n: 0 });
     expect(() => db.exec("UPDATE room_board_jobs SET submission_key='changed' WHERE room_id='group'")).toThrow('room_board_attempt_immutable');
+  });
+  test('ensureSession 超时按未知结果延后，且同一 jobId 可再次派发', async () => {
+    for (let i = 0; i < 10; i++) await message();
+    db.exec('UPDATE room_board_jobs SET retry_at=0');
+    const before = db.query('SELECT * FROM room_board_jobs').get() as RoomBoardJob;
+    const env = { DB: d1 } as Env;
+    const timeouts = { ensureSessionMs: 20, observeMs: 20, submitMs: 20 };
+    const hung: FocusSwarmClient = {
+      async ensureSession() { return new Promise<never>(() => {}); },
+      async refreshSession() {},
+      async observe() { throw new Error('test_no_stream'); },
+      async submitInput() { throw new Error('test_unexpected_submit'); },
+      async cancelActive() { throw new Error('unused'); },
+      async listItems() { return { items: [], nextCursor: null }; },
+      async retrieveTurn() { return { turnId: 'unused', status: null, error: null }; },
+    };
+    await dispatchRoomBoardJob(env, before.job_id, hung, timeouts);
+    const deferred = db.query('SELECT * FROM room_board_jobs WHERE job_id = ?').get(before.job_id) as RoomBoardJob;
+    expect(deferred.status).toBe('waiting');
+    expect(deferred.lease_until).toBeNull();
+    expect(deferred.input_id).toBeNull();
+    expect(deferred.attempt_ref).not.toBe(before.attempt_ref);
+    expect(deferred.generation).toBe(before.generation + 1);
+    expect(deferred.last_error).toBe('focus_swarm_timeout');
+
+    // 超时后 flights 必须已释放：把作业放回 queued，同一 jobId 能再次取得租约并执行。
+    db.prepare("UPDATE room_board_jobs SET status='queued', retry_at=0 WHERE job_id = ?").run(before.job_id);
+    let sessions = 0;
+    const healthy: FocusSwarmClient = {
+      async ensureSession() { sessions++; return { sessionId: 'retry-session', rootSessionId: 'retry-root' }; },
+      async refreshSession() {},
+      async observe() { throw new Error('test_no_stream'); },
+      async submitInput() {
+        return { inputId: 'retry-input', accepted: true, disposition: null, mode: null, lastItemSeq: null };
+      },
+      async cancelActive() { throw new Error('unused'); },
+      async listItems() { return { items: [], nextCursor: null }; },
+      async retrieveTurn() { return { turnId: 'unused', status: null, error: null }; },
+    };
+    await dispatchRoomBoardJob(env, before.job_id, healthy, timeouts);
+    expect(sessions).toBe(1);
+    expect(db.query('SELECT status, input_id FROM room_board_jobs WHERE job_id = ?').get(before.job_id))
+      .toEqual({ status: 'running', input_id: 'retry-input' });
+  });
+  test('submitInput 超时按未知结果延后，并关闭已建立的事件流', async () => {
+    for (let i = 0; i < 10; i++) await message();
+    db.exec('UPDATE room_board_jobs SET retry_at=0');
+    const before = db.query('SELECT * FROM room_board_jobs').get() as RoomBoardJob;
+    const env = { DB: d1 } as Env;
+    let closes = 0;
+    let submits = 0;
+    const client: FocusSwarmClient = {
+      async ensureSession() { return { sessionId: 'submit-session', rootSessionId: 'submit-root' }; },
+      async refreshSession() {},
+      async observe() {
+        return { after: null, events: (async function* () {})(), close() { closes++; } };
+      },
+      async submitInput() { submits++; return new Promise<never>(() => {}); },
+      async cancelActive() { throw new Error('unused'); },
+      async listItems() { return { items: [], nextCursor: null }; },
+      async retrieveTurn() { return { turnId: 'unused', status: null, error: null }; },
+    };
+    await dispatchRoomBoardJob(env, before.job_id, client, { ensureSessionMs: 20, observeMs: 20, submitMs: 20 });
+    const deferred = db.query('SELECT * FROM room_board_jobs WHERE job_id = ?').get(before.job_id) as RoomBoardJob;
+    expect(submits).toBe(1);
+    expect(closes).toBe(1);
+    expect(deferred.status).toBe('waiting');
+    expect(deferred.last_error).toBe('focus_swarm_timeout');
+    expect(deferred.input_id).toBeNull();
+    expect(deferred.session_id).toBeNull();
+    expect(deferred.attempt_ref).not.toBe(before.attempt_ref);
+    expect(deferred.generation).toBe(before.generation + 1);
+  });
+  test('observe 建流超时不吞掉，延后作业并在迟到时关闭事件流', async () => {
+    for (let i = 0; i < 10; i++) await message();
+    db.exec('UPDATE room_board_jobs SET retry_at=0');
+    const before = db.query('SELECT * FROM room_board_jobs').get() as RoomBoardJob;
+    const env = { DB: d1 } as Env;
+    let closes = 0;
+    let submits = 0;
+    let release!: (observation: FocusObservation) => void;
+    const late = new Promise<FocusObservation>((resolve) => { release = resolve; });
+    const client: FocusSwarmClient = {
+      async ensureSession() { return { sessionId: 'observe-session', rootSessionId: 'observe-root' }; },
+      async refreshSession() {},
+      async observe() { return late; },
+      async submitInput() {
+        submits++;
+        return { inputId: 'unused', accepted: true, disposition: null, mode: null, lastItemSeq: null };
+      },
+      async cancelActive() { throw new Error('unused'); },
+      async listItems() { return { items: [], nextCursor: null }; },
+      async retrieveTurn() { return { turnId: 'unused', status: null, error: null }; },
+    };
+    await dispatchRoomBoardJob(env, before.job_id, client, { ensureSessionMs: 20, observeMs: 20, submitMs: 20 });
+    const deferred = db.query('SELECT * FROM room_board_jobs WHERE job_id = ?').get(before.job_id) as RoomBoardJob;
+    expect(submits).toBe(0);
+    expect(deferred.status).toBe('waiting');
+    expect(deferred.last_error).toBe('focus_swarm_timeout');
+    expect(deferred.attempt_ref).not.toBe(before.attempt_ref);
+    release({ after: null, events: (async function* () {})(), close() { closes++; } });
+    await Bun.sleep(5);
+    expect(closes).toBe(1);
   });
   test('0058 兼容旧配置并补开达到阈值的群，重复迁移无变化', () => {
     const old = new Database(':memory:');

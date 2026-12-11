@@ -17,10 +17,12 @@ export type FocusSwarmErrorCategory =
   | 'focus_swarm_unauthorized'
   | 'focus_swarm_unavailable'
   | 'focus_swarm_rejected'
-  | 'focus_swarm_contract';
+  | 'focus_swarm_contract'
+  | 'focus_swarm_timeout';
 
 const RETRYABLE_CATEGORIES: ReadonlySet<FocusSwarmErrorCategory> = new Set([
   'focus_swarm_unavailable',
+  'focus_swarm_timeout',
 ]);
 
 /** 固定分类的可重试错误；message 只含分类，不含上游正文。 */
@@ -105,6 +107,15 @@ export interface FocusSessionHandle {
   rootSessionId: string;
 }
 
+/** 调用方用 AbortSignal 给单步调用设上限；超时后由调用方分类为 `focus_swarm_timeout`。 */
+export interface FocusSwarmCallOptions {
+  signal?: AbortSignal;
+}
+
+function requestOptions(options?: FocusSwarmCallOptions): { signal?: AbortSignal } {
+  return options?.signal ? { signal: options.signal } : {};
+}
+
 export interface FocusInputReceipt {
   inputId: string;
   accepted: boolean;
@@ -133,11 +144,16 @@ export interface FocusTurnView {
 }
 
 export interface FocusSwarmClient {
-  ensureSession(binding: FocusSessionBinding): Promise<FocusSessionHandle>;
+  ensureSession(binding: FocusSessionBinding, options?: FocusSwarmCallOptions): Promise<FocusSessionHandle>;
   /** 显式刷新已有会话的 MCP 工具声明与 Authorization；只用于 token 轮换/手动恢复。 */
   refreshSession(handle: FocusSessionHandle): Promise<void>;
-  submitInput(sessionId: string, text: string, key: string): Promise<FocusInputReceipt>;
-  observe(sessionId: string, afterSeq?: number): Promise<FocusObservation>;
+  submitInput(
+    sessionId: string,
+    text: string,
+    key: string,
+    options?: FocusSwarmCallOptions,
+  ): Promise<FocusInputReceipt>;
+  observe(sessionId: string, afterSeq?: number, options?: FocusSwarmCallOptions): Promise<FocusObservation>;
   cancelActive(sessionId: string, key: string): Promise<FocusInputReceipt>;
   listItems(sessionId: string, params?: { after?: string; limit?: number }): Promise<FocusItemPage>;
   retrieveTurn(sessionId: string, turnId: string): Promise<FocusTurnView>;
@@ -232,10 +248,10 @@ export function createFocusSwarmClient(config: FocusRuntimeConfig): FocusSwarmCl
   };
 
   return {
-    async ensureSession(binding) {
+    async ensureSession(binding, options) {
       try {
         if (binding.sessionId) {
-          const current = await client.beta.agents.sessions.retrieve(binding.sessionId);
+          const current = await client.beta.agents.sessions.retrieve(binding.sessionId, requestOptions(options));
           const record = readRecord(current);
           const sessionId = optionalString(record?.id);
           if (!sessionId) throw new FocusSwarmError('focus_session_missing');
@@ -263,6 +279,7 @@ export function createFocusSwarmClient(config: FocusRuntimeConfig): FocusSwarmCl
           {
             idempotencyKey: binding.provisioningKey,
             headers: { 'Idempotency-Key': binding.provisioningKey },
+            ...requestOptions(options),
           },
         );
         return parseHandle(created);
@@ -286,7 +303,7 @@ export function createFocusSwarmClient(config: FocusRuntimeConfig): FocusSwarmCl
       }
     },
 
-    async submitInput(sessionId, text, key) {
+    async submitInput(sessionId, text, key, options) {
       try {
         const response = await client.beta.agents.sessions.events
           .create(sessionId, {
@@ -302,7 +319,7 @@ export function createFocusSwarmClient(config: FocusRuntimeConfig): FocusSwarmCl
                 ],
               },
             ],
-          })
+          }, requestOptions(options))
           .asResponse();
         if (response.status !== 202) throw new FocusSwarmError('focus_swarm_rejected');
         return parseReceipt(await response.json());
@@ -311,7 +328,7 @@ export function createFocusSwarmClient(config: FocusRuntimeConfig): FocusSwarmCl
       }
     },
 
-    async observe(sessionId, afterSeq) {
+    async observe(sessionId, afterSeq, options) {
       try {
         // SDK 的 EventStreamParams 未声明 `after`；Swarm 以查询参数续读，
         // 这里只用窄类型断言补齐，不扩散 any。
@@ -320,7 +337,7 @@ export function createFocusSwarmClient(config: FocusRuntimeConfig): FocusSwarmCl
         const stream = await client.beta.agents.sessions.events.stream(
           sessionId,
           query as unknown as { include_obfuscation?: boolean },
-          {},
+          requestOptions(options),
         );
         return {
           after: afterSeq ?? null,

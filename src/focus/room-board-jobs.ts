@@ -13,6 +13,48 @@ const ticks = new WeakMap<Env, Promise<void>>();
 const observations = new WeakMap<Env, Map<FocusObservation, { jobId: string; attemptRef: string }>>();
 const stopped = new WeakSet<Env>();
 
+/** 派发单步上限；生产只读 LIMITS，测试可显式覆盖以缩短等待。 */
+export interface RoomBoardSwarmTimeouts {
+  ensureSessionMs: number;
+  observeMs: number;
+  submitMs: number;
+}
+
+const DEFAULT_SWARM_TIMEOUTS: RoomBoardSwarmTimeouts = {
+  ensureSessionMs: LIMITS.focusSwarmEnsureSessionTimeoutMs,
+  observeMs: LIMITS.focusSwarmObserveTimeoutMs,
+  submitMs: LIMITS.focusSwarmSubmitTimeoutMs,
+};
+
+/**
+ * Swarm 单步调用的有界等待：超时先按固定分类拒绝，再中止底层请求。
+ * 超时后才建立的结果交给 onLate 清理，避免事件流悬空。
+ */
+async function withSwarmDeadline<T>(
+  timeoutMs: number,
+  call: (signal: AbortSignal) => Promise<T>,
+  onLate?: (value: T) => void,
+): Promise<T> {
+  const controller = new AbortController();
+  const pending = call(controller.signal);
+  let timedOut = false;
+  if (onLate) void pending.then((value) => { if (timedOut) onLate(value); }, () => {});
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      // 先拒绝再中止：否则 SDK 的 abort 错误可能先赢下竞速，分类不稳定。
+      reject(new FocusSwarmError('focus_swarm_timeout'));
+      controller.abort();
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([pending, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function deferJob(env: Env, job: RoomBoardJob, category: string, safeReplay: boolean) {
   const at = nowMs();
   const exhausted = job.attempt_count >= LIMITS.focusJobAttemptMax;
@@ -54,7 +96,12 @@ async function consume(env: Env, job: RoomBoardJob, observation: FocusObservatio
   }
 }
 
-export async function dispatchRoomBoardJob(env: Env, jobId: string, override?: FocusSwarmClient): Promise<void> {
+export async function dispatchRoomBoardJob(
+  env: Env,
+  jobId: string,
+  override?: FocusSwarmClient,
+  timeouts: RoomBoardSwarmTimeouts = DEFAULT_SWARM_TIMEOUTS,
+): Promise<void> {
   const client = override ?? focusSwarmClient(env);
   if (!client || stopped.has(env)) return;
   let set = flights.get(env);
@@ -73,21 +120,38 @@ export async function dispatchRoomBoardJob(env: Env, jobId: string, override?: F
     if (!claimed.meta.changes) return;
     job = await env.DB.prepare('SELECT * FROM room_board_jobs WHERE job_id = ?').bind(jobId).first<RoomBoardJob>();
     if (!job) return;
-    await requireRoomBoardJob(env.DB, job.room_id, job.attempt_ref);
-    const handle = await client.ensureSession({ sessionId: job.session_id, rootSessionId: job.root_session_id,
-      provisioningKey: job.provisioning_key, role: 'room_board' });
+    const current = job;
+    await requireRoomBoardJob(env.DB, current.room_id, current.attempt_ref);
+    const handle = await withSwarmDeadline(timeouts.ensureSessionMs, (signal) => client.ensureSession({
+      sessionId: current.session_id,
+      rootSessionId: current.root_session_id,
+      provisioningKey: current.provisioning_key,
+      role: 'room_board',
+    }, { signal }));
     if (stopped.has(env)) return;
     const bound = await env.DB.prepare(`UPDATE room_board_jobs SET session_id = ?, root_session_id = ?
       WHERE job_id = ? AND attempt_ref = ? AND status = 'submitted' AND lease_until > ?`)
-      .bind(handle.sessionId, handle.rootSessionId, jobId, job.attempt_ref, nowMs()).run();
+      .bind(handle.sessionId, handle.rootSessionId, jobId, current.attempt_ref, nowMs()).run();
     if (!bound.meta.changes) return;
     job.session_id = handle.sessionId; job.root_session_id = handle.rootSessionId;
-    try { observation = await client.observe(handle.sessionId); } catch { /* 租约恢复兜底。 */ }
-    const receipt = await client.submitInput(handle.sessionId, [
-      `room_id: ${job.room_id}`, `job_id: ${jobId}`, `attempt_ref: ${job.attempt_ref}`,
-      `消息窗口 ${job.event_from_seq}-${job.event_to_seq}。这是独立群看板作业，不调用个人 Focus 工具。`,
-      '调用 network_room_board_context 查重和核对来源，再 network_room_board_commit 提交。没有事项也提交 items: []。',
-    ].join('\n'), job.submission_key);
+    try {
+      observation = await withSwarmDeadline(timeouts.observeMs,
+        (signal) => client.observe(handle.sessionId, undefined, { signal }),
+        (late) => late.close());
+    } catch (error) {
+      // 建流超时说明 Swarm 已挂起，按未知结果延后；其他建流失败仍可提交，由租约恢复兜底。
+      if (error instanceof FocusSwarmError && error.category === 'focus_swarm_timeout') throw error;
+    }
+    const receipt = await withSwarmDeadline(timeouts.submitMs, (signal) => client.submitInput(
+      handle.sessionId,
+      [
+        `room_id: ${current.room_id}`, `job_id: ${jobId}`, `attempt_ref: ${current.attempt_ref}`,
+        `消息窗口 ${current.event_from_seq}-${current.event_to_seq}。这是独立群看板作业，不调用个人 Focus 工具。`,
+        '调用 network_room_board_context 查重和核对来源，再 network_room_board_commit 提交。没有事项也提交 items: []。',
+      ].join('\n'),
+      current.submission_key,
+      { signal },
+    ));
     if (stopped.has(env)) return;
     if (!receipt.accepted || receipt.disposition === 'blocked') {
       await deferJob(env, job, 'room_board_input_rejected', !receipt.accepted);
@@ -105,8 +169,9 @@ export async function dispatchRoomBoardJob(env: Env, jobId: string, override?: F
       await deferJob(env, job, category, error instanceof FocusSwarmError && error.deferred);
     }
   } finally {
-    observation?.close();
+    // 先释放派发占用：即使关闭观察流抛错，同一 jobId 也不能永久留在 flights。
     set.delete(jobId);
+    observation?.close();
   }
 }
 
