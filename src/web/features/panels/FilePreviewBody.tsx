@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '../../app/lenso-controls';
+import { parseCsvPreview, type CsvPreviewResult } from '../../lib/csv-preview';
 import { filePreviewKind, fileSafeUrl, previewRange, textPreviewLimit, type RoomFileItem } from '../../lib/files-ui';
 import { MarkdownIsland } from '../chat/MarkdownIsland';
 import { ArchivePreview } from './ArchivePreview';
@@ -26,7 +27,7 @@ export function FilePreviewBody({ item }: { item: RoomFileItem }) {
     setImageError(false);
     setShowSource(false);
     setTextTruncated(false);
-    if (!['text', 'markdown', 'html'].includes(kind) || !previewUrl) return;
+    if (!['text', 'markdown', 'html', 'csv'].includes(kind) || !previewUrl) return;
     const controller = new AbortController();
     void (async () => {
       try {
@@ -64,6 +65,11 @@ export function FilePreviewBody({ item }: { item: RoomFileItem }) {
     (textTruncated || (text?.length ?? 0) >= textPreviewLimit());
   const markdownToggleVisible = kind === 'markdown' && !markdownOversize &&
     !textError && text !== null && text !== EMPTY_FILE_PREVIEW;
+  // CSV 只在成功读取且非空文件时解析；截断时把 sourceTruncated 交给解析器丢弃半行。
+  const csvPreview = useMemo(() => {
+    if (kind !== 'csv' || text === null || text === EMPTY_FILE_PREVIEW) return null;
+    return parseCsvPreview(text, { sourceTruncated: textTruncated });
+  }, [kind, text, textTruncated]);
 
   return (
     <div id="file-preview-body" className="file-preview-body">
@@ -124,6 +130,81 @@ export function FilePreviewBody({ item }: { item: RoomFileItem }) {
             <div className="file-preview-md-viewer"><MarkdownIsland text={text ?? ''} mentions={[]} preview={false} /></div>
           )}
         </div>
+      ) : kind === 'csv' ? (
+        <div className="file-preview-csv-wrap">
+          {textTruncated ? (
+            <p className="file-preview-note file-preview-csv-note">
+              文件较大，仅读取前 {textLimitKb} KB，完整内容请下载查看。
+            </p>
+          ) : null}
+          {!showSource && csvPreview && (csvPreview.rowLimited || csvPreview.colLimited) ? (
+            <p className="file-preview-note file-preview-csv-note">{csvLimitNote(csvPreview)}</p>
+          ) : null}
+          {!showSource && csvPreview?.cellLimited ? (
+            <p className="file-preview-note file-preview-csv-note">
+              超过 {csvPreview.maxCellChars} 个字符的单元格已截断显示。
+            </p>
+          ) : null}
+          {csvPreview?.truncated && !textTruncated ? (
+            <p className="file-preview-note file-preview-csv-note">CSV 末尾不完整，已忽略未完成的行。</p>
+          ) : null}
+          {textError ? (
+            <p className="file-preview-note">{textError}</p>
+          ) : text === null ? (
+            <p className="file-preview-note">
+              {previewUrl ? '正在读取 CSV…' : '预览链接无效，请下载后查看。'}
+            </p>
+          ) : text === EMPTY_FILE_PREVIEW ? (
+            <p className="file-preview-note">{EMPTY_FILE_PREVIEW}</p>
+          ) : csvPreview && csvPreview.rows.length > 0 ? (
+            <>
+              <div className="file-preview-md-toolbar">
+                <Button
+                  className="file-preview-csv-toggle"
+                  type="button"
+                  aria-pressed={showSource}
+                  onClick={() => setShowSource((value) => !value)}
+                >
+                  {showSource ? '查看表格' : '查看原文'}
+                </Button>
+              </div>
+              {showSource ? (
+                <pre className="file-preview-csv-source">{text}</pre>
+              ) : (
+                <>
+                  <div className="file-preview-csv" role="region" aria-label="CSV 表格预览" tabIndex={0}>
+                    <table>
+                      <thead>
+                        <tr>
+                          {csvPreview.rows[0]!.map((cell, index) => (
+                            <th key={index} scope="col">{cell}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {csvPreview.rows.slice(1).map((row, rowIndex) => (
+                          <tr key={rowIndex}>
+                            {row.map((cell, cellIndex) => (
+                              <td key={cellIndex}>{cell}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {csvPreview.rows.length === 1 ? (
+                    <p className="file-preview-note file-preview-csv-note">CSV 只有表头，没有数据行。</p>
+                  ) : null}
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="file-preview-note">未能解析出 CSV 表格，以下为原文。</p>
+              <pre className="file-preview-csv-source">{text}</pre>
+            </>
+          )}
+        </div>
       ) : kind === 'text' ? (
         <pre>{textError || text || '正在读取文本…'}</pre>
       ) : kind === 'audio' || kind === 'video' ? (
@@ -133,4 +214,11 @@ export function FilePreviewBody({ item }: { item: RoomFileItem }) {
       ) : <p className="file-preview-note">该文件类型不支持在线预览，请下载后查看。</p>}
     </div>
   );
+}
+
+function csvLimitNote(preview: CsvPreviewResult): string {
+  const parts: string[] = [];
+  if (preview.rowLimited) parts.push(`${preview.rowLimit} 行`);
+  if (preview.colLimited) parts.push(`${preview.colLimit} 列`);
+  return `仅显示前 ${parts.join('、')}，完整内容请下载查看。`;
 }

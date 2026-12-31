@@ -358,6 +358,12 @@ export const LIMITS = {
   roomFilePageMax: 100,
   /** 网页文本预览与压缩包内文本条目的 UTF-8 字节上限。 */
   filePreviewTextBytes: 256 * 1024,
+  /** CSV 预览表格最多显示的行数（含表头）；超过截断并提示。 */
+  csvPreviewMaxRows: 200,
+  /** CSV 预览表格最多显示的列数；超过截断并提示。 */
+  csvPreviewMaxCols: 50,
+  /** CSV 预览表格单个单元格最多显示的字符数；超过截断并加省略号。 */
+  csvPreviewMaxCellChars: 500,
   /** 网页内联压缩包读取上限；超过只允许下载。 */
   fileArchiveMaxBytes: 50 * 1024 * 1024,
   /** 压缩包列表最多展示的条目数；超过截断并提示。 */

@@ -30,7 +30,17 @@ export interface RoomFilePage {
   has_more: boolean;
 }
 
-export type PreviewKind = 'image' | 'pdf' | 'html' | 'markdown' | 'text' | 'audio' | 'video' | 'archive' | 'other';
+export type PreviewKind =
+  | 'image'
+  | 'pdf'
+  | 'html'
+  | 'markdown'
+  | 'csv'
+  | 'text'
+  | 'audio'
+  | 'video'
+  | 'archive'
+  | 'other';
 
 /** 网页可解析的压缩包格式；gzip 在 v1 只按 tar.gz 处理。 */
 export type ArchiveFormat = 'zip' | 'tar' | 'tar.gz';
@@ -44,6 +54,8 @@ const ARCHIVE_TAR_EXTENSION = /\.tar$/iu;
 
 const MARKDOWN_MIMES = new Set(['text/markdown', 'text/x-markdown']);
 const MARKDOWN_EXTENSION = /\.(?:md|markdown)$/iu;
+const CSV_MIMES = new Set(['text/csv', 'application/csv', 'text/x-csv']);
+const CSV_EXTENSION = /\.csv$/iu;
 const IMAGE_EXTENSIONS: Readonly<Record<string, string>> = {
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -88,6 +100,19 @@ export function isHtmlPreview(item: RoomFileItem): boolean {
   return normalizeMimeType(item.mime_type) === 'text/html';
 }
 
+/**
+ * `.csv` 表格预览识别。
+ *
+ * MIME 明确为 CSV 时直接命中；空 MIME、`text/plain` 与 `application/octet-stream`
+ * 才用扩展名兜底。HTML/JSON/XML 等显式类型不会被 `.csv` 扩展名改判。
+ */
+export function isCsvPreview(item: RoomFileItem): boolean {
+  const mime = normalizeMimeType(item.mime_type);
+  if (CSV_MIMES.has(mime)) return true;
+  if (mime && mime !== 'text/plain' && mime !== 'application/octet-stream') return false;
+  return CSV_EXTENSION.test(String(item.name ?? ''));
+}
+
 /** 显式 SVG MIME 一律不预览，避免内联脚本进入图片预览路径。 */
 function isSvgMime(mime: string): boolean {
   return mime === 'image/svg' || mime === 'image/svg+xml';
@@ -120,6 +145,7 @@ export function filePreviewKind(item: RoomFileItem): PreviewKind {
   if (isSvgMime(mime)) return 'other';
   if (previewImageMime(item.mime_type, item.name)) return 'image';
   if (kind === 'markdown' || isMarkdownPreview(item)) return 'markdown';
+  if (isCsvPreview(item)) return 'csv';
   if (archiveFormatFromItem(item)) return 'archive';
   if (['image', 'pdf', 'text', 'audio', 'video'].includes(kind)) return kind as PreviewKind;
   if (['other', 'unknown', 'file', 'download'].includes(kind)) return 'other';
@@ -165,6 +191,7 @@ export function fileIconLabel(kind: PreviewKind): string {
   if (kind === 'pdf') return 'PDF';
   if (kind === 'html') return 'HTML';
   if (kind === 'markdown') return 'MD';
+  if (kind === 'csv') return 'CSV';
   if (kind === 'text') return 'TXT';
   if (kind === 'audio') return 'AUD';
   if (kind === 'video') return 'VID';
@@ -177,6 +204,7 @@ const FILE_TYPE_LABELS: Record<PreviewKind, string> = {
   pdf: 'PDF',
   html: '网页',
   markdown: 'Markdown',
+  csv: 'CSV',
   text: '文本',
   audio: '音频',
   video: '视频',

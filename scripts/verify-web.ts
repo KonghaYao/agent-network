@@ -855,6 +855,35 @@ function archiveManyEntriesFixture(): Uint8Array {
   return zipSync(files);
 }
 
+const CSV_XSS = '<img src=x onerror="window.__csvXss=1">';
+const CSV_SCRIPT = '<script>window.__csvXss=2</script>';
+
+function csvReportFixture(): string {
+  return [
+    '\uFEFF名称,备注,数量',
+    '"Ada, Lovelace","第一行\n第二行",3',
+    '',
+    '"说 ""你好""","带,逗号",5',
+    `"${CSV_XSS.replaceAll('"', '""')}","${CSV_SCRIPT.replaceAll('"', '""')}",7`,
+  ].join('\n');
+}
+
+function csvManyRowsFixture(): string {
+  const lines = ['编号,名称,备注'];
+  for (let index = 0; index < LIMITS.csvPreviewMaxRows + 5; index += 1) {
+    lines.push(`${index},行${index},ok`);
+  }
+  return lines.join('\n');
+}
+
+function csvOversizedFixture(): string {
+  const lines = ['列一,列二,列三'];
+  for (let index = 0; index < 5000; index += 1) {
+    lines.push(`${index},${'数'.repeat(20)},${'x'.repeat(30)}`);
+  }
+  return lines.join('\n');
+}
+
 async function waitUntil(
   predicate: () => boolean | Promise<boolean>,
   label: string,
@@ -5048,6 +5077,9 @@ async function main(): Promise<void> {
         { name: '报告预览.pdf', mimeType: 'application/pdf', body: new Uint8Array(PDF_BYTES) },
         { name: '千条归档.zip', mimeType: 'application/zip', body: archiveManyEntriesFixture() },
         { name: '超大归档.zip', mimeType: 'application/zip', body: archiveZipFixture() },
+        { name: '报告预览.csv', mimeType: 'text/csv', body: csvReportFixture() },
+        { name: '长表格.csv', mimeType: 'application/octet-stream', body: csvManyRowsFixture() },
+        { name: '超大表格.csv', mimeType: 'text/plain', body: csvOversizedFixture() },
       ]);
       const archiveFile = seededFiles[0]!;
       const pdfFile = seededFiles[1]!;
@@ -5221,6 +5253,72 @@ async function main(): Promise<void> {
       );
       await page.locator('#file-preview-close').click();
 
+      // CSV：默认表格预览、原文切换、安全文本节点与行上限/截断提示。
+      const csvItem = page.locator('#files-list .file-item').filter({ hasText: '报告预览.csv' });
+      await csvItem.waitFor({ timeout: 15_000 });
+      checkEqual('CSV 文件显示 CSV 图标', (await csvItem.locator('.file-thumb').textContent())?.trim(), 'CSV');
+      await csvItem.getByRole('button', { name: '预览', exact: true }).click();
+      await page.locator('#file-preview-body .file-preview-csv table').waitFor({ timeout: 15_000 });
+      checkEqual('CSV 表头列数', await page.locator('#file-preview-body .file-preview-csv thead th').count(), 3);
+      checkEqual(
+        'CSV 表头内容',
+        (await page.locator('#file-preview-body .file-preview-csv thead th').first().textContent())?.trim(),
+        '名称',
+      );
+      checkEqual('CSV 数据行数', await page.locator('#file-preview-body .file-preview-csv tbody tr').count(), 3);
+      const csvBodyText = (await page.locator('#file-preview-body .file-preview-csv tbody').textContent()) ?? '';
+      check(
+        'CSV 保留字段内换行与转义引号',
+        csvBodyText.includes('第一行\n第二行') && csvBodyText.includes('说 "你好"'),
+      );
+      check(
+        'CSV 单元格只走文本节点',
+        (await page.locator('#file-preview-body .file-preview-csv img, #file-preview-body .file-preview-csv script').count()) === 0 &&
+          (await page.evaluate(() => (window as { __csvXss?: number }).__csvXss)) === undefined,
+      );
+      const csvToggle = page.locator('#file-preview-body .file-preview-csv-toggle');
+      checkEqual('CSV 默认表格视图按钮文案', (await csvToggle.textContent())?.trim(), '查看原文');
+      await csvToggle.click();
+      check(
+        'CSV 切换查看原文',
+        (await page.locator('#file-preview-body .file-preview-csv-source').isVisible()) &&
+          ((await page.locator('#file-preview-body .file-preview-csv-source').textContent()) ?? '').includes(
+            '名称,备注,数量',
+          ),
+      );
+      checkEqual('CSV 原文模式按钮文案', (await csvToggle.textContent())?.trim(), '查看表格');
+      await csvToggle.click();
+      await page.locator('#file-preview-body .file-preview-csv table').waitFor({ timeout: 15_000 });
+      check('CSV 切回表格视图', true);
+      await page.locator('#file-preview-close').click();
+
+      const manyCsvItem = page.locator('#files-list .file-item').filter({ hasText: '长表格.csv' });
+      await manyCsvItem.waitFor({ timeout: 15_000 });
+      await manyCsvItem.getByRole('button', { name: '预览', exact: true }).click();
+      await waitForText(
+        page,
+        '#file-preview-body .file-preview-csv-note',
+        `仅显示前 ${LIMITS.csvPreviewMaxRows} 行`,
+      );
+      checkEqual(
+        'CSV 行上限表格行数',
+        await page.locator('#file-preview-body .file-preview-csv tbody tr').count(),
+        LIMITS.csvPreviewMaxRows - 1,
+      );
+      await page.locator('#file-preview-close').click();
+
+      const oversizedCsvItem = page.locator('#files-list .file-item').filter({ hasText: '超大表格.csv' });
+      await oversizedCsvItem.waitFor({ timeout: 15_000 });
+      await oversizedCsvItem.getByRole('button', { name: '预览', exact: true }).click();
+      await waitForText(page, '#file-preview-body', '文件较大，仅读取前 256 KB');
+      await waitForText(page, '#file-preview-body', `仅显示前 ${LIMITS.csvPreviewMaxRows} 行`);
+      checkEqual(
+        'CSV 超大文件同时提示截断与行上限',
+        await page.locator('#file-preview-body .file-preview-csv tbody tr').count(),
+        LIMITS.csvPreviewMaxRows - 1,
+      );
+      await page.locator('#file-preview-close').click();
+
       // ZIP：列表不解压、选中条目再预览；HTML 只显示原文，不执行脚本。
       const archiveItem = page.locator('#files-list .file-item').filter({ hasText: '归档预览.zip' });
       await archiveItem.waitFor({ timeout: 15_000 });
@@ -5366,6 +5464,22 @@ async function main(): Promise<void> {
       await waitRoom(mobilePage, roomId, data.agentB.name);
       await mobilePage.locator('#files-toggle').click();
       await mobilePage.locator('#files-pane').waitFor({ state: 'visible' });
+      const mobileCsvItem = mobilePage
+        .locator('#files-list .file-item')
+        .filter({ hasText: '报告预览.csv' });
+      await mobileCsvItem.waitFor({ timeout: 15_000 });
+      await mobileCsvItem.getByRole('button', { name: '预览', exact: true }).click();
+      await mobilePage.locator('#file-preview-body .file-preview-csv').waitFor({ timeout: 15_000 });
+      const mobileCsvOverflow = await mobilePage.evaluate(() => {
+        const box = document.querySelector<HTMLElement>('#file-preview-body .file-preview-csv');
+        return {
+          page: document.documentElement.scrollWidth - window.innerWidth,
+          table: box ? box.scrollWidth - box.clientWidth : 0,
+        };
+      });
+      check('移动端 CSV 预览不横向溢出页面', mobileCsvOverflow.page <= 1);
+      check('移动端 CSV 表格内部横向滚动', mobileCsvOverflow.table > 0);
+      await mobilePage.locator('#file-preview-close').click();
       const mobileArchiveItem = mobilePage
         .locator('#files-list .file-item')
         .filter({ hasText: '归档预览.zip' });

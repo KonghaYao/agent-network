@@ -10,10 +10,12 @@ import {
   mimeFriendlyName,
 } from '../src/web/lib/display-format';
 import {
+  fileIconLabel,
   filePreviewKind,
   fileTimeLabel,
   fileTypeLabel,
   formatFileSize,
+  isCsvPreview,
   isHtmlPreview,
 } from '../src/web/lib/files-ui';
 import { relativeTime } from '../src/web/lib/rooms';
@@ -252,6 +254,47 @@ describe('文件大小与类型', () => {
         mime_type: 'application/octet-stream',
       }),
     ).toBe('image');
+  });
+
+  test('CSV 识别按 MIME 优先，扩展名只做兜底', () => {
+    for (const mime_type of [
+      'text/csv',
+      'text/csv; charset=utf-8',
+      'application/csv',
+      'text/x-csv',
+      ' TEXT/CSV ; charset=UTF-8 ',
+    ]) {
+      expect(isCsvPreview({ file_id: 'csv', mime_type })).toBe(true);
+      expect(filePreviewKind({ file_id: 'csv', mime_type, preview_kind: 'text' })).toBe('csv');
+    }
+    for (const mime_type of [undefined, '', 'text/plain', 'application/octet-stream']) {
+      expect(
+        filePreviewKind({ file_id: 'csv', name: 'report.CSV', mime_type, preview_kind: 'text' }),
+      ).toBe('csv');
+    }
+    expect(filePreviewKind({ file_id: 'csv', name: 'report.csv', mime_type: 'text/html' })).toBe(
+      'html',
+    );
+    expect(
+      filePreviewKind({ file_id: 'csv', name: 'report.csv', mime_type: 'application/json' }),
+    ).toBe('text');
+    expect(filePreviewKind({ file_id: 'csv', name: 'report.csv', mime_type: 'text/xml' })).toBe(
+      'text',
+    );
+    expect(filePreviewKind({ file_id: 'csv', name: 'report.csv', mime_type: 'image/png' })).toBe(
+      'image',
+    );
+    expect(
+      filePreviewKind({ file_id: 'csv', name: 'report.csv', mime_type: 'text/markdown' }),
+    ).toBe('markdown');
+    expect(filePreviewKind({ file_id: 'csv', name: 'report.csv', mime_type: 'text/css' })).toBe(
+      'text',
+    );
+    expect(isCsvPreview({ file_id: 'csv', name: 'report.csv', mime_type: 'text/markdown' })).toBe(
+      false,
+    );
+    expect(fileIconLabel('csv')).toBe('CSV');
+    expect(fileTypeLabel('csv')).toBe('CSV');
   });
 
   test('文件时间统一 detail 口径', () => {
